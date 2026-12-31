@@ -25,7 +25,7 @@ In Magicka multiplayer you die and get revived constantly; single player allows 
 - On the route's fights you sink below zero and a friend's healing brings you back ([decision](../decisions/design/2026-12-22-healed-back-from-below-zero.md)).
 - In Survive any wizard can Rally an ally mid-wave. Taking a hit drains progress.
 
-See [Current state](../current-state/rooms.md) for both rules in full.
+Both rules in full: [on the route](../current-state/rooms-opening.md) and [in Survive](../current-state/rooms-survive.md).
 
 ## Open questions
 

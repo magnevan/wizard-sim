@@ -1,7 +1,7 @@
 ---
 status: parked
 pillars: [5]
-related: [../../tools/art-styles/]
+related: []
 ---
 
 # Art direction (the pixel game)

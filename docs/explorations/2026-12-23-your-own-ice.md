@@ -1,6 +1,6 @@
 # Your own ice
 
-A grey test for the harbor, the opening's Cold stop, 2026-12-23. The room is `#ice` ([what is in it](../current-state/rooms.md)); nobody but scripts has played it. The harbor's story, which the user likes: a wild cold store has frozen the bay, so goblins can walk in over it. You calm the store, the ice breaks under them, and Cold, which you now have, stops the ones who climb out. Then you lay your own ice to the lamp tower.
+A grey test for the harbor, the opening's Cold stop, 2026-12-23. The room is `#ice` ([what is in it](../current-state/rooms-tests.md)); nobody but scripts has played it. The harbor's story, which the user likes: a wild cold store has frozen the bay, so goblins can walk in over it. You calm the store, the ice breaks under them, and Cold, which you now have, stops the ones who climb out. Then you lay your own ice to the lamp tower.
 
 **The question:** is laying ice under your own feet good to do, or do you stand on a floe and wait for runes?
 

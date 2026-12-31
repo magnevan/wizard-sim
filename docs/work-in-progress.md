@@ -20,7 +20,7 @@ The opening is a chain of eight stops, Life first; the yard and the battery are 
 > [!in-review] Dirt and earth, round 1
 > Bare ground in the infirmary: worked fields with headlands, worn paths and patches, verges, the beach meeting the sea. [Dirt and Earth](https://claude.ai/artifact/3ZeWibzLq69nqqWPeQvAyh): mark each frame and answer the three questions ([thread](threads/dirt-look.md), [record](explorations/2026-11-29-dirt.md)).
 
-[The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) · [Saved marks](archive/claude-review-feedback-2026-11-16.md#opening-segment) · [Playable battery](current-state/rooms.md)
+[The Morning Everything Breaks](https://claude.ai/artifact/9DwUCZHa8ibckf2vWiFews) · [Opening Segment review](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) · [Saved marks](archive/claude-review-feedback-2026-11-16.md#opening-segment) · [Playable battery](current-state/rooms-opening.md)
 
 ## The port to 3D
 
@@ -38,7 +38,7 @@ Spell effects are reviewed on their own page from 2026-11-26, one round per page
 >
 > **Guards, round 3:** the plan to make the guards living conjurations (core, shell and particles; Ice split from Frost; how extras show) is on the review page. Mark each guard `g3-<guard>` and answer the five `g3-q-*` questions.
 
-[Goblin Warband Art review](https://claude.ai/artifact/4WNayLNFUL2TNuffPfTMsJ) · [Exploration](explorations/2026-11-16-warband-art.md) · [Guards, round 3](explorations/2026-11-17-guard-refinement.md)
+[Goblin Warband Art review](https://claude.ai/artifact/4WNayLNFUL2TNuffPfTMsJ) (its source, `tools/warband-art/`, is in git history at 82cf2602) · [Exploration](explorations/2026-11-16-warband-art.md) · [Guards, round 3](explorations/2026-11-17-guard-refinement.md)
 
 ## Sound design
 

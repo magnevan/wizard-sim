@@ -36,7 +36,7 @@ import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -389,6 +389,7 @@ function startCast(w: World, i: number, castId: number, q: readonly Element[]): 
   // Blink is instant: it must feel snappy. Haste speeds every wind-up.
   s.timer[i] = spec.shape === 'blink' ? 0 : Math.round(T(RHYTHM.windup + RHYTHM.windupPerRune * s.castLen[i]) / hasteOf(w, i));
   s.chanTicks[i] = 0; s.chanTimer[i] = 0;
+  s.castAim.set(s.bufAim.subarray(i * AIM_AT, (i + 1) * AIM_AT), i * AIM_AT);
 }
 
 export function specOf(w: World, i: number): SpellSpec {
@@ -454,6 +455,9 @@ const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w
 /** Would Force plant a turret? It's placed: held to aim, it goes at the cursor on release. */
 const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
+/** Is the queued Force spell one that is held to aim: a beam, a spray, a stream, an arc, or a charged rock? */
+const goesOnAiming = (w: World, i: number): boolean => { const spec = compile(queueOf(w, i), 'force'); return spec.channel || spec.charge; };
+
 /** The target point for Place (and Blink, and a turret): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
 export function target(w: World, i: number): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
@@ -482,6 +486,26 @@ export function selfTarget(w: World, i: number): number {
     if (d < b.r[j] + ALLY_PICK && d < bd) { bd = d; best = j; }
   }
   return best;
+}
+
+/** Keeps seat i's aim of this tick for a cast (`into`: seats.bufAim or castAim), and for a Self cast whom it is on. */
+function lockAim(w: World, i: number, into: Float64Array, self = false): void {
+  const s = w.seats, on = self ? selfTarget(w, i) : i;
+  into.set([s.aimX[i], s.aimY[i], w.bodies.x[i] + s.aimX[i], w.bodies.y[i] + s.aimY[i], on === i ? -1 : on], i * AIM_AT);
+}
+
+/**
+ * Runs `f` with seat i aiming as its cast `spec` was aimed when the button was let go (`from`), wherever the cursor is by now: at
+ * the same spot, however far you have walked since. A cast at your own feet, or at a spot you have all but walked onto, keeps
+ * the way it was aimed instead, and so does a curved Shield wall, which stands round you; what lands on the ground never does. One for
+ * somebody else is for them wherever they walk. why: design/2026-12-31-a-cast-keeps-the-aim-of-its-click
+ */
+function asAimed<R>(w: World, i: number, from: Float64Array, spec: SpellSpec, f: () => R): R {
+  const s = w.seats, k = i * AIM_AT, x = s.aimX[i], y = s.aimY[i], dx = from[k], dy = from[k + 1], nx = from[k + 2] - w.bodies.x[i], ny = from[k + 3] - w.bodies.y[i];
+  const keeps = spec.shape === 'arcwall' || spec.cast !== 'place' && spec.shape !== 'turret' && spec.shape !== 'blink' && Math.min(len(dx, dy), len(nx, ny)) <= SHAPES.selfBurst;
+  const on = from[k + 4];
+  s.aimX[i] = on >= 0 ? w.bodies.x[on] - w.bodies.x[i] : keeps ? dx : nx; s.aimY[i] = on >= 0 ? w.bodies.y[on] - w.bodies.y[i] : keeps ? dy : ny;
+  try { return f(); } finally { s.aimX[i] = x; s.aimY[i] = y; }
 }
 
 /** Does a Weapon press arm a burst (fired on release) rather than conjure at once? Elements queued, not led by Shield or Sigil. */
@@ -630,16 +654,19 @@ function toRecovery(w: World, i: number, seconds = RHYTHM.recovery, cancels = fa
   w.seats.cancelAt[i] = cancels ? Math.round(w.seats.timer[i] * (1 - (trialSword(w, i) ? 0.18 : ARMS.strikeCommit))) : 0;
 }
 
-function windupTick(w: World, i: number, held: number, act: boolean): void {
+function windupTick(w: World, i: number, held: number, released: number, act: boolean): void {
   const s = w.seats, b = w.bodies;
   if (!act) { toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
-  if (s.timer[i] > 0) { s.timer[i]--; return; }
+  // Force still held goes on aiming; any other cast goes where it was let go, and you face that way until it is off
   const spec = specOf(w, i);
+  if ((held | released) & BTN.force && !s.bufCast[i] && (spec.channel || spec.charge)) lockAim(w, i, s.castAim);
+  asAimed(w, i, s.castAim, spec, () => { if (s.aimX[i] || s.aimY[i]) b.face[i] = aimFace(w, i); });
+  if (s.timer[i] > 0) { s.timer[i]--; return; }
   if (spec.charge && held & BTN.force && !possessed(w, i)) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
   if (spec.channel) {
     s.phase[i] = PHASE.channel; s.chanTicks[i] = 0;
     w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: b.x[i], y: b.y[i], text: spec.title, look: spec.look });
-  } else { release(w, i, spec, s.castCharge[i]); toRecovery(w, i); }
+  } else { asAimed(w, i, s.castAim, spec, () => release(w, i, spec, s.castCharge[i])); toRecovery(w, i); }
 }
 
 /** Can this body act at all this tick? */
@@ -785,6 +812,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // pressed with no runes queued it's a weapon gesture, even if a rune is queued before it goes off.
   const forceCast = (pressed | released) & BTN.force && forcePlaces(w, i) ? released & BTN.force : pressed & BTN.force;
   const want = forceCast ? CAST_ID.force : areaCast || (pressed & BTN.self ? CAST_ID.self : weaponCast);
+  if (want || (s.bufCast[i] === CAST_ID.force && (held | released) & BTN.force && goesOnAiming(w, i))) lockAim(w, i, s.bufAim, want === CAST_ID.self);
   if (want) { s.bufCast[i] = want; s.bufTicks[i] = T(RHYTHM.castBuffer); s.bufHand[i] = s.queueLen[i] === 0 ? 1 : 0; s.bufCharge[i] = want === weaponCast ? weaponCharge : 0; }
   else if (s.bufTicks[i] > 0 && s.phase[i] !== PHASE.recover && !s.blowT[i] && --s.bufTicks[i] === 0) s.bufCast[i] = 0; // a cast waiting on a blow still landing stays buffered
   // Only a held Force waits for runes (the idle phase below): let go, or with the queue cleared, it is forgotten.
@@ -863,9 +891,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const queued = compile(runes, CASTS[c]);
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
-      if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
+      if (!asAimed(w, i, s.bufAim, queued, () => stylePays(w, i, queued))) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(w, i, queued) ? concNeed(w, i, queued) : undefined;
-        const far = noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
+        const far = asAimed(w, i, s.bufAim, queued, () => (noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {}));
         w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
       }
       if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
@@ -876,11 +904,11 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       }
       startCast(w, i, c, runes);
       // Instant spells (Blink) go off this very tick.
-      if ((s.phase[i] as number) === PHASE.windup && s.timer[i] === 0) windupTick(w, i, held, act);
+      if ((s.phase[i] as number) === PHASE.windup && s.timer[i] === 0) windupTick(w, i, held, released, act);
       break;
     }
     case PHASE.windup:
-      windupTick(w, i, held, act);
+      windupTick(w, i, held, released, act);
       break;
     case PHASE.charge: {
       if (!act) { toRecovery(w, i); break; }

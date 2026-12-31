@@ -56,6 +56,16 @@ it('while only walking or standing the input is one of 128 headings, and the exa
   expect(Math.round(Math.hypot(m.sample().aimX, m.sample().aimY))).toBe(128);
 });
 
+it('a cast is aimed where the cursor was as its button went up, not where it has got to by the tick', () => {
+  const w = createWorld(3, 1, { room: 'sanctum' }), m = mouse(w, 0);
+  m.to(200, 0); m.press(2); m.sample();
+  m.letGo(); m.to(0, 200);
+  let i = m.sample();
+  expect([i.buttons, i.aimX, i.aimY]).toEqual([0, 160, 0]);
+  i = m.sample();
+  expect([i.aimX, i.aimY]).toEqual([0, 160]);
+});
+
 it('beside a camp the cursor itself goes out while something set is near enough to take up by pointing, and X takes it', async () => {
   await loadRoom('trip4');
   const w = createWorld(3, 1, { room: 'trip4' }), m = mouse(w, 0), n = w.night!, b = w.bodies;

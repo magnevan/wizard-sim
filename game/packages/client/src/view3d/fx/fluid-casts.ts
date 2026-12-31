@@ -162,7 +162,7 @@ export class FluidCasts {
         s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * (b.arch[j] === ARCH.wheeler && guardUp(w, j) ? 2 : 1.25), h: b.r[j] * 3.6 });
       }
       const wall = s.aura?.wall;
-      if (wall && !s.bodies.some((p) => Math.hypot(p.x - wall.x, p.z - wall.z) < p.r + 0.9)) s.aura = wall;
+      if (wall && !s.bodies.some((p) => Math.hypot(p.x - wall.x, p.z - wall.z) < p.r + 0.9)) { s.aura = wall; s.x = wall.x; s.z = wall.z; s.floor = this.heightAt(s.x, s.z); }
       s.bodies.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z));
     }
     this.spare = 1; for (let i = 0; i < MAX_SEATS; i++) this.spare += w.seats.active[i];

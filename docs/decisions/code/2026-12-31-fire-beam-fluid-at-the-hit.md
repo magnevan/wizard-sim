@@ -1,0 +1,21 @@
+---
+status: accepted
+date: 2026-12-31
+topic: 3D view
+---
+# The Fire beam is a drawn jet, with live fluid only at its hit and behind a swing
+
+**Context.** The Fire beam (Arcane + Fire) was a ray-marched volume of gas. The user wanted it to look cooler, picked the furnace jet from three painted directions, and then asked for the fluid ([the design record](../design/2026-12-31-fire-beam-furnace-jet.md)).
+
+**Decision.**
+- `view3d/fx/beam-jet.ts` draws the jet in two draws: a strip (white thread, torn sheath) and instanced ribbons of flame. Both and the fluid share one set of bursts, which the CPU works out with the shaders' own hash (`rnd`).
+- It feeds the fluid (`BeamParts.air`) in boxes with a quarter of the usual cells (`FluidFlame` size `small`). The grid's size is a uniform, so both sizes share their shaders.
+- **At the hit** the fire shoots on past both sides of a body. Where no body stands at the hit, `fluid-casts.ts` takes the source's `wall` instead, which throws it back. A hit that jumps more than 3 u goes to a second box, so the old fire burns out where it was.
+- **Behind a swing** a third small box, with cells twice as wide, keeps the fire the beam was swung out of. It burns only while the beam's end sweeps faster than `TRAIL`.
+- `FireVolume` stays in `beam-fire.ts` for Fire as the lesser element on another's beam.
+
+**Why.** Fluid all along the beam looked best, but the user asked whether it was worth its cost. Extra time a frame in the effects lab, drawn in software (800 x 450, five runes, one beam): fluid all along 519 ms over the bare jet, only at the hit 173; while swinging 511 and 287. Only the proportions carry over to a graphics card; the laptop hasn't been timed yet.
+
+**Rejected.** All fluid round a white thread: the beam lost its speed in a soft cloud. Fluid all along the jet: three times the cost at the hit. Fluid that only puffs up where it strikes: the user missed its momentum.
+
+**Known limits.** Turrets' beams have the jet without the fluid. A swing's trail reaches 11.5 u out.

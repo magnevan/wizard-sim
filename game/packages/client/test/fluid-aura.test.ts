@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { MAX_SEATS } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, createWorld, devSpawnEnemy } from '@wizard-sim/sim';
 import { FluidCasts } from '../src/view3d/fx/fluid-casts';
 import { FluidFlame, type Ground } from '../src/view3d/fx/fluid';
 
@@ -63,4 +63,22 @@ it('of many auras two move their air each frame, in turns, and none loses time; 
     expect(most).toBe(2);
     for (const s of time) expect(s).toBeGreaterThanOrEqual(frames / 60 - 1e-6);
   }
+});
+
+it('a beam\'s fire burns in small boxes of its own, thrown back where no body stands, and its old hit burns out while a new one starts', () => {
+  type Held = { flame: FluidFlame | null; aura: Ground | null; x: number };
+  const f = new FluidCasts(new THREE.Scene(), () => 0) as unknown as Omit<FluidCasts, 'casts'> & { casts: Map<string, Held>; dt: number };
+  const w = createWorld(7, 1), foe = devSpawnEnemy(w, ARCH.swarmer, 5, 0);
+  const hit = (x: number, spot: 0 | 1): Ground => ({ at: null, x: x + 1.8, z: 0, spot, emits: [{ a: [x - 1, 1, 0], b: [x, 1, 0], r: 0.3, hot: 1, v: [20, 0, 0] }], wall: { at: null, x, z: 0, spot, emits: [] } });
+  const frame = (t: number, air: Ground): void => { f.update(w, t, [], undefined, undefined, new Map([[0, [air]]])); f.dt = 1 / 60; f.step(blind); };
+  frame(1, hit(w.bodies.x[foe], 0));
+  const first = f.casts.get('0firebeam0')!;
+  expect(first.aura!.wall).toBeDefined();
+  expect(first.flame!.size).toBe('small');
+  frame(1.02, hit(-9, 1));
+  expect(f.casts.get('0firebeam1')!.aura!.wall).toBeUndefined();   // (nobody there: the wall's own)
+  expect(f.casts.get('0firebeam1')!.x).toBeCloseTo(-9);
+  expect(first.flame!.busy).toBe(true);
+  expect(first.aura).toBeNull();
+  f.dispose();
 });

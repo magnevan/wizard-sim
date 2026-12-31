@@ -14,7 +14,7 @@ const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'], alive = (pid) 
 mkdirSync(join(dir, 'hangs'));
 writeFileSync(join(dir, 'hangs/runner.mjs'), `import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
 const [dir, here, window, saver] = process.argv.slice(2), ps = ${JSON.stringify(ps)};
-writeFileSync(join(dir, 'running'), String(process.pid)); writeFileSync(join(dir, 'now.txt'), 'Pretending to test, and hanging'); if (saver === 'true') writeFileSync(join(dir, 'testing'), '');
+writeFileSync(join(dir, 'running'), String(process.pid)); writeFileSync(join(dir, 'now.txt'), 'Only a check of this window by Claude, over in half a minute. No test runs.'); if (saver === 'true') writeFileSync(join(dir, 'testing'), '');
 if (window === 'true') (await import(pathToFileURL(join(here, 'open-panel.mjs')))).openPanel(here, dir);
 spawn('powershell', [...ps, join(here, 'watch.ps1'), '-Root', String(process.pid), '-Folder', dir, '-Every', '2', '-Quiet', '0', ...(saver === 'true' ? ['-Hold'] : [])], { stdio: 'inherit', windowsHide: true });
 const child = spawn(process.execPath, ['-e', ${JSON.stringify(sleeper)}], { stdio: 'ignore', windowsHide: true });

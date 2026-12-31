@@ -4,7 +4,7 @@
  * why: design/2026-12-31-the-tide-stone
  */
 import { T, TIDE } from './config';
-import { MAX_SEATS, type World } from './world';
+import { KIND, MAX_SEATS, type World } from './world';
 
 /** Does the match have the stone? */
 export const tideHere = (): boolean => TIDE.on > 0;
@@ -13,11 +13,16 @@ export const tideOn = (w: World, i: number): boolean => tideHere() && i >= 0 && 
 /** The share left, 1 to 0, of the wait until seat `i`'s stone turns; 0: it isn't turning. */
 export const tideTurning = (w: World, i: number): number => (tideHere() ? Math.min(1, w.seats.tideT[i] / Math.max(1, T(TIDE.turns))) : 0);
 
+/** What seat `i`'s stone makes of its harm to body `t`, and of the hold its Water and Cold get on it: 1 unless it is on and `t` an enemy. */
+export const tideHarm = (w: World, i: number, t: number): number => (tideOn(w, i) && w.bodies.kind[t] === KIND.enemy ? TIDE.harm : 1);
+export const tideMore = (w: World, i: number, t: number): number => (tideOn(w, i) && w.bodies.kind[t] === KIND.enemy ? TIDE.more : 1);
+
 /** Seat `i` clicked its stone. */
 export function turnTide(w: World, i: number): void { if (tideHere()) w.seats.tideT[i] = w.seats.tideT[i] ? 0 : Math.max(1, T(TIDE.turns)); }
 
-/** A tick of seat `i`'s stone. */
+/** A tick of seat `i`'s stone. With the trial turned off every stone goes back to off. */
 export function tickTide(w: World, i: number): void {
   const s = w.seats;
-  if (s.tideT[i] > 0 && --s.tideT[i] === 0 && tideHere()) s.tide[i] = 1 - s.tide[i];
+  if (!tideHere()) { s.tide[i] = s.tideT[i] = 0; return; }
+  if (s.tideT[i] > 0 && --s.tideT[i] === 0) s.tide[i] = 1 - s.tide[i];
 }

@@ -164,6 +164,7 @@ export class WardChips {
       if (!isBuff(c)) return;
       const q = Math.ceil(c.left * 100), e = this.chips[n].e;
       this.chips[n].c = c;
+      if (c.tide && n === this.over) { const says = wardTip(c, this.you); if (says !== this.tip.textContent) this.tip.textContent = says; } // (a click changes what the next one does)
       if (q === this.left[n]) return;
       this.left[n] = q;
       e.style.setProperty('--p', `${q}%`);

@@ -203,7 +203,18 @@ describe('a game master\'s moves', () => {
       const k = ids.indexOf('camp'), s = STOPS[stopOf('camp')], solo = s.who.length + s.more.length;
       expect(one[k]).toBe(solo); expect(more[k] - one[k]).toBe(Math.round(0.75 * solo));
       expect(more.filter((n, i) => ids[i] !== 'town' && n <= two[i])).toEqual([]);
-      expect(size(4, 0.75).every((n) => n < 64)).toBe(true);
+      const four = size(4, 0), many = size(4, 2); // (JOINING.most in trip.ts)
+      expect(many.filter((n, i) => n > Math.max(one[i] + 30, four[i]))).toEqual([]);
     } finally { PARTY.crowd = was; }
+  });
+
+  it('a friend brings the big ones more health when the knob says so, and the small ones none', () => {
+    const most = (seats: number, health: number, arch: number): number => { PARTY.health = health; const w = room(seats); put(w, at(w, 'fire')); go(w, 2); return Math.max(0, ...foes(w).filter((i) => w.bodies.arch[i] === arch && w.trip!.place[i]).map((i) => w.bodies.maxHp[i])); };
+    const was = PARTY.health;
+    try {
+      const big = most(2, 0, ARCH.shieldbearer), small = most(2, 0, ARCH.swarmer);
+      expect(Math.min(big, small)).toBeGreaterThan(0);
+      expect(most(2, 0.5, ARCH.shieldbearer)).toBeCloseTo(big * 1.5); expect(most(1, 0.5, ARCH.shieldbearer)).toBeCloseTo(big); expect(most(2, 0.5, ARCH.swarmer)).toBeCloseTo(small);
+    } finally { PARTY.health = was; }
   });
 });

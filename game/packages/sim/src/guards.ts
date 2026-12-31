@@ -32,6 +32,7 @@
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
 import { bulldozes } from './auras';
+import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
@@ -373,7 +374,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
       break;
     }
     case GUARD.tide: // a wave that shoves everything in front
-      cone(w, i, ARMS.tideWaveRange, ARMS.tideWaveHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { const shove = ARMS.tideWaveKnock * friendShare(w, i, j).push; b.kx[j] += ux * shove; b.ky[j] += uy * shove; } });
+      cone(w, i, ARMS.tideWaveRange, ARMS.tideWaveHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { const shove = ARMS.tideWaveKnock * friendShare(w, i, j).push * tideMore(w, i, j); b.kx[j] += ux * shove; b.ky[j] += uy * shove; } });
       move(w, i, 'tidewave');
       break;
     case GUARD.leaf: healAround(w, i, ARMS.leafParryHeal, true, true); break;
@@ -449,8 +450,8 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (g === GUARD.prism) store(w, t, dmg); // the blow still lands, and the Prism keeps its force
   passiveBite(w, t, src, foe, dx, dy);
   if (foe && g === GUARD.spike) { const p = one(EL.ice); hit(w, src, p, hitOpts(p, t, ARMS.spikeStab, -dx, -dy)); } // the block's spikes
-  if (foe && g === GUARD.rime) { addChill(w, src, ARMS.rimeChill); w.events.push({ tick: w.clock[0], kind: 'move', who: t, x: b.x[src], y: b.y[src], text: 'chill', look: EL.cold }); } // frost bites back
-  if (foe && g === GUARD.tide) { applyHit(w, src, one(EL.water).counts, 0, { scale: 1, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 }); b.kx[src] -= dx * ARMS.tideShove; b.ky[src] -= dy * ARMS.tideShove; }
+  if (foe && g === GUARD.rime) { addChill(w, src, ARMS.rimeChill * tideMore(w, t, src)); w.events.push({ tick: w.clock[0], kind: 'move', who: t, x: b.x[src], y: b.y[src], text: 'chill', look: EL.cold }); } // frost bites back
+  if (foe && g === GUARD.tide) { applyHit(w, src, one(EL.water).counts, 0, { scale: 1, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 }); const shove = ARMS.tideShove * tideMore(w, t, src); b.kx[src] -= dx * shove; b.ky[src] -= dy * shove; }
   if (g === GUARD.bulwark || g === GUARD.spike) { damageGuard(w, t, dmg); move(w, t, 'block'); return 0; }
   return land;
 }
@@ -462,7 +463,7 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
  */
 function passiveBite(w: World, t: number, src: number, foe: boolean, dx: number, dy: number): void {
   if (!foe) return;
-  if (hasPassive(w, t, GUARD.ember)) ignite(w, src, STATUS.burnContact, t);
+  if (hasPassive(w, t, GUARD.ember)) ignite(w, src, STATUS.burnContact * tideHarm(w, t, src), t);
   if (hasPassive(w, t, GUARD.spike)) { const p = one(EL.ice); hit(w, src, p, hitOpts(p, t, ARMS.spikeTouch, -dx, -dy)); }
 }
 
@@ -559,7 +560,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
     }
     case GUARD.tide: {
       push((ARMS.surge * k));
-      cone(w, i, ARMS.surgeReach, ARMS.surgeHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { const shove = ARMS.surgeKnock * friendShare(w, i, j).push; b.kx[j] += ux * shove; b.ky[j] += uy * shove; } });
+      cone(w, i, ARMS.surgeReach, ARMS.surgeHalf, (j, ux, uy) => { hit(w, j, one(EL.water), hitOpts(one(EL.water), i, 1, ux, uy)); if (!hopSafe(w, j)) { const shove = ARMS.surgeKnock * friendShare(w, i, j).push * tideMore(w, i, j); b.kx[j] += ux * shove; b.ky[j] += uy * shove; } });
       floorDisc(w, x, y, 0.8, EL.water);
       move(w, i, 'surge', x + bx * (ARMS.surge * k), y + by * (ARMS.surge * k));
       return;

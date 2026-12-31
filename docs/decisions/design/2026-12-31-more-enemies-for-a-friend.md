@@ -8,6 +8,7 @@ topic: Balance and tuning
 **A knob, off in the normal game.** `party.crowd` (F2, "Playing together") is the enemies each friend brings to a stop on the roads and in the land stories, as a share of those the stop has for one wizard. At 0 a friend brings what they always did: one round of the stop's `more` list, two or three enemies. It is 0.75 in the set **Side by side** ([changes to try together](2026-12-31-changes-tried-together.md)): six more where eight wait for one.
 
 - They come from the stop's own `more` list, gone through again, so they are its kinds of enemy. Where the road allows it they come up it a few seconds into the fight, as that list always has.
+- Counted from those who wait there for one wizard. Whoever the stop sends later, as the dead that rise in a barrow, isn't counted, since all the extra ones come at once. All friends together bring 30 at most.
 - A share that comes to fewer than the list's round changes nothing.
 - Easy fights and lost ones still make the next stops a round bigger or smaller, on top.
 - Not changed: enemies' health and damage, the shadow town, the chiefs and other fights with their own number for a friend, and Survive (a quarter more for each wizard).

@@ -263,10 +263,12 @@ export function stopFights(w: World, tag: number): boolean { return tag > 0 && t
 const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
 export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stops[slot(STOPS.findIndex((s) => s.id === id), SS.phase)] : STOP_PHASE.ahead);
 const friends = (w: World): number => { let n = -1; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(0, n); };
-/** How much further down stop s's `more` list the party goes than a round for each friend, for the crowd each brings (config.ts PARTY). A camp has only one chief, so his place in the list brings nobody. */
+/** The most enemies that all friends together bring by the crowd knob, so a stop's fight stays well within MAX_BODIES; and the health of its own from which an enemy is a big one. */
+const JOINING = { most: 30, big: 100 } as const;
+/** How much further down stop s's `more` list the party goes than a round for each friend, for the crowd each brings (config.ts PARTY), who come at once: whoever a stop sends later, as the dead that rise, isn't counted, and no more than JOINING.most come. A camp has only one chief, so his place in the list brings nobody. */
 function crowded(w: World, s: Stop): number {
-  const round = s.more.length, comes = s.more.filter((p) => p[0] !== 'chief').length, solo = s.who.length + TRIP.base * round;
-  return comes && Math.ceil(Math.max(0, Math.round(PARTY.crowd * friends(w) * solo) - friends(w) * comes) * (round / comes));
+  const round = s.more.length, comes = s.more.filter((p) => p[0] !== 'chief').length, solo = s.who.filter((p) => arrival(s.crews[p[2]] ?? {}) !== 2).length + TRIP.base * round, usual = friends(w) * comes;
+  return comes && Math.ceil(Math.max(0, Math.min(JOINING.most, Math.round(PARTY.crowd * friends(w) * solo)) - usual) * (round / comes));
 }
 /** Number n in stop k's list. */
 const placeOfNumber = (w: World, k: number, n: number): Place | undefined => { const s = stopOf(w, k); return n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; };
@@ -360,12 +362,16 @@ function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): 
   const [own, dmg, speed] = tuned(w, arch), hpMult = own * eased(w, k);
   return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face, pods: podsAt(w, k) });
 }
-/** Number n of stop k has this many times his kind's own health: one with the dead round him, or with a name. */
-const stout = (w: World, k: number, n: number): number => { if (k === TOWN) return 1; const s = stopOf(w, k); return s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1; };
+/** Number n of stop k, of kind `arch`, has this many times his kind's own health: more with the dead round him or with a name, and a big one or a leader more for each friend in the party (config.ts PARTY). */
+function stout(w: World, k: number, n: number, arch: number): number {
+  if (k === TOWN) return 1;
+  const s = stopOf(w, k), own = s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1;
+  return own * (own !== 1 || ARCHETYPES[arch].hp >= JOINING.big ? 1 + PARTY.health * friends(w) : 1);
+}
 /** Body i is number n of stop k from now on. */
 function joins(w: World, i: number, k: number, n: number): void {
   w.trip!.stop[i] = k + 1; w.trip!.place[i] = n;
-  const m = stout(w, k, n);
+  const m = stout(w, k, n, w.bodies.arch[i]);
   if (m !== 1) { w.bodies.maxHp[i] *= m; w.bodies.hp[i] = w.bodies.maxHp[i]; }
 }
 
@@ -1118,7 +1124,7 @@ function resetFight(w: World, k: number): void {
     if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
     if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
     if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
-    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i]);
+    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i], b.arch[i]);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
     const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && (elementOf(w, i) !== el || wardedAt(w, k) === i)) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }

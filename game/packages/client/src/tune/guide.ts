@@ -326,7 +326,8 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   ],
   'Playing together': [
     ['Who comes', 'With {party.crowd} at 0.75, a stop with eight enemies for one wizard has six more for each friend. Easy fights and lost ones still make the next ones bigger and smaller.'],
-    ['Not changed', 'Their health and damage, the shadow town, chiefs and other fights with a number of their own for a friend, and Survive.'],
+    ['Sturdier', 'With {party.health} above 0 the big ones and the leaders have that much more health for each friend.'],
+    ['Not changed', 'Their damage, the health of the small ones, the shadow town, chiefs and other fights with a number of their own for a friend, and Survive.'],
   ],
   'Tide stone': [
     ['What it is', 'A thing to try: turned on, you deal {tide.harm} × your damage to enemies, and your Water and Cold control them {tide.more} × as much. Every wizard has one while it is in the game, and chooses alone.'],

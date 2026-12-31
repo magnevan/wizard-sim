@@ -5,7 +5,7 @@ topic: Balance and tuning
 ---
 # The tide stone: hurt less, control more, as a trial
 
-**A thing to try, off in the normal game.** With the set **Side by side** on ([changes to try together](2026-12-31-changes-tried-together.md)) every wizard carries a tide stone, a round chip in the row over the runes. Turned on, whatever you do to enemies deals half its damage, burning with it, and your Water and Cold control them half again as much: Water soaks and shoves more, Cold and Ice chill more, so freezes come sooner, also on big enemies. It starts turned off. A click turns it on or off after 3 seconds, also in a fight, and a second click before that calls it off.
+**A thing to try, off in the normal game.** With the set **Side by side** on ([changes to try together](2026-12-31-changes-tried-together.md)) every wizard carries a tide stone, a round chip in the row over the runes. Turned on, whatever you do to enemies deals half its damage, burning with it, and your Water and Cold control them half again as much: Water soaks and shoves more, Cold and Ice chill more, so freezes come sooner, also on big enemies. That goes for auras, waves and guards as well as spells. It starts turned off. A click turns it on or off after 3 seconds, also in a fight, and a second click before that calls it off. It is off again in each new land, as the chip shows.
 
 Not changed: wards and healing, Lightning's stuns, Earth's knockdowns, Arcane against magic, fire burning on the ground, and what you do to friends and yourself. The numbers are knobs (F2, "Tide stone").
 

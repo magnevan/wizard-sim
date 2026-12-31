@@ -4,8 +4,8 @@
  * (pillar 3), an ally by FRIENDLY's shares. A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T, TIDE } from './config';
-import { tideOn } from './tide';
+import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T } from './config';
+import { tideHarm, tideMore } from './tide';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { coverFor, guardMeets, metAt, wearGuard } from './jobs';
@@ -222,7 +222,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const meets = wearPlace(w, t) >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, t, WARD.stone).length > 0;
-  const tide = b.kind[t] === KIND.enemy && tideOn(w, srcSeat), harm = tide ? TIDE.harm : 1, more = tide ? TIDE.more : 1;
+  const harm = tideHarm(w, srcSeat, t), more = tideMore(w, srcSeat, t);
   const ff = friendShare(w, src, t), power = o.scale * ff.damage; // wards and armour meet the whole hit, so what they stop of it doesn't hang on ff.damage; what lands and what they pay does
   const glass = meets ? wardsOn(w, t, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
   for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, physical && id === EL.arcane ? EL.earth : id, blowHit); // (no ward answers Arcane as magic)
@@ -369,7 +369,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && dmg > 0) {
-    const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * power : dmg * disruptShare(els, at);
+    const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * power : (dmg / (harm || 1)) * disruptShare(els, at); // (the tide stone leaves Arcane against magic as it is)
     if (wearPlace(w, t) >= 0) disruptSeat(w, t, d);
     else if (w.magic && !(src >= 0 && b.team[src] === b.team[t])) disruptEnemy(w, t, d);
   }

@@ -427,7 +427,8 @@ export class View3D implements GameView {
     this.spells.infusion.demo = optNum('infusion');
     this.spells.infusion.onDemo = () => this.sound?.infuse(0);
     this.spells.stage.hold = !!opts.hold;
-    this.spells.stage.compact = optOn('smallfloats');
+    // A card that can only draw to half floats gets no picture at all from the small format.
+    this.spells.stage.compact = optOn('smallfloats') && this.renderer.extensions.has('EXT_color_buffer_float');
     this.hud = new Hud3D(this.hudCanvas);
     this.hud.isLocal = (s) => this.isLocal(s);
     this.lampGlow.name = 'lamp-glow';

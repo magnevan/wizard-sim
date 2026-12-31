@@ -31,7 +31,7 @@ function ratingIn(r) {
   if (!/^[a-z0-9-]{1,60}$/.test(q.id) || !/^[0-9a-f]{8}$/.test(q.setup) || !/^R-[a-z0-9]{4,10}-[a-z0-9]{4}$/.test(r.id) || !whole(q.hard, 1, 5) || !whole(q.fun, 1, 5) || !whole(q.looks, 0, 5)) throw new Error('its rating is malformed');
   return {
     report: r.id, at: words(q.at).slice(0, 24), id: q.id, setup: q.setup, commit: /^[0-9a-f]{7,40}(\+changes)?$/.test(r.commit) ? r.commit : 'unknown', looks: q.looks, hard: q.hard, fun: q.fun, words: words(q.words),
-    ...(['yes', 'partly', 'no'].includes(q.met) ? { met: q.met } : {}), ...(words(q.why).trim() ? { why: words(q.why).trim() } : {}), ...felt(q.felt), knew: !!q.knew, ...(q.cheats || r.log?.legs?.some?.((l) => l?.keyframes?.some?.((k) => k?.edited)) ? { cheats: true } : {}), ...(whole(q.tuned, 1, 9999) ? { tuned: q.tuned } : {}), ...(/^[a-z0-9-]{1,40}$/.test(q.trial ?? '') ? { trial: q.trial } : {}), players: whole(q.players, 1, 4) ? q.players : 1, seat: whole(q.seat, 0, 3) ? q.seat : 0,
+    ...(['yes', 'partly', 'no'].includes(q.met) ? { met: q.met } : {}), ...(words(q.why).trim() ? { why: words(q.why).trim() } : {}), ...felt(q.felt), ...(['yes', 'practice', 'no'].includes(q.could) ? { could: q.could } : {}), knew: !!q.knew, ...(q.cheats || r.log?.legs?.some?.((l) => l?.keyframes?.some?.((k) => k?.edited)) ? { cheats: true } : {}), ...(whole(q.tuned, 1, 9999) ? { tuned: q.tuned } : {}), ...(/^[a-z0-9-]{1,40}$/.test(q.trial ?? '') ? { trial: q.trial } : {}), players: whole(q.players, 1, 4) ? q.players : 1, seat: whole(q.seat, 0, 3) ? q.seat : 0,
     end: ['won', 'lost', 'stopped'].includes(q.end) ? q.end : 'stopped', secs: num(q.secs), lost: num(q.lost), falls: num(q.falls), goes: num(q.goes),
   };
 }

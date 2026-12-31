@@ -10,6 +10,9 @@ import { trialNamed } from './trial-rules';
 
 export const FUN = ['Dull', 'So-so', 'Fine', 'Fun', 'Great'] as const;
 export type Met = 'yes' | 'partly' | 'no';
+/** What they say of a fight they lost: whether it could have been won. */
+export const COULD = { yes: 'Yes, I know what I did wrong', practice: 'Maybe, with practice', no: 'No, it was too much' } as const;
+export type Could = keyof typeof COULD;
 
 /** What a player said of one fight, beside what it cost them. */
 export interface FightRating {
@@ -22,6 +25,8 @@ export interface FightRating {
   looks: number; hard: number; fun: number;
   /** What it felt like, as many of FEELINGS as fit; none where they passed over the question. */
   felt?: Feeling[];
+  /** After a loss: could they have won it? */
+  could?: Could;
   /** What they say of it in their own words, as many lines as they like. */
   words: string;
   /** Whether they met the choice the builder had in mind, once told of it. */
@@ -93,6 +98,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,
     ...(r.felt?.length ? [`It felt: ${r.felt.join(', ').toLowerCase()}`] : []),
+    ...(r.could ? [`Could they have won it: ${COULD[r.could]}`] : []),
     ...(r.words ? [`In their words: ${r.words.replace(/\n/g, '\n  ')}`] : []),
     `The choice it was meant to force: ${g.choice} Met it: ${r.met ?? 'not said'}`,
     ...(r.why ? [`Why: ${r.why.replace(/\n/g, '\n  ')}`] : []),

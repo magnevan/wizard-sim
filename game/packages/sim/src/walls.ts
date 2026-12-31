@@ -385,7 +385,7 @@ export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Arra
 /** Takes Concentration from a seat (Model A), never below zero. */
 export function drainShield(w: World, owner: number, amount: number): void {
   if (owner < 0 || owner >= MAX_SEATS) return;
-  w.seats.conc[owner] = Math.max(Math.min(0, w.seats.conc[owner]), w.seats.conc[owner] - amount); // (a long Blink may have left it below 0)
+  w.seats.conc[owner] = Math.max(0, w.seats.conc[owner] - amount);
 }
 
 /** The birth ticks of seat's standing casts of rock or ice wall, in the walls' order (a cast's segments share one): each cast holds one Binding. */

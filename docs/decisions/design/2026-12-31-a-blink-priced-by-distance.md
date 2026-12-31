@@ -3,31 +3,33 @@ status: proposed
 date: 2026-12-31
 topic: Balance and tuning
 ---
-# A trial: a long Blink costs more, and always lands
+# Two trials for Blink: long ones cost more, and walls and big enemies stop it
 
-**Trial, off by default.** With `CASTING.blinkPerU` above 0:
+**Trials, off by default,** each a setting of its own in the Tune panel (F2):
 
-- A Blink always lands where you clicked.
-- Up to 12 u (`blinkNear`) it costs 40 Concentration, as now. Each unit beyond that adds `blinkPerU`: at 2.5 a jump of 20 u costs 60.
-- You can start one with 25 (`blinkNeeds`). What you can't pay leaves you below 0: your wards and force fields go, and nothing that costs Concentration starts until you are back up.
+- **`blinkPerU`, the price of distance** (try 2.5). Up to 12 u (`blinkNear`) a Blink costs 40 Concentration, as now. Each unit beyond adds `blinkPerU`: a jump of 20 u costs 60. One you can't pay for in full is refused.
+- **`blinkStops`, what is in the way.** 1: rock and walls, also those that wizards raise, but not your own side's force fields. 2: big enemies and those with a shield or a wheel too. Goblins and archers never stop one. A Blink with such a thing in the way is refused.
 
-At 0 nothing changes. Tormod's boots take their usual share off the 40.
-
-**To try it.** The Tune panel (F2), `blinkPerU`: 2.5 to start with. The user decides whether it stays, and at what price.
+A refused Blink costs nothing, and the game knows the farthest spot it could have reached on that line: a ghost of you is to stand there (not drawn yet). A Blink that does go lands at your cursor. With both at 0 nothing changes. The user decides whether either stays.
 
 **Why.** The user, after rating five made fights (chat, 2026-12-31): Blink "does really trivialize some things. But on the other hand, being able to escape feels very good and empowering", and "we may want to consider if we should at least change blink". In those five fights they blinked eight times, 16 to 23 u each, which is about 3.5 s of walking, so whoever stood near had to start over. For 84% of the time they had the Concentration for another. Of dying in live play they wrote that it happens when "you didn't have enough concentration for a blink when you were relying on it".
 
-So the escape stays, also for somebody who is low, and what gets dear is starting the fight over from far away. From a full pool two jumps of 20 u leave you at -20, and the next can start 9 s later instead of 4.
+In 17 Blinks from their rated fights 2 crossed rock, 2 a brute or a shieldbearer, 2 more only goblins or archers, and 11 went away through the open. So the second rule makes the ground and the big enemies matter, and only the first touches the usual opener on an open field: from a full pool one jump of 20 u leaves 40, not 60, which is a short one at once, or another of 20 u after 4 s.
 
 **Costs.**
-- A Blink from 25 can leave you without a ward for up to about 15 s. That can turn an escape into a slower death, and players may learn to live in debt.
-- The bar over your wizard stays empty while you are below 0, and doesn't say how far. If the trial is liked, it has to.
+- A refused Blink in a panic is infuriating too. The ghost has to be seen at once.
+- Somebody ringed by goblins gets out, but behind a line of shields or with their back to a rock they may not.
 
-**Rejected for the trial.**
-- Going only as far as you can pay. The user: a hop "like half a wizard length", or into "a crowd you wanted to blink past", and "a bad blink could be pretty infuriating" (chat, 2026-12-31).
+**Rejected for the trials.**
+- Going as far as you can pay or as the way is free. The user: a hop "like half a wizard length", or into "a crowd you wanted to blink past", and "a bad blink could be pretty infuriating"; then: "probably better to keep the rule about it always being on your cursor" (chat, 2026-12-31).
+- Starting from 25 and paying the rest as a debt. The user: "it feels like a strong buff?"
 - A price from the first unit. The user: "Teleporting back and forth past a wall might also end up too powerful with this cost metric, since it'll be very cheap as the crow flies, but far for enemies to walk". So a short one never costs less than now.
-- A preview on mouse down and the jump on mouse up, and guessing what the player meant: both were the user's ideas for a Blink that can land short, and this one can't. Waiting for the button to come up would also slow the spell that has to be instant.
-- A shorter reach: it takes the long jump away for good, and the user asked for reach without a limit ([2026-12-23](2026-12-23-playtest-numbers.md)).
-- A dearer flat price ([25 to 40 on 2026-12-26](2026-12-26-blink-costs-more.md)): the jump that saves you gets refused more often, and the one that resets a fight stays as good.
+- A preview on mouse down and the jump on mouse up: it slows the spell that has to be instant.
+- Casters that lock it, or places where it fails. The user: "those don't feel quite right", a brute force answer that is hard to find out about.
+- Goblins that stop it: a ring of them would take the escape away just when it is needed.
+- A shorter reach: the user asked for reach without a limit ([2026-12-23](2026-12-23-playtest-numbers.md)).
+- A dearer flat price ([25 to 40 on 2026-12-26](2026-12-26-blink-costs-more.md)): it hits the short escape as hard as the long one.
 
-**Record.** `concNeed`, `blinkFar` and `release` in `game/packages/sim/src/cast.ts`. Test: `structures.test.ts`.
+**Open.** What elements do in a Blink. The user: "Maybe its an opportunity to revisit what elements on blink does as well". Claude's proposal, not answered: with Arcane it goes through everything, so passing a wall is something you plan and pay a rune for.
+
+**Record.** `blinkShort` and `blinkFar` in `game/packages/sim/src/cast.ts`. Tests: "the trials of Blink" in `structures.test.ts`.

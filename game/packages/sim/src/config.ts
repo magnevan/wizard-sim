@@ -105,10 +105,12 @@ export const CASTING = {
   concPerRune: 25,
   /** Blink's lump of Concentration: two in a row from a full pool, then one every 8 s. why: design/2026-12-26-blink-costs-more */
   blinkCost: 40,
-  /** A trial, off at 0: Concentration a Blink costs for each u past blinkNear, on top of blinkCost. You always land where you aimed: what you can't pay leaves you below 0. why: design/2026-12-31-a-blink-priced-by-distance */
+  /** A trial, off at 0: Concentration a Blink costs for each u past blinkNear, on top of blinkCost. One you can't pay for in full is refused. why: design/2026-12-31-a-blink-priced-by-distance */
   blinkPerU: 0,
-  /** Where a Blink is priced by distance: the u that blinkCost covers, and the Concentration it takes to start one. */
-  blinkNear: 12, blinkNeeds: 25,
+  /** Where a Blink is priced by distance: the u that blinkCost covers. */
+  blinkNear: 12,
+  /** A trial: what a Blink can't go through. 0: nothing but thorns and a roof's walls, 1: rock and walls, 2: big enemies and those with shields too. why: design/2026-12-31-a-blink-priced-by-distance */
+  blinkStops: 0,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */

@@ -381,12 +381,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       let ny = Math.max(-w.dims.h / 2 + r, Math.min(w.dims.h / 2 - r, ty));
       const free = thornsClip(w, x, y, nx, ny); // (not over a ring of thorns)
       nx = x + (nx - x) * free; ny = y + (ny - y) * free;
-      const bx = x - nx, by = y - ny, bl = len(bx, by);
-      for (let k = 0; k < 200 && !standable(w, src, nx, ny); k++) {
-        if (bl < 1e-6) break;
-        nx += (bx / bl) * 0.25; ny += (by / bl) * 0.25;
-        if ((x - nx) * bx + (y - ny) * by < 0) { nx = x; ny = y; break; } // walked back past where we stood
-      }
+      [nx, ny] = freeSpot(w, src, nx, ny);
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
       b.heldBy[src] = -1; // out of a grabber's claws, however short the way (enemies.ts grab)
@@ -425,6 +420,17 @@ function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: numbe
     done.push(next);
     x = b.x[next]; y = b.y[next];
   }
+}
+
+/** (nx, ny), or the nearest spot short of it, on the way from body src, that it can stand on. */
+export function freeSpot(w: World, src: number, nx: number, ny: number): [number, number] {
+  const x = w.bodies.x[src], y = w.bodies.y[src], bx = x - nx, by = y - ny, bl = len(bx, by);
+  for (let k = 0; k < 200 && !standable(w, src, nx, ny); k++) {
+    if (bl < 1e-6) break;
+    nx += (bx / bl) * 0.25; ny += (by / bl) * 0.25;
+    if ((x - nx) * bx + (y - ny) * by < 0) return [x, y]; // walked back past where we stood
+  }
+  return [nx, ny];
 }
 
 /** Can seat `self`'s wizard stand at (x, y): the room's own floor or water to wade in, clear of rock and of every other body? */

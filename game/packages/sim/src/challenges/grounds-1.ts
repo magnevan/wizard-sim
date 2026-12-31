@@ -1,8 +1,8 @@
 import type { Foes, Round } from './challenge';
 
-const GANG: readonly Foes[] = [['brute', 0, -12], ['goblin', -5, -11], ['goblin', -2.5, -10.5], ['goblin', 2.5, -10.5], ['goblin', 5, -11], ['archer', -6, -14], ['archer', 6, -14]];
-const BOWS: readonly Foes[] = [['archer', -15, -6], ['archer', -10, -10.5], ['archer', -3.5, -13], ['archer', 3.5, -13], ['archer', 10, -10.5], ['archer', 15, -6], ['goblin', -6, -10], ['goblin', 0, -10.5], ['goblin', 6, -10]];
-const CROWD: readonly Foes[] = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].flatMap((x): Foes[] => [['goblin', x, -11.5], ['goblin', x + 0.8, -13.5]]).concat([['shieldbearer', -3, -10], ['shieldbearer', 3, -10], ['brute', 0, -14.8]]);
+export const GANG: readonly Foes[] = [['brute', 0, -12], ['goblin', -5, -11], ['goblin', -2.5, -10.5], ['goblin', 2.5, -10.5], ['goblin', 5, -11], ['archer', -6, -14], ['archer', 6, -14]];
+export const BOWS: readonly Foes[] = [['archer', -15, -6], ['archer', -10, -10.5], ['archer', -3.5, -13], ['archer', 3.5, -13], ['archer', 10, -10.5], ['archer', 15, -6], ['goblin', -6, -10], ['goblin', 0, -10.5], ['goblin', 6, -10]];
+export const CROWD: readonly Foes[] = [-7.5, -4.5, -1.5, 1.5, 4.5, 7.5].flatMap((x): Foes[] => [['goblin', x, -11.5], ['goblin', x + 0.8, -13.5]]).concat([['shieldbearer', -3, -10], ['shieldbearer', 3, -10], ['brute', 0, -14.8]]);
 
 /**
  * The same enemies on two grounds, three times over, on one stretch of turf: what the ground adds can be read from the two ratings of a

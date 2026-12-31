@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { ARMS } from '../src/config';
 import { thornsClip } from '../src/thorns';
 import { damageWall, wallAt } from '../src/walls';
@@ -166,5 +166,12 @@ describe('the fights to rate', () => {
       was = n;
     }
     expect(blocked).toBe(0); expect(loosed).toBeGreaterThan(0);
+  });
+
+  it('can begin with a part of what you have spent, which then comes back', () => {
+    const w = fight('gang-spent'), s = w.seats, at = (e: number): number => s.runes[e - 1];
+    expect(s.conc[0]).toBeLessThanOrEqual(35); expect([at(EL.fire), at(EL.arcane), at(EL.lightning)]).toEqual([0, 0, 0]); expect(at(EL.water)).toBeGreaterThan(0);
+    run(w, 4);
+    expect(s.conc[0]).toBeGreaterThan(35); expect(at(EL.fire)).toBeGreaterThan(0);
   });
 });

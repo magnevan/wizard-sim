@@ -34,7 +34,7 @@ export function lacks(w: World, i: number): number {
   let all = 0, has = 0;
   for (let e = 1; e <= KEYED_EL; e++) { const most = runeMax(w, i, e); all += most; has += Math.min(most, s.runes[i * N_EL + e - 1] + queuedOf(w, i, e)); }
   const most = concMax(w, i);
-  return Math.max(all ? 1 - has / all : 0, most ? 1 - Math.max(0, s.conc[i]) / most : 0);
+  return Math.max(all ? 1 - has / all : 0, most ? 1 - s.conc[i] / most : 0);
 }
 /** Whom the salts of seat `i` would get up: the nearest fallen friend in reach, or, if `i` is down and nobody else is standing, `i`; else -1. */
 export function saltsFor(w: World, i: number): number {

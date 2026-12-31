@@ -20,7 +20,8 @@ import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost } from './elements';
-import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
+import { ARCH, ARCHETYPES } from './archetypes';
+import { channelTick, chargeShare, fireSpell, freeSpot, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
 import { fighting } from './fighting';
 import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
@@ -36,7 +37,8 @@ import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
-import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { clipRay } from './walls';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -302,11 +304,33 @@ export const blinkCost = (w: World, i: number): number => Math.max(0, CASTING.bl
 /** What a Blink of `d` u costs on top of that. */
 const blinkFar = (d: number): number => Math.max(0, d - CASTING.blinkNear) * CASTING.blinkPerU;
 
+/**
+ * Where a Blink of seat i to its aim would have to end, if it is too far to pay for or something it can't go through is in the way
+ * (the trials: CASTING.blinkPerU, blinkStops); null when nothing hinders it. For who can pay for a Blink at all.
+ */
+function blinkShort(w: World, i: number): [x: number, y: number] | null {
+  const b = w.bodies, x = b.x[i], y = b.y[i], [tx, ty] = target(w, i), d = len(tx - x, ty - y);
+  if (possessed(w, i) || d < 1e-6 || (!CASTING.blinkPerU && !CASTING.blinkStops)) return null;
+  const dx = (tx - x) / d, dy = (ty - y) / d;
+  let far = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
+  if (CASTING.blinkStops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = Math.min(far, at - b.r[i]); }
+  if (CASTING.blinkStops >= 2) for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
+    const ax = b.x[j] - x, ay = b.y[j] - y, on = ax * dx + ay * dy;
+    if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);
+  }
+  if (far >= d) return null;
+  far = Math.max(0, far);
+  return freeSpot(w, i, x + dx * far, y + dy * far);
+}
+/** The enemies a Blink can't go through at blinkStops 2: the big ones, and who carries a shield or a wheel. */
+const blinkWall = (arch: number): boolean => !!ARCHETYPES[arch].heavy || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
+
 /** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
 const lumpOf = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
 
-/** The Concentration a Shield cast must be above: Blink's lump (less where it is priced by distance: the rest leaves you below 0), else the reserve plus the wall's lump. */
-export const concNeed = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? (CASTING.blinkPerU > 0 ? Math.min(CASTING.blinkNeeds, blinkCost(w, i)) : blinkCost(w, i)) : STRUCT.reserve + lumpOf(w, i, spec));
+/** The Concentration a Shield cast must be above: Blink's lump, else the reserve plus the wall's lump. */
+export const concNeed = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : STRUCT.reserve + lumpOf(w, i, spec));
 
 /**
  * The Place seat i is holding, as releasing it now would cast it, for the view's preview; `short` when it would be refused for
@@ -326,6 +350,7 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = landsOn(w, i, spec);
+    if (spec.shape === 'blink' && blinkShort(w, i)) return false;
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
@@ -595,7 +620,7 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   }
   const b = w.bodies, x = b.x[i], y = b.y[i];
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
-  if (spec.shape === 'blink') w.seats.conc[i] -= blinkFar(len(b.x[i] - x, b.y[i] - y)); // (for the way it went, which rock or thorns may have cut short)
+  if (spec.shape === 'blink') w.seats.conc[i] = Math.max(0, w.seats.conc[i] - blinkFar(len(b.x[i] - x, b.y[i] - y))); // (for the way it went, which rock or thorns may have cut short)
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
@@ -899,7 +924,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (!asAimed(w, i, s.bufAim, queued, () => stylePays(w, i, queued))) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(w, i, queued) ? concNeed(w, i, queued) : undefined;
         const far = asAimed(w, i, s.bufAim, queued, () => (noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {}));
-        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
+        const ghost = need === undefined && queued.shape === 'blink' ? asAimed(w, i, s.bufAim, queued, () => blinkShort(w, i)) : null; // where it could have gone
+        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far, ...(ghost && { x2: ghost[0], y2: ghost[1] }) }); break;
       }
       if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
         payCast(w, i, c, runes);

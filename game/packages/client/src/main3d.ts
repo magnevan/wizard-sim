@@ -208,6 +208,7 @@ async function boot(): Promise<void> {
   // (its keys are its own: Tab, Enter and the arrows reach it, and the game and its panels hear nothing)
   if (!headless) addEventListener('keydown', (e) => { if (after) e.stopImmediatePropagation(); }, true);
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
+  view.hud.cursor = (s) => (keyboard.pointed?.seat === s ? [keyboard.pointed.x, keyboard.pointed.y] : null);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   /** What a report sends of the match (match-log.ts). */
   const log = headless ? null : new MatchLog(world, () => ({
@@ -595,7 +596,8 @@ async function boot(): Promise<void> {
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open) return;
-    if (e.code === 'KeyI') packs.toggle();
+    if (e.code === 'F6') { e.preventDefault(); setOpt('ruler', optOn('ruler') ? null : '1'); }
+    else if (e.code === 'KeyI') packs.toggle();
     else if (e.code === 'KeyX') packs.talk();
     else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }

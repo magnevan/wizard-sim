@@ -63,6 +63,8 @@ export class KeyboardMouse {
   private hudClicks: [number, number, number?][] = [];
   private sx = 0;
   private sy = 0;
+  /** Where the last tick's aim was, on the map (sim u), for the ruler: the input itself keeps only a heading once you stop casting. */
+  pointed: { seat: number; x: number; y: number } | null = null;
   /** Where the cursor was when a button last went down or up, until the next sample: a cast is aimed there, not where a quick hand has got to by the tick. */
   private clicked: [number, number] | null = null;
   /** They hold something to put down at a camp: a click puts it down, and the other button lets it go. */
@@ -173,6 +175,7 @@ export class KeyboardMouse {
     const len = Math.hypot(dx, dy);
     const stride = w.mode.swordTrial && this.backing ? -102 : this.walking ? 127 : 0;
     const walk = stride && len > 0.3, aim = this.aimPoint(w, seat, p);
+    this.pointed = { seat, x: aim.x, y: aim.y };
     if (this.thing && carries(w, seat, this.thing)) this.clickHud(CAMP_PRESS, CAMP_SAY.wear - 1, POCKET_WORD + this.thing);
     this.thing = 0;
     const click = this.hudClicks.shift();

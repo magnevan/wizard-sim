@@ -36,8 +36,11 @@ try {
   await wait('window.wizardSim && wizardSim.view.ready && !wizardSim.view.busy');
   await new Promise((ok) => setTimeout(ok, 3000));   // (what hangs in the air, and the ground's cache)
   console.log(await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown card'; }));
+  if (unweighted) {   // (there is nothing to set it on before F8 has loaded)
+    await page.keyboard.press('F8'); await wait('window.wizardSim.heat?.open');
+    await page.evaluate(() => { window.wizardSim.heat.weighed = false; }); await page.keyboard.press('F8'); await wait('!window.wizardSim.heat.open');
+  }
   const t0 = Date.now();
-  if (unweighted) await page.evaluate(() => { window.wizardSim.heat.weighed = false; });
   await page.keyboard.press('F8');
   await wait('window.wizardSim.heat?.found?.done');
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

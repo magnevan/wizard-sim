@@ -1,17 +1,17 @@
 /**
  * The delta cues of a HUD bar (health, Concentration): the fill eases to its value, a loss leaves a lighter chunk at
- * the old value that waits a moment and then drains down to the fill, a gain shows a bright segment at the new value
- * that the fill catches up to, and a big change flashes. Pure client state over a 0..1 value and a time step; the sim
+ * the old value that waits a moment and then drains down to the fill, a gain only raises the fill (nothing is drawn
+ * ahead of it: that reads as damage still to come), and a big change flashes. Pure client state over a 0..1 value and a time step; the sim
  * never sees it, and every rate is a time constant, so it looks the same at any frame rate.
- * why: code/2026-12-21-hud-delta-cues
+ * why: code/2026-12-21-hud-delta-cues, code/2026-12-31-a-gain-only-raises-the-fill
  */
 
 /** Seconds: how long the damage chunk waits, how fast the fill falls to a loss and rises to a gain, how fast the chunk drains, how long a flash lasts. */
 export const DELTA = { hold: 0.4, fall: 0.07, rise: 0.28, drain: 0.22, flash: 0.35, bigChange: 0.12, maxStep: 0.1, minChange: 0.04 } as const;
 
 export class BarDelta {
-  /** The fill, the damage chunk (never below the fill), the heal lead (never below the fill), the flash (1 fresh, 0 gone), the last target. */
-  fill = 0; chunk = 0; lead = 0; flash = 0;
+  /** The fill, the damage chunk (never below the fill), the flash (1 fresh, 0 gone), the last target. */
+  fill = 0; chunk = 0; flash = 0;
   private target = -1;
   private wait = 0;
   /** +1 while the flash is for a gain, -1 for a loss. */
@@ -19,7 +19,7 @@ export class BarDelta {
 
   /** Jumps to `k` with no animation (first sight, a new seat, the HUD shown again). */
   snap(k: number): void {
-    this.fill = this.chunk = this.lead = this.target = k;
+    this.fill = this.chunk = this.target = k;
     this.wait = 0; this.flash = 0; this.flashSign = 0;
   }
 
@@ -42,7 +42,6 @@ export class BarDelta {
     if (this.wait > 0) this.wait = Math.max(0, this.wait - dt);
     else this.chunk += (this.fill - this.chunk) * (1 - Math.exp(-dt / DELTA.drain));
     if (this.chunk - this.fill < 1 / 400 || this.chunk < this.fill) this.chunk = this.fill;
-    this.lead = k - this.fill > DELTA.minChange ? k : this.fill; // a steady regen trickle shows no lead
     this.flash = Math.max(0, this.flash - dt / DELTA.flash);
   }
 }

@@ -3,12 +3,14 @@
  * they stood while fighting, and what had hit whoever fell. Run it in a checkout of the report's build (a replay fits no other), with a
  * node_modules folder whose @wizard-sim links are its own.
  * REPORT=file.json.gz LANDS=<folder with its lands> LEG=0 FROM=<tick> TO=<tick> npx vitest run --config vitest.probe.config.ts tools/fights/pair.probe.ts
+ * A friend's regeneration aura counts as healing by yourself, and the first healing of your own Life ward as by the world: neither event says who.
  * Fighting: a wizard and an enemy hurt each other within the last 5 s. Damage a ward took isn't counted, for enemies or friends.
  */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { it } from 'vitest';
 import { MAX_SEATS, useLands, type World } from '../../packages/sim/src';
+import { wardsOn } from '../../packages/sim/src/wards';
 import { replayLeg } from '../../packages/client/src/match-replay';
 
 const { REPORT, LANDS, LEG = '0', FROM = '0', TO = 'Infinity' } = process.env, QUIET = 300, NEAR = [3, 6, 12, Infinity];
@@ -34,8 +36,11 @@ it('pair', async () => {
     was = [...b.downed];
     if (!on || t - last >= QUIET) return;
     ticks++;
-    const slots = s.ward.length / MAX_SEATS;
-    for (let i = 0; i < 2; i++) for (let k = i * slots; k < (i + 1) * slots; k++) if (s.ward[k]) add(`warded by ${whose(s.wardBy[k], i)}, s`, 1 / 60);
+    for (let i = 0; i < 2; i++) {
+      const by = wardsOn(w, i).map((k) => s.wardBy[k]);
+      if (by.length) add('s with a ward on', 1 / 60);
+      if (by.includes(1 - i)) add("s with a friend's ward on", 1 / 60);
+    }
     if (!b.downed[0] && !b.downed[1]) near[NEAR.findIndex((q) => Math.hypot(b.x[0] - b.x[1], b.y[0] - b.y[1]) < q)]++;
   };
   const r = await replayLeg(leg, each, Number(TO));

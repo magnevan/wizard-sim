@@ -16,7 +16,16 @@ topic: 3D view
 - The small boxes come on top of `BOXES` and `TURNS`, but rest after 3 s, where the others go on for 7.
 - `FireVolume` stays in `beam-fire.ts` for Fire as the lesser element on another's beam.
 
-**Why.** Fluid all along the beam looked best, but the user asked whether it was worth its cost. Extra time a frame in the effects lab, drawn in software (800 x 450, five runes, one beam): fluid all along 519 ms over the bare jet, only at the hit 173; while swinging 511 and 287. Only the proportions carry over to a graphics card; the laptop hasn't been timed yet.
+**Why.** Fluid all along the beam looked best, but the user asked whether it was worth its cost. Extra time a frame in the effects lab, drawn in software (800 x 450, five runes, one beam): fluid all along 519 ms over the bare jet, only at the hit 173; while swinging 511 and 287. Only the proportions carry over to a graphics card.
+
+On the laptop (Radeon 780M, 1920 x 1080, mains), four wizards with five-rune beams (`bench/four-fire-beams*.json`), the old gas beam against this one, three runs each, mean ms a frame:
+
+| | old | new |
+|---|---|---|
+| held on a target | 31.2, 30.6, 31.1 | 27.0, 26.6, 27.4 |
+| swung | 32.0, 31.8, 31.9 | 28.9, 29.6, 44.1 |
+
+So the jet with its fluid is about 4 ms faster than the gas it replaced when held, and about 2.5 ms when swung, if the last run is left out: there every pass on the graphics card took about 1.7 times as long, cause unknown. The fluid itself takes 3.8 ms held and 6.2 swung for all four, so the small boxes don't need to take turns.
 
 **Rejected.** All fluid round a white thread: the beam lost its speed in a soft cloud. Fluid all along the jet: three times the cost at the hit. Fluid that only puffs up where it strikes: the user missed its momentum.
 

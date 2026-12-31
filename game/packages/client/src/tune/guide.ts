@@ -5,7 +5,7 @@
  * `{damage.fire}` stands for that knob: the panel shows its value now (with its name in a formula) and opens it on a click. Pure, and
  * tested with every subject of the catalogue: test/tune-notes.test.ts fails on a knob that is gone.
  */
-import { ARCHETYPES, findTunable } from '@wizard-sim/sim';
+import { ARCHETYPES, CASTING, findTunable } from '@wizard-sim/sim';
 import { spellSubject, type Subject } from './reach';
 
 /** One line: what it is about, and how it is worked out. */
@@ -115,7 +115,7 @@ function shield(s: Spell): HowLine[] {
   const els = s.els.filter((e) => e !== 'shield'), has = (x: string): boolean => (els as readonly string[]).includes(x);
   const ring = s.cast === 'area', pieces = ring ? '{structures.ringSegs}' : '{structures.arcSegs}';
   const thin = ring ? ' A ring spreads a quick wall\'s total over its pieces.' : '';
-  if (s.cast === 'force') return [['Cost', '{casting.blinkCost} Concentration at any distance.']];
+  if (s.cast === 'force') return [['Cost', CASTING.blinkPerU > 0 ? '{casting.blinkCost} Concentration up to {casting.blinkNear} u, + {casting.blinkPerU} per u beyond.' : '{casting.blinkCost} Concentration at any distance.']];
   if (s.cast === 'self') {
     const more: HowLine[] = has('life') ? [['Max health', '+ {structures.wardLife} of the normal max per Life rune. The cast heals {structures.wardLifeHeal} per Life rune, any healing fills the rest, going down ends it.']] : [];
     if (has('earth')) return [...more, ['HP', '{structures.armourHp}, + {structures.armourHpPerRune} per rune past the first, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', has('life') ? 'A Binding, and {structures.idleDrain} × {structures.wardDrainMult} Concentration a second per Life rune.' : 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];

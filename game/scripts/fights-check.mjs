@@ -184,6 +184,19 @@ async function alone() {
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
   if (!posted.at(-1).picture) fail('no picture went with it');
   console.log(posted.at(-1).text.split('\n').slice(0, 14).join('\n'));
+  // the same fight again by a trial's rules: picked on the list, on from the next go, and said on the sign
+  const sign = () => p.evaluate(() => document.querySelector('.cf-sign span')?.textContent ?? '');
+  await press('Both');
+  await still('trial');
+  await press(label);
+  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 }).catch(async () => fail(`the trial is not on: ${await sign()}`));
+  await press('List');
+  await press("Today's");
+  await press('Back to the fight');
+  if (!/trial: Both/.test(await sign())) fail('the go that was on changed its rules');
+  await press('List');
+  await press(label);
+  await p.waitForFunction((n) => document.querySelector('.cf-sign span')?.textContent === n, { timeout: 60000, polling: 100 }, label).catch(async () => fail(`today's rules did not come back: ${await sign()}`));
   await p.evaluate(() => localStorage.clear());
   await p.close();
 }

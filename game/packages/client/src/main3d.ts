@@ -502,7 +502,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

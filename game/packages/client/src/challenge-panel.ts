@@ -12,6 +12,7 @@ import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
+import { TODAY, TRIALS, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
 
 /** What each feeling means, for who holds the pointer over it. */
 const FELT: Readonly<Record<Feeling, string>> = {
@@ -38,6 +39,7 @@ const CSS = `
 .cf button:disabled { opacity: 0.45; cursor: default; }
 .cf .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 .cf.list .row { justify-content: flex-start; margin: 0; }
+.cf .trials { align-items: center; }
 .cf .five { display: flex; gap: 7px; justify-content: center; margin: 3px 0 9px; }
 .cf .five button { min-width: 74px; padding: 4px 6px; }
 .cf .five i { display: block; font-style: normal; font-weight: 700; font-size: 18px; line-height: 1.2; }
@@ -83,6 +85,8 @@ export interface FightsHost {
   release(): void;
   /** Begins this fight from its beginning, in a world like every other of it; online, for everybody. */
   play(id: string): void;
+  /** Knobs of the Tune panel were turned from here. */
+  tuned(): void;
   about(): About;
   /** The recording of the go that is on. */
   log(): Promise<MatchLogFile>;
@@ -108,6 +112,8 @@ export class ChallengePanel {
   private felt = new Set<Feeling>();
   /** Comments not saved yet, by fight: another go, or the host going on, doesn't lose them. */
   private words = new Map<string, string>();
+  /** The rules picked for the next go. They wait for that go: the one that is on, or is watched back, keeps those it began with. */
+  private rules: Trial | null = null;
   private picture: string | null = null;
   /** The fight whose log is open, over the list or the guess's card. */
   private logOf: Challenge | null = null;
@@ -158,9 +164,9 @@ export class ChallengePanel {
     const live = host.world.mode.id === 'challenge' && !host.covered(), ask = live ? run.ask : null;
     this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
     if (!this.sign.hidden) {
-      const now = challengeNow(host.world);
+      const now = challengeNow(host.world), trial = rulesOn();
       const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
-        : run.fight.name, act = run.watching ? 'Stop' : 'List';
+        : `${run.fight.name}${trial?.id ? ` (trial: ${trial.name})` : ''}`, act = run.watching ? 'Stop' : 'List';
       // (over a card it would only lead away from the answers)
       this.signButton.hidden = ask !== null;
       this.replay.hidden = !run.watching;
@@ -204,7 +210,12 @@ export class ChallengePanel {
     if (told) void told.report.then((r) => this.post.send(r, told.picture));
   }
 
-  private play(f: Challenge): void { this.leave(); this.begin(f); }
+  private play(f: Challenge): void {
+    this.leave();
+    if (this.rules && this.host.who().players === 1) { playBy(this.rules); this.host.tuned(); }
+    this.rules = null;
+    this.begin(f);
+  }
   private watch(): void { this.run.watch(); this.letGo(); this.begin(this.run.fight!); }
   /** Offline the world is this fight's at once; online, once everybody's page has it. */
   private begin(f: Challenge): void { this.host.play(f.id); if (challengeNow(this.host.world)?.fight === f && this.host.world.clock[0] === 0) this.run.check(this.host.world, this.host.who(), true); }
@@ -249,8 +260,23 @@ export class ChallengePanel {
       h('h2', '', 'Fights to rate'),
       h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
       ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
-      ...(top.childElementCount ? [top] : []), scroll,
+      ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
     ];
+  }
+
+  /** Which rules the next go is fought by. Alone only: with friends the host's Tune panel turns the same knobs for everybody. */
+  private trials(): Node[] {
+    if (this.host.who().players > 1) return [];
+    const row = h('div', 'row trials'), says = h('p', 'dim'), all = [TODAY, ...TRIALS];
+    const buttons = all.map((t) => this.button(t.name, () => { this.rules = t; mark(); }));
+    const mark = (): void => {
+      const now = this.rules ?? rulesOn();
+      all.forEach((t, k) => { buttons[k].classList.toggle('on', t === now); buttons[k].setAttribute('aria-pressed', String(t === now)); });
+      says.textContent = now?.says ?? 'The Tune panel has these knobs set some other way.';
+    };
+    row.append(h('span', '', 'Rules for the next go:'), ...buttons);
+    mark();
+    return [row, says];
   }
 
   private logButton(f: Challenge): HTMLButtonElement { const b = this.button('Log', () => { this.logOf = f; }); b.setAttribute('aria-label', `Log: ${f.name}`); return b; }
@@ -266,7 +292,7 @@ export class ChallengePanel {
       else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
       else {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
-        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        li.append(r ? `Rated${r.trial ? ` by trial rules (${trialNamed(r.trial)?.name ?? r.trial})` : ''}: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
         if (r?.why) li.append(h('p', '', `On the choice: ${r.why}`));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
@@ -333,6 +359,8 @@ export class ChallengePanel {
     const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;
+    const trial = rulesOn()?.id;
+    if (trial) rating.trial = trial;
     if (this.felt.size) rating.felt = FEELINGS.filter((q) => this.felt.has(q));
     saveRating({ ...rating, ...BUILT });
     this.words.delete(f.id);
@@ -376,7 +404,7 @@ export class ChallengePanel {
     row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
       h('h2', '', f.name), ...this.made(), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
-      h('p', '', 'Did you face that choice?'), met, why, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      h('p', '', 'Did you face that choice?'), met, why, ...this.trials(), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 

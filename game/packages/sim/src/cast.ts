@@ -21,7 +21,7 @@ import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { channelTick, chargeShare, fireSpell, freeSpot, type FireExtra } from './effects';
+import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
 import { fighting } from './fighting';
 import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
@@ -305,14 +305,17 @@ export const blinkCost = (w: World, i: number): number => Math.max(0, CASTING.bl
 const blinkFar = (d: number): number => Math.max(0, d - CASTING.blinkNear) * CASTING.blinkPerU;
 
 /**
- * Where a Blink of seat i to its aim would have to end, if it is too far to pay for or something it can't go through is in the way
- * (the trials: CASTING.blinkPerU, blinkStops); null when nothing hinders it. For who can pay for a Blink at all.
+ * Where a Blink of seat i to its aim would have to end, if where it would land is too far to pay for or something it can't go through
+ * is in the way (the trials: CASTING.blinkPerU, blinkStops); null when nothing hinders it. For who can pay for a Blink at all.
+ * `need`: the Concentration it would have taken, where that alone is what was short.
  */
-function blinkShort(w: World, i: number): [x: number, y: number] | null {
-  const b = w.bodies, x = b.x[i], y = b.y[i], [tx, ty] = target(w, i), d = len(tx - x, ty - y);
-  if (possessed(w, i) || d < 1e-6 || (!CASTING.blinkPerU && !CASTING.blinkStops)) return null;
+function blinkShort(w: World, i: number): { x: number; y: number; need?: number } | null {
+  if (!CASTING.blinkPerU && !CASTING.blinkStops) return null;
+  const b = w.bodies, x = b.x[i], y = b.y[i], [tx, ty] = blinkLands(w, i, ...target(w, i)), d = len(tx - x, ty - y);
+  if (possessed(w, i) || d < 1e-6) return null;
   const dx = (tx - x) / d, dy = (ty - y) / d;
-  let far = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
+  const paid = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
+  let far = paid;
   if (CASTING.blinkStops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = Math.min(far, at - b.r[i]); }
   if (CASTING.blinkStops >= 2) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
@@ -320,8 +323,10 @@ function blinkShort(w: World, i: number): [x: number, y: number] | null {
     if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);
   }
   if (far >= d) return null;
+  const clear = far === paid; // (nothing stood in the way before the Concentration ran out)
   far = Math.max(0, far);
-  return freeSpot(w, i, x + dx * far, y + dy * far);
+  const [gx, gy] = freeSpot(w, i, x + dx * far, y + dy * far);
+  return { x: gx, y: gy, ...(clear && { need: blinkCost(w, i) + blinkFar(d) }) };
 }
 /** The enemies a Blink can't go through at blinkStops 2: the big ones, and who carries a shield or a wheel. */
 const blinkWall = (arch: number): boolean => !!ARCHETYPES[arch].heavy || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
@@ -925,7 +930,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(w, i, queued) ? concNeed(w, i, queued) : undefined;
         const far = asAimed(w, i, s.bufAim, queued, () => (noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {}));
         const ghost = need === undefined && queued.shape === 'blink' ? asAimed(w, i, s.bufAim, queued, () => blinkShort(w, i)) : null; // where it could have gone
-        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far, ...(ghost && { x2: ghost[0], y2: ghost[1] }) }); break;
+        w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need ?? ghost?.need, refused: 1, ...far, ...(ghost && { x2: ghost.x, y2: ghost.y }) }); break;
       }
       if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
         payCast(w, i, c, runes);

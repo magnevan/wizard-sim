@@ -13,6 +13,8 @@ const K = knobUniforms('3d.shield.blink', {
 });
 /** s a returning player's figure takes to fade. */
 const BACK_S = LIFE.back;
+/** s a refused Blink's figure takes to get there: the way it goes catches the eye. */
+const DART = .13;
 const gold: RGB = [1, .36, .012], hot: RGB = [1, .94, .65];
 const ramp = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b);
 
@@ -46,9 +48,9 @@ function silhouette(): THREE.BufferGeometry | undefined {
 
 function pane() {
   return premulMaterial(new THREE.ShaderMaterial({
-    uniforms: { ...K.u, age: { value: 0 }, still: { value: 0 } },
+    uniforms: { ...K.u, age: { value: 0 }, still: { value: 0 }, mark: { value: 0 } },
     vertexShader: `
-      uniform float age, still;
+      uniform float age, still, mark;
       varying vec3 vN, vEye, local;
       void main(){
         local = position;
@@ -62,10 +64,13 @@ function pane() {
         vN = normalMatrix*normal;
         vEye = -eye.xyz;
         gl_Position = projectionMatrix*eye;
+        // A refused Blink's figure is drawn where it stands, but sorted as if nearer: the brute that stopped it doesn't hide it.
+        vec4 near = projectionMatrix*vec4(eye.xy,eye.z+6.*mark,1.);
+        gl_Position.z = mix(gl_Position.z,near.z/near.w*gl_Position.w,mark);
       }`,
     fragmentShader: `
       ${K.glsl}
-      uniform float age, still;
+      uniform float age, still, mark;
       varying vec3 vN, vEye, local;
       float fracture(vec2 p){
         vec2 nearest = vec2(10.);
@@ -89,7 +94,11 @@ function pane() {
         float fill = .58;
         float light = uKRim*(rim*1.55+shine*.66);
         vec3 c = fill*vec3(.07,.21,.34)+light*vec3(1.3,1.18,.82)+line*vec3(1.32,.57,.04);
-        gl_FragColor = vec4(c,min(1.,fill+light+line))*fade;
+        // A refused Blink's figure has to be found in a panic, on pale stone too: smoked glass with a gold edge, holding before it fades.
+        vec3 dark = vec3(.03,.06,.12)+light*vec3(1.9,1.05,.2);
+        c = mix(c,dark,mark);
+        fade = mix(fade,1.-smoothstep(.55,1.,age/${LIFE.ghost.toFixed(2)}),mark);
+        gl_FragColor = vec4(c,min(1.,mix(fill,.88,mark)+light+line))*fade;
       }`,
   }));
 }
@@ -121,11 +130,12 @@ export class Blink {
     for (const mesh of this.pool) mesh.visible = false;
   }
 
-  private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number, still = 0): void {
+  private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number, still = 0, mark = 0): void {
     const mesh = this.pool.find(m => !m.visible) ?? this.add(geo);
     mesh.geometry = geo;
     mesh.visible = true;
-    mesh.material.uniforms.age.value = age; mesh.material.uniforms.still.value = still;
+    mesh.material.uniforms.age.value = age; mesh.material.uniforms.still.value = still; mesh.material.uniforms.mark.value = mark;
+    mesh.material.depthWrite = mark > 0; // (one clean outline instead of every layer at once)
     mesh.position.set(x, h, z);
     mesh.rotation.y = face;
   }
@@ -135,6 +145,15 @@ export class Blink {
     this.body ??= silhouette();
     if (!this.body || t >= BACK_S) return;
     this.glass(this.body, t, r.x, b.ground(r.x, r.y), r.y, -r.r * Math.PI * 2, 1); // (the note's r: which way they face, in turns)
+  }
+
+  /** A Blink that was refused (sim cast.ts blinkShort): your figure darts from you to where it could have gone, and stands there for a moment. With no way at all it is on you, and gone sooner. */
+  ghost(b: Batch, r: Rec, t: number): void {
+    this.body ??= silhouette();
+    if (r.r < .8) t += LIFE.ghost / 2; // (the note's r: how far it goes)
+    if (!this.body || t >= LIFE.ghost) return;
+    const k = ramp(t, 0, DART), x = r.x + (r.x2 - r.x) * k, y = r.y + (r.y2 - r.y) * k;
+    this.glass(this.body, t, x, b.ground(x, y), y, -Math.atan2(r.y2 - r.y, r.x2 - r.x), 1, 1);
   }
 
   draw(b: Batch, r: Rec, t: number): void {

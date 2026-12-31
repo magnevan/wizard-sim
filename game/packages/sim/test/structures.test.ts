@@ -475,7 +475,7 @@ describe('casting styles: Concentration and Bindings', () => {
       const { w, d } = arena(), x = w.bodies.x[0] = -10; w.seats.conc[0] = conc; set(w);
       d.aimAt(x + to, w.bodies.y[0]).queue('shield').tick({ buttons: BTN.force });
       const no = w.events.find((e) => e.kind === 'dry');
-      return { far: w.bodies.x[0] - x, left: w.seats.conc[0], queued: w.seats.queueLen[0], ghost: no?.x2 === undefined ? undefined : no.x2 - x };
+      return { far: w.bodies.x[0] - x, left: w.seats.conc[0], queued: w.seats.queueLen[0], ghost: no?.x2 === undefined ? undefined : no.x2 - x, need: no?.amount };
     };
 
     it('priced by distance, a long one costs more, and one you can\'t pay is refused and shows how far you could go', () => {
@@ -483,8 +483,16 @@ describe('casting styles: Concentration and Bindings', () => {
       const near = leap(100, 5), long = leap(100, 20), low = leap(50, 20), none = leap(30, 5);
       expect(Math.abs(near.left - 60)).toBeLessThan(0.5);
       expect(long.far).toBeGreaterThan(19); expect(Math.abs(long.left - (60 - 2.5 * (long.far - 12)))).toBeLessThan(0.5);
-      expect(low.far).toBeCloseTo(0, 1); expect(low.queued).toBe(1); expect(low.left).toBeGreaterThan(49); expect(Math.abs(low.ghost! - 16)).toBeLessThan(0.5);
+      expect(low.far).toBeCloseTo(0, 1); expect(low.queued).toBe(1); expect(low.left).toBeGreaterThan(49); expect(Math.abs(low.ghost! - 16)).toBeLessThan(0.5); expect(Math.abs(low.need! - 60)).toBeLessThan(1);
       expect(none.far).toBeCloseTo(0, 1); expect(none.ghost).toBeUndefined();
+    });
+
+    it('goes by where it would land, not by where you aim: into rock, or off the map', () => {
+      CASTING.blinkPerU = 2.5; CASTING.blinkStops = 1;
+      const slab = (w: World): void => { for (let k = 0; k < 8; k++) { const wl = w.walls; wl.type[k] = WALL.rock; wl.owner[k] = TERRAIN; wl.hp[k] = wl.maxHp[k] = 1; wl.x1[k] = wl.x2[k] = -2 + k; wl.y1[k] = w.bodies.y[0] - 3; wl.y2[k] = w.bodies.y[0] + 3; } };
+      const into = leap(100, 13, slab), off = leap(41, -200, (w) => { w.bodies.x[0] = 8 - w.dims.w / 2; });
+      expect(into.ghost).toBeUndefined(); expect(into.far).toBeGreaterThan(5); expect(into.far).toBeLessThan(8);
+      expect(off.ghost).toBeUndefined(); expect(off.left).toBeLessThan(2);
     });
 
     it('it can be stopped by walls, and by big enemies but not by goblins', () => {

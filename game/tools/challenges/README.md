@@ -50,4 +50,6 @@ About the first ratings:
 
 - `quiet-camp`, `three-calls`, `two-menders`, `open-ends` and `hooks-in-front` came with a mark for cheats, which was taken off here: the Tools panel had been used before the first of them, the replays show the same runes as in the others, and the recording took each later fight for an edited one (mended in `match-log.ts`).
 
+Ratings with `trial` were fought by other rules, picked with the switch above the list of fights (`packages/client/src/trial-rules.ts`: a trial is a name and a set of Tune knobs). They stand in the fight's log and don't count against the guess. Fight by fight they are to be set beside ratings by today's rules, given close together.
+
 The ratings of a player who knew the guess already (`knew`) count only where there is no other. Those made with a cheat on don't count, and `tuned` says how many knobs of the Tune panel were changed: the recording holds which.

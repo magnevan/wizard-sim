@@ -147,7 +147,8 @@ float small(vec3 w, out vec3 way) {
     float at1 = clamp(dot(w - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), d = length(w - a - ab * at1) / (r * mix(0.6, 1.0, at1));
     if (d > 1.2) continue;
     vec3 run = uEmRun[i].w > 0.5 ? uEmRun[i].xyz : vec3(0.0, uTime * 4.0 * r / 1.1, 0.0);
-    float n = mix(uEmRun[i].w > 0.5 ? 0.1 : 0.55, 1.0, smoothstep(0.3, 0.65, vnoise3((w - run) * (1.1 / r)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
+    float grain = uEmRun[i].w > 0.5 ? 4.4 : 1.1 / r;   // (a torn one's swells and shrinks from frame to frame: its grain must not, or the pattern jumps)
+    float n = mix(uEmRun[i].w > 0.5 ? 0.1 : 0.55, 1.0, smoothstep(0.3, 0.65, vnoise3((w - run) * grain))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
     if (k1 > k) { k = k1; way = uEmV[i]; }
   }
   return k;

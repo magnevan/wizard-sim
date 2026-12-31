@@ -7,13 +7,13 @@ related: [../explorations/2026-11-27-spell-pass.md, spell-grammar.md, element-ec
 # World spells
 
 ## One-liner
-Hold Shift+Space to turn the weather over the fight you are in: rain, a storm, falling rocks, slowed time. It's made from the same runes as every other spell, and it touches everyone in the fight, you included.
+Hold Shift+Space to turn the weather over the fight you are in: rain, a storm, falling rocks, slowed time. It's made from a Sigil and the same runes as every other spell, and it touches everyone in the fight, you included.
 
 ## Where it stands
-Built on 2026-12-30: [the decision](../decisions/design/2026-12-30-weather-over-the-fight.md) has the nine weathers, the mixes and how weathers meet; [the design it came from](https://claude.ai/artifact/Trh1xEh1RBXC7K9emmFG6J) has the reasoning. Numbers: `WEATHER` in `game/packages/sim/src/config.ts` (Tune, "Weather"). They are first guesses.
+Built on 2026-12-30: [the decision](../decisions/design/2026-12-30-weather-over-the-fight.md) has the nine weathers, the mixes and how weathers meet; [the design it came from](https://claude.ai/artifact/Trh1xEh1RBXC7K9emmFG6J) has the reasoning. Numbers: `WEATHER` in `game/packages/sim/src/config.ts` (Tune, "World spells"). They are first guesses.
 
 ## In the hands
-You queue runes and hold Shift+Space. The weather spreads out from you over the ground while you stand exposed for 2 seconds; then it holds for 30. You fight on with one Sigil fewer. Your partners see it spread and cover you, then play inside it: rain makes every Lightning bolt deadly, including theirs.
+You queue a Sigil with other runes and hold Shift+Space. The weather spreads out from you over the ground while you stand exposed for 2 seconds; then it holds for 30. You fight on with one Sigil fewer. Your partners see it spread and cover you, then play inside it: rain makes every Lightning bolt deadly, including theirs.
 
 ## Why it's interesting
 - It does little alone and changes what every other spell does.

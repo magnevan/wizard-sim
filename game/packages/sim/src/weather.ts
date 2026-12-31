@@ -1,7 +1,7 @@
 /**
  * World spells: runes held on Shift + Space turn the weather for everybody in the fight with the caster, themselves too, for
  * WEATHER.lasts seconds. Nine weathers, one an element, and mixes by three rules: Earth's rocks carry the other runes, Arcane
- * gathers a weather closer in, and the rest go on side by side. Shield and Sigil make none, and under a roof there is none.
+ * gathers a weather closer in, and the rest go on side by side. Each takes a Sigil, bound until it ends; Shield makes none, and under a roof there is none.
  *
  * Weathers stack, whoever cast them: strengths are read from the runes over a body (`over`), each further rune adding less (`grow`).
  * Opposites meet as a new one comes and use each other up rune for rune (`meet`), a rune counting for the share of its time it has
@@ -59,21 +59,21 @@ export function over(w: World, i: number, id: number): number {
 
 // ---- Calling one ----------------------------------------------------------------------------------
 
-/** Would these runes turn the weather here: some element and no Shield or Sigil, under an open sky? */
+/** Would these runes turn the weather here: a Sigil and some element, no Shield, under an open sky? why: design/2026-12-30-weather-over-the-fight */
 export const makesSky = (w: World, i: number, els: Uint8Array): boolean =>
-  !w.mode.indoors && !possessed(w, i) && !els[EL.shield - 1] && !els[EL.sigil - 1] && els.some((n) => n > 0);
+  !w.mode.indoors && !possessed(w, i) && !els[EL.shield - 1] && els[EL.sigil - 1] > 0 && els.some((n, e) => n > 0 && e !== EL.sigil - 1);
 
 /** The place for one more weather, or -1. */
 export const freeSky = (w: World): number => w.weather.owner.indexOf(-1);
 
-/** Seat i's weather comes, out of `els`, and meets what is there. */
+/** Seat i's weather comes, out of `els` (its Sigil only holds it), and meets what is there. */
 export function callSky(w: World, i: number, els: Uint8Array): void {
   const y = w.weather, k = freeSky(w), b = w.bodies;
   if (k < 0) return;
-  const only = els.every((n, e) => !n || e === EL.arcane - 1);
+  const only = els.every((n, e) => !n || e === EL.arcane - 1 || e === EL.sigil - 1);
   y.owner[k] = i; y.left[k] = T(WEATHER.lasts); y.clear[k] = only ? 1 : 0;
-  for (let e = 0; e < N_EL; e++) y.runes[k * N_EL + e] = els[e];
-  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.weather, who: i, x: b.x[i], y: b.y[i], look: leadOf(w, k), amount: els.reduce((a, n) => a + n, 0) });
+  for (let e = 0; e < N_EL; e++) y.runes[k * N_EL + e] = e === EL.sigil - 1 ? 0 : els[e];
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.weather, who: i, x: b.x[i], y: b.y[i], look: leadOf(w, k), amount: els.reduce((a, n, e) => a + (e === EL.sigil - 1 ? 0 : n), 0) });
   const rest = Array.from({ length: MAX_SKIES }, (_, j) => j).filter((j) => j !== k && y.owner[j] >= 0);
   const heat = (j: number): number[] => (rocky(w, j) ? [] : pile(j, [EL.fire])), wetCold = (j: number): number[] => (rocky(w, j) ? [] : pile(j, [EL.water, EL.cold, EL.ice]));
   meet(w, heat(k), rest.flatMap(wetCold)); meet(w, wetCold(k), rest.flatMap(heat));

@@ -340,8 +340,8 @@ const SKY: Partial<Record<Element, [title: string, line: string, more: string]>>
 };
 /** The weather that a queue makes on Shift + Space held; null for a queue that makes none (weather.ts makesSky). */
 export function skyText(queue: readonly Element[]): (SpellText & { title: string; look: Element }) | null {
-  const els = uniq(queue);
-  if (!els.length || els.includes('shield') || els.includes('sigil')) return null;
+  const els = uniq(queue).filter((e) => e !== 'sigil');
+  if (!els.length || els.includes('shield') || !queue.includes('sigil')) return null;
   const rocks = els.includes('earth'), rest = els.filter((e) => e !== 'earth' && e !== 'arcane'), look: Element = rocks ? 'earth' : rest.length ? dominant(rest) ?? rest[0] : 'arcane';
   const [name, line, more] = SKY[look]!, title = rocks && rest.includes('fire') ? 'Meteors' : name;
   return { title, look, line, more: `${more} It lasts ${S(WEATHER.lasts)}, and you are in it too.`,

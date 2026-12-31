@@ -1,0 +1,22 @@
+/** The drowned village: the lake and its Landlord, and his den. */
+import { DenView, denInView } from '../den';
+import { LakeView, lakeInView } from '../lake';
+import { LakeLook, lordBodyFx } from '../lord-moves';
+import { momentBodyFx } from '../moment-view';
+import type { Story } from './story';
+
+export const lakeStory: Story = (s) => {
+  let lake: LakeView | null = null, den: DenView | null = null;
+  const look = new LakeLook();
+  const held = (i: number, name: string) => s.bodies.held(i, name);
+  return {
+    // (while everybody stands still for him, he does what that moment has him do)
+    bodyFx: (w, i, alpha, more, x, y) => momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y),
+    lean: (w, cx, cy, dt) => look.frame(w, cx, cy, dt),
+    sync(w, f) {
+      const eye = s.camera.target, { wade } = f;
+      if (w.lake && wade && denInView(w, eye)) (den ??= new DenView(s.scene)).sync(w, f.alpha, f.ground, (x, y) => wade.faceAt(w, x, y)); else den?.hide();
+      if (w.lake && lakeInView(w, eye)) (lake ??= new LakeView(s.scene, s.through)).sync(w, f.alpha, f.ground, s.renderer.toneMappingExposure, s.renderer.domElement.height, held); else lake?.hide();
+    },
+  };
+};

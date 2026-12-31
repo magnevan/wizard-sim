@@ -1729,6 +1729,7 @@ export const GROUND_VER = (() => { let h = 0; for (let i = 0; i < GROUND_GLSL.le
 const SOFT_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform float grShadowBlur;
+const int GR_FIRST[8] = int[8](0, 2, 3, 4, 6, 9, 13, 15), GR_REST[8] = int[8](1, 5, 7, 8, 10, 11, 12, 14);
 float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
   sc.xyz /= sc.w;
   #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -1743,8 +1744,13 @@ float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   vec2 q = vTpPos.xz;
   sc.xy += (vec2(lwN(q * 3.3), lwN(q * 3.3 + 17.0)) - 0.5) * grShadowBlur * 0.9 * up * tx;
   // one fixed angle: a turning disc draws whorls. why: code/2026-12-22-smooth-soft-shadow
+  // half the disc first: where it agrees the point is plainly lit or shaded (most of a meadow). Those eight are the ones that
+  // miss the least: 2 of 16 for an edge or a round shadow, 3 for a bar. Zero gradients, so that Direct3D skips the rest.
+  // why: code/2026-12-31-cheaper-meadow-pixels
   float s = 0.0;
-  for (int i = 0; i < 16; i++) s += texture(sm, vec3(sc.xy + vogelDiskSample(i, 16, 0.0) * r, sc.z));
+  for (int i = 0; i < 8; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(GR_FIRST[i], 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
+  if (s == 0.0 || s == 8.0) return mix(1.0, s / 8.0, inten);
+  for (int i = 0; i < 8; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(GR_REST[i], 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
   return mix(1.0, s / 16.0, inten);
 }
 #define GR_SHADOW grShadow
@@ -1878,7 +1884,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vMgL, vMgM);\n#include <opaque_fragment>');
     lightCards(sh, `vMgL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
-        vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
+        vMgL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
   m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${groundKey()}`;
@@ -2194,6 +2200,8 @@ function fillFootGrass(list: readonly { x: number; z: number; r: number }[]) {
 // ---------------------------------------------------------------------------------------------------------------
 const CLOUD_GLSL = `
 uniform float clOn, clT, clCover, clDark, clSize;
+// what a cloud leaves of the sun and the sky at darkness 1, as powers of 2 (0.34, 0.41, 0.36 and 0.8, 0.86, 0.76)
+const vec3 CL_SUN = vec3(-1.556393, -1.286304, -1.473931), CL_SKY = vec3(-0.321928, -0.217591, -0.395929);
 ${NOISE_GLSL}// 0 in sun to 1 under a cloud, at a world point (u)
 float cloudShade(vec3 wp) {
   vec2 p = wp.xz / (19.0 * clSize) - vec2(0.93, 0.37) * clT * 0.08 / clSize;
@@ -2350,9 +2358,9 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
 `;
 /** The shade cloudify puts on a lit surface's `reflectedLight`: clouds, leaf shade, contact shade, upright faces (it reads `normal`, `diffuseColor`, `vViewPosition` and clShadow's clSh). */
 const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
-  vec3 clW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; float clS = cloudShade(clW);
-  reflectedLight.directDiffuse *= mix(vec3(1.0), pow(vec3(0.34, 0.41, 0.36), vec3(clDark)), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
-  reflectedLight.indirectDiffuse *= mix(vec3(1.0), pow(vec3(0.8, 0.86, 0.76), vec3(clDark)), clS);
+  vec3 clW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz); float clS = cloudShade(clW);
+  reflectedLight.directDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SUN), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
+  reflectedLight.indirectDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SKY), clS);
   ${SNOW_LIGHT}
   #ifndef CL_CLEAR
   clSh *= clSunK;   // (without a sun, no side of anything is its shaded one)

@@ -5,6 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
+import { SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -16,19 +17,36 @@ export interface Trial {
   set: Readonly<Record<string, number>>;
 }
 
+/** Two games with less mobility: getting out of a ring without getting out of the fight, and the same at a slower pace for both sides. why: design/2026-12-31-two-trials-with-less-mobility */
+const SHORT = { 'casting.blinkNear': 6, 'casting.blinkPerU': 10, 'structures.hasteMult': 1.4, 'runes.fightFor': 10 };
+/** (`charge.to` 0: no distance is right for a leap) */
+const SLOWER = {
+  'body.walkSpeed': 4.2, 'hunt.step': 4.4, 'enemy.skeleton.charge.to': 0,
+  'hunt.run.swarmer': 4.9, 'hunt.run.skeleton': 4.6, 'hunt.run.cultist': 4.6, 'hunt.run.shade': 4.6, 'hunt.run.imp': 4.4, 'hunt.run.bees': 4.3, 'hunt.run.grabber': 4.9,
+  'hunt.run.cult-bruiser': 3.3, 'hunt.run.brute': 2.6, 'hunt.run.dead-knight': 2.7, 'hunt.run.carrier': 3.2, 'hunt.run.caster': 4,
+  // (those who walk about as fast as you do, or faster)
+  'enemy.shade.speed': 3.4, 'enemy.bees.speed': 3.3, 'enemy.wolf.speed': 3.5, 'enemy.grey-wolf.speed': 5.3,
+};
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
+  { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only once you and the enemies haven\'t hit each other for 10 seconds. Enemies are as they are.', set: SHORT },
+  { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];
 
 export const trialNamed = (id: string): Trial | undefined => TRIALS.find((t) => t.id === id);
 
-/** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise. */
+/** What the Tune panel's sets of changes turn beside a trial's knobs. */
+const BESIDE = [...new Set(SETS.flatMap((s) => Object.keys(s.set)))].filter((id) => !KNOBS.includes(id));
+
+/** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise or one of the panel's sets changes more. */
 export function rulesOn(): Trial | null {
+  if (BESIDE.some((id) => { const k = findTunable(id)!; return k.get() !== k.def; })) return null;
   return [TODAY, ...TRIALS].find((t) => KNOBS.every((id) => { const k = findTunable(id)!; return k.get() === (t.set[id] ?? k.def); })) ?? null;
 }
 

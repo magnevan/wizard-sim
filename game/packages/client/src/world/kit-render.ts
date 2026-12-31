@@ -3205,7 +3205,7 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     const turf = floorMat('meadow'), feet: Scree[] = [];   // (the stones at the steps' feet)
     meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : own ? BANK_EARTH() : BANK_DARK(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, own ? false : turfy, looseMat() ? feet : undefined));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
     for (const list of tiled(feet)) stone(rockGeometry(list, 'pebble', yOf), looseMat()!);
-    for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
+    for (const m of meshes) if (m.material === turf) { m.userData.turf = true; splitBaked(m); }   // (lit as the floors: relief.ts)
     if (own && landName() === 'chalk') {
       const { walls, broken } = chalkSteps(runs, softNoise, yOf);
       for (const w of walls) stone(cragWall(w.pts, w.h, w.low, true, w.face, [true, true], CHALK.lay), own);

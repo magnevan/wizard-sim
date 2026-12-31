@@ -99,10 +99,18 @@ try {
   await p.evaluate(() => { const n = document.querySelector('.tune-knob input[type=number]'); n.value = '1.2'; n.dispatchEvent(new Event('change', { bubbles: true })); });
   // typing a number, then straight to a page: one click is enough
   await p.$eval('.tune-knob input[type=number]', (n) => { n.focus(); n.select(); }); await p.keyboard.type('1.3');
-  const at = await p.evaluate(() => { const r = [...document.querySelectorAll('.tune-tabb')].find((b) => b.firstChild.textContent === 'Changed').getBoundingClientRect(); return [r.x + 20, r.y + 12]; });
+  const at = await p.evaluate(() => { const b = [...document.querySelectorAll('.tune-tabb')].find((b) => b.firstChild.textContent === 'Changed'); b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return [r.x + 20, r.y + 12]; });
   await p.mouse.click(...at); await sleep(100);
   if (await p.$$eval('.tune-knob.chg', (x) => x.length) !== 1) fail('Changed does not list the one changed knob');
   await shot('changed');
+  // the changes to try together: on and off as one, and the knob turned before stays
+  const said = () => p.$eval('.tune-body .tune-line .tune-k', (x) => x.textContent), count = () => p.$eval('.tune-hash', (x) => x.textContent), press = (t) => p.evaluate((t) => [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === t).click(), t);
+  await tab('Try together'); await sleep(100); await shot('together-off');
+  await press('Turn on'); await sleep(100);
+  if (await said() !== 'On' || !/^[2-9]/.test(await count())) fail(`the set did not turn on (${await said()}, ${await count()})`);
+  await shot('together');
+  await press('Turn off'); await sleep(100);
+  if (await said() !== 'Off' || await count() !== '1 changed') fail(`the set did not turn off as one (${await said()}, ${await count()})`);
   await tab('Weapons & guards'); await sleep(100); await shot('weapons');
   await tab('Damage & healing'); await sleep(100); await shot('group');
   await tab('Enemies'); await sleep(100); await shot('enemies');

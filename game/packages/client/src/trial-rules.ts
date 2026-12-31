@@ -22,6 +22,8 @@ const SLOWER = {
   'body.walkSpeed': 4.2, 'hunt.step': 4.4, 'enemy.skeleton.charge.to': 0,
   'hunt.run.swarmer': 4.9, 'hunt.run.skeleton': 4.6, 'hunt.run.cultist': 4.6, 'hunt.run.shade': 4.6, 'hunt.run.imp': 4.4, 'hunt.run.bees': 4.3, 'hunt.run.grabber': 4.9,
   'hunt.run.cult-bruiser': 3.3, 'hunt.run.brute': 2.6, 'hunt.run.dead-knight': 2.7, 'hunt.run.carrier': 3.2, 'hunt.run.caster': 4,
+  // (those who walk about as fast as you do, or faster)
+  'enemy.shade.speed': 3.4, 'enemy.bees.speed': 3.3, 'enemy.wolf.speed': 3.5, 'enemy.grey-wolf.speed': 5.3,
 };
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };

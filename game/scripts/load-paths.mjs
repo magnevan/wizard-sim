@@ -2,6 +2,8 @@
 // gets by default, and compiles shaders with Microsoft's old compiler; vulkan and gl go to the card's own driver), and the
 // frame rate after it. A first visit has an empty Chrome profile; the driver's own cache can't be emptied from here, so a
 // path's first run on a machine is the true cold one. Every load is written to --out as it ends, so a cut run keeps what it has.
+// loads.json also says when each shader program was handed to the driver and when the game first heard it was ready (`shaders`,
+// last ready first; ms since the page began), so what a load waits for can be named.
 // Usage (after npm run build): node scripts/load-paths.mjs [--room court] [--paths d3d11,vulkan,gl] [--rounds 1] [--out shots/load-paths] [--headed] [--limit 400] [--dist <another build's folder>]
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +16,25 @@ const paths = arg('paths', process.platform === 'win32' ? 'd3d11,vulkan,gl' : 's
 mkdirSync(out, { recursive: true });
 const rows = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// In the page, before the game: notes each program's link and the first answer that it is ready, off the game's own questions.
+function watchPrograms() {
+  const P = WebGL2RenderingContext.prototype, { shaderSource, attachShader, linkProgram, getProgramParameter } = P, COMPLETION = 0x91b1;
+  const src = new WeakMap(), of = new WeakMap(), all = (window.__programs = []);
+  P.shaderSource = function (s, text) { src.set(s, text); return shaderSource.call(this, s, text); };
+  P.attachShader = function (p, s) {
+    const text = src.get(s) ?? '';
+    if (!of.has(p)) { const e = { kb: 0, link: 0, ready: null }; of.set(p, e); all.push(e); }
+    const e = of.get(p);
+    e.kb += text.length / 1024;
+    // (three attaches the pixel shader last: the costly half, and the one that names a program)
+    let h = 0; for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+    Object.assign(e, { hash: (h >>> 0).toString(16), type: /#define SHADER_TYPE (\S+)/.exec(text)?.[1], name: /#define SHADER_NAME (\S+)/.exec(text)?.[1] });
+    return attachShader.call(this, p, s);
+  };
+  P.linkProgram = function (p) { const e = of.get(p); if (e) e.link = performance.now(); return linkProgram.call(this, p); };
+  P.getProgramParameter = function (p, what) { const t = performance.now(), r = getProgramParameter.call(this, p, what), e = of.get(p); if (e && e.ready === null && (what !== COMPLETION || r)) { e.ready = performance.now(); if (what !== COMPLETION) e.stopped = e.ready - t; } return r; };
+}
+
 async function load(path, visit, round, userDataDir) {
   const row = { path, visit, round, at: new Date().toISOString() };
   const browser = await launchChrome({ headless: !process.argv.includes('--headed'), userDataDir, protocolTimeout: limit, args: ['--enable-gpu', '--ignore-gpu-blocklist', `--use-angle=${path}`, ...(path === 'swiftshader' ? ['--enable-unsafe-swiftshader'] : [])] });
@@ -23,6 +44,7 @@ async function load(path, visit, round, userDataDir) {
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
     await p.setViewport({ width: 1600, height: 900 });
+    await p.evaluateOnNewDocument(watchPrograms);
     await p.goto(`${ROOT}#${room}`);
     await p.waitForFunction(() => window.wizardSim && !window.wizardSim.view.busy, { timeout: limit, polling: 100 });
     await sleep(3000);
@@ -34,6 +56,7 @@ async function load(path, visit, round, userDataDir) {
       return {
         card: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER), asksReady: !!gl.getExtension('KHR_parallel_shader_compile'),
         programs: g.view.renderer.info.programs.length, total: l.total, stages: l.stages, notes: l.notes, freezes: l.freezes.slice(0, 4), files: l.files, bytes: l.bytes,
+        shaders: window.__programs.map((e) => ({ ...e, kb: Math.round(e.kb), link: Math.round(e.link), ready: e.ready && Math.round(e.ready), stopped: e.stopped && Math.round(e.stopped) })).sort((a, b) => (b.ready ?? 0) - (a.ready ?? 0)),
         frameMs: { median: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)] },
       };
     }));

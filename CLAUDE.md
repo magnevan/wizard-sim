@@ -50,6 +50,8 @@ Need more commits after step 2? Switch it off first (`-X DELETE` on the same add
 
 **Fights to show the user:** share one as a playable recording, which they found better than a video (`npm run recording`, then `npm run clips -- add`, and `npm run clips -- share "<title>" <clip>.<n> ...` for a link that offers just the fights you mean, all from `game/`; `game/docs/commands.md`). Any session may add clips to the `clips` branch with that command, and changes it no other way. Everything on it is public. why: code/2026-12-30-recordings-are-replays
 
+**Tests on the laptop's graphics card:** queue them (`node tools/laptop/queue.mjs add <job.json>`, `tools/laptop/README.md`) rather than driving them through a session there: the WiFi drops. The laptop runs them when nobody uses it. The `laptop` branch is changed only by that command, from any session, and is public. why: code/2026-12-31-laptop-tests-wait-in-a-queue
+
 **Merging main:** generated files (rooms, kit scene JSON, stone layouts, `rooms.gen.ts`; `merge=generated` in `.gitattributes`) don't conflict once the driver is registered in your clone (`node tools/merge-generated.mjs --install`, once): the merge keeps this branch's copy. Then run `node tools/regen.mjs` (about 5 min; `--scenes a,b` for less) and commit what it rebuilt. Never hand-merge a generated file. why: code/2026-12-21-regen-after-merge
 
 **Docs:** keep them current as you work (`docs/maintaining-the-vault.md`).

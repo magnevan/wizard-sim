@@ -49,6 +49,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: python ../tools/kit/big_models.py --against HEAD^1
       - run: node --test ../tools/meshy/guard.test.mjs
+      # the queue of tests for the laptop
+      - run: node --test ../tools/laptop/rules.test.mjs ../tools/laptop/runner.test.mjs
       # the one status that GitHub waits for before it merges a PR by itself
       - run: node --test ../tools/ci/ready.test.mjs
       # what stands by a generated road has a reason to

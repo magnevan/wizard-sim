@@ -598,8 +598,7 @@ async function boot(): Promise<void> {
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open) return;
-    if (e.code === 'F6') { e.preventDefault(); setOpt('ruler', optOn('ruler') ? null : '1'); }
-    else if (e.code === 'KeyI') packs.toggle();
+    if (e.code === 'KeyI') packs.toggle();
     else if (e.code === 'KeyX') packs.talk();
     else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }

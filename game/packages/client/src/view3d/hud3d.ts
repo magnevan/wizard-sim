@@ -58,7 +58,7 @@ export class Hud3D {
   readonly pack: PackPanel;
   /** How rested you are, on the roads (DOM). */
   readonly rest: RestBar;
-  /** Distances in u over the fight (F6). */
+  /** Distances in u over the fight (Tools panel). */
   private readonly ruler: Ruler;
   /** How long a queued spell still waits, round the cursor (DOM). */
   readonly wait: WaitRing;

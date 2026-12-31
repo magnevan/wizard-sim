@@ -1,5 +1,5 @@
 /**
- * The ruler (F6, or ?ruler=1): distances in the sim's own unit, u, drawn over the fight. Rings on the ground round your
+ * The ruler (the Tools panel's Ruler box, or ?ruler=1): distances in the sim's own unit, u, drawn over the fight. Rings on the ground round your
  * wizard every few u, and a line to the cursor marked at every u with its length at the end. Distances are along the map,
  * middle to middle, as the rules measure them. Only on your screen. why: design/2026-12-31-a-ruler-in-u
  */

@@ -18,8 +18,8 @@ const rows = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // In the page, before the game: notes each program's link and the first answer that it is ready, off the game's own questions.
 function watchPrograms() {
-  const P = WebGL2RenderingContext.prototype, { shaderSource, attachShader, linkProgram, getProgramParameter } = P, COMPLETION = 0x91b1;
-  const src = new WeakMap(), of = new WeakMap(), all = (window.__programs = []);
+  const P = WebGL2RenderingContext.prototype, { shaderSource, attachShader, linkProgram, getProgramParameter, getProgramInfoLog } = P, COMPLETION = 0x91b1;
+  const src = new WeakMap(), of = new WeakMap(), all = [];
   P.shaderSource = function (s, text) { src.set(s, text); return shaderSource.call(this, s, text); };
   P.attachShader = function (p, s) {
     const text = src.get(s) ?? '';
@@ -27,12 +27,18 @@ function watchPrograms() {
     const e = of.get(p);
     e.kb += text.length / 1024;
     // (three attaches the pixel shader last: the costly half, and the one that names a program)
-    let h = 0; for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
-    Object.assign(e, { hash: (h >>> 0).toString(16), type: /#define SHADER_TYPE (\S+)/.exec(text)?.[1], name: /#define SHADER_NAME (\S+)/.exec(text)?.[1] });
+    e.text = text;
     return attachShader.call(this, p, s);
   };
   P.linkProgram = function (p) { const e = of.get(p); if (e) e.link = performance.now(); return linkProgram.call(this, p); };
-  P.getProgramParameter = function (p, what) { const t = performance.now(), r = getProgramParameter.call(this, p, what), e = of.get(p); if (e && e.ready === null && (what !== COMPLETION || r)) { e.ready = performance.now(); if (what !== COMPLETION) e.stopped = e.ready - t; } return r; };
+  // (three asks for the log before the status, so whichever comes first is what waits for the link)
+  const waits = (e, t) => { e.ready = performance.now(); e.stopped = e.ready - t; };
+  P.getProgramInfoLog = function (p) { const t = performance.now(), r = getProgramInfoLog.call(this, p), e = of.get(p); if (e && e.ready === null) waits(e, t); return r; };
+  P.getProgramParameter = function (p, what) { const t = performance.now(), r = getProgramParameter.call(this, p, what), e = of.get(p); if (e && e.ready === null) { if (what !== COMPLETION) waits(e, t); else if (r) e.ready = performance.now(); } return r; };
+  window.__shaders = () => all.map(({ text, ...e }) => {
+    let h = 0; for (let i = 0; i < text.length; i++) h = (Math.imul(h, 31) + text.charCodeAt(i)) | 0;
+    return { kb: Math.round(e.kb), link: Math.round(e.link), ready: e.ready && Math.round(e.ready), stopped: e.stopped && Math.round(e.stopped), hash: (h >>> 0).toString(16), type: /#define SHADER_TYPE (\S+)/.exec(text)?.[1], name: /#define SHADER_NAME (\S+)/.exec(text)?.[1] };
+  }).sort((a, b) => (b.ready ?? 0) - (a.ready ?? 0));
 }
 
 async function load(path, visit, round, userDataDir) {
@@ -56,7 +62,7 @@ async function load(path, visit, round, userDataDir) {
       return {
         card: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER), asksReady: !!gl.getExtension('KHR_parallel_shader_compile'),
         programs: g.view.renderer.info.programs.length, total: l.total, stages: l.stages, notes: l.notes, freezes: l.freezes.slice(0, 4), files: l.files, bytes: l.bytes,
-        shaders: window.__programs.map((e) => ({ ...e, kb: Math.round(e.kb), link: Math.round(e.link), ready: e.ready && Math.round(e.ready), stopped: e.stopped && Math.round(e.stopped) })).sort((a, b) => (b.ready ?? 0) - (a.ready ?? 0)),
+        shaders: window.__shaders(),
         frameMs: { median: t[t.length >> 1], p95: t[Math.floor(t.length * 0.95)] },
       };
     }));

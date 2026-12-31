@@ -24,7 +24,7 @@ import { sackLine } from './sack';
 import { RICK_DEEDS, rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } from './rick';
 import { CHAIR_DEEDS, chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, villageWaits, type ChairRoad } from './chair';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
-import { T } from './config';
+import { PARTY, T } from './config';
 import { HOUR, isDark, newDay } from './day';
 import { upOnCliff } from './lessons';
 import { darkGate, GATE_SLOTS, gateCalls, gateKept, gateHad, gateOpen, newGate, tickGate } from './hold';
@@ -263,6 +263,11 @@ export function stopFights(w: World, tag: number): boolean { return tag > 0 && t
 const named = (id: string): number => STOPS.findIndex((s) => s.id === id);
 export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stops[slot(STOPS.findIndex((s) => s.id === id), SS.phase)] : STOP_PHASE.ahead);
 const friends = (w: World): number => { let n = -1; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(0, n); };
+/** How much further down stop s's `more` list the party goes than a round for each friend, for the crowd each brings (config.ts PARTY). A camp has only one chief, so his place in the list brings nobody. */
+function crowded(w: World, s: Stop): number {
+  const round = s.more.length, comes = s.more.filter((p) => p[0] !== 'chief').length, solo = s.who.length + TRIP.base * round;
+  return comes && Math.ceil(Math.max(0, Math.round(PARTY.crowd * friends(w) * solo) - friends(w) * comes) * (round / comes));
+}
 /** Number n in stop k's list. */
 const placeOfNumber = (w: World, k: number, n: number): Place | undefined => { const s = stopOf(w, k); return n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; };
 /** Who body i is in its stop's list, or undefined. */
@@ -391,14 +396,14 @@ const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARC
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
 /** Who of the camp s isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and the rounds that any party of this size gets. Whoever has come there because the party has it easy is there. */
-const THINNED = (w: World, s: Stop, n: number): boolean => (n < s.who.length ? n % 2 === 1 : n < s.who.length + (TRIP.base + friends(w)) * s.more.length);
+const THINNED = (w: World, s: Stop, n: number): boolean => (n < s.who.length ? n % 2 === 1 : n < s.who.length + (TRIP.base + friends(w)) * s.more.length + crowded(w, s));
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [], left = packing(w, k);
   if (left) return how || late ? [] : left.who.map((n) => ({ n, at: s.who[n][0], arch: s.who[n][1] })).filter(({ n }) => only < 0 || s.who[n][2] === only);
   const thinned = s.id === 'camp' && barnBeaten(w);
   let spare = Math.max(0, -more) * 2;
-  for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
+  for (let n = s.who.length + Math.max(0, more) * s.more.length + crowded(w, s) - 1; n >= 0; n--) {
     const [at, arch, crew] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
     if (at === 'chief' && (n >= s.who.length + s.more.length || markerOf(w.def, 'tale-chief'))) continue; // (a camp has one, and in the gang's he is in his chair: chair.ts)
     if (thinned && THINNED(w, s, n)) continue;

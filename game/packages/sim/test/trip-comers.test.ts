@@ -1,6 +1,7 @@
 /** Who comes into a fight on the trip: from out of every player's sight, round what is in the way, and again after a lost try; and how the stops ahead answer the way it was won (trip.ts). */
 import { describe, expect, it } from 'vitest';
 import { AI, ARCH, GM_ARG, KIND, MAX_SEATS, NO_INPUT, SCREEN, STOPS, STOP_PHASE, TRIP, cheatInput, createWorld, lurks, markerOf, placeAt, step, stopPhase, stopsNow, tripMoves, tripSpots, type Room, type World } from '../src';
+import { PARTY } from '../src/config';
 import { clearWay, onFoot } from '../src/nav';
 import { onScreen, wayIn } from '../src/jobs';
 import { spawnEnemy } from '../src/spawn';
@@ -191,5 +192,18 @@ describe('a game master\'s moves', () => {
       }
       expect(stopsNow(w).filter((q) => q.size).map((q) => q.id)).toEqual([s.id]);
     }
+  });
+
+  it('a friend brings a round of a stop\'s own list, or the share of it that the crowd knob asks for, and nobody who is alone meets more', () => {
+    const size = (seats: number, crowd: number): number[] => { PARTY.crowd = crowd; const w = room(seats); return stopsNow(w).map((s) => s.foes + s.later); };
+    const was = PARTY.crowd;
+    try {
+      const one = size(1, 0), two = size(2, 0), more = size(2, 0.75), ids = stopsNow(room()).map((s) => s.id);
+      expect(size(1, 0.75)).toEqual(one); expect(size(2, 0.1)).toEqual(two);
+      const k = ids.indexOf('camp'), s = STOPS[stopOf('camp')], solo = s.who.length + s.more.length;
+      expect(one[k]).toBe(solo); expect(more[k] - one[k]).toBe(Math.round(0.75 * solo));
+      expect(more.filter((n, i) => ids[i] !== 'town' && n <= two[i])).toEqual([]);
+      expect(size(4, 0.75).every((n) => n < 64)).toBe(true);
+    } finally { PARTY.crowd = was; }
   });
 });

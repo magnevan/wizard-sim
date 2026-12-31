@@ -267,6 +267,13 @@ export const COMBAT = {
  */
 export const FRIENDLY = { damage: 1, push: 1, control: 1 };
 
+/**
+ * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
+ * a share of those a stop has for one wizard; 0, or a share that comes to fewer, is a round of the stop's `more` list, two or three.
+ * why: design/2026-12-31-more-enemies-for-a-friend
+ */
+export const PARTY = { crowd: 0 };
+
 /** How long floor surfaces last, in seconds. */
 export const SURFACE = {
   water: 20, ice: 16, fire: 12,

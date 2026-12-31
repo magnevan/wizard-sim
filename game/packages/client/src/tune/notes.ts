@@ -116,6 +116,10 @@ add('friendly', {
 });
 
 // ---- Statuses ----
+add('party', {
+  crowd: { text: 'Enemies each friend brings to a stop on the roads and in the land stories, × those it has for one wizard. 0, or a share that comes to fewer: two or three. Counts from the next stop you come to.', reach: 'enemy', works: 'friendly.damage' },
+});
+
 add('status', {
   soakPool: { text: 'Water needed to soak a target fully, × √max HP. Higher = harder to soak.', reach: '+water +fire guard:tide', works: 'status.soakPerRune status.soakDecay status.dryPerRune' },
   soakPerRune: { text: 'Soak per Water rune, per hit or per second of spray.', reach: '+water guard:tide', works: 'status.soakPool combat.channelRate combat.sprayFalloff status.soakDecay' },

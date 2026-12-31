@@ -146,9 +146,10 @@ export class GroundCache {
     // the view's ground (the target a third of the way down it, the far edge wider), and a tile round it
     const k = viewH / 30;
     const tx0 = Math.floor((cx - 31 * k) / T), tx1 = Math.floor((cx + 31 * k) / T);
-    const tz0 = Math.floor((cz - 29 * k) / T), tz1 = Math.floor((cz + 17 * k) / T);
+    // (pulled far out the view needs more rows than there are: the far ones go, which fill the fewest pixels)
+    const tz1 = Math.floor((cz + 17 * k) / T), tz0 = Math.max(Math.floor((cz - 29 * k) / T), tz1 - NZ + 1);
     const want: [number, number, number][] = [];
-    for (let tz = tz0; tz <= Math.min(tz1, tz0 + NZ - 1); tz++) for (let tx = tx0; tx <= Math.min(tx1, tx0 + NX - 1); tx++) {
+    for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= Math.min(tx1, tx0 + NX - 1); tx++) {
       const s = this.slot(tx, tz);
       if (this.tab[s * 2] === tx && this.tab[s * 2 + 1] === tz) continue;
       want.push([tx, tz, ((tx + 0.5) * T - cx) ** 2 + ((tz + 0.5) * T - cz) ** 2]);

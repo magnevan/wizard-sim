@@ -1705,6 +1705,7 @@ export const GROUND_VER = (() => { let h = 0; for (let i = 0; i < GROUND_GLSL.le
 const SOFT_SHADOW_GLSL = `
 #if defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
 uniform float grShadowBlur;
+const int GR_FIRST[8] = int[8](0, 2, 3, 4, 6, 9, 13, 15), GR_REST[8] = int[8](1, 5, 7, 8, 10, 11, 12, 14);
 float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad, vec4 sc) {
   sc.xyz /= sc.w;
   #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -1719,12 +1720,13 @@ float grShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
   vec2 q = vTpPos.xz;
   sc.xy += (vec2(lwN(q * 3.3), lwN(q * 3.3 + 17.0)) - 0.5) * grShadowBlur * 0.9 * up * tx;
   // one fixed angle: a turning disc draws whorls. why: code/2026-12-22-smooth-soft-shadow
-  // the outer half of the disc first: where it agrees the point is plainly lit or shaded (most of a meadow), as no straight
-  // edge crosses the disc without parting it. Zero gradients, so that Direct3D skips the rest. why: code/2026-12-31-cheaper-meadow-pixels
+  // half the disc first: where it agrees the point is plainly lit or shaded (most of a meadow). Those eight are the ones that
+  // miss the least: 2 of 16 for an edge or a round shadow, 3 for a bar. Zero gradients, so that Direct3D skips the rest.
+  // why: code/2026-12-31-cheaper-meadow-pixels
   float s = 0.0;
-  for (int i = 8; i < 16; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(i, 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
+  for (int i = 0; i < 8; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(GR_FIRST[i], 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
   if (s == 0.0 || s == 8.0) return mix(1.0, s / 8.0, inten);
-  for (int i = 0; i < 8; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(i, 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
+  for (int i = 0; i < 8; i++) s += textureGrad(sm, vec3(sc.xy + vogelDiskSample(GR_REST[i], 16, 0.0) * r, sc.z), vec2(0.0), vec2(0.0));
   return mix(1.0, s / 16.0, inten);
 }
 #define GR_SHADOW grShadow

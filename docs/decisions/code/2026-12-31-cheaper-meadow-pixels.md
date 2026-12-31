@@ -11,8 +11,8 @@ topic: 3D view
 - The rest is the grass parting round the wizards' feet, which has to be live.
 
 **Decision.**
-- The banks' turf goes through `splitBaked` as the floors do, and the window reaches 29 u north instead of 25 (still within its 13 rows).
-- The lawn's sun shadow (`grShadow`) looks at the outer half of its 16 lookups first and stops where those agree, with zero gradients so that Direct3D skips the rest ([why that matters](2026-12-22-smooth-soft-shadow.md)). No straight edge can cross the disc without parting that half; a bar a seventh of the disc wide can slip past while covering 4 of the 16.
+- The banks' turf goes through `splitBaked` as the floors do, and the window reaches 29 u north instead of 25. At the usual camera that fits its 13 rows; pulled out past about 1.13 it doesn't, and then the far rows are left out, not the near ones, which fill the most pixels.
+- The lawn's sun shadow (`grShadow`) looks at eight of its 16 lookups first and stops where those agree, with zero gradients so that Direct3D skips the rest ([why that matters](2026-12-22-smooth-soft-shadow.md)). The eight are the subset that misses the least by exhaustive search: at most 2 of the 16 for a straight edge or a round shadow, 3 for a bar. The outer eight miss no edge at all, but a round shadow or fleck of sun half a metre across could hide in the other eight whole.
 - `clN`, the noise behind clouds and leaf shade, hashes its four corners together, sharing their first products. The numbers are the same.
 - The world position under the clouds' shade comes from the camera's position and the view's rotation, not from `inverse(viewMatrix)` on every pixel, and a cloud's darkening is one `exp2` in place of `pow`.
 

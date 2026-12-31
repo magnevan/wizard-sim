@@ -27,6 +27,7 @@ const mode = argv.shift(), dists = mode === 'builds' ? argv.splice(0, 2) : [dist
 if (!['parts', 'builds'].includes(mode) || dists.length < (mode === 'builds' ? 2 : 1)) { console.error('see the usage at the top of scripts/pixel-cost.mjs'); process.exit(2); }
 for (const d of dists) if (!existsSync(join(d, 'index.html'))) { console.error(`no built client in ${d}`); process.exit(2); }
 const spots = Object.entries(SPOTS).filter(([n]) => !argv.length || argv.some((w) => n.includes(w)));
+if (!spots.length) { console.error(`no such spot: ${argv.join(' ')} (there are ${Object.keys(SPOTS).join(', ')})`); process.exit(2); }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const serve = (dir) => new Promise((ok) => {

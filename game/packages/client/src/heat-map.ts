@@ -2,11 +2,12 @@
  * The heat map (F8, or the Heat button): what on the screen the graphics card spends its time on. The picture freezes and is cut into
  * squares; each is timed on the card many times over (view3d/heat-probe.ts) and tinted, yellow where it takes its fair share of a
  * 60 fps frame and red from three times that (later in a very slow picture: heat-grid.ts redFrom), and the dearest ones are named by leaving out one kind of thing after another. Two
- * more views of the same frame: how many times each pixel is painted, and each draw call in a colour of its own. The game stands
+ * more views of the same frame: how many times each pixel is painted, and each draw call in a shade of its own, the colour telling
+ * what kind of thing it draws. Times that don't add up are not shown (heat-grid.ts holds). The game stands
  * still meanwhile (a match goes on). F9 sends the picture as it is shown, with the numbers. why: code/2026-12-31-heat-map
  */
 import { h, type PanelButton } from './panel-bar';
-import { blame, fairShare, gridOf, median, redFrom, scattered, tint, took, worst, type Grid, type Part } from './heat-grid';
+import { blame, enough, fairShare, gridOf, holds, median, redFrom, scattered, tint, took, worst, type Grid, type Part } from './heat-grid';
 import { HeatProbe, perSquare, type ProbeView } from './view3d/heat-probe';
 
 export interface HeatHost {
@@ -25,8 +26,10 @@ const VIEWS: readonly [HeatView, string][] = [['time', 'Time'], ['paints', 'Over
 const ROUNDS = 7, TRIES = 9;
 /** Squares that get a name. */
 const NAMED = 5;
-/** ms of a frame spent on asking, and timings left with the card at once: enough that it never idles and slows its clock. */
-const ASK_MS = 30, MOST_WAITING = 40;
+/** ms of a frame spent on asking, and timings left with the card at once: enough that it never idles, which would be timed too. */
+const ASK_MS = 60, MOST_WAITING = 24;
+/** The useless work before each timing: this many times what sending a frame off takes, between these ms, drawn at most so often. */
+const WEIGH = 1.5, WEIGH_MS: readonly [number, number] = [6, 25], MOST_WEIGHT = 400;
 /** The red end of the overdraw view. */
 const MOST_PAINTS = 10;
 
@@ -38,6 +41,8 @@ const CSS = `
 .heat-box p { margin: 8px 0 0; } .heat-box .dim { color: #a9a3bb; font-size: 12px; }
 .heat-box ol { margin: 6px 0 0; padding-left: 20px; }
 .heat-scale { height: 8px; margin-top: 8px; border-radius: 4px; }
+.heat-kinds { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; } .heat-kinds:empty { display: none; }
+.heat-kinds i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; }
 .heat-tip { position: absolute; pointer-events: none; background: rgba(10, 8, 16, 0.92); color: #fff; padding: 4px 8px; border-radius: 4px; font: 12px/1.4 system-ui, sans-serif; white-space: pre; display: none; }
 `;
 
@@ -52,12 +57,16 @@ interface Found {
   /** Which kinds paint how much of each square (times a pixel), and all of them together. */
   kinds: Map<string, number[]>; layers: number[];
   named: Map<number, { kind: string; saves: number | null }>;
+  /** ms a frame takes to send off, and the useless work before each timing. */
+  sending: number; weighs: number;
   done: boolean;
 }
 
 export class HeatMap {
   open = false;
   look: HeatView = 'time';
+  /** Off to see what the useless work before each timing is good for (scripts/heat-map.mjs --unweighted). */
+  weighed = true;
   found: Found | null = null;
   private probe: HeatProbe | null = null;
   private job: Generator<'land' | undefined, void> | null = null;
@@ -136,12 +145,13 @@ export class HeatMap {
     this.still.width = this.canvas.width = src.width; this.still.height = this.canvas.height = src.height;
     this.still.getContext('2d')!.drawImage(src, 0, 0);   // (in the same task as the drawing: after it the canvas is empty)
     const grid = gridOf(src.width, src.height), n = grid.squares.length;
-    const f: Found = this.found = { grid, tries: grid.squares.map(() => []), ms: grid.squares.map(() => NaN), whole: [], none: [], round: 0, kinds: new Map(), layers: [], named: new Map(), done: false };
+    const f: Found = this.found = { grid, tries: grid.squares.map(() => []), ms: grid.squares.map(() => NaN), whole: [], none: [], round: 0, kinds: new Map(), layers: [], named: new Map(), sending: 0, weighs: 0, done: false };
     this.root!.style.display = ''; this.paint(); yield;
     this.owner = probe.owners(); this.drawList = probe.draws; yield;
     this.painted = probe.paints(); f.layers = perSquare(this.painted, grid.squares); this.paint(); yield;
     for (const kind of new Set(probe.draws.map((d) => d.kind))) { f.kinds.set(kind, perSquare(probe.paints(kind), grid.squares)); yield; }
     for (let i = 0; i < 10; i++) { probe.time('all', () => { /* the card gets up to speed */ }); yield; }
+    if (this.weighed && probe.timers) yield* this.weigh(probe, f);
     for (let r = 0; r < ROUNDS; r++) {
       const got: number[] = [], none: number[] = [];
       for (const [i, k] of scattered(n).entries()) {
@@ -157,6 +167,7 @@ export class HeatMap {
       f.ms = f.tries.map((t) => median(t)); f.round = r + 1;
       this.paint(); yield;
     }
+    if (!this.sound().ok) { f.done = true; this.paint(); return; }   // (no use in naming noise)
     // what a kind costs before its first pixel (its triangles) goes with it in every square: it is no part of the square's saving
     const dear = worst(f.ms, grid, NAMED), bare = new Map<string, number>();
     for (const kind of new Set(dear.flatMap((k) => this.parts(k).map((p) => p.kind)))) {
@@ -180,6 +191,33 @@ export class HeatMap {
     f.done = true; this.paint();
   }
 
+  /** Find how much useless work keeps the card busy while a frame is sent off. */
+  private *weigh(probe: HeatProbe, f: Found): Generator<'land' | undefined, void> {
+    // (the card starts on an empty frame while it is still being sent, so its clock tells how long the sending takes, also in the browser's own process)
+    const here: number[] = [], card: number[] = [];
+    for (let i = 0; i < 9; i++) { const t0 = performance.now(); probe.time('none', (ms) => { if (ms >= 0) card.push(ms); }); here.push(performance.now() - t0); yield; }
+    yield 'land';
+    f.sending = Math.max(median(here), median(card) || 0);
+    const want = Math.max(WEIGH_MS[0], Math.min(WEIGH_MS[1], WEIGH * f.sending));
+    let times = 1;
+    for (let i = 0; i < 7; i++) {
+      const got: number[] = [];
+      for (let j = 0; j < 5; j++) { probe.weigh(times, (ms) => { if (ms >= 0) got.push(ms); }); yield; }
+      yield 'land';
+      f.weighs = median(got);
+      if (f.weighs >= want || times >= MOST_WEIGHT || Number.isNaN(f.weighs)) break;
+      // (little work is timed badly: no more than eight times as much at once, and a tenth over)
+      times = Math.min(times * 8, enough(times, f.weighs, want * 1.1, MOST_WEIGHT));
+    }
+    probe.weight = times;
+  }
+
+  /** What the whole picture costs beyond an empty one, and whether the squares add up to it. */
+  private sound(): { ok: boolean; sum: number; doubt: number; rest: number } {
+    const f = this.found!, rest = median(f.whole) - median(f.none);
+    return { ...holds(f.tries, rest), rest };
+  }
+
   /** The kinds that paint in square k, what paints most there first. */
   private parts(k: number): Part[] {
     const f = this.found!, all = f.layers[k] || 1;
@@ -189,7 +227,7 @@ export class HeatMap {
   /** The squares the view shown names, dearest first, each with its words. */
   private listed(): { k: number; text: string }[] {
     const f = this.found!;
-    if (this.look === 'time') return worst(f.ms, f.grid, NAMED).map((k) => {
+    if (this.look === 'time') return !this.sound().ok ? [] : worst(f.ms, f.grid, NAMED).map((k) => {
       const b = f.named.get(k), ms = `${f.ms[k].toFixed(2)} ms`;
       return { k, text: !b ? ms : b.saves === null ? `${ms}, mostly ${b.kind}` : `${b.kind}: ${Math.min(b.saves, f.ms[k]).toFixed(2)} of ${ms}` };
     });
@@ -202,24 +240,37 @@ export class HeatMap {
     const f = this.found; if (!f) return [];
     if (v === 'time') {
       if (!f.round) return ['Counting what is in the picture ...'];
-      const whole = median(f.whole), none = median(f.none), sum = f.ms.reduce((a, b) => a + b, 0), off = Math.abs(sum - (whole - none)) > 0.25 * (whole - none);
+      const whole = median(f.whole), none = median(f.none), { ok, sum, doubt, rest } = this.sound();
+      if (!ok) return f.round < ROUNDS ? [] : [
+        `No square is tinted, because the times don't hold: together the squares come to ${sum.toFixed(1)} ms, and the picture takes ${rest.toFixed(1)}. One square is off by ${doubt.toFixed(2)} ms or so. Something else may be using the graphics card. Close F8 and try again; Overdraw and Draw calls are exact all the same.`,
+      ];
       return [
         `The picture takes the graphics card ${whole.toFixed(1)} ms. ${none.toFixed(1)} of it has no place on the screen (triangles, smoothing edges, full-screen copies). The sun's shadows come on top.`,
         ...(this.timers ? [] : ['This browser has no clock on the graphics card, so the times are rough.']),
-        ...(off ? [`The squares add up to ${sum.toFixed(1)} ms, not ${(whole - none).toFixed(1)}, so trust which is worse more than by how much.`] : []),
+        ...(Math.abs(sum - rest) > 0.25 * rest ? [`The squares add up to ${sum.toFixed(1)} ms, not ${rest.toFixed(1)}, so trust which is worse more than by how much.`] : []),
       ];
     }
-    if (v === 'paints') return f.layers.length ? [`Each pixel is painted ${(f.layers.reduce((a, b) => a + b, 0) / f.layers.length).toFixed(1)} times on average. The see-through gaps in leaves and grass cost time too, but aren't counted.`] : [];
+    if (v === 'paints') return f.layers.length ? [
+      `Each pixel is painted ${(f.layers.reduce((a, b) => a + b, 0) / f.layers.length).toFixed(1)} times on average.`,
+      'Mist, foam and other see-through things are painted on top of all that lies behind them. That is a suspect, not proof: many cheap layers can cost less than one dear one, and Time shows which.',
+    ] : [];
+    return [`${this.drawList.length} draw calls, without the shadows. A quiet road has about 150, a big waterfall about 300. From about 1000 they are likely to slow the processor.`];
+  }
+
+  /** How many draw calls each kind of thing takes, most first. */
+  private byKind(): [string, number][] {
     const by = new Map<string, number>(); for (const d of this.drawList) by.set(d.kind, (by.get(d.kind) ?? 0) + 1);
-    return [`${this.drawList.length} draw calls in the picture, without the shadows.`, [...by].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(', ')];
+    return [...by].sort((a, b) => b[1] - a[1]);
   }
 
   /** For a report's state: what each view found. */
   rows(): [string, string][] {
     if (!this.found) return [];
     const keep = this.look, out: [string, string][] = [['heat map', `shown: ${VIEWS.find(([v]) => v === keep)![1]}, ${this.found.grid.cols} x ${this.found.grid.rows} squares, ${this.found.round} of ${ROUNDS} rounds`]];
-    for (const [v, label] of VIEWS) { this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...this.listed().map((l) => l.text)].join(' | ')]); }
+    for (const [v, label] of VIEWS) { this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...(v === 'draws' ? [this.byKind().map(([k, n]) => `${k} ${n}`).join(', ')] : this.listed().map((l) => l.text))].join(' | ')]); }
     this.look = keep;
+    const s = this.sound(), n = (x: number) => x.toFixed(2);
+    out.push(['heat map, clock', `whole ${n(median(this.found.whole))}, empty ${n(median(this.found.none))}, squares together ${n(s.sum)}, one square ± ${n(s.doubt)}, sending a frame ${n(this.found.sending)}, work before each timing ${n(this.found.weighs)} ms`]);
     return out;
   }
 
@@ -237,8 +288,9 @@ export class HeatMap {
     if (!img) return null;
     if (this.over[v]) return this.over[v]!;
     const c = document.createElement('canvas'), g = c.getContext('2d')!, d = g.createImageData(c.width = img.width, c.height = img.height), to = new Uint32Array(d.data.buffer);
+    const kinds = new Map(this.byKind().map(([k], i) => [k, i]));
     const colour = (n: number): number => {
-      const [r, gr, b, a] = !n ? [0, 0, 0, 0] : v === 'paints' ? [...ramp((n - 1) / (MOST_PAINTS - 1)), 215] : [...hue((n * 0.618034) % 1), 190];
+      const [r, gr, b, a] = !n ? [0, 0, 0, 0] : v === 'paints' ? [...ramp((n - 1) / (MOST_PAINTS - 1)), 215] : [...shade(kinds.get(this.drawList[n - 1]?.kind) ?? 0, n), 205];
       return (a << 24 | b << 16 | gr << 8 | r) >>> 0;
     };
     const known = new Map<number, number>();
@@ -274,7 +326,7 @@ export class HeatMap {
     const d = this.drawList[at(this.owner) - 1], out: string[] = [];
     if (d) out.push(`${d.kind}${d.name && !d.kind.includes(d.name) ? ` (${d.name})` : ''}, ${d.triangles < 1000 ? d.triangles : `${(d.triangles / 1000).toFixed(1)}k`} triangles in its draw call`);
     if (this.painted) out.push(`painted ${at(this.painted) === 1 ? 'once' : `${at(this.painted)} times`}`);
-    if (f.round) { const t = took(f.tries[k]); out.push(`this square: ${t.ms.toFixed(2)} ms${Number.isFinite(t.pm) ? ` ± ${t.pm.toFixed(2)}` : ''}`); }
+    if (f.round && this.sound().ok) { const t = took(f.tries[k]); out.push(`this square: ${t.ms.toFixed(2)} ms${Number.isFinite(t.pm) ? ` ± ${t.pm.toFixed(2)}` : ''}`); }
     this.tip.textContent = out.join('\n');
     Object.assign(this.tip.style, { display: out.length ? 'block' : 'none', left: '0', top: '0' });
     const { offsetWidth: tw, offsetHeight: th } = this.tip;   // (measured where nothing squeezes it)
@@ -290,7 +342,7 @@ export class HeatMap {
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     const place = (k: number): [number, number, number, number] => { const x = Math.round((k % cols) * c.width / cols), y = Math.round((rows - 1 - Math.floor(k / cols)) * c.height / rows); return [x, y, Math.round((k % cols + 1) * c.width / cols) - x, Math.round((rows - Math.floor(k / cols)) * c.height / rows) - y]; };
     const red = redFrom(f.ms);
-    if (look === 'time') { if (f.round) for (let k = 0; k < squares.length; k++) { const [r, gr, b, a] = tint(f.ms[k] / red); g.fillStyle = `rgba(${r},${gr},${b},${a / 255})`; g.fillRect(...place(k)); } }
+    if (look === 'time') { if (f.round && this.sound().ok) for (let k = 0; k < squares.length; k++) { const [r, gr, b, a] = tint(f.ms[k] / red); g.fillStyle = `rgba(${r},${gr},${b},${a / 255})`; g.fillRect(...place(k)); } }
     else { const over = this.pixels(look); if (over) { g.imageSmoothingEnabled = false; g.drawImage(over, 0, 0, c.width, c.height); g.imageSmoothingEnabled = true; } }
     const listed = this.listed(), px = Math.max(13, Math.round(c.width / 110));
     g.font = `600 ${px}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = Math.max(2, c.width / 900);
@@ -312,9 +364,11 @@ export class HeatMap {
     if (look === 'time') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => { const [r, gr, b, a] = tint(s); return `rgba(${r},${gr},${b},${Math.min(1, a / 170)})`; }).join(',')})`;
     else if (look === 'paints') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => `rgb(${ramp(s).join(',')})`).join(',')})`;
     else scale.style.display = 'none';
-    const means = look === 'time' ? `Red: ${red.toFixed(2)} ms or more in one square, yellow a third of that. At 60 fps there is ${fairShare(squares.length).toFixed(2)} ms for each.` : look === 'paints' ? `Blue: painted once. Red: ${MOST_PAINTS} times or more.` : 'Each color is one draw call. Many small patches keep the processor busy, not the graphics card.';
+    const means = look === 'time' ? `How long the graphics card works on each square. Clear: cheap. Yellow: ${(red / 3).toFixed(2)} ms. Red: ${red.toFixed(2)} ms or more. For 60 fps they may take ${fairShare(squares.length).toFixed(2)} ms each on average.` : look === 'paints' ? `How many times each pixel is painted, counted exactly. Blue: once. Red: ${MOST_PAINTS} times or more.` : 'A draw call is one order from the processor to the graphics card. The color tells what is drawn, and each shade of it is one order. A few big patches are good; confetti keeps the processor busy.';
     const busy = f.done ? 'Done.' : f.round < ROUNDS ? `Timing, round ${f.round + 1} of ${ROUNDS} ...` : `Finding out what is slow there: ${f.named.size} of ${NAMED} ...`;
-    this.body.replaceChildren(scale, say(means, 'dim'), ...this.lines(look).filter(Boolean).map((l) => say(l)), say(`${busy} ${this.host.goesOn() ? 'The match goes on behind this. ' : ''}F9 sends it as a report. H hides this box. F8 or Esc closes it.`, 'dim'));
+    const legend = h('div', 'heat-kinds');
+    if (look === 'draws') for (const [i, [kind, n]] of legendOf(this.byKind()).entries()) { const dot = h('i'), row = h('span', '', `${kind} ${n}`); dot.style.background = `rgb(${shade(i, 0).join(',')})`; row.prepend(dot); legend.append(row); }
+    this.body.replaceChildren(scale, say(means, 'dim'), ...this.lines(look).filter(Boolean).map((l) => say(l)), legend, say(`${busy} ${this.host.goesOn() ? 'The match goes on behind this. ' : ''}F9 sends it as a report. H hides this box. F8 or Esc closes it.`, 'dim'));
   }
 }
 
@@ -323,8 +377,15 @@ function ramp(t: number): [number, number, number] {
   const s = Math.max(0, Math.min(1, t)) * 3, at = [[40, 70, 160], [60, 170, 110], [250, 205, 50], [225, 30, 30]], i = Math.min(2, Math.floor(s)), k = s - i;
   return at[i].map((v, j) => Math.round(v + (at[i + 1][j] - v) * k)) as [number, number, number];
 }
-/** A strong colour of hue `t`, 0 to 1. */
-function hue(t: number): [number, number, number] {
-  const c = (o: number) => Math.round(255 * (0.15 + 0.8 * Math.max(0, Math.min(1, Math.abs(((t + o) % 1) * 6 - 3) - 1))));
-  return [c(0), c(2 / 3), c(1 / 3)];
+/** The colour of the `kind`-th kind of thing, light to dark by which draw call it is (0: as in the legend). */
+function shade(kind: number, draw: number): [number, number, number] {
+  const [r, g, b] = KINDS[Math.min(kind, KINDS.length - 1)], k = draw ? 0.45 + 0.85 * ((draw * 0.618034) % 1) : 1, c = (v: number) => Math.round(k <= 1 ? v * k : v + (255 - v) * (k - 1) * 1.6);
+  return [c(r), c(g), c(b)];
 }
+/** The kinds with a colour of their own, and the rest as one. */
+function legendOf(kinds: [string, number][]): [string, number][] {
+  const own = KINDS.length - 1, rest = kinds.slice(own);
+  return rest.length < 2 ? kinds : [...kinds.slice(0, own), ['the rest', rest.reduce((a, [, n]) => a + n, 0)]];
+}
+/** Colours that stay apart, for what has most draw calls first; the last is all the rest's. */
+const KINDS: readonly [number, number, number][] = [[230, 150, 40], [70, 130, 230], [60, 180, 90], [225, 70, 70], [170, 90, 220], [60, 200, 210], [240, 220, 80], [240, 120, 190], [140, 100, 60], [165, 170, 180]];

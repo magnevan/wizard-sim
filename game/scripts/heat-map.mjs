@@ -1,4 +1,4 @@
-// usage: node scripts/heat-map.mjs <room or land> [--at x,y] [--size 1920x1200] [--soft] [--dist packages/client/dist] [--out shots/heat]
+// usage: node scripts/heat-map.mjs <room or land> [--at x,y] [--size 1920x1200] [--soft] [--dist packages/client/dist] [--out shots/heat] [--unweighted]
 // Opens the game's own page (npm run build first), presses F8 and waits for the heat map (packages/client/src/heat-map.ts) to finish, then
 // saves its three views as <out>/<room>-time.png, -paints.png and -draws.png and prints what a report of it would say. The lands of
 // kept-lands/ are served too. It needs a graphics card with nothing else on it: --soft draws with SwiftShader, which shows that it
@@ -11,7 +11,7 @@ import { createGunzip } from 'node:zlib';
 import { launchChrome } from './serve.mjs';
 
 const argv = process.argv.slice(2), val = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : argv.splice(i, 2)[1]; }, flag = (k) => { const i = argv.indexOf(`--${k}`); if (i >= 0) argv.splice(i, 1); return i >= 0; };
-const soft = flag('soft'), at = val('at', ''), out = val('out', 'shots/heat'), dist = val('dist', 'packages/client/dist'), [width, height] = val('size', soft ? '640x400' : '1920x1200').split('x').map(Number), [room] = argv;
+const soft = flag('soft'), unweighted = flag('unweighted'), at = val('at', ''), out = val('out', 'shots/heat'), dist = val('dist', 'packages/client/dist'), [width, height] = val('size', soft ? '640x400' : '1920x1200').split('x').map(Number), [room] = argv;
 if (!room) { console.error('see the usage at the top of scripts/heat-map.mjs'); process.exit(2); }
 if (!existsSync(join(dist, 'index.html'))) { console.error(`no built client in ${dist}: npm run build`); process.exit(2); }
 
@@ -37,6 +37,7 @@ try {
   await new Promise((ok) => setTimeout(ok, 3000));   // (what hangs in the air, and the ground's cache)
   console.log(await page.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown card'; }));
   const t0 = Date.now();
+  if (unweighted) await page.evaluate(() => { window.wizardSim.heat.weighed = false; });
   await page.keyboard.press('F8');
   await wait('window.wizardSim.heat?.found?.done');
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

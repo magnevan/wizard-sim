@@ -43,6 +43,18 @@ export function took(xs: readonly number[]): Took {
   return { ms, pm: (2 * 1.253 * 1.483 * median(xs.map((x) => Math.abs(x - ms)))) / Math.sqrt(xs.length) };
 }
 
+/**
+ * Whether the squares' times can be shown at all. Together they must come to about `rest`, what the whole picture costs beyond an empty
+ * one, and one square's doubt must be smaller than what a square takes on average. Else a tint would show noise as if it were heat.
+ */
+export function holds(tries: readonly (readonly number[])[], rest: number): { ok: boolean; sum: number; doubt: number } {
+  const each = tries.map(took), sum = each.reduce((a, t) => a + t.ms, 0), doubt = median(each.map((t) => t.pm));
+  return { ok: rest > 0 && Math.abs(sum - rest) <= 0.5 * rest && doubt <= rest / tries.length, sum, doubt };
+}
+
+/** How many times to draw the useless work for it to take `want` ms, when `times` of it took `ms`; at most `most`. */
+export const enough = (times: number, ms: number, want: number, most: number): number => Math.min(most, Math.max(1, ms > 0 ? Math.ceil((times * want) / ms) : most));
+
 /** What one square may take if a whole picture of them is to take 1/60 s. */
 export const fairShare = (squares: number): number => 1000 / 60 / squares;
 

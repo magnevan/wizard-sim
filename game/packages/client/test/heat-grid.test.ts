@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blame, fairShare, gridOf, pixels, redFrom, scattered, tint, took, worst } from '../src/heat-grid';
+import { blame, enough, fairShare, gridOf, holds, pixels, redFrom, scattered, tint, took, worst } from '../src/heat-grid';
 
 describe('heat map: the squares', () => {
   it('cover every pixel once, whatever the picture\'s size', () => {
@@ -14,6 +14,22 @@ describe('heat map: the squares', () => {
   it('are timed in an order that visits each once and doesn\'t sweep', () => {
     for (const n of [1, 2, 7, 160]) expect([...scattered(n)].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
     expect(Math.abs(scattered(160)[1] - scattered(160)[0])).toBeGreaterThan(16);
+  });
+});
+
+describe('heat map: whether the times hold', () => {
+  const tries = (each: number[][]) => Array.from({ length: 144 }, (_, k) => each[k % each.length]);
+  it('takes squares that add up to the picture', () => {
+    expect(holds(tries([[0.1, 0.11, 0.12, 0.1, 0.09], [0.2, 0.21, 0.19, 0.2, 0.2]]), 22).ok).toBe(true);
+  });
+  it('refuses noise: squares that come to less than nothing (the first report from a real card), or that swing more than they cost', () => {
+    expect(holds(tries([[-1.2, -1.1, -1.3, -1.2, -1.2]]), 22.5).ok).toBe(false);
+    expect(holds(tries([[-2, 2.3, 0.15, -1, 1.4]]), 22).ok).toBe(false);
+    expect(holds(tries([[0.15, 0.15]]), 22).ok).toBe(false);   // (two tries tell nothing of the doubt)
+    expect(holds(tries([[0.15, 0.15, 0.15]]), NaN).ok).toBe(false);
+  });
+  it('finds how much useless work takes a wanted time, within a bound', () => {
+    expect(enough(4, 1, 12, 400)).toBe(48); expect(enough(4, 0, 12, 400)).toBe(400); expect(enough(4, 0.01, 12, 400)).toBe(400); expect(enough(4, 100, 12, 400)).toBe(1);
   });
 });
 

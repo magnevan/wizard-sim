@@ -547,9 +547,9 @@ export class FxStage {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
       } finally { this.rt.resolveDepthBuffer = true; }
       prof.gpuEnd(); prof.end();
-    }
-    this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
-    if (fx && GRADE.gA.value.x > 0) { if (drawn) this.drawMask(renderer, size, mag, fxCamera); else this.outTarget(size, mag); }
+    } else if (!this.through.some((s) => s.children.length)) { this.rtScene?.dispose(); this.rtScene = null; }
+    this.stats.calls = drawn ? renderer.info.render.calls - c0 : 0; this.stats.triangles = drawn ? renderer.info.render.triangles - t0 : 0;
+    if (fx && GRADE.gA.value.x > 0) { this.maskTarget(renderer, size, mag); if (drawn) this.drawMask(renderer, fxCamera); }
     else if (fx && this.weary > 0) { this.freeMask(); this.outTarget(size, mag); }   // (no grade to keep off the effects)
     else this.freeGrade();
     let src = this.rt;
@@ -592,12 +592,7 @@ export class FxStage {
    * multisampled target's colour when it resolves, so a target drawn into after a resolve is undefined on tiled GPUs
    * (why: code/2026-12-17-grade-mask-after-the-frame)
    */
-  private drawMask(renderer: THREE.WebGLRenderer, size: THREE.Vector2, mag: THREE.MagnificationTextureFilter, fxCamera: THREE.Camera): void {
-    if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
-      this.freeMask();
-      this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
-    }
-    this.outTarget(size, mag);
+  private drawMask(renderer: THREE.WebGLRenderer, fxCamera: THREE.Camera): void {
     const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setRenderTarget(this.rtMask); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
     renderer.setClearColor(cc, ca);
@@ -624,6 +619,16 @@ export class FxStage {
       renderer.setScissor(sc); renderer.setScissorTest(st); renderer.setRenderTarget(keep);
       mask.dispose(); out.dispose();
     }
+  }
+
+  /** The grade's targets at this size, the mask's made on the card at once, so the first effect doesn't wait for it. */
+  private maskTarget(renderer: THREE.WebGLRenderer, size: THREE.Vector2, mag: THREE.MagnificationTextureFilter): void {
+    if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
+      this.freeMask();
+      this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
+      renderer.initRenderTarget(this.rtMask);
+    }
+    this.outTarget(size, mag);
   }
 
   /** The target of the tone-mapped frame, at this size. */

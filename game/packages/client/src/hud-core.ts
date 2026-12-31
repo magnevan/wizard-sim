@@ -4,7 +4,7 @@
  * prompt (prompt-panel.ts). view3d/hud3d.ts hands them on.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, EL, bindMax, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, EL, bindMax, blinkLocked, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import type { DeviceInfo } from './device-panel';
@@ -53,6 +53,8 @@ export interface PaintInfo {
   refused: number;
   /** One just did nothing, and the same runes work with Space: its cap stands beside them. */
   space: boolean;
+  /** Seconds until you can Blink again, while Shield is queued (CASTING.blinkLock); 0 when nothing keeps you from it. */
+  barred: number;
 }
 
 export class HudCore {
@@ -181,7 +183,7 @@ export class HudCore {
   /** What the painted HUD needs besides the world: whether it shows, the queue or the spell, the guard. */
   private paintInfo(w: World, i: number, t: number, show: boolean, spec: ReturnType<typeof specOf> | null, channel: boolean, upkeep: number): PaintInfo {
     const s = w.seats, queue = queueIds(w, i);
-    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false };
+    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false, barred: 0 };
     if (s.guard[i]) {
       const GE = ['shield', 'earth', 'shield', 'fire', 'cold', 'lightning', 'water', 'arcane', 'life'][s.guard[i]] ?? 'shield';
       const name = GUARD_NAME[s.guard[i]] ?? 'mirror';
@@ -194,13 +196,14 @@ export class HudCore {
       if (channel && spec) { out.channel = true; out.chanLeft = Math.max(0, 1 - s.chanTicks[i] / T(RHYTHM.naturalChannel)); }
     } else if (queue.length) {
       out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor && !this.promptsSpace();
+      if (queue.includes(EL.shield)) out.barred = Math.ceil(blinkLocked(w, i) / T(1));
       queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0 || (id === EL.sigil && sigilWaits(w, i))); }); // grey until its rune is paid, or a Sigil's Binding is back
     }
     return out;
   }
 
   /** What the painted HUD reads each frame (set by update). */
-  info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null, refused: 0, space: false };
+  info: PaintInfo = { show: false, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue: [], upkeep: 0, guard: null, refused: 0, space: false, barred: 0 };
 
   /** A rune was spent from the pool (a cast): its icon hops. */
   spent(id: number, t: number): void { this.spentAt[id] = t; }

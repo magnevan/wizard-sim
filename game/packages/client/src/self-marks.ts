@@ -69,6 +69,9 @@ const CSS = `
 .selfq .word { position: relative; flex: none; animation: self-cap .16s ease-out; } @keyframes self-cap { 0% { transform: scale(.7); opacity: 0; } }
 .selfq .word .f { position: relative; height: 38px; min-width: 40px; padding: 0 14px; font-size: 16px; line-height: 36px; font-weight: 700; letter-spacing: .6px; color: #fff3d0; text-shadow: 0 1px 2px #000; }
 .selfq .word .up { position: absolute; inset: 0; width: auto; height: auto; border: 12px solid transparent; border-image: url(CAP) 34 fill; }
+/* no Blink for so long: a red plate, no key */
+.selfq .word.barred { margin-left: 6px; } .selfq .word.barred .up { display: none; }
+.selfq .word.barred .f { height: 30px; line-height: 28px; padding: 0 10px; color: #ffd9c8; background: #7d1c14e8; border: 1px solid #ff8a66; border-radius: 7px; box-shadow: 0 1px 4px #000a; }
 .selfq .word .dn { display: none; } .selfq .word span { position: relative; }
 `;
 let styled = false;
@@ -262,7 +265,7 @@ export class SelfMarks {
     this.queueShown.set(on);
     if (!on) { this.ghosts = []; this.queueKey = ''; return; }
     this.lit.set(info.mode === 'cast'); this.fading.set(info.mode === 'fade');
-    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}`;
+    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}|${info.barred}`;
     if (key !== this.queueKey) {
       this.queueKey = key;
       if (!refused) this.runes.classList.remove('no'); // (what is new in it would start the shake again)
@@ -274,6 +277,7 @@ export class SelfMarks {
         return e;
       });
       if (info.space) { const then = mk('em'); then.innerHTML = THEN; kids.push(then, word('Space')); }
+      if (info.barred) { const no = word(`No Blink ${info.barred} s`); no.classList.add('barred'); kids.push(no); } // (as soon as Shield is queued: known before the click)
       this.runes.replaceChildren(...kids);
       this.name.textContent = info.mode === 'queue' ? '' : info.title; // a queue shows its runes alone; a cast names its spell
     }

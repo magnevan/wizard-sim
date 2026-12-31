@@ -19,8 +19,9 @@ export const SETS: readonly TuneSet[] = [{
   says: [
     'Your spells and blows don\'t hurt, push or slow a friend. Fire and ice on the ground still do, and rain still soaks them.',
     'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.',
+    'The elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.',
   ],
-  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5 },
+  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 },
 }];
 
 type Tuning = Readonly<Record<string, number>>;

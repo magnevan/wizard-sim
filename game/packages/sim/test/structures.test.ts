@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
+  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, blinkLocked, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -508,6 +508,58 @@ describe('casting styles: Concentration and Bindings', () => {
       expect([0, 1, 2].map((s) => went(s, rock))).toEqual(['through', 'stopped before it', 'stopped before it']);
       expect([0, 1, 2].map((s) => went(s, foe(ARCH.brute)))).toEqual(['through', 'through', 'stopped before it']);
       expect([0, 1, 2].map((s) => went(s, foe(ARCH.swarmer)))).toEqual(['through', 'through', 'through']);
+    });
+  });
+
+  describe('the trial of a Blink to charge with', () => {
+    const was = { ...CASTING };
+    afterEach(() => { Object.assign(CASTING, was); });
+    /** A Blink of `to` u with `el` in among `foes` goblins: what each lost on average, the Concentration it took, and what you lost. */
+    const charge = (to: number, foes: number, el: 'fire' | 'lightning' | 'cold' | 'earth' = 'fire', arch: number = ARCH.brute) => {
+      const { w, d } = arena(), b = w.bodies, x = b.x[0] = -10, y = b.y[0];
+      const at = Array.from({ length: foes }, (_, k) => { const a = (k / foes) * Math.PI * 2, e = spawnEnemy(w, arch, x + to + 2.5 * Math.cos(a), y + 2.5 * Math.sin(a)); b.stun[e] = T(30); return e; }), hp = at.map((e) => b.hp[e]);
+      w.seats.conc[0] = 100;
+      d.aimAt(x + to, y).queue('shield', el).tick({ buttons: BTN.force });
+      return { hurt: at.reduce((s, e, k) => s + hp[k] - b.hp[e], 0) / Math.max(1, foes), took: 100 - w.seats.conc[0], me: b.maxHp[0] - b.hp[0], far: b.x[0] - x, lock: blinkLocked(w, 0), w, d };
+    };
+
+    it('its elements go off where you land, harder the farther you came, and never on you', () => {
+      expect(charge(18, 2).hurt).toBe(0);
+      CASTING.blinkCharge = 2;
+      for (const el of ['fire', 'lightning', 'cold', 'earth'] as const) {
+        const [near, mid, far] = [5, 13, 20].map((u) => charge(u, 2, el));
+        expect(near.hurt, el).toBeGreaterThan(0); expect(far.me, el).toBe(0);
+        expect(far.hurt / near.hurt, el).toBeCloseTo(2 / 0.8, 1); expect(mid.hurt / near.hurt, el).toBeCloseTo(1.4 / 0.8, 1);
+      }
+    });
+
+    it('each enemy hit gives Concentration back, never more than it cost, and nothing without elements or enemies', () => {
+      CASTING.blinkCharge = 2; CASTING.blinkBack = 10; CASTING.blinkPerU = 2.5;
+      const cost = (r: ReturnType<typeof charge>): number => 40 + 2.5 * (r.far - 12), back = [0, 1, 3, 8].map((n) => { const r = charge(20, n); return { back: cost(r) - r.took, cost: cost(r) }; });
+      expect(back.map((r) => Math.round(r.back))).toEqual([0, 10, 30, Math.round(back[3].cost)]);
+    });
+
+    it('each enemy hit keeps you from the next Blink for a while, 4 s at most, but not in a grabber\'s claws', () => {
+      CASTING.blinkCharge = 2; CASTING.blinkBack = 10;
+      const locks = (lock: number, foes: number): number => { CASTING.blinkLock = lock; return charge(12, foes).lock; };
+      expect([locks(0, 3), locks(1, 0), locks(1, 1), locks(1, 3), locks(1, 8)]).toEqual([0, 0, T(1) - 1, T(3) - 1, T(4) - 1]); // (read a tick later)
+      const { w, d } = charge(12, 2); d.tick({}, 20);
+      const x = w.bodies.x[0], again = (): string | undefined => { d.aimAt(x - 5, w.bodies.y[0]).queue('shield').tick({ buttons: BTN.force }); return w.events.find((e) => e.kind === 'dry')?.text; };
+      expect(again()).toBe('locked'); expect(w.bodies.x[0]).toBe(x); expect(w.seats.queueLen[0]).toBe(1);
+      d.tick({}, T(2)); d.tick({ buttons: BTN.force }); expect(x - w.bodies.x[0]).toBeGreaterThan(3);
+      w.seats.noBlink[0] = w.clock[0] + 99; expect(blinkLocked(w, 0)).toBe(99);
+      // out of its claws with Fire onto one enemy: the longer lock stays
+      w.bodies.heldBy[0] = -1; d.tick({}, 20);
+      const y = w.bodies.y[0], e = spawnEnemy(w, ARCH.brute, w.bodies.x[0] + 9, y); w.bodies.stun[e] = T(30); w.bodies.heldBy[0] = e; w.seats.conc[0] = 100; w.seats.noBlink[0] = w.clock[0] + T(4);
+      d.aimAt(w.bodies.x[0] + 7, y).queue('shield', 'fire').tick({ buttons: BTN.force });
+      expect(w.bodies.heldBy[0]).toBe(-1); expect(blinkLocked(w, 0)).toBeGreaterThan(T(3));
+    });
+
+    it('only enemies who fight count, only within the ring, and a heal grows no stronger', () => {
+      CASTING.blinkCharge = 2; CASTING.blinkBack = 10; CASTING.blinkLock = 1;
+      expect(charge(12, 3, 'fire', ARCH.bramble).lock).toBe(0);
+      const heal = (to: number): number => { const { w, d } = arena(), x = w.bodies.x[0] = -10; w.bodies.hp[0] = 1; d.aimAt(x + to, w.bodies.y[0]).queue('shield', 'life').tick({ buttons: BTN.force }); return w.bodies.hp[0] - 1; };
+      expect(heal(20)).toBeGreaterThan(5); expect(heal(20)).toBeCloseTo(heal(5), 5);
     });
   });
 

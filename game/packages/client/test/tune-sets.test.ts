@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findTunable } from '@wizard-sim/sim';
+import { applyOverrides, findTunable, resetTuning } from '@wizard-sim/sim';
+import { TODAY, rulesOn } from '../src/trial-rules';
 import { SETS, inSet, withSet } from '../src/tune/sets';
 
 describe('the sets of changes to try together', () => {
@@ -14,6 +15,8 @@ describe('the sets of changes to try together', () => {
       expect(on).toEqual({ ...mine, ...s.set });
       expect([inSet(mine, s), inSet(on, s)]).toEqual([0, n]);
       expect(withSet(on, s, false)).toEqual(mine);
+      // a fight rated with a set on isn't filed under a trial that turns only some of the same knobs
+      applyOverrides(on); expect(rulesOn()).toBeNull(); resetTuning(); expect(rulesOn()).toBe(TODAY);
       expect(inSet({ ...on, [Object.keys(s.set)[0]]: 0.123 }, s)).toBe(n - 1);
     }
   });

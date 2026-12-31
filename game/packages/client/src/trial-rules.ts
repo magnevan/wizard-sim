@@ -5,6 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
+import { SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -40,8 +41,12 @@ const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];
 
 export const trialNamed = (id: string): Trial | undefined => TRIALS.find((t) => t.id === id);
 
-/** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise. */
+/** What the Tune panel's sets of changes turn beside a trial's knobs. */
+const BESIDE = [...new Set(SETS.flatMap((s) => Object.keys(s.set)))].filter((id) => !KNOBS.includes(id));
+
+/** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise or one of the panel's sets changes more. */
 export function rulesOn(): Trial | null {
+  if (BESIDE.some((id) => { const k = findTunable(id)!; return k.get() !== k.def; })) return null;
   return [TODAY, ...TRIALS].find((t) => KNOBS.every((id) => { const k = findTunable(id)!; return k.get() === (t.set[id] ?? k.def); })) ?? null;
 }
 

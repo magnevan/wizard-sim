@@ -9,7 +9,7 @@ topic: Client and UI
 
 **Decision.** `BarDelta` (`game/packages/client/src/bar-delta.ts`) has no heal lead any more. A gain eases the fill up to the new value and draws nothing ahead of it. The pale chunk now only ever means damage. A big gain still flashes, and the numbers beside the rune keys show the new value at once.
 
-**Why.** One look per meaning. The fill is behind by 0.28 s at most as a time constant, so a preview of where it is going says little.
+**Why.** One look per meaning. The fill catches up quickly (a 0.28 s time constant), so a preview of where it is going says little.
 
 **Rejected.** A lead in another colour or fainter: still a second segment past the fill, which is the shape that reads as pending damage.
 

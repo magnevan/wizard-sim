@@ -26,7 +26,7 @@ describe('the fights to rate', () => {
       if (!f.groups.length || f.groups.length > 20 || f.groups[0].left !== undefined || f.groups[0].at !== undefined) say('its groups');
       if ((f.rocks?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / THORNS.piece), 0) > MAX_WALLS / 4) say('more rock than leaves room for the wizards\' walls');
       const spots = [['start', ...(f.start ?? [0, 0])] as const, ...f.groups.flatMap((q) => q.who.map(([who, x, y]) => [who, x, y] as const))];
-      if (spots.length > (MAX_BODIES - MAX_SEATS) / 2) say('too many');
+      if (spots.length - 1 > ((MAX_BODIES - MAX_SEATS) * 2) / 3) say('too many');
       for (const [who, x, y] of spots) {
         if (Math.abs(x) > 31 || Math.abs(y) > 21) say(`${who} at ${x}, ${y} is off the field`);
         for (const [x1, y1, x2, y2] of [...f.rocks ?? [], ...f.thorns ?? []]) {

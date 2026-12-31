@@ -1,7 +1,7 @@
 // The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
-// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks [--settle s]]
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|steps|friends] [--looks [--settle s]]
 //   --draw   with the kit's art and drawn frames, for the pictures (slower)
 //   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id); --settle: s waited first (4), more for models that load late, such as the war drum
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -23,8 +23,9 @@ try {
   const only = opt('--only');
   if (args.includes('--looks')) await looks();
   else {
-    if (only !== 'friends') await alone();
-    if (only !== 'alone') await friends();
+    if (!only || only === 'alone') await alone();
+    if (!only || only === 'steps') await steps();
+    if (!only || only === 'friends') await friends();
   }
   console.log(process.exitCode ? 'fights-check failed' : `fights-check ok; pictures in ${out}`);
 } catch (err) { fail(err.stack ?? err); }
@@ -37,6 +38,7 @@ async function looks() {
   await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
   const src = readFileSync(join(ROOT_DIR, 'packages/sim/src/challenges/index.ts'), 'utf8');
   const all = [...src.matchAll(/from '\.\/([a-z0-9-]+)'/g)].flatMap(([, f]) => [...readFileSync(join(ROOT_DIR, `packages/sim/src/challenges/${f}.ts`), 'utf8').matchAll(/id: '([a-z0-9-]+)'/g)].map((m) => m[1]));
+  for (const k of ['crowd', 'bows', 'knights', 'waves']) for (let n = 1; n <= 6; n++) all.push(`edge-${k}-${n}`); // (edge-1.ts puts its ids together)
   for (const f of args.includes('--fight') ? id.split(',') : all) {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1&at=${f}#challenge`);
@@ -204,6 +206,51 @@ async function alone() {
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
   if (!posted.at(-1).picture) fail('no picture went with it');
   console.log(posted.at(-1).text.split('\n').slice(0, 14).join('\n'));
+  await p.evaluate(() => localStorage.clear());
+  await p.close();
+}
+
+/** One kind of fight in rising steps: up two after a win, down after a loss, which is asked about, then the step between. */
+async function steps() {
+  const p = await browser.newPage(), posted = [];
+  p.on('pageerror', (e) => fail('page error: ' + e.message));
+  await p.setViewport({ width: 1280, height: 800 });
+  await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
+  await p.setRequestInterception(true);
+  p.on('request', (req) => {
+    if (!req.url().startsWith('https://reports.test/')) { void req.continue(); return; }
+    void req.fetchPostData().then((d) => { posted.push(JSON.parse(d)); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' }); });
+  });
+  const until = (w, secs = 120) => p.waitForFunction((x) => { const c = document.querySelector('.cf'); return !!c && !c.hidden && c.innerText.includes(x); }, { timeout: secs * 1000, polling: 100 }, w)
+    .catch(async () => { throw new Error(`"${w}" never came up; the card says: ${await p.evaluate(() => document.querySelector('.cf')?.innerText)}`); });
+  const press = async (l) => { if (!await p.evaluate((x) => { const b = [...document.querySelectorAll('.cf button')].find((q) => q.innerText.trim().startsWith(x)); b?.click(); return !!b; }, l)) fail(`no button "${l}"`); };
+  const still = async (name) => { await new Promise((r) => setTimeout(r, draw ? 2500 : 50)); await p.screenshot({ path: join(out, `fights-${name}.png`) }); };
+  // the fight's end by the test's hand: all of them fall, or the wizard does
+  const end = async (won) => {
+    await until('How hard does this look?'); await p.keyboard.press('0');
+    await p.evaluate((w) => { window.__end = setInterval(() => { const b = window.wizardSim.world.bodies; if (!w) b.hp[0] = -b.maxHp[0]; else for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === 3) b.hp[i] = 0; }, 50); }, won);
+    await until('How hard was it?');
+    await p.evaluate(() => clearInterval(window.__end));
+  };
+  await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
+  await until('Fights to rate', 240);
+  await press('Next: A goblin crowd, step 3'); await end(true);
+  if (/Could you have won it/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('a won fight is asked about as a lost one');
+  await p.keyboard.press('2'); await p.keyboard.press('3'); await p.keyboard.press('Enter');
+  await until('won step 3');
+  await press('Next: A goblin crowd, step 5'); await end(false);
+  await until('Could you have won it?'); await press('Maybe, with practice');
+  await p.keyboard.press('5'); await p.keyboard.press('2');
+  await still('step-lost');
+  await p.keyboard.press('Enter');
+  await until('won step 3, lost step 5'); await until('Next: A goblin crowd, step 4');
+  if (/edge should lie/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('the guess at the edge is told before it is found');
+  await still('step-guess');
+  await press('List'); await until('Fights to rate');
+  await still('step-list');
+  await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('a step was not sent'));
+  const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
+  if (r.rated?.id !== 'edge-crowd-5' || r.rated.end !== 'lost' || r.rated.could !== 'practice') fail(`the lost step went out as ${JSON.stringify(r.rated)}`);
   await p.evaluate(() => localStorage.clear());
   await p.close();
 }

@@ -1,6 +1,7 @@
 /**
  * Trials of other rules as one switch, for the fights room (challenge-panel.ts): the same fight by today's rules or by a trial's.
  * A trial is a set of knobs of the Tune panel and nothing else, so a recording and a report carry it as they do any other tuning.
+ * It is on for the fights room alone: never saved with the player's own tuning, and put back on leaving the room or as a match starts.
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
@@ -31,5 +32,33 @@ export function rulesOn(): Trial | null {
   return [TODAY, ...TRIALS].find((t) => KNOBS.every((id) => { const k = findTunable(id)!; return k.get() === (t.set[id] ?? k.def); })) ?? null;
 }
 
+/** The knobs the switch has turned: what each was before, and what it was turned to. */
+const held = new Map<string, { was: number; now: number }>();
+
 /** Turns every knob a trial has to this one's value, or back to the game's own. Other knobs stay as they are. */
-export function playBy(t: Trial): void { for (const id of KNOBS) { const k = findTunable(id)!; k.set(t.set[id] ?? k.def); } }
+export function playBy(t: Trial): void {
+  dropTrial();
+  for (const id of KNOBS) {
+    const k = findTunable(id)!, was = k.get(), now = t.set[id] ?? k.def;
+    if (was !== now) { held.set(id, { was, now }); k.set(now); }
+  }
+}
+
+/** Puts back what the switch turned, but for a knob the player has turned since. True: something was. */
+export function dropTrial(): boolean {
+  const had = held.size > 0;
+  for (const [id, h] of held) { const k = findTunable(id)!; if (k.get() === h.now) k.set(h.was); }
+  held.clear();
+  return had;
+}
+
+/** A tuning without the switch's part in it: what the player's own is (tune-io.ts saves that). */
+export function withoutTrial(map: Readonly<Record<string, number>>): Record<string, number> {
+  const out = { ...map };
+  for (const [id, h] of held) {
+    const def = findTunable(id)!.def;
+    if ((map[id] ?? def) !== h.now) continue;
+    if (h.was === def) delete out[id]; else out[id] = h.was;
+  }
+  return out;
+}

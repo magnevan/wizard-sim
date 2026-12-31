@@ -484,7 +484,7 @@ describe('casting styles: Concentration and Bindings', () => {
       expect(Math.abs(near.left - 60)).toBeLessThan(0.5);
       expect(long.far).toBeGreaterThan(19); expect(Math.abs(long.left - (60 - 2.5 * (long.far - 12)))).toBeLessThan(0.5);
       expect(low.far).toBeCloseTo(0, 1); expect(low.queued).toBe(1); expect(low.left).toBeGreaterThan(49); expect(Math.abs(low.ghost! - 16)).toBeLessThan(0.5); expect(Math.abs(low.need! - 60)).toBeLessThan(1);
-      expect(none.far).toBeCloseTo(0, 1); expect(none.ghost).toBeUndefined();
+      expect(none.far).toBeCloseTo(0, 1); expect(none.ghost).toBeCloseTo(0, 1); expect(none.need).toBe(CASTING.blinkCost);
     });
 
     it('goes by where it would land, not by where you aim: into rock, or off the map', () => {
@@ -493,6 +493,12 @@ describe('casting styles: Concentration and Bindings', () => {
       const into = leap(100, 13, slab), off = leap(41, -200, (w) => { w.bodies.x[0] = 8 - w.dims.w / 2; });
       expect(into.ghost).toBeUndefined(); expect(into.far).toBeGreaterThan(5); expect(into.far).toBeLessThan(8);
       expect(off.ghost).toBeUndefined(); expect(off.left).toBeLessThan(2);
+    });
+
+    it('a wall behind the farthest you can pay for: no price is shown, since paying it wouldn\'t help', () => {
+      CASTING.blinkPerU = 2.5; CASTING.blinkStops = 1;
+      const r = leap(45, 20, (w) => { const wl = w.walls; wl.type[0] = WALL.rock; wl.owner[0] = TERRAIN; wl.hp[0] = wl.maxHp[0] = 1; wl.x1[0] = wl.x2[0] = 7; wl.y1[0] = w.bodies.y[0] - 3; wl.y2[0] = w.bodies.y[0] + 3; });
+      expect(Math.abs(r.ghost! - 14)).toBeLessThan(0.5); expect(r.need).toBeUndefined();
     });
 
     it('it can be stopped by walls, and by big enemies but not by goblins', () => {

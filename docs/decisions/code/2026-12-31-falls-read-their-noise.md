@@ -10,6 +10,6 @@ topic: 3D view
 **Decision.**
 - `fNoise` in `kit-fall.ts` reads the four corners of a cell from one texel of a 256 x 256 table and blends them in the shader. The table holds the library's own `hash12`, so the noise has the same character; it repeats after 256 cells. The blend isn't left to the texture unit, whose blending has too few steps between two texels and would show as stairs in the ropes' bump.
 - The curtain, the wash and the mist use it. The splash's balls share their corners, which changes nothing in the picture.
-- The mist's cards have eight sides instead of four: the round puff is the same, without the 17% of the card outside it.
+- The mist's cards have eight sides instead of four: the round puff is the same, without 17% of the card, all of it outside the puff.
 
 **Consequences.** The streaks and foam fall in other places than before, in the same look. `pixel-cost.mjs layers` times the curtain, puffs, spray, mist and wash apart, and stands at Magne's spot as `slow-falls`.

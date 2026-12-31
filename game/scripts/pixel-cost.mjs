@@ -101,7 +101,7 @@ function layered() {
   const kindOf = (o, m) => {
     const key = String(m.customProgramCacheKey?.() ?? '');
     if (m.uniforms?.fRise && m.uniforms.fCol) return 'fall mist';
-    if (key.startsWith('fall-')) return key.replace(/-\d+$/, '').replace('-', ' ');
+    if (key.startsWith('fall-')) return key.split('|')[0].replace(/-\d+$/, '').replace('-', ' ');
     if (m.name === 'river') return 'river';
     for (let p = o; p; p = p.parent) if (p.userData.cat) return p.userData.cat;
     return 'other';

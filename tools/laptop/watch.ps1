@@ -49,11 +49,12 @@ function Update-Saver {
 }
 function Look {
   $mains = Test-Mains; $saver = [Laptop]::Saver(); $runs = Test-Path -LiteralPath $testing
+  $here = (Get-Process -Id $PID).SessionId; $locked = [bool](Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $here })
   # (when nothing can run for another reason, or the screen is already off, the laptop may sleep as always)
   [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Quiet + 120))
   # Somebody is at the laptop and no run of ours is going: nothing more is asked of it, so that this isn't felt in a game.
   if ([Laptop]::Idle() -lt $Quiet -and $script:known.Count -eq 0) {
-    [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
+    [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; locked = $locked; saver = $saver; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
     return
   }
   $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate); $by = @{}
@@ -80,7 +81,7 @@ function Look {
     if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage }
   }
   $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
-  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($next.Keys) } | ConvertTo-Json -Compress))
+  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; locked = $locked; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($next.Keys) } | ConvertTo-Json -Compress))
 }
 Reset-Saver
 try {

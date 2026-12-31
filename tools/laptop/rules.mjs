@@ -48,12 +48,13 @@ export const distsOf = (run) => [...new Set(run.run.flatMap((a) => [...a.matchAl
 
 const middle = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)] ?? 0;
 
-/** Why nothing should be timed now, or null. Samples: { t, idle (s since a key or the mouse), mains, screen (is it on), saver (is the screensaver), gpu, cpu (percent, others only) }. */
+/** Why nothing should be timed now, or null. Samples: { t, idle (s since a key or the mouse), mains, screen (is it on), locked (the lock screen), saver (is the screensaver), gpu, cpu (percent, others only) }. */
 export const USED = 'somebody is using it';
 export function busy(samples) {
   const last = samples.at(-1);
   if (!last) return 'no look at the laptop yet';
   if (!last.mains) return 'on battery';
+  if (last.locked) return 'it is locked';
   if (last.idle < IDLE_S) return USED;
   // (Windows drops into its Modern Standby with the screen, also on mains with the lid open; two timings made in it disagreed)
   if (!last.screen) return 'its screen is off';
@@ -75,6 +76,7 @@ export function disturbed(samples, from, to) {
   if (times.some((t, i) => i && t - times[i - 1] > SLEPT_MS)) out.push('the laptop slept, or stalled');
   if (in_.some((s) => !s.mains)) out.push('it ran on battery');
   if (in_.some((s) => !s.screen)) out.push('the screen went off, and Windows with it into standby');
+  if (in_.some((s) => s.locked)) out.push('it was locked');
   if (in_.some((s) => s.saver)) out.push('the screensaver came on, which draws');
   if (in_.filter((s) => s.gpu >= GPU_BUSY).length >= 2) out.push('another program used the graphics card');
   if (in_.some((s) => s.idle * 1000 < s.t - from)) out.push('somebody touched the laptop');

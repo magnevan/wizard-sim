@@ -51,6 +51,7 @@ import { QuenchFx } from './fx/quench';
 import { CastCues } from './fx/cast-cues';
 import { ArcaneNovas } from './fx/arcane-nova';
 import { WaterFx } from './fx/water';
+import { WeatherFx } from './fx/weather';
 import { WetGround } from './fx/wet-ground';
 import { SteamFx } from './fx/steam';
 import { LightningFx } from './fx/lightning';
@@ -89,6 +90,8 @@ export interface SpellFrame {
   alpha?: number;
   /** The seat whose placement preview shows (-1: none). */
   localSeat?: number;
+  /** The seats whose eyes the view has, where it isn't that one alone: a friend being watched, or all who share this screen. */
+  eyes?: readonly number[];
   /** The world camera (scene space): the effects' camera is made from it. */
   cam?: THREE.PerspectiveCamera;
   groundY?: number;
@@ -184,6 +187,8 @@ export class Spells3D {
   /** Ice on bodies: shards stuck in them, a frozen body shattering, the ice melting where it falls. */
   readonly iceBodies = new IceBodiesFx();
   readonly guards = new GuardsFx();
+  /** The world spells' weather (fx/weather.ts). */
+  readonly weather: WeatherFx;
   /** Shield's barriers: the force field (fx/force-field.ts), unless the stand-ins draw them (standins.standin.shield). */
   readonly fields = new ForceFields();
   /** A puddle boiling into its steam cloud (fx/boil.ts). */
@@ -351,7 +356,11 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.sigils, this.earth, this.arrows, this.blocked, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
+    this.weather = new WeatherFx(h);
+    this.show(this.weather.group, 'weather');
+    this.lit(this.weather.meshes, 'weather.rocks');
+    this.distort(this.weather.haze, 'weather.heat');
+    this.logs = [this.weather, this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.sigils, this.earth, this.arrows, this.blocked, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
   }
 
   /**
@@ -581,6 +590,7 @@ export class Spells3D {
     this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras, this.arcane.airs);
     this.keep(this.fluidShaders, false);
     prof.end();
+    prof.begin('weather'); const sky = this.weather.update(w, t + alpha / 60, alpha, this.fxCam, this.lights, bodyAt, o.eyes ?? [Math.max(0, o.localSeat ?? 0)]); this.keep(this.weather.group, sky); this.keep(this.weather.meshes, sky, this.lightRoot); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
     basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));
@@ -671,7 +681,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent(); this.fluid.dispose();
-    for (const d of [this.weapons, this.blocked, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.blocked, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.weather, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

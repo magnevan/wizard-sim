@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, workAdd } from '@wizard-sim/sim';
+import { tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -104,6 +104,7 @@ import { warBodyFx } from './war-people';
 import { classBodyFx } from './class-people';
 import { ClassLook, ClassView } from './class-view';
 import { StagMagic } from './stag-moments';
+import { Stillness, between } from './stillness';
 import { OathLook, OathView } from './oath';
 import { oathBodyFx } from './oath-people';
 import { bellBodyFx } from './bell-people';
@@ -214,6 +215,8 @@ const PICK_FOOT = new THREE.Vector3(), PICK_MID = new THREE.Vector3(), PICK_A = 
 
 /** u the view is from the wizard when it jumps there instead of gliding. */
 const JUMPS = 25;
+/** Where the HUD is told a body is that can't be seen: it marks nothing there. */
+const NOWHERE: [number, number] = [NaN, NaN];
 
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -434,7 +437,7 @@ export class View3D implements GameView {
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
     this.camera.pickBody = (w, ray, groundAt, but, square) => this.pickBody(w, ray, groundAt, but, square);
-    this.camera.missBody = (w, i, ray) => (possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
+    this.camera.missBody = (w, i, ray) => (this.spells.weather.hides(w, i) ? Infinity : possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
@@ -839,14 +842,22 @@ export class View3D implements GameView {
   waitAt: { x: number; y: number } | null = null;
 
   private weary = new WearyLook();
+  /** The seats that play on this screen (two or more with gamepads); undefined for none. */
+  private sharers(w: World): number[] | undefined {
+    const at = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && this.isLocal(s));
+    return at.length ? at : undefined;
+  }
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
+  private still = new Stillness();
   beforeStep(w: World): void {
+    if (this.still.before(w)) return;
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.bodies.beforeStep(w);
   }
 
   afterStep(w: World): void {
+    if (this.still.standing) return;
     const b = w.bodies;
     if (w.trip) for (const e of w.events) if (e.kind === 'hit' && e.src !== undefined && e.src >= MAX_SEATS && e.who >= MAX_SEATS && b.arch[e.src] === ARCH.necromancer && !this.wounds.has(e.who)) this.wounds.set(e.who, { by: e.src, tick: e.tick });
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
@@ -860,7 +871,7 @@ export class View3D implements GameView {
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
@@ -892,7 +903,7 @@ export class View3D implements GameView {
     const b = w.bodies, pick = new Pick(ray, groundAt, square), t = this.camera.target, far = this.camera.span() * 1.2;
     let near = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
-      if (!b.kind[i] || i === but || isApart(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
+      if (!b.kind[i] || i === but || isApart(w, i) || this.spells.weather.hides(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
       const up = uprightOf(w, i);
       let foot = up ? null : this.bodies.stoodAt(i);
       if (up) {
@@ -917,6 +928,9 @@ export class View3D implements GameView {
     // in a moment (moment-view.ts) the world's own clocks stand where its last step left them
     const acts = !!moment(w), more = alpha;
     if (acts) { alpha = 1; if (this.lastDraw) this.stood += real - this.lastDraw; }
+    // under the Stillness they run slower, and a step that stands still only brings the next one nearer
+    const runs = acts ? 1 : pace(w);
+    if (runs < 1) { alpha = between(w, alpha); if (this.lastDraw) this.stood += (real - this.lastDraw) * (1 - runs); }
     const now = real - this.stood;
     this.lastDraw = real;
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
@@ -999,9 +1013,9 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
-    this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
+    this.bodies.standAt = (i) => (i === inside || this.spells.weather.hides(w, i) || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -1019,7 +1033,7 @@ export class View3D implements GameView {
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
-      alpha, localSeat: this.localSeat, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? [this.friendLook.seat] : this.sharers(w), cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
       bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),
@@ -1272,7 +1286,7 @@ export class View3D implements GameView {
     prof.end();
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
-    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => lordAt(w, i) ?? this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
+    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.lift = (i) => this.spells.weather.lift(i, (w.clock[0] + alpha) / 60); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => (this.spells.weather.hides(w, i) ? NOWHERE : lordAt(w, i) ?? this.drawnAt(w, i, alpha)), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
     if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)

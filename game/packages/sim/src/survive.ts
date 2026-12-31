@@ -343,7 +343,7 @@ export function survivePress(w: World, inputs: readonly PlayerInput[]): boolean 
   if (w.enc.state[0] !== PHASE_ENC.over || r.state[3] < T(SURVIVE_TIMES.restartAfter)) return false;
   for (let s = 0; s < MAX_SEATS; s++) {
     const inp = inputs[s];
-    if (w.seats.active[s] && inp && inp.buttons & BTN.self && !(w.seats.prevButtons[s] & BTN.self)) { restartRun(w); return true; }
+    if (w.seats.active[s] && inp && inp.buttons & (BTN.self | BTN.world) && !(w.seats.prevButtons[s] & (BTN.self | BTN.world))) { restartRun(w); return true; }
   }
   return false;
 }

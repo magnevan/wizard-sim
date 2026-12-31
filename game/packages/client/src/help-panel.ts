@@ -284,7 +284,7 @@ export class HelpPanel {
     style.transform = ease < 1 ? `translateX(${((1 - ease) * 102).toFixed(1)}%)` : '';
 
     const { model, active } = this.currentModel();
-    const row = this.hover >= 0 ? this.hover : active >= 0 ? active : this.pinned;
+    const row = this.hover >= 0 ? this.hover : active >= 0 ? active : Math.min(this.pinned, model.rows.length - 1);
     const live = this.openK === 1;
     if (live && !this.preview) this.preview = new Preview3D(this.view.renderer);
     const hole = live && !!this.preview?.ready;
@@ -445,7 +445,8 @@ export class HelpPanel {
         else { this.seat = seat; this.padGlyphs = true; this.toggle(); }
       }
       if (this.isOpen && ((down[1] && !prev[1]) || (down[2] && !prev[2]))) {
-        this.pinned = (this.pinned + (down[2] ? 1 : 4)) % 5; this.drawnKey = '';
+        const rows = this.currentModel().model.rows.length;
+        this.pinned = (this.pinned + (down[2] ? 1 : rows - 1)) % rows; this.drawnKey = '';
       }
     }
   }

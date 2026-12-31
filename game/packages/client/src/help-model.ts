@@ -10,10 +10,10 @@ import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import {
   ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, GUARD_STOPS, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
   WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, grown, imbueReach, palmReach, placeReach, ringReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
-  spreadOver,
+  spreadOver, WEATHER,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
-import { costNow, costTag, spellText, type Add } from './help-text';
+import { costNow, costTag, skyText, spellText, type Add } from './help-text';
 
 /** How a row is cast: the mouse button, Shift, tap or hold, or Space; and the gamepad's buttons. */
 export interface KeyGlyph { mouse: 'L' | 'R' | null; shift: boolean; note: '' | 'TAP' | 'HOLD' | 'ON YOU'; space: boolean; pad: string }
@@ -22,7 +22,7 @@ export type Stat = [label: string, value: string];
 
 export interface HelpRow {
   /** The gesture: a spell's cast, or a hands move. */
-  slot: Cast | 'strike' | 'heavy' | 'special' | 'defend' | 'retreat';
+  slot: Cast | 'world' | 'strike' | 'heavy' | 'special' | 'defend' | 'retreat';
   keys: KeyGlyph;
   title: string;
   /** One sentence: what it does (help-text.ts). */
@@ -417,7 +417,7 @@ export function scaleLine(queue: readonly Element[], cast: Cast): string {
 /** One row per cast for this queue. */
 export function spellRows(queue: readonly Element[]): HelpRow[] {
   const els = queue.map(EL_ID);
-  return CAST_ROWS.map(({ cast, keys, demo }) => {
+  const sky = skyText(queue), rows = CAST_ROWS.map(({ cast, keys, demo }): HelpRow => {
     const d = rules.resolve(queue, cast);
     const spec = compile(queue, cast);
     if (cast === 'area' && (spec.form === EL_ID('shield') || spec.form === EL_ID('sigil'))) keys = RING_MADE;
@@ -429,6 +429,9 @@ export function spellRows(queue: readonly Element[]): HelpRow[] {
     const t = spellText(queue, cast, d);
     return { slot: cast, keys, title: t.title ?? d.title.replace(/ \(.*\)$/, ''), text: t.line, more: t.more, adds: t.adds, costTag: costTag(d), hurts: t.hurts, stats: d.id === 'none' ? [] : [...spellStats(queue, cast, spec), ...(costNow(d) ? [['Concentration', `${costNow(d)}`] as Stat] : [])], scale: scaleLine(queue, cast), look, demo: dm };
   });
+  // (the weather, last: a queue with Shield or Sigil makes none)
+  if (sky) rows.push({ slot: 'world', keys: K(null, true, 'HOLD', 'LB+LT HOLD', true), title: sky.title, text: sky.line, more: sky.more, adds: sky.adds, costTag: 'Binding', stats: [['Lasts', `${WEATHER.lasts} s`], ['Reach', queue.every((e) => e === 'cold' || e === 'arcane') && queue.includes('cold') ? 'everyone' : `${WEATHER.reach * (queue.includes('arcane') && queue.some((e) => e !== 'arcane') ? WEATHER.gather : 1)} m`]], scale: '', look: sky.look, demo: { els, cast: 'world' } });
+  return rows;
 }
 
 // ---- your hands ---------------------------------------------------------------------------

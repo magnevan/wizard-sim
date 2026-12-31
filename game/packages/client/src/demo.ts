@@ -66,6 +66,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   else if (d.cast === 'area') buttons = ph >= go && ph < go + 3 ? (d.els.some((e) => e === EL.shield || e === EL.sigil) ? BTN.area : BTN.weapon) : 0;
   else if (d.cast === 'place') buttons = ph >= go && ph < go + 24 ? BTN.area : 0;
   else if (d.cast === 'self') buttons = ph >= go && ph < go + 2 ? BTN.self : 0;
+  else if (d.cast === 'world') buttons = lag === ph && ph >= go && ph < go + 125 ? BTN.world : 0; // the weather, called once
   else if (d.cast === 'weapon') buttons = ph >= go && ph < go + 2 ? BTN.weapon : 0;
   else if (d.cast === 'burstheld' || d.cast === 'ringheld') buttons = ph >= go ? BTN.weapon : 0; // the burst's preview: held, never let go
   else if (d.cast === 'drag') buttons = ph >= go && ph < go + 40 ? BTN.area : 0;

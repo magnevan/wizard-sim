@@ -108,8 +108,8 @@ export interface LivePose {
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
   reach?: readonly [left: number, right: number, up: number, wide?: number];
-  /** Where the palms are, whatever the clip does with the arms: ahead of the body's middle, over the ground and to its right (model units, by the way the body faces). As far towards it as the arm goes. */
-  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  /** Where the palms are, whatever the clip does with the arms: ahead of the body's middle, over the ground and to its right (model units, by the way the body faces). As far towards it as the arm goes, and `k` of the way there from where the clip has them (0..1; 1 where unset). */
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number]; k?: number };
   /** A cloak with bones of its own swung out behind from the shoulders this far (radians), clear of the heels. */
   cloak?: number;
   /** Sitting (0..1): the thighs swung up level ahead and the shins hanging, the feet a little apart. How low the body sits is its caller's. */
@@ -761,7 +761,9 @@ function hold(inst: Inst, by: NonNullable<LivePose['hold']>): void {
     const joints = ['Arm', 'ForeArm', 'Hand'].map((n) => inst.root.getObjectByName(side + n));
     if (!to || !joints[0] || !joints[1] || !joints[2]) continue;
     const [arm, fore, hand] = joints as THREE.Object3D[], s = at(arm), a = s.distanceTo(at(fore)), b = at(fore).distanceTo(at(hand)) + PALM * size;
-    const goal = new THREE.Vector3(-to[2], to[1], to[0]).applyMatrix4(inst.body.matrixWorld), line = goal.clone().sub(s), d = Math.min(line.length(), (a + b) * 0.995);
+    const goal = new THREE.Vector3(-to[2], to[1], to[0]).applyMatrix4(inst.body.matrixWorld);
+    if (by.k !== undefined && by.k < 1) goal.lerp(at(hand).addScaledVector(at(hand).sub(at(fore)).normalize(), PALM * size), 1 - by.k);
+    const line = goal.clone().sub(s), d = Math.min(line.length(), (a + b) * 0.995);
     line.normalize();
     const bend = new THREE.Vector3(0, -1, 0).addScaledVector(out, way * 0.6); bend.addScaledVector(line, -bend.dot(line)).normalize();
     const along = (a * a - b * b + d * d) / (2 * d || 1), off = Math.sqrt(Math.max(0, a * a - along * along)), elbow = s.clone().addScaledVector(line, along).addScaledVector(bend, off);

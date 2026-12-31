@@ -473,6 +473,8 @@ export const EV = {
   watchmanFalls: 170, watchmanWakes: 171, potBack: 172, supperOn: 173, supperOff: 174, supperOver: 175,
   /** Notes for the view: a guard has stopped all it holds and throws its bearer `who` on his back (jobs.ts); a shot of `look` flying toward (x2, y2) broke on rock at (x, y). */
   guardGone: 176, shotStopped: 177,
+  /** Notes from the weather (weather.ts): seat `who` calls one (look: its first element, amount: its runes), or it ends; a bolt, or a rock, comes down at (x, y), `amount` u wide; fire jumps to `who` from (x2, y2). */
+  weather: 178, weatherEnds: 179, skyBolt: 180, skyRock: 181, fireJumps: 182,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -718,6 +720,20 @@ export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array; cr
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
 /** A moment in a fight (moment.ts): MS slots; for how many steps each seat has held Self to go on; and the buttons it pressed meanwhile, which do nothing until they are let go. */
 export interface Moment { n: Int32Array; pass: Uint8Array; mute: Uint16Array }
+/**
+ * The weather over the fight (weather.ts). Per weather (MAX_SKIES): its caster's seat, or -1; the ticks it has left; the runes of each element that are left in it; whether it is a clear sky.
+ * Per seat, the ticks it has held a world spell. Per thing on its way down (MAX_FALLS): what it is (FALL, 0 for none), where, the ticks it takes yet, whose, and its runes.
+ * Per body, whether the fire on it jumped there. `due`: bolts and rocks owed, a share of the next. `slow`: the share of a step the world is owed under the Stillness;
+ * `held` the steps it has stood still for that in all, and `still`, whether the last one was. `was`: per seat the buttons pressed in those, and presses waiting for the next that runs (MAX_WAITS, four numbers each).
+ */
+export interface Weather {
+  owner: Int8Array; left: Int32Array; runes: Float64Array; clear: Uint8Array; hold: Int32Array;
+  fall: Uint8Array; fallX: Float64Array; fallY: Float64Array; fallT: Int32Array; fallBy: Int8Array; fallEls: Uint8Array;
+  jumped: Uint8Array; due: Float64Array; slow: Float64Array; held: Int32Array; still: Uint8Array; was: Uint16Array; waits: Int32Array; waitN: Uint8Array;
+}
+export const MAX_SKIES = 8, MAX_FALLS = 48, MAX_WAITS = 8, WAIT = 4;
+/** What comes down in it. */
+export const FALL = { none: 0, bolt: 1, rock: 2 } as const;
 /** Its slot for the steps the world has stood still in all. */
 export const HELD = 0;
 /**
@@ -1122,6 +1138,8 @@ export interface World {
   /** A campaign area only: what the party has unlocked, carried between areas (Party). */
   party: Party | null;
   cheats: Cheats;
+  /** The weather over the fight, and who is calling one (weather.ts). */
+  weather: Weather;
   events: SimEvent[];
   /** Each pool's field names in order, as buffers() last walked them (not state: found again from the pools). */
   order: { pool: object; names: string[] }[];
@@ -1386,6 +1404,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     },
     run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
+    weather: newWeather(),
     events: [], order: [],
   };
   mode.state?.(w, opts);
@@ -1400,6 +1419,12 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   if (opts.party) mode.bring?.(w, opts.party);
   return w;
 }
+
+const newWeather = (): Weather => ({
+  owner: new Int8Array(MAX_SKIES).fill(-1), left: i32(MAX_SKIES), runes: f64(MAX_SKIES * N_EL), clear: u8(MAX_SKIES), hold: i32(MAX_SEATS),
+  fall: u8(MAX_FALLS), fallX: f64(MAX_FALLS), fallY: f64(MAX_FALLS), fallT: i32(MAX_FALLS), fallBy: new Int8Array(MAX_FALLS), fallEls: u8(MAX_FALLS * N_EL),
+  jumped: u8(MAX_BODIES), due: f64(2), slow: f64(1), held: i32(1), still: u8(1), was: u16(MAX_SEATS), waits: i32(MAX_SEATS * MAX_WAITS * WAIT), waitN: u8(MAX_SEATS),
+});
 
 /** A player takes seat `i`: its wizard appears at the seat's start spot (w.starts) with full rune pools. */
 export function joinSeat(w: World, i: number): void {
@@ -1452,8 +1477,8 @@ export function sweep(w: World, t: number, by: number, at: number): void {
 /** Is terrain segment k a blocking prop's footprint? The client draws the prop there, not a wall. */
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
-/** The step the world is at, for whoever counts steps (the netcode): its own time, w.clock[0], stands still in a moment (moment.ts). */
-export const tickOf = (w: World): number => w.clock[0] + (w.moment ? w.moment.n[HELD] : 0);
+/** The step the world is at, for whoever counts steps (the netcode): its own time, w.clock[0], stands still in a moment (moment.ts), and in part of the steps under the Stillness (weather.ts). */
+export const tickOf = (w: World): number => w.clock[0] + (w.moment ? w.moment.n[HELD] : 0) + w.weather.held[0];
 /** Is body i no part of any fight (Archetype.apart)? */
 export const isApart = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ally && !!ARCHETYPES[w.bodies.arch[i]].apart;
 /** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */
@@ -1482,7 +1507,7 @@ export function buffers(w: World): ArrayBufferView[] {
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise
-  pools.push(w.cheats);
+  pools.push(w.cheats, w.weather);
   for (let i = 0; i < pools.length; i++) for (const k of fieldsOf(w, i, pools[i])) out.push((pools[i] as Record<string, ArrayBufferView>)[k]);
   return out;
 }

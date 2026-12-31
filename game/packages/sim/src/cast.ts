@@ -14,12 +14,12 @@
  * those pools runs dry.
  *
  * Buttons: Force (press; hold to charge or channel), Area (Place at the cursor on release, drag while
- * holding = drawn Place), Self, Weapon (with runes: the burst on release, a ring aimed at yourself; onYou).
+ * holding = drawn Place), Self (with Shift, held: the weather, holdSky), Weapon (with runes: the burst on release, a ring aimed at yourself; onYou).
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
-import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './config';
-import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
+import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
+import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
 import { fighting } from './fighting';
@@ -34,6 +34,7 @@ import { castTires } from './tired';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, swordBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
+import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
@@ -647,6 +648,45 @@ export const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.
 /** What the Openings on seat i multiply its regen by. */
 const openedRegen = (w: World, i: number): number => 1 + (OPENING.regen - 1) * openers(w, i).length;
 
+/** Has seat i held a world spell past a tap, so that it stands still and calls it? */
+export const callingSky = (w: World, i: number): boolean => w.weather.hold[i] > T(WEATHER.tap);
+/** How far seat i is with a world spell, 0 to 1; 0 while it may still be a tap. */
+export const skyCalled = (w: World, i: number): number => (callingSky(w, i) ? Math.min(1, w.weather.hold[i] / T(WEATHER.cast)) : 0);
+
+/**
+ * Shift + Space with runes queued (weather.ts): let go within WEATHER.tap, it is a Self cast ('self'); held for WEATHER.cast
+ * seconds, standing still, the weather turns. Let go of between the two, the runes stay queued; a stun, a freeze or a fall costs them, as in
+ * any wind-up. Runes that make no weather are cast on Self at once. 'busy': the seat does nothing else this tick, and a rune pressed
+ * now isn't taken: the weather that comes is the one that was called.
+ */
+function holdSky(w: World, i: number, held: number, pressed: number): 'self' | 'busy' | null {
+  const h = w.weather.hold, s = w.seats, tap = T(WEATHER.tap), down = !!(held & BTN.world);
+  const makes = s.queueLen[i] > 0 && makesSky(w, i, countsOf(queueOf(w, i)));
+  if (pressed & BTN.world) { if (!makes) return 'self'; h[i] = 1; }
+  if (!h[i]) return null;
+  const n = h[i];
+  if (!down || !makes) { h[i] = 0; return !down && n <= tap ? 'self' : null; }
+  if (!canAct(w, i)) { h[i] = 0; if (n > tap) { payCast(w, i, CAST_ID.self, queueOf(w, i)); toRecovery(w, i); } return null; }
+  if (n <= tap && (s.phase[i] !== PHASE.idle || s.handT[i] || s.blowT[i])) return null; // (it waits its turn, as any cast)
+  if (n === tap) {
+    const filled = paidSlots(w, i), q = queueOf(w, i), all = q.every((el) => q.some((e, k) => e === el && filled[k]));
+    if (!all || freeBindings(w, i) < 1 || freeSky(w) < 0) {
+      if (all) w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: w.bodies.x[i], y: w.bodies.y[i], look: EL.sigil }); else short(w, i);
+      h[i] = 0;
+      return null;
+    }
+  }
+  h[i]++;
+  if (h[i] > T(WEATHER.cast)) {
+    const filled = paidSlots(w, i), q = queueOf(w, i).filter((_, k) => filled[k]), els = countsOf(q);
+    h[i] = 0;
+    payCast(w, i, CAST_ID.self, q); toRecovery(w, i);
+    callSky(w, i, els);
+    return 'busy';
+  }
+  return h[i] > tap ? 'busy' : null;
+}
+
 /** One tick of seat i: runes, queue, buttons, the cast phases. Movement happens in step.ts. */
 export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const s = w.seats, b = w.bodies;
@@ -662,7 +702,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (s.hopCd[i] > 0) s.hopCd[i]--;
 
   // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
-  const mult = openedRegen(w, i);
+  const mult = openedRegen(w, i) * runesPace(w);
   const full = fullMask(w, i);
   for (let e = 1; e <= N_EL; e++) {
     const k = rune(w, i, e);
@@ -683,6 +723,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast
 
   if (pressed & BTN.clear) refundQueue(w, i);
+  const sky = holdSky(w, i, held, pressed);
+  if (sky === 'self') pressed |= BTN.self;
+  if (sky === 'busy') { s.bufCast[i] = 0; s.weaponArm[i] = 0; s.chargeT[i] = 0; return; }
   // Survive's +1 to three: while choosing, the element keys pick elements instead of queueing runes.
   if (inp.press1 > 2 * MAX_SEATS && (inp.press0 === WARD_CLICK.held || inp.press0 === WARD_CLICK.worn)) dismissWard(w, i, s.wearer[inp.press1 - 1 - 2 * MAX_SEATS], i, inp.press0 === WARD_CLICK.held ? WARD.ward : WARD.stone);
   else if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, (inp.press1 - 1) % MAX_SEATS, i, wardClickKind(inp));

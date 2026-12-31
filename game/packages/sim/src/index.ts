@@ -32,7 +32,7 @@ export * from './state';
 export { surfEntryFits } from './surf-state';
 export { floorDisc } from './surfaces';
 export { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach, WALL, type SpellSpec, type Shape, type Mod } from './compile';
-export { CASTS, target as aimSpot, blinkCost, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
+export { CASTS, callingSky, skyCalled, target as aimSpot, blinkCost, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { burstLineHalf, burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
@@ -51,6 +51,8 @@ export { keepRoad, roadHere, roadOf, roadShape, type KeptRoad, type KeptSeat } f
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
+export { fallOf, underSky } from './weather-acts';
+export { anySky, fogSight, foggy, grow, leadOf, makesSky, over as skyOver, pace, skyReach, skyRunes, willStandStill } from './weather';
 export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
 export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';

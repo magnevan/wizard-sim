@@ -11,8 +11,8 @@ describe('help panel model: queue -> rows', () => {
   it('one row per cast gesture, in the panel order, with their keys', () => {
     const m = helpModel(['fire'], bare);
     expect(m.mode).toBe('spell');
-    expect(m.rows.map((r) => r.slot)).toEqual(['force', 'conjure', 'area', 'place', 'self']);
-    expect(m.rows.map((r) => r.keys.pad)).toEqual(['RT', 'LB+RT', 'LB+RT', 'LT', 'RB']);
+    expect(m.rows.map((r) => r.slot)).toEqual(['force', 'conjure', 'area', 'place', 'self', 'world']);
+    expect(m.rows.map((r) => r.keys.pad)).toEqual(['RT', 'LB+RT', 'LB+RT', 'LT', 'RB', 'LB+LT HOLD']);
     expect(m.rows[0].keys).toMatchObject({ mouse: 'R', shift: false });
     // the ring is the burst aimed at yourself (the ring merged into the burst); Place needs no hold
     expect(m.rows[2].keys).toMatchObject({ mouse: 'R', shift: true, note: 'ON YOU' });
@@ -28,8 +28,15 @@ describe('help panel model: queue -> rows', () => {
     for (const q of [['shield'], ['sigil', 'fire']] as const) expect(helpModel([...q], bare).rows[2].keys).toMatchObject({ mouse: 'L', shift: true, note: 'ON YOU' });
   });
 
+  it('a queue without Shield or Sigil also makes a weather, last and on Shift + Space held', () => {
+    for (const q of [['fire'], ['water', 'earth'], ['earth', 'fire'], ['arcane']] as Element[][]) expect(helpModel(q, bare).rows[5]).toMatchObject({ slot: 'world', costTag: 'Binding', keys: { shift: true, space: true, note: 'HOLD' } });
+    for (const q of [['shield'], ['sigil', 'fire'], ['shield', 'earth']] as Element[][]) expect(helpModel(q, bare).rows).toHaveLength(5);
+    expect(titles(['earth', 'fire'])[5]).toBe('Meteors');
+    expect(titles(['arcane', 'cold'])[5]).toBe('The Stillness');
+  });
+
   it('Fire: the rules titles, short text, and a demo that queues Fire', () => {
-    expect(titles(['fire'])).toEqual(['Flamethrower', 'Fire burst', 'Fire ring', 'Fire patch', 'Burn']);
+    expect(titles(['fire'])).toEqual(['Flamethrower', 'Fire burst', 'Fire ring', 'Fire patch', 'Burn', 'Drought']);
     const m = helpModel(['fire'], bare);
     for (const r of m.rows) {
       expect(r.text.length).toBeGreaterThan(5);
@@ -39,12 +46,12 @@ describe('help panel model: queue -> rows', () => {
     }
     // Fire on yourself: what it does to you, and a warning
     expect(m.rows[4].text).toMatch(/^You set yourself alight/);
-    expect(m.rows.map((r) => !!r.hurts)).toEqual([false, false, false, false, true]);
+    expect(m.rows.map((r) => !!r.hurts)).toEqual([false, false, false, false, true, false]);
   });
 
   it('Water + Cold make Ice, one rune with its own row: the names, and Caltrops described as spikes (not rain)', () => {
     expect(rules.addElement(rules.addElement([], 'water').queue, 'cold').queue).toEqual(['ice']);
-    expect(titles(['ice'])).toEqual(['Shard stream', 'Ice burst', 'Ice ring', 'Caltrops', 'Impale']);
+    expect(titles(['ice'])).toEqual(['Shard stream', 'Ice burst', 'Ice ring', 'Caltrops', 'Impale', 'Hail']);
     const m = helpModel(['ice'], bare);
     expect(m.rows[3].text).toMatch(/spikes/i);
     expect(m.rows[3].text).not.toMatch(/rain/i);

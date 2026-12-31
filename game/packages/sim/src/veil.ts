@@ -2,7 +2,7 @@
  * Steam hides you from anything that aims. Gas is Water's state of cover: an enemy outside a steam cloud can't pick a
  * target inside it, and fires (or walks) at the last spot it saw them. Your team still sees you.
  *
- * What hides a body: the Steam veil (Steam aura) round a wizard, a steam cloud (ZONE.steam) it stands in, and a Steam-coated
+ * What hides a body: a fog over the fight (weather.ts), the Steam veil (Steam aura) round a wizard, a steam cloud (ZONE.steam) it stands in, and a Steam-coated
  * field between it and the enemy. Per enemy there is only a memory: who it last saw (`seenT`) and where (`seenX/Y`).
  * why: code/2026-12-21-water-states
  */
@@ -14,6 +14,7 @@ import { rayHitsSeg } from './walls';
 import { WALL } from './compile';
 import { KIND, MAX_WALLS, MAX_ZONES, ZONE, wearers, type World } from './world';
 import { workAdd } from './work';
+import { fogSight, foggy } from './weather';
 
 /** Does body t wear the Steam veil (an aura of Water and Fire runes)? */
 export const steamVeil = (w: World, t: number): boolean => veilLeft(w, t) > 0;
@@ -39,6 +40,7 @@ const steamField = (w: World, k: number): boolean =>
 
 /** Is there any steam to hide in: a cloud, a worn Steam veil or a Steam-coated field? A view asks once a frame, before it asks about each enemy. */
 export function steamAbout(w: World): boolean {
+  if (foggy(w)) return true;
   for (const s of wearers(w)) if (steamVeil(w, s)) return true;
   for (let k = 0; k < MAX_ZONES; k++) if (w.zones.type[k] === ZONE.steam) return true;
   for (let k = 0; k < MAX_WALLS; k++) if (steamField(w, k)) return true;
@@ -50,6 +52,7 @@ export function hiddenFrom(w: World, i: number, t: number): boolean {
   const b = w.bodies;
   if (b.kind[i] !== KIND.enemy || b.team[i] === b.team[t]) return false;
   const dist = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
+  if (dist > fogSight(w, t) + b.r[i]) return true;
   // the veil is a cloud round the wearer: an enemy close to them sees, however wide more runes make the cloud
   if (steamVeil(w, t) && dist > STRUCT.auraRadius + b.r[i]) return true;
   const z = w.zones;

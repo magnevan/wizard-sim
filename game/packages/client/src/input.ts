@@ -83,7 +83,7 @@ export class KeyboardMouse {
       if (el) this.presses.push(elementId(el));
       if (el && this.trial && e.altKey) e.preventDefault(); // Alt + D and Alt + F are the browser's address bar and menu
       if (e.code === 'Escape') { this.held |= BTN.clear; this.tapClear = true; }
-      if (e.code === 'Space') this.held |= BTN.self;
+      if (e.code === 'Space') this.held |= e.shiftKey && this.queued ? BTN.world : BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }
       if (e.code === 'KeyC') this.hudClicks.push([CAMP_PRESS, -1]);
       // (a number typed into a panel's box, or a browser's own shortcut, uses nothing)
@@ -93,7 +93,7 @@ export class KeyboardMouse {
     addEventListener('keyup', (e) => {
       if (BACK_KEYS.includes(e.code)) this.backing = false;
       if (e.code === 'Escape') this.held &= ~BTN.clear;
-      if (e.code === 'Space') this.held &= ~BTN.self;
+      if (e.code === 'Space') this.held &= ~(BTN.self | BTN.world);
       if (e.code === 'KeyX') this.held &= ~BTN.use;
     });
     target.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -252,10 +252,10 @@ export class KeyboardMouse {
     }
     const wall = placing && runes && compile(queueOf(w, seat), 'place').form === EL.shield, floor = placing ? atFeet || wall : this.onFloor !== 0;
     // a Place and a Self cast are on yourself anywhere on your figure, but for whoever stands in front of it there
-    const selfing = runes && (this.held & BTN.self) !== 0;
+    const selfing = runes && (this.held & (BTN.self | BTN.world)) !== 0;
     // (the sim looks who a Self cast is for as its wind-up ends, with the queue long empty)
     if (!selfing && this.selfOnMe) {
-      if (mine && castComing(w, seat, BTN.self)) return me;
+      if (mine && (castComing(w, seat, BTN.self) || w.seats.prevButtons[seat] & BTN.world)) return me;   // (a tap of Shift + Space is Self only once it is let go)
       this.selfOnMe = false;
     }
     const own = runes && mine && !floor && (placing || selfing) && this.camera.offBody(w, this.sx, this.sy, seat) <= 0;
@@ -293,6 +293,7 @@ const CASTS: Record<number, readonly number[]> = {
   [BTN.weapon]: [CAST_ID.conjure, CAST_ID.area],
   [BTN.force]: [CAST_ID.force],
   [BTN.self]: [CAST_ID.self],
+  [BTN.world]: [CAST_ID.self],
 };
 
 /** Is `button`'s cast let go but not yet made: the button still down as the sim last saw it, waiting its turn, or winding up? */

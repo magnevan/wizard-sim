@@ -400,6 +400,7 @@ export function heldBindings(w: World, seat: number): number {
   }
   if (s.guard[seat]) n++;
   n += stoneCasts(w, seat).length;
+  for (const by of w.weather.owner) if (by === seat) n++;
   return n;
 }
 

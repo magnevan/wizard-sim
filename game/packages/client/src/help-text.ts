@@ -6,7 +6,7 @@
  * How to write it: docs/presentation/game-text.md. why: design/2026-12-24-help-panel-in-plain-words
  */
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
-import { CASTING, OPENING, SHAPES, STRUCT, SURFACE } from '@wizard-sim/sim';
+import { CASTING, OPENING, SHAPES, STRUCT, SURFACE, WEATHER } from '@wizard-sim/sim';
 
 /** What one added element does to the spell. */
 export interface Add { el: Element; text: string }
@@ -324,4 +324,26 @@ function sigilText(others: readonly Element[], rest: readonly Element[], geo: 'f
     return { line, more: lead === 'arcane' ? 'Others walk over it safely.' : '', adds: extra };
   }
   return { line: `Plants a turret at the cursor that ${DOES[as!]![0]}.`, more: '', adds: extra };
+}
+
+/** What each weather does (sim weather.ts), by its element: its name, the line, and what else is worth knowing. */
+const SKY: Partial<Record<Element, [title: string, line: string, more: string]>> = {
+  water: ['Rain', 'Keeps everyone in the fight wet.', 'It puts out fires too.'],
+  cold: ['The Stillness', 'Slows time for everyone, so you can think.', 'Runes, burns and timers slow just as much. Arcane in it brings your runes back faster.'],
+  fire: ['Drought', 'Whoever burns sets alight whoever they touch.', 'It dries everyone.'],
+  lightning: ['Storm', 'Lightning strikes all over the fight.', 'It likes the wet and the tall.'],
+  earth: ['Rockfall', 'Rocks fall all over the fight.', 'They usually knock down whoever they hit.'],
+  life: ['Bloom', 'Everyone in the fight heals slowly.', 'Enemies too, and friends who are down.'],
+  ice: ['Hail', 'Hurts everyone in the fight, little by little.', 'Nobody can dodge it, but wards work.'],
+  steam: ['Fog', "Enemies can't see anyone more than a few steps away.", 'Nor can you see them.'],
+  arcane: ['Clear sky', 'Weakens every weather and wears down held magic.', 'Your own wards and turrets too.'],
+};
+/** The weather that a queue makes on Shift + Space held; null for a queue that makes none (weather.ts makesSky). */
+export function skyText(queue: readonly Element[]): (SpellText & { title: string; look: Element }) | null {
+  const els = uniq(queue);
+  if (!els.length || els.includes('shield') || els.includes('sigil')) return null;
+  const rocks = els.includes('earth'), rest = els.filter((e) => e !== 'earth' && e !== 'arcane'), look: Element = rocks ? 'earth' : rest.length ? dominant(rest) ?? rest[0] : 'arcane';
+  const [name, line, more] = SKY[look]!, title = rocks && rest.includes('fire') ? 'Meteors' : name;
+  return { title, look, line, more: `${more} It lasts ${S(WEATHER.lasts)}, and you are in it too.`,
+    adds: adds(els.filter((e) => e !== look), (e) => (e === 'arcane' ? (look === 'cold' ? 'Your runes come back faster in it.' : 'Half as wide, but stronger.') : rocks ? `The rocks carry ${low(e)}.` : `${SKY[e]![0]} too: ${SKY[e]![1][0].toLowerCase()}${SKY[e]![1].slice(1)}`)) };
 }

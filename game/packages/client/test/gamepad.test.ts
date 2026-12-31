@@ -31,6 +31,11 @@ describe('padStep', () => {
     expect(padStep(mem, pad([PAD.LT])).buttons & BTN.area).toBeTruthy();
   });
 
+  it('goes on with the cast LT began, whatever LB does, until LT comes up', () => {
+    const mem = { prev: pad(), aimX: 3, aimY: 0 }, both = BTN.world | BTN.area, lt = (...b: number[]) => padStep(mem, pad(b)).buttons & both;
+    expect([lt(PAD.LB, PAD.LT), lt(PAD.LT), lt(), lt(PAD.LT), lt(PAD.LB, PAD.LT), lt(PAD.LB), lt(PAD.LB, PAD.LT)]).toEqual([BTN.world, BTN.world, 0, BTN.area, BTN.area, 0, BTN.world]);
+  });
+
   it('keeps the last aim when the right stick is centred', () => {
     const mem = { prev: pad(), aimX: 3, aimY: 0 };
     const a = padStep(mem, pad([], [0, 0, 0, 1]));

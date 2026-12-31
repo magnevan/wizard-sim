@@ -263,7 +263,7 @@ export class ChallengePanel {
       else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
       else {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
-        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
       }

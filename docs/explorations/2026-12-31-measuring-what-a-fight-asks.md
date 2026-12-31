@@ -13,7 +13,7 @@ The user's fight, and in brackets the mean of six by the scripted wizard (`playe
 | Two stones on the field | 1 (1.5) | 2 (2.2) | 2 (1.3) | 1 (1.8) | 0 (1.7) | 1 (0.8) | 0 (0.0) | 2 (2.0) | 1.34 (0.21) | 26 % (79 %) | 6 s (4 s) |
 | A lane between rocks | 2 (2.2) | 1 (0.8) | 3 (2.2) | 3 (2.2) | 1 (2.8) | 1 (2.2) | 0 (0.0) | 0 (0.0) | 0.77 (0.18) | 23 % (82 %) | 18 s (3 s) |
 | The brute and his friends | 1 (2.5) | 0 (0.0) | 2 (1.3) | 1 (1.2) | 1 (2.8) | 0 (1.7) | 0 (2.3) | 0 (0.0) | 0.04 (0.29) | 96 % (76 %) | 28 s (5 s) |
-| A drum in the village | 3 (1.8) | 2 (1.0) | 2 (2.3) | 3 (2.2) | 0 (0.0) | 3 (2.8) | 1 (0.5) | 0 (0.3) | 0.64 (0.11) | 40 % (89 %) | 0 s (3 s) |
+| A drum in the village | 3 (1.8) | 2 (1.0) | 2 (2.3) | 3 (2.2) | 0 (0.0) | 3 (2.8) | 0 (0.3) | 0 (0.3) | 0.64 (0.11) | 40 % (89 %) | 0 s (3 s) |
 | They have not seen you | 1 (1.8) | 1 (0.5) | 1 (1.8) | 1 (2.0) | 2 (2.3) | 2 (2.2) | 0 (0.0) | 0 (0.0) | 0.71 (0.25) | 30 % (75 %) | 28 s (7 s) |
 | Five goblins | 1 (2.3) | 2 (1.8) | 0 (2.2) | 0 (1.8) | 3 (2.8) | 2 (1.8) | 0 (0.0) | 3 (3.0) | 0.45 (0.88) | 55 % (25 %) | 6 s (1 s) |
 | A brute with two at his back | 0 (2.0) | 0 (0.0) | 0 (1.3) | 0 (1.2) | 0 (3.0) | 1 (1.2) | 1 (1.8) | 0 (0.0) | 0.00 (0.26) | 100 % (78 %) | 35 s (2 s) |
@@ -41,7 +41,7 @@ So six fit, and two (the fireball, the hooks' pressure) only in part. "A passage
 
 ## How far the scripted wizard can stand in for him
 
-- **Pressures:** within one level of the user's in 56 of 72 cases. It misses by 0.63 of a level on average; taking the average fight for every fight misses by 0.87. Best at *far* and *grows*, which the setup mostly decides. Hardly better than the average fight at *close*, *room*, *escape* and *react*, which depend on where he goes: the brute was near the scripted wizard for most of the fight and hardly ever near the user, who walked away from him.
+- **Pressures:** within one level of the user's in 56 of 72 cases. It misses by 0.62 of a level on average; taking the average fight for every fight misses by 0.87. Best at *far* and *grows*, which the setup mostly decides. Hardly better than the average fight at *close*, *room*, *escape* and *react*, which depend on where he goes: the brute was near the scripted wizard for most of the fight and hardly ever near the user, who walked away from him.
 - **Power:** the fights where many fall at once are the same for both (order alike 0.94 of 1).
 - **Harm, lowest health, the worst 2 s and the tail:** no likeness (order alike between -0.22 and 0.15). What a fight costs the scripted wizard still says little about what it costs the user, as [found before](2026-12-30-a-wizard-that-thinks-ahead.md).
 
@@ -59,7 +59,7 @@ Three pairs on one stretch of turf ([the round](../../game/packages/sim/src/chal
 | Six bows, among stones | Cover, for both sides | cover 0.2 and 0, far 2.3 and 2.2 | cover 1.7 and 1.5, far 2.0 and 1.2 |
 | A crowd, through a gap | One big sweep | 27 % and 35 % of their health in 1.5 s | 36 % and 40 % |
 
-(The user's level first, then the expert.) The first try of the stones, with five short ones, gave cover only 1.0, so there are seven longer ones now. That was found without anybody playing it, which is what the report is for. Every script won every try for 0.7 of a health bar or less, so how hard they are is still a guess.
+(The user's level first, then the expert.) The first try of the stones, with five short ones, gave cover only 1.0, so there are seven longer ones now. That was found without anybody playing it, which is what the report is for. Every script won every try, for 0.7 of a health bar or less on average and well over one in the worst single try, so how hard they are is still a guess.
 
 ## What to do with it
 

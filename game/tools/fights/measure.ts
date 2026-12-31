@@ -54,7 +54,7 @@ const kindOf = (u: Unit) => ARCHETYPES.find((a) => a.id === u.kind);
 const shoots = (u: Unit): boolean => { const a = kindOf(u); return !!a && (a.attack === ATTACK.bolt || a.attack === ATTACK.great || a.attack === ATTACK.lob || !!a.rider); };
 const helps = (u: Unit): boolean => HELPS.has(u.kind) || (!!kindOf(u)?.calls && u.kind !== 'wardrum');
 /** u from a war drum's edge within which somebody is at it. */
-const AT_DRUM = 1.2;
+const AT_DRUM = 0.8;
 const strikes = (u: Unit): boolean => { const a = kindOf(u); return !!a && !a.passive && (a.attack === ATTACK.melee || a.attack === ATTACK.slam || a.attack === ATTACK.grab) && a.damage > 0; };
 const heavy = (u: Unit): boolean => { const a = kindOf(u); return !!a && (a.attack === ATTACK.grab || a.damage >= HEAVY || (a.charge?.damage ?? 0) >= HEAVY); };
 
@@ -99,7 +99,7 @@ export function measure(f: Film, began = 0): Measured {
     const arms = inArms(t), boxed = arms || (left > 0 && gap / WAYS < OPEN), rear = up.filter(({ u }) => shoots(u) || helps(u));
     const covered = rear.filter(({ u, p }) => up.some((o) => o.u !== u && off(o.p[1], o.p[2], x, y, p[1], p[2]) < o.u.r + 0.2 && Math.hypot(o.p[1] - x, o.p[2] - y) < Math.hypot(p[1] - x, p[2] - y))
       || f.rock.some((r) => { const n = Math.hypot(p[1] - x, p[2] - y) || 1; return meets(x, y, (p[1] - x) / n, (p[2] - y) / n, r) < n; }));
-    const aid = up.some(({ u, p }) => helps(u) || (u.kind === 'wardrum' && up.some((o) => o.u !== u && Math.hypot(o.p[1] - p[1], o.p[2] - p[2]) < u.r + o.u.r + AT_DRUM))), shot = shots.some((q) => t - q >= 0 && t - q < 2), blow = blows.some((b) => t - b[0] >= 0 && t - b[0] < 2);
+    const aid = up.some(({ u, p }) => helps(u) || (u.kind === 'wardrum' && up.some((o) => kindOf(o.u)?.drums && Math.hypot(o.p[1] - p[1], o.p[2] - p[2]) < u.r + o.u.r + AT_DRUM))), shot = shots.some((q) => t - q >= 0 && t - q < 2), blow = blows.some((b) => t - b[0] >= 0 && t - b[0] < 2);
     if (left) { room += shut.filter(Boolean).length / WAYS; if (byHand) close++; if (rear.length) cover += covered.length / rear.length; if (aid) helped++; }
     if (left && left <= fights.length / 4) mopping += STEP;
     if (boxed) { noWay++; run += STEP; stuck = Math.max(stuck, run); } else run = 0;

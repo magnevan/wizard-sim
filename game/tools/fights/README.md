@@ -24,7 +24,7 @@ A frame runs from one spell to the next, so it shows what its spell led to. Spel
 | escape | Share of the fight held, or with no open way a third of a turn wide |
 | react | Heavy blows, charges and grabs a minute at somebody in their way |
 | cover | Share of the fight in which those who shoot or help stood behind somebody or something |
-| helped | Share of the fight with somebody up who heals, calls, or beats a drum |
+| helped | Share of the fight with somebody up who heals, calls, or is at a drum to beat it |
 | grows | Share of the enemies' health that came later than 3 s in |
 
 A level goes from 0 (hardly there) to 3 (the fight is about it); `AT` in `measure.ts` has the limits. They count what threatens, whether or not it did harm. If the fight's builder wrote what it was meant to be (`aim`, `packages/sim/src/challenges/challenge.ts`), that is printed beside it. The ninth pressure, that a fight breaks your habit, can't be seen in one film: play the fight with and without the habit (`run.mjs --set '{"ban":[…]}'`) and compare what is lost.

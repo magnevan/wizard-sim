@@ -4,7 +4,8 @@
  * (pillar 3), an ally by FRIENDLY's shares. A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
-import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T } from './config';
+import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T, TIDE } from './config';
+import { tideOn } from './tide';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { coverFor, guardMeets, metAt, wearGuard } from './jobs';
@@ -221,6 +222,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const meets = wearPlace(w, t) >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, t, WARD.stone).length > 0;
+  const tide = b.kind[t] === KIND.enemy && tideOn(w, srcSeat), harm = tide ? TIDE.harm : 1, more = tide ? TIDE.more : 1;
   const ff = friendShare(w, src, t), power = o.scale * ff.damage; // wards and armour meet the whole hit, so what they stop of it doesn't hang on ff.damage; what lands and what they pay does
   const glass = meets ? wardsOn(w, t, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
   for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, physical && id === EL.arcane ? EL.earth : id, blowHit); // (no ward answers Arcane as magic)
@@ -297,8 +299,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.scald) { /* steam */ }
     else if (b.burn[t] > 0 && !b.scald[t]) douse(w, t);
     // otherwise each Water rune soaks it a little more (a channel's ticks add up)
-    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * ff.control * past(EL.water));
-    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * ff.push * past(EL.water));
+    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * ff.control * past(EL.water) * more);
+    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * ff.push * past(EL.water) * more);
     // Water can finish what Cold started, so the order doesn't matter. (Cold in the same spell goes through its own branch; Fire would only thaw it.)
     if (!cold && !ice && !fire && !o.scald && ff.control > 0) tryFreeze(w, t, src);
   }
@@ -312,7 +314,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     else if (b.wet[t] && !water) dry(w, t, fire * STATUS.dryPerRune * o.scale); // each Fire rune dries some: a soaked body takes more
     else if ((!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
       // Fire's own damage burns on, and only that: what it rode in on brings its own status
-      ignite(w, t, lit * fireD * STATUS.burnShareFire * power * (!o.scald ? 1 : o.spell ? STATUS.scaldShare : STATUS.steamBurn), o.source, undefined, o.scald);
+      ignite(w, t, lit * fireD * STATUS.burnShareFire * power * harm * (!o.scald ? 1 : o.spell ? STATUS.scaldShare : STATUS.steamBurn), o.source, undefined, o.scald);
     }
   }
   // Ice breaks what is frozen, as Earth does below; the thawed body keeps the chill it had left
@@ -324,7 +326,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // like the hit (a channel tick, a shard) and by the body's cold weakness or resistance. Only Water freezes.
     // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
     const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) * past(EL.cold);
-    addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * ff.control * coldK);
+    addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * ff.control * coldK * more);
     if (wasWet && ff.control > 0) tryFreeze(w, t, src);
   }
   if (lightning) {
@@ -361,7 +363,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them
 
   if (o.noDamage) dmg = 0;
-  dmg *= ff.damage; phys *= ff.damage; whole *= ff.damage;
+  dmg *= ff.damage * harm; phys *= ff.damage * harm; whole *= ff.damage * harm;
   for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; if (b.kept) b.kept *= ff.damage; }
   payWards(w, bills, src); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening

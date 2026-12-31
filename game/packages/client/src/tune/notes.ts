@@ -120,6 +120,13 @@ add('party', {
   crowd: { text: 'Enemies each friend brings to a stop on the roads and in the land stories, × those it has for one wizard. 0, or a share that comes to fewer: two or three. Counts from the next stop you come to.', reach: 'enemy', works: 'friendly.damage' },
 });
 
+add('tide', {
+  on: { text: 'A trial: 1 gives every wizard a tide stone, a chip over the runes that each turns on and off for themselves. It starts turned off.', reach: 'you', works: 'tide.harm tide.more tide.turns' },
+  harm: { text: 'With the stone on: your damage to enemies, × the usual, whatever you do it with.', reach: 'spell weapon', works: 'tide.on tide.more' },
+  more: { text: 'With the stone on: how much your Water soaks and shoves enemies and your Cold and Ice chill them, × the usual.', reach: '+water +cold +ice', works: 'tide.on status.chillPerRune status.soakPerRune shapes.push' },
+  turns: { text: 'Seconds from the click until the stone turns on or off.', reach: 'you', works: 'tide.on' },
+});
+
 add('status', {
   soakPool: { text: 'Water needed to soak a target fully, × √max HP. Higher = harder to soak.', reach: '+water +fire guard:tide', works: 'status.soakPerRune status.soakDecay status.dryPerRune' },
   soakPerRune: { text: 'Soak per Water rune, per hit or per second of spray.', reach: '+water guard:tide', works: 'status.soakPool combat.channelRate combat.sprayFalloff status.soakDecay' },

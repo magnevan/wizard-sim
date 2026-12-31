@@ -51,6 +51,8 @@ export const wardClickKind = (i: PlayerInput): number => (i.press1 > MAX_SEATS ?
 export const BIND_CLICK = 10;
 /** A click on a buff you wear, yours or a friend's: press0 is this and press1 its place on you + 1 (auras.ts aurasOn). */
 export const BUFF_CLICK = 11;
+/** Among the BUFF_CLICKs, a click on the tide stone (tide.ts): past every buff a wizard can wear. */
+export const TIDE_CLICK = 14;
 /** The camp key, or a click on the camp's panel, in place of two runes: press0 is this and press1 what it says (night-camp.ts CAMP_SAY). */
 export const CAMP_PRESS = 12;
 /** A click on one of the merchant's wares (merchant.ts), in place of two runes: press0 is this and press1 the ware's number + 1. */

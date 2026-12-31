@@ -118,6 +118,7 @@ const CSS = `
 .wchip.buff.two img { top: 12px; }
 .wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }
 .wchip.buff .x { inset: 4px; border-radius: 50%; line-height: 35px; }
+.wchip.tide.on { --rim: #6fd8ff; } .wchip.tide.on .face { background: #0f3b56; } .wchip.tide.off { --rim: #7d8a96; } .wchip.tide.off img { filter: grayscale(1) brightness(.8); } .wchip.tide .x { background: #14425ce8; font-size: 16px; }
 .wchip.buff.last { --rim: #fff0c0; }
 .wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
 @keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }

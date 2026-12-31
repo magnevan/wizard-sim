@@ -10,6 +10,7 @@ topic: Balance and tuning
 - **No friendly fire** (`friendly.damage`, `push` and `control` at 0). Fire and ice on the ground still hurt a friend, and rain soaks and can freeze them.
 - **Long Blinks cost more** (`casting.blinkPerU` 2.5, [the trial](2026-12-31-a-blink-priced-by-distance.md)).
 - **More enemies for each friend on the roads** (`party.crowd` 0.75, [the knob](2026-12-31-more-enemies-for-a-friend.md)).
+- **A tide stone for everybody** (`tide.on` 1, [the trial](2026-12-31-the-tide-stone.md)): each turns it on for themselves, to hurt less and control more with Water and Cold.
 - To come: elements on a Blink that go off where you land, stronger the further you came, and give Concentration back for each enemy caught.
 
 Each knob of the set stands below its button, so one can be turned further or put back by itself. The normal game doesn't change. The user decides what stays.

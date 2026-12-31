@@ -29,7 +29,8 @@ import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
 import { JEWELS, blinkOff, dimmed, dimming, fromJar, jarOpen, jarSpent, jewelled, settledConc, standing, wears } from './worn';
-import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
+import { tickTide, turnTide } from './tide';
+import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, TIDE_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, swordBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
@@ -762,6 +763,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   if (s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover) dimmed(w, i);
   if (s.hopT[i] > 0) s.hopT[i]--;
   if (s.hopCd[i] > 0) s.hopCd[i]--;
+  tickTide(w, i);
 
   // Regen: one shared budget R among the pools that aren't full (world.ts regenRate). Opening multiplies R.
   const mult = openedRegen(w, i) * runesPace(w);
@@ -793,6 +795,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   else if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, (inp.press1 - 1) % MAX_SEATS, i, wardClickKind(inp));
   else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, (inp.press1 - 1) % MAX_SEATS, wardClickKind(inp));
   else if (inp.press0 === BIND_CLICK) dismissBinding(w, i, inp.press1 - 1);
+  else if (inp.press0 === BUFF_CLICK && inp.press1 - 1 === TIDE_CLICK) turnTide(w, i);
   else if (inp.press0 === BUFF_CLICK) dismissBuff(w, i, inp.press1 - 1);
   else if (inp.press0 === MERCHANT_CLICK) tickBuying(w, i, inp);
   else if (inp.press0 !== CAMP_PRESS) {

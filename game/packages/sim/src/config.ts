@@ -274,6 +274,14 @@ export const FRIENDLY = { damage: 1, push: 1, control: 1 };
  */
 export const PARTY = { crowd: 0 };
 
+/**
+ * The tide stone, a trial (tide.ts): while `on` is 1 every wizard carries one, and turns it on and off by its chip on the HUD.
+ * Turned on, what they do to enemies deals `harm` of its damage, and their Water and Cold fill, chill and shove `more` times as
+ * much. A turn takes `turns` s, so nobody stuns with it on and strikes with it off.
+ * why: design/2026-12-31-the-tide-stone
+ */
+export const TIDE = { on: 0, harm: 0.5, more: 1.5, turns: 3 };
+
 /** How long floor surfaces last, in seconds. */
 export const SURFACE = {
   water: 20, ice: 16, fire: 12,

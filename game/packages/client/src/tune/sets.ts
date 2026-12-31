@@ -20,8 +20,9 @@ export const SETS: readonly TuneSet[] = [{
     'Your spells and blows don\'t hurt, push or slow a friend. Fire and ice on the ground still do, and rain still soaks them.',
     'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.',
     'On the roads each friend brings three more enemies for every four a fight has for one wizard. Today it\'s two or three.',
+    'Everybody has a tide stone, a round blue chip over the runes. Click it to be the support: half the damage, but your Water and Cold soak, shove and chill half again as much. It takes 3 seconds to turn on or off.',
   ],
-  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5, 'party.crowd': 0.75 },
+  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5, 'party.crowd': 0.75, 'tide.on': 1 },
 }];
 
 type Tuning = Readonly<Record<string, number>>;

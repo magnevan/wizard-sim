@@ -39,6 +39,8 @@ export interface Pilot {
   mends?: number;
   /** Can fall: its health isn't put back, and the fight ends with it. */
   falls?: boolean;
+  /** Casts Water on whoever is dry and Cold on whoever is wet while it has them, and its other spells only when it hasn't. */
+  chills?: boolean;
 }
 const PERSON = { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 90, mix: 3, bursts: true, wards: 0.6, heals: 0.6, falls: true } as const satisfies Pilot;
 export const PILOTS = {
@@ -60,6 +62,7 @@ export const PILOTS = {
   /** Two roles for a pair (party.probe.ts): stays among the nearest enemies, and stays well off them and mends its friend. */
   line: { ...PERSON, gap: 2 },
   aid: { ...PERSON, gap: 9, mends: 0.7 },
+  chills: { ...PERSON, chills: true },
   breakout: { ...PERSON, feet: 'push' },
   /** `person`, sparing with its runes until the last wave is here, or keeping away from the last three of a wave to recover (waves.probe.ts). */
   saver: { ...PERSON, saves: 6 },
@@ -216,7 +219,8 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
       const n = Math.min(d, off(near));
       m.ring = m.drop = false;
       if (b.heldBy[me] >= 0) aimAt = b.heldBy[me];
-      const best = (list: readonly (readonly number[])[]) => (ready ? list.find((q) => q.length <= (spares ? 1 : p.mix ?? 3) && q.every(has)) : undefined);
+      const wets = p.chills ? (b.wet[t] ? [EL.cold] : [EL.water]).filter(has) : [];
+      const best = (list: readonly (readonly number[])[]) => (wets.length ? wets : ready ? list.find((q) => q.length <= (spares ? 1 : p.mix ?? 3) && q.every(has)) : undefined);
       const cast = (q: readonly number[], ring: boolean) => { m.plan = [...q]; m.button = ring ? BTN.weapon : BTN.force; m.hold = ring ? 40 : q.includes(EL.earth) ? 40 : 165; m.ring = ring; };
       // a crowd round it: a ring. One in reach: what reaches it. None left: the staff
       const ring = close >= 3 ? best(RINGS) : undefined, long = d < LONG ? best(d < 5 ? NEAR : FAR) : undefined;

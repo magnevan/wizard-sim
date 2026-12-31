@@ -328,6 +328,10 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
     ['Who comes', 'With {party.crowd} at 0.75, a stop with eight enemies for one wizard has six more for each friend. Easy fights and lost ones still make the next ones bigger and smaller.'],
     ['Not changed', 'Their health and damage, the shadow town, chiefs and other fights with a number of their own for a friend, and Survive.'],
   ],
+  'Tide stone': [
+    ['What it is', 'A thing to try: turned on, you deal {tide.harm} × your damage to enemies, and your Water and Cold control them {tide.more} × as much. Every wizard has one while it is in the game, and chooses alone.'],
+    ['Not changed', 'Wards, healing, Lightning\'s stuns, Earth\'s knockdowns, Arcane against magic, and what you do to friends or yourself.'],
+  ],
   Statuses: [
     ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
     ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more.'],

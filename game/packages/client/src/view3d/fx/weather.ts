@@ -259,7 +259,7 @@ export class WeatherFx {
       }
       if (c <= 0) { cast[s].set(0, 0, 0, 0); continue; }
       calling = true;
-      const [x, z] = bodyAt(s), els = countsOf(queueOf(w, s)), el = els[EL.earth - 1] ? EL.earth : els.reduce((b, n, e) => (n > (els[b - 1] ?? 0) ? e + 1 : b), 1);
+      const [x, z] = bodyAt(s), els = countsOf(queueOf(w, s)).fill(0, EL.sigil - 1, EL.sigil), el = els[EL.earth - 1] ? EL.earth : els.reduce((b, n, e) => (n > (els[b - 1] ?? 0) ? e + 1 : b), 1);
       cast[s].set(x, z, 1.2 + 11.5 * c * c * (3 - 2 * c), Math.min(1, c * 6)); (u.uCastEl.value as number[])[s] = Math.max(0, at(el));
     }
     this.struck = this.struck.filter((s) => now - s.t < BOLT.scorch);

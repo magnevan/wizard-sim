@@ -654,7 +654,7 @@ export const callingSky = (w: World, i: number): boolean => w.weather.hold[i] > 
 export const skyCalled = (w: World, i: number): number => (callingSky(w, i) ? Math.min(1, w.weather.hold[i] / T(WEATHER.cast)) : 0);
 
 /**
- * Shift + Space with runes queued (weather.ts): let go within WEATHER.tap, it is a Self cast ('self'); held for WEATHER.cast
+ * Shift + Space with a Sigil and other runes queued (weather.ts): let go within WEATHER.tap, it is a Self cast ('self'); held for WEATHER.cast
  * seconds, standing still, the weather turns. Let go of between the two, the runes stay queued; a stun, a freeze or a fall costs them, as in
  * any wind-up. Runes that make no weather are cast on Self at once. 'busy': the seat does nothing else this tick, and a rune pressed
  * now isn't taken: the weather that comes is the one that was called.

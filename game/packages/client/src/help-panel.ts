@@ -165,7 +165,7 @@ export class HelpPanel {
   constructor(private world: World, private view: View3D, private pads: PadSeats | null, o: HelpOptions) {
     this.forced = parseForce(o.force);
     if (o.stats) this.stats = true;
-    if (o.row !== undefined && o.row >= 0) this.pinned = Math.min(4, Math.floor(o.row));
+    if (o.row !== undefined && o.row >= 0) this.pinned = Math.min(5, Math.floor(o.row));
     ensureHudStyle();
     injectStyle();
     this.root.addEventListener('mouseleave', () => this.setHover(-1));

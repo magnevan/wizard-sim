@@ -146,7 +146,7 @@ export class GroundCache {
     // the view's ground (the target a third of the way down it, the far edge wider), and a tile round it
     const k = viewH / 30;
     const tx0 = Math.floor((cx - 31 * k) / T), tx1 = Math.floor((cx + 31 * k) / T);
-    const tz0 = Math.floor((cz - 25 * k) / T), tz1 = Math.floor((cz + 17 * k) / T);
+    const tz0 = Math.floor((cz - 29 * k) / T), tz1 = Math.floor((cz + 17 * k) / T);
     const want: [number, number, number][] = [];
     for (let tz = tz0; tz <= Math.min(tz1, tz0 + NZ - 1); tz++) for (let tx = tx0; tx <= Math.min(tx1, tx0 + NX - 1); tx++) {
       const s = this.slot(tx, tz);

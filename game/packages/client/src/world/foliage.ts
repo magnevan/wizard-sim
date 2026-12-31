@@ -296,7 +296,7 @@ const PLANT_LIGHT = `
         }
         #endif
         #ifdef MOOD_LOCAL
-          fLight += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, vec3(0.0)) * 0.3183 * 0.7;
+          fLight += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), vec3(0.0)) * 0.3183 * 0.7;
         #endif
         #if NUM_POINT_LIGHTS > 0
           for (int fI = 0; fI < NUM_POINT_LIGHTS; fI++) {

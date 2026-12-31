@@ -48,7 +48,7 @@ export const SETTLED_LOOKS = `const vec2 FT_LOOK[4] = vec2[4](vec2(0.42, 0.13), 
  * or just under it. Runs before the light, with `diffuseColor`, `normal` and `vViewPosition` in hand.
  */
 export const SETTLED_FEET = /* glsl */ `if (grFeet > 0.5) {
-  vec3 ftW = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz;
+  vec3 ftW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
   vec2 ftUv = grBkUv(ftW.xz);
   if (ftUv.x >= 0.0) {
     vec4 ftC = grBkColAt(ftUv);

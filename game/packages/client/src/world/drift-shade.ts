@@ -15,8 +15,16 @@ float clH(vec2 q) {
   uint h = (v.x ^ v.y) * 1597334677u; h = (h ^ (h >> 16)) * 2246822519u;
   return float((h ^ (h >> 13)) >> 8) / 16777216.0;
 }
-float clN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(clH(i), clH(i + vec2(1.0, 0.0)), f.x), mix(clH(i + vec2(0.0, 1.0)), clH(i + vec2(1.0, 1.0)), f.x), f.y); }
+// (clH at the four whole-number corners at once: they share their first products. why: code/2026-12-31-cheaper-meadow-pixels)
+float clN(vec2 x) {
+  vec2 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f);
+  uvec2 v = uvec2(ivec2(i)) * uvec2(3088444882u, 3760419642u);   // clH's factors times ten
+  uvec4 h = (uvec4(v.x, v.x + 3088444882u, v.x, v.x + 3088444882u) ^ uvec4(v.yy, v.yy + 3760419642u)) * 1597334677u;
+  h = (h ^ (h >> 16)) * 2246822519u;
+  vec4 c = vec4((h ^ (h >> 13)) >> 8) / 16777216.0;
+  vec2 m = mix(c.xz, c.yw, f.x);
+  return mix(m.x, m.y, f.y);
+}
 `;
 
 /** GLSL (after NOISE_GLSL): clDrift. */

@@ -1,0 +1,21 @@
+---
+status: accepted
+date: 2026-12-31
+topic: 3D view
+---
+# Grassy banks are baked like the ground they join, and a meadow's pixel does less work
+
+**Context.** Magne's profile on the large generated lands: 16 ms of GPU time in the colour pass, 9 ms on the processor. A view there draws only about 100,000 triangles, so the cost is pixels, and most of the screen is meadow. Colouring in what the [ground cache](2026-12-03-ground-cache.md) leaves to the floors' full shader showed 0.5 to 9% of the screen still running it:
+- The low banks' turf (`kit-meadow-bank.ts`) wears the meadow's material but was never split or baked, so all of it ran the whole lawn shader.
+- The window baked round the camera stopped a tile short of the view's far edge.
+- The rest is the grass parting round the wizards' feet, which has to be live.
+
+**Decision.**
+- The banks' turf goes through `splitBaked` as the floors do, and the window reaches 29 u north instead of 25 (still within its 13 rows).
+- The lawn's sun shadow (`grShadow`) looks at the outer half of its 16 lookups first and stops where those agree, with zero gradients so that Direct3D skips the rest ([why that matters](2026-12-22-smooth-soft-shadow.md)). No straight edge can cross the disc without parting that half; a bar a seventh of the disc wide can slip past while covering 4 of the 16.
+- `clN`, the noise behind clouds and leaf shade, hashes its four corners together, sharing their first products. The numbers are the same.
+- The world position under the clouds' shade comes from the camera's position and the view's rotation, not from `inverse(viewMatrix)` on every pixel, and a cloud's darkening is one `exp2` in place of `pow`.
+
+**Measured.** The share of the screen on the full shader, at three spots of `trip3`: 1.8 to 0.6%, 8.9 to 2.1%, 4.4 to 0.5%. In stills at a held clock the open meadow, the camp road and the wood's edge are the same (at most 7 levels of 255 apart). The banks lose a dark strip along their brim: it was the seam between live and baked grass, and isn't there with the cache off either. The time on a real graphics card is measured on the pull request before it merges: a software renderer can't rank these savings.
+
+**Consequences.** A new piece that wears a floor's material has to go through `splitBaked`, or it runs the whole ground shader. `scripts/pixel-cost.mjs` splits a pixel's cost by part and times two builds against each other.

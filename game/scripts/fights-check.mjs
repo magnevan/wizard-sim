@@ -167,18 +167,18 @@ async function alone() {
   await still('trial');
   await press(label);
   await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 }).catch(async () => fail(`the trial is not on: ${await sign()}`));
-  await press('List');
+  await press('List'); await until('Fights to rate');
   await press("Today's");
-  await press('Back to the fight');
+  await press('Back to the fight'); await new Promise((r) => setTimeout(r, 1000));
   if (!/trial: Both/.test(await sign())) fail('the go that was on changed its rules');
-  await press('List');
+  await press('List'); await until('Fights to rate');
   await press(label);
   await p.waitForFunction((n) => document.querySelector('.cf-sign span')?.textContent === n, { timeout: 60000, polling: 100 }, label).catch(async () => fail(`today's rules did not come back: ${await sign()}`));
-  await press('List');
+  await press('List'); await until('Fights to rate');
   await press('Both');
   await press(label);
   await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 });
-  await press('List');
+  await press('List'); await until('Fights to rate');
   const after = posted.length;
   // another scenario, picked in the Esc menu, takes the list off the screen
   const showing = () => p.evaluate(() => getComputedStyle(document.querySelector('.cf')).display !== 'none');

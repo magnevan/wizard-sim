@@ -9,6 +9,10 @@ A fight as a row of simple drawings, one from each spell to the next, with a tim
 
 A frame runs from one spell to the next, so it shows what its spell led to. Spells less than 1 s apart share one, and a longer wait than 4 s (`MOST`) is split into equal frames; the bar under a frame is those 4 s. The view stays put until the wizard comes near its edge, and an arrow at the edge stands for enemies outside it. Spells are drawn where they landed, in their element's colour, with the runes they took; one let go early gets a part back. Red and its thickness are the harm done to the wizard in that frame. An enemy's shot is a red arrow if it struck and a grey one if not. The bars over a frame are health and Concentration at its end, striped for what was lost in it. `person`, the script nearest to the user, can fall, and its film ends there. The other scripted wizards can't: their health is put back, and the timeline marks where they would have died.
 
+## How two fought together
+
+`pair.probe.ts` replays an F9 report and prints how far apart two players stood while fighting, who healed and warded whom, and what they took from each other. How to run it is in its header. Compare evenings by the distance and the help rather than by the harm: players who fear each other's spells keep away and are seldom hit ([the first evening](../../../docs/explorations/2026-12-31-room-for-roles-in-co-op.md)).
+
 ## What a fight asks of you
 
 `node tools/fights/pressures.mjs <film.json or folder> ...`, from `game/`, reads films and prints for each fight how much of each pressure there was and the moments that feelings come from (`measure.ts`; [what it is for and how far to trust it](../../../docs/explorations/2026-12-31-measuring-what-a-fight-asks.md)). All tries of one fight by one player make one line. `--json out.json` keeps the numbers.

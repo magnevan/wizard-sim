@@ -88,6 +88,14 @@ test('what a power cut or a stray program leaves behind doesn\'t stop the queue'
   assert.match(queue('show', other).stdout, /done, 1 of 1 runs[^]*parent done/);
   process.kill(Number(readFileSync(join(DIR, 'child'), 'utf8')));
 });
+test('a job still runs when its branch was deleted while it waited', () => {
+  spawnSync('git', ['config', 'uploadpack.allowAnySHA1InWant', 'true'], { cwd: REMOTE });
+  const lone = commit('short-lived'); git('push', '-q', 'origin', 'HEAD:refs/heads/lone'); git('fetch', '-q'); const id = add({ ...slow, builds: { new: lone } });
+  git('push', '-q', 'origin', ':lone'); git('fetch', '-q', '--prune'); git('reset', '-q', '--hard', NEW);
+  const clone = join(DIR, 'clone'), other = join(DIR, 'queue-2'); spawnSync('git', ['clone', '-q', `file://${REMOTE}`, clone]); mkdirSync(other); writeFileSync(join(other, 'queue.json'), JSON.stringify({ repo: clone }));
+  spawnSync(process.execPath, [join(HERE, 'runner.mjs'), other], { env, timeout: 60e3 });
+  assert.match(queue('show', id).stdout, /done, 1 of 1/);
+});
 test('a script that fails ends its job, with what it printed', () => {
   const id = add({ ...timed, rounds: 1, steps: [{ at: 'new', run: ['scripts/time.mjs', 'no-such-folder'] }] }); runner();
   assert.match(queue('show', id).stdout, /failed, 1 of 1 runs[^]*exit code 1[^]*no-such-folder/);

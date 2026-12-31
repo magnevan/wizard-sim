@@ -51,7 +51,12 @@ const waiting = () => ids(at('jobs')).filter((id) => !over(resultOf(id)));
 const has = (sha) => tryGit(repo, 'cat-file', '-e', `${sha}^{commit}`).status === 0;
 /** The commits that waiting jobs name and that aren't here yet, and main's runner with them. */
 function commits() {
-  if (waiting().some((id) => Object.values(readJson(at('jobs', `${id}.json`)).builds).some((sha) => !has(sha)))) { git(repo, 'fetch', '-q', 'origin', ...BRANCHES); updateSelf(); }
+  const missing = () => [...new Set(waiting().flatMap((id) => Object.values(readJson(at('jobs', `${id}.json`)).builds)))].filter((sha) => !has(sha));
+  if (!missing().length) return;
+  git(repo, 'fetch', '-q', 'origin', ...BRANCHES); updateSelf();
+  // (its branch was merged and deleted while the job waited: GitHub still gives the commit by its hash. That it was on a branch, so
+  // pushed by somebody with access and not from a stranger's fork, was checked by queue.mjs, and only they can write a job)
+  for (const sha of missing()) tryGit(repo, 'fetch', '-q', 'origin', sha);
 }
 
 /** Fetches the jobs and sends the results that changed. Without a connection it leaves both for later. */
@@ -142,12 +147,9 @@ function command(cmd, args, { minutes, shell = false }) {
 
 // --- the tree ---
 class Later extends Error {}
-class Never extends Error {}
 /** The tree at a commit, with its packages. */
 async function checkout(sha) {
   if (!has(sha)) { if (online) throw new Error(`commit ${sha} can't be fetched`); throw new Later('its commits come with the next connection'); }
-  // (a branch of a stranger's fork can be fetched by its hash too: only what somebody with access pushed may run)
-  if (!git(repo, 'branch', '-r', '--contains', sha)) throw new Never(`commit ${sha} isn't on a branch of the repository`);
   if (!existsSync(join(TREE, '.git'))) git(repo, 'worktree', 'add', '-q', '--detach', '--lock', '--reason', 'keep: the laptop queue', TREE, sha);
   rmSync(resolve(TREE, git(TREE, 'rev-parse', '--git-path', 'index.lock')), { force: true }); // (only this runner works in the tree, so a lock is one that a cut left)
   git(TREE, 'checkout', '-q', '--force', '--detach', sha); git(TREE, 'clean', '-ffdxq', '-e', 'node_modules', '-e', 'shots');
@@ -209,14 +211,16 @@ async function work(id) {
       r = resultOf(id);
       const tries = (r.tries?.[run.key] ?? 0) + 1;
       if (tries > TRIES) return fail(`run ${run.key} didn't get through in ${TRIES} tries: ${r.trouble ?? 'it was cut off'}`);
-      put(id, { ...r, state: 'running', why: '', tries: { ...r.tries, [run.key]: tries } });
+      put(id, { ...r, state: 'running', why: `getting run ${r.runs.length + 1} of ${r.of} ready`, tries: { ...r.tries, [run.key]: tries } });
       const back = atOnce = (e) => { put(id, { ...r, state: 'waiting', why: 'it goes on when the laptop is free' }); return e; };
       let args;
       try {
         const dists = {}; for (const n of distsOf(run)) dists[n] = await dist(job.builds[n], needed);
         await checkout(job.builds[run.at]);
         args = run.run.map((a) => a.replace(/\{([a-z0-9-]+)\}/g, (_, n) => dists[n]));
-      } catch (e) { if (e instanceof Later) return back(e.message); if (e instanceof Never) return fail(e.message); log(`${id}: ${e.message}`); put(id, { ...resultOf(id), state: 'waiting', trouble: e.message }); return e.message.split('\n')[0]; }
+      } catch (e) { if (e instanceof Later) return back(e.message); log(`${id}: ${e.message}`); put(id, { ...resultOf(id), state: 'waiting', why: scrub(e.message.split('\n')[0], homedir()), trouble: e.message }); return e.message.split('\n')[0]; }
+      put(id, { ...resultOf(id), why: `run ${r.runs.length + 1} of ${r.of} began at ${now().slice(11, 16)} UTC` }); sync(); // (so that others can follow it)
+      if (!resultOf(id)) return null;
       const still = await look(); // (a build leaves the processor warm and busy for a moment)
       if (still) return back(still);
       log(`${id}: run ${run.key}, try ${tries}`); say(`Testing since ${new Date().toTimeString().slice(0, 5)}: ${job.title} (${r.runs.length + 1} of ${r.of})`);

@@ -231,8 +231,11 @@ export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number)
     const d = rayCircle(x, y, dx, dy, b.x[j], b.y[j], b.r[j] + r);
     if (d >= 0 && d < reach) { reach = d; on = j; }
   }
-  const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[i]);
-  if (wk >= 0) { reach = Math.max(0, wallD - r); on = -1; } else if (on < 0) return null;
+  // step by step as it flies (tickMissiles), since it is wide enough to catch a corner that a line past it clears
+  const by = SHAPES.rockSpeed / 60;
+  let stopped = false;
+  for (let d = by; d < reach && !stopped; d += by) if (wallAt(w, x + dx * d, y + dy * d, r, b.team[i]) >= 0) { stopped = true; reach = d; on = -1; }
+  if (!stopped && on < 0) return null;
   // a plain rock's splash is even round whoever it struck
   const round = on >= 0 && !c;
   return { x: round ? b.x[on] : x + dx * reach, y: round ? b.y[on] : y + dy * reach, dx, dy, rings: rockSplash(earth, c, rockScale(charge)) };

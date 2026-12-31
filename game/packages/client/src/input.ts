@@ -63,6 +63,8 @@ export class KeyboardMouse {
   private hudClicks: [number, number, number?][] = [];
   private sx = 0;
   private sy = 0;
+  /** Where the cursor was when a button last went down or up, until the next sample: a cast is aimed there, not where a quick hand has got to by the tick. */
+  private clicked: [number, number] | null = null;
   /** They hold something to put down at a camp: a click puts it down, and the other button lets it go. */
   private placing = false;
   /** The buttons that are down went down for that. */
@@ -121,7 +123,7 @@ export class KeyboardMouse {
   private onOver(e: PointerEvent): boolean { return !!this.over?.contains(e.target as Node); }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.thing = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.clicked = null; this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.thing = 0; this.tapClear = false; this.tapUse = false; }
 
   /** A ward, a buff, a Binding or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
   clickHud(kind: number, n: number, word?: number): void { this.hudClicks.push([kind, n, word]); }
@@ -133,6 +135,7 @@ export class KeyboardMouse {
     this.deaf &= all;
     const now = all & ~this.deaf, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
+    if (down || up) this.clicked = [e.clientX, e.clientY];
     if (down) { this.pressX = e.clientX; this.pressY = e.clientY; }
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
     // one's button then does nothing when it goes up.
@@ -161,6 +164,9 @@ export class KeyboardMouse {
     if (hold && !this.placing) this.walking = false;
     this.placing = hold; this.sitting = !!w.night?.sit[seat];
     if (this.onHud && performance.now() - this.hudSince > HUD_CLICK_MS) { this.onHud = false; this.walking = true; }
+    const sx = this.sx, sy = this.sy;
+    if (this.clicked) [this.sx, this.sy] = this.clicked;
+    this.clicked = null;
     // the cursor is read at the height the wizard stands on, so aim and walking go where it points on the screen
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];
@@ -187,7 +193,7 @@ export class KeyboardMouse {
       aimY: only ? look.y * HEADING_AIM : ay / AIM_UNIT,
       ...(click?.[2] === undefined ? {} : aimWord(click[2])),
     });
-    this.tapClear = false; this.tapUse = false;
+    this.tapClear = false; this.tapUse = false; this.sx = sx; this.sy = sy;
     return input;
   }
 

@@ -119,6 +119,7 @@ async function alone() {
   await p.keyboard.down('Control'); await p.keyboard.press('Enter'); await p.keyboard.up('Control');
   await until('Did you face that choice?');
   await press('Partly');
+  await p.type('.cf .why', 'I ran before I thought of it');
   await still('guess');
   // its log, with a note added to it
   await press('Log');
@@ -162,9 +163,10 @@ async function alone() {
   await still('list-after');
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
-  const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', knew: false, end: 'won', words: said };
+  const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', why: 'I ran before I thought of it', knew: false, end: 'won', words: said };
   if (r.rated?.felt?.join() !== 'Powerful,Tested') fail(`the report says it felt ${r.rated?.felt}`);
   for (const [k, v] of Object.entries(want)) if (r.rated?.[k] !== v) fail(`the report's ${k} is ${r.rated?.[k]}, not ${v}`);
+  if (!posted.at(-1).text.includes('Why: I ran before I thought of it')) fail('the text sent lacks why');
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
   if (!posted.at(-1).picture) fail('no picture went with it');
   console.log(posted.at(-1).text.split('\n').slice(0, 14).join('\n'));

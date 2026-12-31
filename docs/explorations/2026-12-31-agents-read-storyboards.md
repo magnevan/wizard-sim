@@ -8,7 +8,7 @@
 
 ## The storyboards
 
-A group with `moments: true` ([tools/fights](../../game/tools/fights/README.md)) gets a frame for each change of danger instead of one per spell: another set of dangers, a heavy loss, three down at once, more enemies coming. The frame's title says which. The view is what the player's screen shows, and what is outside it is only an arrow. Time starts when the enemies notice the wizard.
+A group with `moments: true` ([tools/fights](../../game/tools/fights/README.md)) gets a frame for each change of danger instead of one per spell: another set of dangers, a heavy loss, three down at once, more enemies coming. The frame's title says which. The view is what the player's screen shows, and what is outside it is only an arrow. Time starts when the enemies notice the wizard. A line above says what the player had before that: time and spells to get ready, which enemies were on the screen, who came later. The user pointed out that it was missing: "This is pretty important. What I mean by context is that in most fights in the game right now, we have a relatively open field we're fighting in, I have time to put on whatever wards buffs I want ahead of time, but I usually can't see all the enemies that will be involved in the fight ahead of time".
 
 ## The test
 
@@ -55,3 +55,18 @@ The fairer test: guesses for fights he hasn't played, from the scripted wizard's
 | A gap in the rocks | 3, 3 | 4, 4 | powerful, tested | 26 | Satisfying to blow them all up at the gap |
 
 If fun follows how much a fight hurts, the turf crowd should be the most fun and the thorns the least. If the readers are right, both crowds and the stones come first.
+
+### Again, with the context
+
+Those readers had been told that the player would prepare an opening spell. That was wrong: these six begin at once. So one new Opus and one new Sonnet reader got the boards with the line on what the player had before, and a brief on how these fights differ from most. This was written before anybody had looked at the user's ratings, though he had begun playing.
+
+| Fight | Hard | Fun | Feelings | How sure |
+|---|---|---|---|---|
+| A gang on the turf | 2, 2 | 3, 2 | powerful | middle, middle |
+| Thorns at your back | 3, 2 | 3, 3 | tested, clever, relieved, powerful | middle, middle |
+| Six bows on the turf | 3, 3 | 3, 3 | tested, stretched, relieved | middle, middle |
+| Six bows among stones | 3, 3 | 4, 4 | clever, tested | middle, low |
+| A crowd on the turf | 4, 4 | 4, 4 | tested, powerful, relieved, stretched | middle, middle |
+| A gap in the rocks | 3, 2 | 4, 4 | powerful, clever, tested | middle, middle |
+
+The numbers hardly moved, never by more than one step. What they expect him to say did: the thorns are now tense "for a moment", and the turf crowd is about getting a ward and a big spell off in time.

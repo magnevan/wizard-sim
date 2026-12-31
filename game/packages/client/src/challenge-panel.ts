@@ -54,6 +54,7 @@ const CSS = `
 .cf .log li.change { color: #cdb9a0; font-size: 14px; }
 .cf .log .day { color: #cdb9a0; font-size: 13px; margin-right: 8px; }
 .cf .log p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf .why { min-height: 3.4em; max-height: 24vh; margin-top: 10px; }
 .cf .write { display: flex; gap: 8px; align-items: flex-end; }
 .cf .write textarea { min-width: 0; min-height: 3.4em; max-height: 24vh; margin: 0; flex: 1; }
 .cf table { margin: 8px auto; border-collapse: collapse; }
@@ -194,6 +195,8 @@ export class ChallengePanel {
 
   /** The guess's card is left: the rating goes out. */
   private leave(): void {
+    // (a box still being written in says so as it loses the keys, also where a friend began the next fight)
+    if (this.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     const told = this.told;
     this.told = this.taken = null;
     this.hard = this.fun = 0; this.felt.clear();
@@ -265,6 +268,7 @@ export class ChallengePanel {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
         li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
+        if (r?.why) li.append(h('p', '', `On the choice: ${r.why}`));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
       }
       list.append(li);
@@ -343,15 +347,23 @@ export class ChallengePanel {
     line(['It looked', r.looks ? HARD[r.looks - 1] : 'not said', HARD[g.looks - 1]], 'td');
     line(['It was', HARD[r.hard - 1], HARD[g.hard - 1]], 'td');
     line(['Fun', FUN[r.fun - 1], FUN[g.fun - 1]], 'td');
-    const met = h('div', 'row');
+    const met = h('div', 'row'), why = h('textarea', 'why');
+    let soon = 0;
+    const keep = (): void => {
+      saveRating({ ...r, ...BUILT });
+      told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: { ...r } }));
+      void told.report.then((rep) => this.post.keep(rep, told.picture));
+    };
+    why.maxLength = WORDS_MAX; why.value = r.why ?? ''; why.placeholder = 'Why, or why not? What did you decide instead?';
+    // (`change` comes as the box is left, so before any button beside it does its work)
+    why.addEventListener('input', () => { if (why.value.trim()) r.why = why.value.trim(); else delete r.why; clearTimeout(soon); soon = window.setTimeout(() => { if (this.told === told) keep(); }, 400); });
+    why.addEventListener('change', () => { clearTimeout(soon); keep(); });
     const say: [Met, string][] = [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']];
     const buttons = say.map(([m, name]) => {
       const b = this.button(name, () => {
         r.met = m;
         for (const o of buttons) o.classList.toggle('on', o === b);
-        saveRating({ ...r, ...BUILT });
-        told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: r }));
-        void told.report.then((rep) => this.post.keep(rep, told.picture));
+        keep();
       });
       b.classList.toggle('on', r.met === m);
       return b;
@@ -364,7 +376,7 @@ export class ChallengePanel {
     row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
       h('h2', '', f.name), ...this.made(), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
-      h('p', '', 'Did you face that choice?'), met, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      h('p', '', 'Did you face that choice?'), met, why, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 

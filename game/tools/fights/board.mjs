@@ -43,6 +43,14 @@ function moments(f) {
     return { t: c.t, why: [why.replace('Nothing threatens', calm) || (dangers ? '' : calm), dangers].filter(Boolean).join(': ') };
   });
 }
-const data = all.map((g) => ({ ...g, fights: g.fights.map((q) => { const film = read(resolve(dirname(groups), q.film)); if (!g.moments) return { ...q, film }; const f = fromBegin(film); return { ...q, film: f, moments: moments(f), prepared: film.casts.filter((c) => c[0] < (film.began ?? 0) - 0.1 && c[0] > film.began - 30).map((c) => c[1]) }; }) }));
+/** What the player had before it began: time and spells, which enemies were on the screen (its half-width and reach up and down, u, as frames show), who came later. `before` in the groups file adds what a film can't say. */
+function knew(film, before) {
+  const t0 = film.began ?? 0, you = film.you.at.findLast((p) => p[0] <= t0 + 0.05) ?? film.you.at[0], first = film.units.filter((u) => u.at[0][0] <= t0 + 0.2 && !(u.died && u.died[0] < t0)), late = film.units.filter((u) => u.at[0][0] > t0 + 0.2);
+  const seen = first.filter((u) => { const p = u.at.findLast((e) => e[0] <= t0 + 0.05) ?? u.at[0]; return Math.abs(p[1] - you[1]) <= 19.2 && p[2] - you[2] >= -18.4 && p[2] - you[2] <= 10; }).length;
+  const spells = film.casts.filter((c) => c[0] < t0 - 0.1 && c[0] > t0 - 30).map((c) => c[1]), at = [...new Set(late.map((u) => Math.round(u.at[0][0] - t0)))];
+  return [film.began === undefined ? '' : t0 < 2 ? 'No time to cast anything before it began.' : `${Math.round(t0)} s to get ready while the enemies waited${spells.length ? `, cast in the last 30: ${spells.join(', ')}` : ''}.`,
+    `${seen === first.length ? `All ${seen}` : `${seen} of the ${first.length}`} enemies there were on the screen as it began.`, late.length ? `${late.length} more came later, unannounced, at ${at.join(', ')} s.` : 'Nobody came later, which the player couldn\'t know.', before].filter(Boolean).join(' ');
+}
+const data = all.map((g) => ({ ...g, fights: g.fights.map((q) => { const film = read(resolve(dirname(groups), q.film)); if (!g.moments) return { ...q, film }; const f = fromBegin(film); return { ...q, film: f, moments: moments(f), knew: knew(film, q.before) }; }) }));
 const runes = Object.fromEntries(['water', 'life', 'shield', 'cold', 'lightning', 'arcane', 'sigil', 'fire', 'earth'].map((e) => [e, `data:image/webp;base64,${readFileSync(new URL(`../../packages/client/public/hud/${e}.webp`, import.meta.url)).toString('base64')}`]));
 writeFileSync(out, readFileSync(new URL('board.html', import.meta.url), 'utf8').replace('/*RUNES*/', () => JSON.stringify(runes)).replace('/*DATA*/', () => JSON.stringify(data).replace(/</g, '\\u003c')));

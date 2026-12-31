@@ -25,6 +25,8 @@ export interface FightRating {
   words: string;
   /** Whether they met the choice the builder had in mind, once told of it. */
   met?: Met;
+  /** Why they met it or didn't, or what they decided instead, in their own words. */
+  why?: string;
   /** They had seen the guess before they rated: worth less to a comparison. */
   knew: boolean;
   /** How many played, whatever the fight is made for. `seat`: which of them this was. */
@@ -85,6 +87,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     ...(r.felt?.length ? [`It felt: ${r.felt.join(', ').toLowerCase()}`] : []),
     ...(r.words ? [`In their words: ${r.words.replace(/\n/g, '\n  ')}`] : []),
     `The choice it was meant to force: ${g.choice} Met it: ${r.met ?? 'not said'}`,
+    ...(r.why ? [`Why: ${r.why.replace(/\n/g, '\n  ')}`] : []),
   ].join('\n');
 }
 

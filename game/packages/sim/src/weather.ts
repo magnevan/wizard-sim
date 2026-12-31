@@ -1,7 +1,7 @@
 /**
  * World spells: runes held on Shift + Space turn the weather for everybody in the fight with the caster, themselves too, for
  * WEATHER.lasts seconds. Nine weathers, one an element, and mixes by three rules: Earth's rocks carry the other runes, Arcane
- * gathers a weather closer in, and the rest go on side by side. Shield and Sigil make none, and under a roof there is none.
+ * gathers a weather closer in, and the rest go on side by side. Each takes a Sigil, bound until it ends; Shield makes none, and under a roof there is none.
  *
  * Weathers stack, whoever cast them: strengths are read from the runes over a body (`over`), each further rune adding less (`grow`).
  * Opposites meet as a new one comes and use each other up rune for rune (`meet`), a rune counting for the share of its time it has

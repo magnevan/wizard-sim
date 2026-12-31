@@ -8,9 +8,9 @@ How to run it: `game/tools/wizard/README.md`. Why it is built this way: [the rec
 
 - **It works without rules for each enemy.** The wizard tries spells and ways to walk in a copy of the fight, looks up to three seconds ahead, and does the best.
 - **Skill levels come out in order.** Of 45 fights `new` wins none, `fair` 34, `good` 45 and `expert` 44. The four are guesses at such players, not measured from any.
-- **One level is fitted to the user.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
+- **One level is fitted to the user** (numbers from before it was [refitted on 2026-12-31](#after-fifteen-rated-fights), here and in the tables up to there)**.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
 - **It can't yet say which fight is harder than which.** On some fights it orders them better than the old script, on others worse, and the answer moves with every change to it.
-- **It can say what a fight asks for.** Without a ward it suffers most against a gang, without its big spells against a crowd ([below](#what-does-a-fight-ask-for)).
+- **It can say what a fight asks for.** In six fights, a crowd punished it for having no big spells, and a gang in the open and six bows for having no ward ([below](#what-does-a-fight-ask-for)).
 - **Casting less is safer.** The expert held to 16 spells a minute instead of 41 loses less (0.16 against 0.23) and takes longer. Held to eight attack spells like the user's, it loses almost three times as much (0.66), but not at the slow pace (0.23).
 - **Storyboards show a reader what numbers don't:** that he gathers a group before he strikes, lines enemies up for a beam, and gets hurt when his ward has just run out.
 
@@ -195,7 +195,7 @@ It fights more as he does, and orders his fights no better: with eight tries at 
 
 ## What does a fight ask for?
 
-Better than asking how hard a fight is: take a tool away and see in which fights it is missed. Then two runs of the same wizard are compared, and what it does unlike a person mostly cancels out. Health bars lost, a fall counted as one more, `player`, eight tries, the error of the mean in brackets:
+Better than asking how hard a fight is: take a tool away and see in which fights it is missed. Then two runs of the same wizard are compared, so what it does unlike a person is in both. One flaw is left: when it thinks ahead, it still imagines casting the banned spells later on, so it may walk into what it can't get out of, and a missing tool can look more needed than it is. Health bars lost, a fall counted as one more, `player`, eight tries, the error of the mean in brackets:
 
 | Fight | Everything | No ward | No Blink | No bursts, rings or placed spells |
 | --- | --- | --- | --- | --- |
@@ -206,8 +206,8 @@ Better than asking how hard a fight is: take a tool away and see in which fights
 | A crowd on the turf | 1.27 (0.41) | 1.14 (0.29) | 1.13 (0.40) | **2.86 (0.40)** |
 | A gap in the rocks | 0.55 (0.22) | 0.90 (0.29) | 0.33 (0.05) | **2.38 (0.49)** |
 
-- A gang asks for the ward, a crowd for a big spell, bows for both.
-- None of the six needs a Blink. Only the bows on the turf miss it at all. This fits what he said of the gap: the plan worked, but he didn't need it. It doesn't show what Blink is worth to him, who relies on it more.
+- Both crowds ask for a big spell, both fights with bows for a ward and a big spell, and the gang on the turf for the ward. The same gang with thorns at your back shows nothing: its tries differ too much.
+- No need for a Blink can be measured in any of the six, except a little against the bows on the turf. This fits what he said of the gap: the plan worked, but he didn't need it. It doesn't show what Blink is worth to him, who relies on it more.
 - A fight that asks for nothing in particular can be found this way before anybody plays it, and so can six fights in a row that ask for the same thing.
 
 To run it: `--set '{"ban":["ward"]}'`, `'{"ban":["blink"]}'` and `'{"ban":["burst","ring","place"]}'`.

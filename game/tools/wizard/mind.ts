@@ -41,7 +41,7 @@ export interface Skill {
   ready: number;
   /** Ticks it goes on with a beam or a spray, and how much it favours what a person is known to cast (habits.json): 0 not at all. */
   beam: number; habit: number;
-  /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth`. */
+  /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth` (it then also thinks of a burst of Lightning, Arcane and Fire). */
   leap?: number; room?: number; big?: number;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];

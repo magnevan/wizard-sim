@@ -6,7 +6,7 @@
  *   &spell2=water+cold/force          seat 1's (optional)
  *
  * Casts: force (held about 1.5 s, so channels and charges show), tap (Force clicked: an uncharged missile), area (the ring: aimed at yourself), place, self, weapon,
- * drag (a Place drawn left to right across the target), hold (the Area button held and never let go: the
+ * swing (force, held while the aim goes 3 u to either side), drag (a Place drawn left to right across the target), hold (the Area button held and never let go: the
  * placement preview), holddrag (held while dragging, never let go), burstheld / ringheld (Shift+RMB held and never let
  * go, at the target or on yourself: the burst's preview), guard or parry (Weapon cast, then Space held to block).
  * wait does nothing for a cycle (?spell=shield+earth/place;wait;wait keeps one wall up to watch it break).
@@ -60,7 +60,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   const press0 = d.cast !== 'wait' && ph >= 6 && ph < 6 + d.els.length * 6 && (ph - 6) % 6 === 0 ? d.els[(ph - 6) / 6] : 0;
   const go = 10 + d.els.length * 6;
   let buttons = 0;
-  if (d.cast === 'force') buttons = ph >= go && ph < go + 90 ? BTN.force : 0;
+  if (d.cast === 'force' || d.cast === 'swing') buttons = ph >= go && ph < go + 90 ? BTN.force : 0;
   else if (d.cast === 'tap') buttons = ph >= go && ph < go + 2 ? BTN.force : 0;
   // the ring: aimed at yourself, Shift+RMB for elements, Shift+LMB (Place) for Shield's ring and Sigil's orbitals
   else if (d.cast === 'area') buttons = ph >= go && ph < go + 3 ? (d.els.some((e) => e === EL.shield || e === EL.sigil) ? BTN.area : BTN.weapon) : 0;
@@ -92,6 +92,7 @@ export function demoInput(w: World, tick: number, seat: number, d: Demo): Player
   else if (d.cast === 'block') buttons = ph >= go && ph < go + 140 ? BTN.self : 0;
   else if (d.cast === 'guard' || d.cast === 'parry') buttons = ph >= go + 30 ? BTN.self : ph >= go && ph < go + 2 ? BTN.weapon : 0;
   let [tx, ty] = d.at ?? TARGET[seat % 2];
+  if (d.cast === 'swing') tx += 3 * Math.sin(Math.max(0, ph - go) / 20);
   if (d.cast === 'drag' || d.cast === 'holddrag') tx += -2 + 4 * Math.min(1, Math.max(0, (ph - go) / 36));
   if (d.cast === 'ringheld' || (d.cast === 'area' && ph >= go && ph < go + 6)) { tx = w.bodies.x[seat]; ty = w.bodies.y[seat]; } // on yourself through the release
   const dx = tx - w.bodies.x[seat], dy = ty - w.bodies.y[seat];

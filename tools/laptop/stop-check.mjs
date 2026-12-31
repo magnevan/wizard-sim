@@ -11,10 +11,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url)), dir = mkdtempSync(join(tmpdir(), 'laptop-stop-')), window = process.argv.includes('--window'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ps = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File'], alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } }, sleeper = `setTimeout(() => {}, 300e3)`;
 mkdirSync(join(dir, 'hangs'));
-writeFileSync(join(dir, 'hangs/runner.mjs'), `import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import { join } from 'node:path';
+writeFileSync(join(dir, 'hangs/runner.mjs'), `import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { pathToFileURL } from 'node:url';
 const [dir, here, window] = process.argv.slice(2), ps = ${JSON.stringify(ps)};
 writeFileSync(join(dir, 'running'), String(process.pid)); writeFileSync(join(dir, 'now.txt'), 'Pretending to test, and hanging');
-if (window === 'true') spawn('powershell', [...ps, join(here, 'panel.ps1'), '-Folder', dir], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+if (window === 'true') (await import(pathToFileURL(join(here, 'open-panel.mjs')))).openPanel(here, dir);
 spawn('powershell', [...ps, join(here, 'watch.ps1'), '-Root', String(process.pid), '-Folder', dir, '-Every', '2', '-Quiet', '0'], { stdio: 'inherit', windowsHide: true });
 const child = spawn(process.execPath, ['-e', ${JSON.stringify(sleeper)}], { stdio: 'ignore', windowsHide: true });
 // one whose own parent ends at once, as a server that a run leaves behind

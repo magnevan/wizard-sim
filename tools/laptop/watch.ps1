@@ -53,8 +53,9 @@ while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
   do { $more = $false; foreach ($p in $procs) { if (-not $own[[int]$p.ProcessId] -and $own[[int]$p.ParentProcessId]) { $own[[int]$p.ProcessId] = $true; $more = $true } } } while ($more)
   # (the window of panel.ps1 is started by the runner too, but isn't a run's)
   $panel = Join-Path $Folder 'panel'; $shown = if (Test-Path -LiteralPath $panel) { [int](Get-Content -LiteralPath $panel -Raw) } else { 0 }
+  $host_ = 0; if ($shown) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $shown) { $host_ = [int]$p.ParentProcessId } } }
   $known = @{}; $alive = @(); $began = @()
-  foreach ($p in $procs) { $id = [int]$p.ProcessId; if ($own[$id] -and $id -ne $Root -and $id -ne $PID -and $id -ne $shown -and [int]$p.ParentProcessId -ne $PID -and [int]$p.ParentProcessId -ne $shown) { $known[$id] = $p.CreationDate; $alive += $id; $began += @{ id = $id; began = [string]$p.CreationDate.Ticks } } }
+  foreach ($p in $procs) { $id = [int]$p.ProcessId; if ($own[$id] -and $id -ne $Root -and $id -ne $PID -and $id -ne $shown -and $id -ne $host_ -and [int]$p.ParentProcessId -ne $PID -and [int]$p.ParentProcessId -ne $shown) { $known[$id] = $p.CreationDate; $alive += $id; $began += @{ id = $id; began = [string]$p.CreationDate.Ticks } } }
   $told = ConvertTo-Json -Compress -InputObject @($began)
   if ($told -ne $last) { Set-Content -LiteralPath (Join-Path $Folder 'started.json') -Value $told; $last = $told } # (for panel.ps1's Stop)
   $gpu = 0

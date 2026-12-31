@@ -24,6 +24,7 @@ function Stop-Queue {
   $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, CommandLine)
   $goes = @{}
   $shown = if (Test-Path -LiteralPath $mine) { [int](Get-Content -LiteralPath $mine -Raw) } else { 0 }
+  $around = 0; foreach ($p in $procs) { if ($shown -and [int]$p.ProcessId -eq $shown) { $around = [int]$p.ParentProcessId } } # (the console host that the window was started in)
   if (Test-Path -LiteralPath $lock) {
     $id = [int](Get-Content -LiteralPath $lock -Raw)
     foreach ($p in $procs) { if ([int]$p.ProcessId -eq $id -and $p.CommandLine -like '*runner.mjs*' -and $p.CommandLine.Contains($Folder)) { $goes[$id] = $p } }
@@ -33,7 +34,7 @@ function Stop-Queue {
     foreach ($s in (Get-Content -LiteralPath $started -Raw | ConvertFrom-Json)) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $s.id -and [string]$p.CreationDate.Ticks -eq $s.began) { $goes[[int]$p.ProcessId] = $p } } }
   }
   do { $more = $false; foreach ($p in $procs) { $q = $goes[[int]$p.ParentProcessId]; if ($q -and -not $goes[[int]$p.ProcessId] -and [int]$p.ProcessId -ne $PID -and [int]$p.ProcessId -ne $shown -and $p.CreationDate -ge $q.CreationDate) { $goes[[int]$p.ProcessId] = $p; $more = $true } } } while ($more)
-  foreach ($id in @($goes.Keys)) { if ($id -ne $PID -and $id -ne $shown) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
+  foreach ($id in @($goes.Keys)) { if ($id -ne $PID -and $id -ne $shown -and $id -ne $around) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
   if (Test-Path -LiteralPath $held) { [LaptopScreen]::SaverBack(); Remove-Item -LiteralPath $held -Force }
   Remove-Item -LiteralPath $lock, $started, $testing -Force -ErrorAction SilentlyContinue
   return $goes.Count

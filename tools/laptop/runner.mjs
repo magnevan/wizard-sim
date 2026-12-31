@@ -13,6 +13,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { BRANCHES, git, headOf, ids, onBranch, readJson, tryGit } from './branch.mjs';
+import { openPanel } from './open-panel.mjs';
 import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, runsOf, scrub, TRIES, USED } from './rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry');
@@ -95,7 +96,7 @@ function updateSelf() {
 // --- a look at the laptop ---
 let samples = [], watcher = null, stale = false;
 function startWatch() {
-  if (WIN && !DRY) spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  if (WIN && !DRY) openPanel(HERE, HOME);
   const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S), ...(hold ? ['-Hold'] : [])]];
   watcher = spawn(...cmd, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   createInterface({ input: watcher.stdout }).on('line', (l) => { try { samples.push({ t: Date.now(), ...JSON.parse(l) }); if (samples.length > 5000) samples.splice(0, 1000); } catch { log(`watch: ${l}`); } });
@@ -243,7 +244,7 @@ try {
       sync();
       if (!why) continue;
       rmSync(at('testing'), { force: true });
-      log(`not now: ${why}`); say(`${waiting().length} waiting. They start when nobody has used the laptop for 3 minutes.`);
+      log(`not now: ${why}`); say(`${waiting().length} waiting. They start when you have used the laptop and then left it alone for 3 minutes.`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
       const over = () => stale || existsSync(at('paused')) || watcher.exitCode !== null || !samples.at(-1)?.mains, here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;

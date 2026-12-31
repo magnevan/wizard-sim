@@ -28,6 +28,12 @@ describe('heat map: whether the times hold', () => {
     expect(holds(tries([[0.15, 0.15]]), 22).ok).toBe(false);   // (two tries tell nothing of the doubt)
     expect(holds(tries([[0.15, 0.15, 0.15]]), NaN).ok).toBe(false);
   });
+  it('forgives a lost square and a very cheap picture, and says what is wrong', () => {
+    const good = tries([[0.15, 0.16, 0.14, 0.15, 0.15]]); good[7] = [];
+    expect(holds(good, 21.6)).toMatchObject({ ok: true, why: null }); expect(holds(good, 21.6).sum).toBeCloseTo(21.6);
+    expect(holds(tries([[0.007, 0.017, -0.003, 0.007, 0.012]]), 1).ok).toBe(true);
+    expect(holds(tries([[], [0.1, 0.1, 0.1]]), 14).why).toBe('lost'); expect(holds(tries([[-1.2, -1.1, -1.3]]), 22.5).why).toBe('sum'); expect(holds(tries([[-2, 2.3, 0.15, -1, 1.4]]), 22).why).toBe('noise');
+  });
   it('finds how much useless work takes a wanted time, within a bound', () => {
     expect(enough(4, 1, 12, 400)).toBe(48); expect(enough(4, 0, 12, 400)).toBe(400); expect(enough(4, 0.01, 12, 400)).toBe(400); expect(enough(4, 100, 12, 400)).toBe(1);
   });

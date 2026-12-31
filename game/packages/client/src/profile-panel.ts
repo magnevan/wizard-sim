@@ -108,6 +108,8 @@ export class ProfilePanel extends DebugPanel {
   private began = 0;
   private stateEl: HTMLElement | null = null;
   private allBtn: HTMLButtonElement | null = null;
+  /** The rows' order when nothing was being measured: it holds still meanwhile. */
+  private order: string[] = [];
   /** Each target's last measurement, or why it failed. */
   private costs = new Map<string, CostResult | string>();
   /** Where each cost was measured, so a pin takes only those measured where it stands. */
@@ -180,7 +182,7 @@ export class ProfilePanel extends DebugPanel {
     this.stopMeasuring('stopped');
     if (!ts.length) return;
     this.queue = ts.slice(1); this.began = performance.now();
-    this.batch = { total: ts.length, done: 0, runs: 0, label: '', secs: 0, ended: null };
+    this.batch = { total: ts.length, done: 0, failed: 0, runs: 0, label: '', secs: 0, ended: null };
     this.begin(ts[0]);
   }
 
@@ -198,7 +200,7 @@ export class ProfilePanel extends DebugPanel {
     if (!r.step()) { if (r.progress !== at) { b.runs = r.progress; this.drawCost(); } return; }
     this.costs.set(targetKey(r.target), r.result ?? r.failed ?? '?');
     if (r.result) this.costAt.set(targetKey(r.target), this.host.spot());
-    this.run = null; b.done++; b.runs = 0;
+    this.run = null; b.done++; if (!r.result) b.failed++; b.runs = 0;
     const next = this.queue.shift();
     if (next) this.begin(next); else { b.ended = 'done'; this.drawCost(); }
   }
@@ -213,14 +215,14 @@ export class ProfilePanel extends DebugPanel {
   /** How far the measuring has come: a bar and a line over the table, and on the tab, so it shows from the other tabs too. */
   private drawState(): void {
     const b = this.batch, el = this.stateEl;
-    if (this.tabBtns[1]) this.tabBtns[1].textContent = !b ? 'Census' : b.ended === 'done' ? 'Census ✓' : b.ended ? 'Census' : `Census ${Math.round(100 * batchState(b).part)}%`;
+    if (this.tabBtns[1]) this.tabBtns[1].textContent = !b ? 'Census' : b.ended === 'done' && !b.failed ? 'Census ✓' : b.ended ? 'Census' : `Census ${Math.round(100 * batchState(b).part)}%`;
     if (this.allBtn) { this.allBtn.disabled = !!this.run; this.allBtn.textContent = this.run ? 'Measuring ...' : 'Measure all'; }
     if (!el) return;
     if (!b) { el.replaceChildren(); return; }
     if (!b.ended) b.secs = (performance.now() - this.began) / 1000;
     const { part, text } = batchState(b), track = h('div', 'track'), fill = h('i');
     fill.style.width = `${(100 * part).toFixed(1)}%`; track.append(fill);
-    el.className = `cost-state ${b.ended ?? ''}`;
+    el.className = `cost-state ${b.failed && b.ended ? 'stopped' : b.ended ?? ''}`;
     el.replaceChildren(track, h('div', '', text));
   }
 
@@ -240,11 +242,14 @@ export class ProfilePanel extends DebugPanel {
           `, ${res.calls} draw calls, ${res.tris} triangles; over ${res.frames} frames` : typeof r === 'string' ? `not measured: ${r}` : help;
       return `<tr title="${esc(title)}"><td class="cost-cell">${esc(label)}` +
         (going ? '<div class="cost-none">measuring ...</div>' : res ? bars(res, scale) : typeof r === 'string' ? '<div class="cost-none">not measured</div>' : '') +
-        `</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td><td><button data-measure="${key}" title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
+        `</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td><td><button data-measure="${key}" ${this.run ? 'disabled' : ''} title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
     };
-    // (the order holds still while more is being measured)
-    const inOrder = <T>(ks: readonly T[], of: (k: T) => CostTarget): T[] => (this.run ? [...ks] : dearestFirst(ks, (k) => resultOf(of(k))));
+    const inOrder = <T>(ks: readonly T[], of: (k: T) => CostTarget): T[] => {
+      const place = (k: T) => { const i = this.order.indexOf(targetKey(of(k))); return i < 0 ? this.order.length : i; };
+      return this.run ? [...ks].sort((a, b) => place(a) - place(b)) : dearestFirst(ks, (k) => resultOf(of(k)));
+    };
     const cats = inOrder(CATEGORIES.filter((k) => !c || c.by[k].walked > 0), (cat) => ({ cat })), passes = inOrder(PASSES, (pass) => ({ pass }));
+    if (!this.run) this.order = [...cats.map((cat) => targetKey({ cat })), ...passes.map((pass) => targetKey({ pass }))];
     const heads = (what: string) => `<tr><th>${what}</th><th title="hide it (or turn the pass off)">off</th><th></th></tr>`;
     el.innerHTML = '<div class="cost-key"><i style="background:#338ced"></i>processor<i style="background:#e76624"></i>graphics card<i style="background:#e7662466"></i>may be</div>' +
       `<div class="cost-key">ms a frame; a full bar is ${scale.toFixed(1)}</div><table class="tune-tab census">${heads('Category')}` +

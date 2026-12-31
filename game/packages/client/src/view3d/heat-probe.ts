@@ -55,7 +55,7 @@ const BIT = new THREE.ShaderMaterial({
 const WEIGHT = new THREE.ShaderMaterial({
   vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: 'void main() { vec4 a = gl_FragCoord.xyxy * 0.01; for (int i = 0; i < 256; i++) a = fract(a.yzwx * a + 0.37); gl_FragColor = a; }',
-  depthTest: false, depthWrite: false, toneMapped: false,
+  depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending,   // (added up, so that no card skips what the next one covers)
 });
 const WEIGHT_SIZE = 512;
 

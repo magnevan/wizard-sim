@@ -43,13 +43,17 @@ export function took(xs: readonly number[]): Took {
   return { ms, pm: (2 * 1.253 * 1.483 * median(xs.map((x) => Math.abs(x - ms)))) / Math.sqrt(xs.length) };
 }
 
+export interface Holds { ok: boolean; why: null | 'lost' | 'sum' | 'noise'; sum: number; doubt: number }
 /**
  * Whether the squares' times can be shown at all. Together they must come to about `rest`, what the whole picture costs beyond an empty
  * one, and one square's doubt must be smaller than what a square takes on average. Else a tint would show noise as if it were heat.
+ * In a picture so cheap that this asks too much, a doubt well under yellow (a fair share) will do. `why` says which of the two fails,
+ * or that too few timings came back; squares that lost theirs count as the others' average.
  */
-export function holds(tries: readonly (readonly number[])[], rest: number): { ok: boolean; sum: number; doubt: number } {
-  const each = tries.map(took), sum = each.reduce((a, t) => a + t.ms, 0), doubt = median(each.map((t) => t.pm));
-  return { ok: rest > 0 && Math.abs(sum - rest) <= 0.5 * rest && doubt <= rest / tries.length, sum, doubt };
+export function holds(tries: readonly (readonly number[])[], rest: number): Holds {
+  const n = tries.length, each = tries.filter((t) => t.length).map(took), sum = (each.reduce((a, t) => a + t.ms, 0) * n) / each.length, doubt = median(each.map((t) => t.pm)), fair = fairShare(n);
+  const why = !(rest > 0) || each.length < 0.9 * n ? 'lost' : Math.abs(sum - rest) > Math.max(0.5 * rest, (n * fair) / 8) ? 'sum' : !(doubt <= Math.max(rest / n, fair / 4)) ? 'noise' : null;
+  return { ok: !why, why, sum, doubt };
 }
 
 /** How many times to draw the useless work for it to take `want` ms, when `times` of it took `ms`; at most `most`. */

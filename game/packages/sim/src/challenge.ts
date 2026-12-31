@@ -84,7 +84,10 @@ function setOut(w: World, n: number): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1); clearHands(w, i); fillSeat(w, i);
-    if (f.spent) { w.seats.conc[i] = Math.min(w.seats.conc[i], f.spent.conc); for (const e of f.spent.runes) w.seats.runes[i * N_EL + EL[e] - 1] = 0; }
+    if (f.spent) { // (from another fight, and still in it as Concentration goes: fighting.ts)
+      w.seats.fought[i] = w.clock[0] + 1; w.seats.conc[i] = Math.min(w.seats.conc[i], f.spent.conc);
+      for (const e of f.spent.runes) w.seats.runes[i * N_EL + EL[e] - 1] = 0;
+    }
     [b.x[i], b.y[i]] = w.starts[i]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   }
   forgetFalls(w);

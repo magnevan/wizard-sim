@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
-import { ARMS } from '../src/config';
+import { ARMS, CASTING } from '../src/config';
 import { thornsClip } from '../src/thorns';
-import { damageWall, wallAt } from '../src/walls';
-import { WILD } from '../src/world';
+import { damageWall, landAlong, wallAt } from '../src/walls';
+import { AI, WILD } from '../src/world';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
@@ -148,30 +148,28 @@ describe('the fights to rate', () => {
     expect([...w.walls.owner].filter((o) => o === TERRAIN).length).toBeGreaterThanOrEqual(2);
   });
 
-  it('an archer with a stone in the way walks round it instead of shooting at it', () => {
-    const w = fight('bows-stones'), b = w.bodies, bow = foes(w).filter((i) => ARCHETYPES[b.arch[i]].bolt);
-    expect(bow.length).toBeGreaterThan(3);
-    for (const i of foes(w)) if (i !== bow[0]) b.hp[i] = 0;
-    // behind the long stone just north of where you begin, the archer straight across it
-    const i = bow[0];
-    const rock = Array.from({ length: MAX_WALLS }, (_, k) => k).filter((k) => w.walls.type[k]).map((k) => [w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k]]).sort((p, q) => q[1] - p[1]);
-    expect(rock.length).toBeGreaterThan(5);
-    const long = rock.find(([x1, y1, x2, y2]) => Math.abs(y1 - y2) < 0.01 && Math.abs(x2 - x1) > 1)!, x = (long[0] + long[2]) / 2, y = long[1];
-    b.x[0] = x; b.y[0] = y + 1.5; b.x[i] = x; b.y[i] = y - 6;
-    let loosed = 0, blocked = 0, was = 0;
-    for (let t = 0; t < T(12); t++) {
-      b.hp[0] = b.maxHp[0]; step(w, still);
-      const n = Array.from(w.missiles.life).filter((l) => l > 0).length;
-      if (n > was) { loosed++; if (Math.sign(b.y[i] - y) !== Math.sign(b.y[0] - y) && Math.abs(b.x[i] - x) < 1) blocked++; }
-      was = n;
+  it('archers with a stone in the way walk round it, stand still where they have a shot, and hit no stone', () => {
+    let loosed = 0, met = 0, turned = 0;
+    for (const [ox, oy] of [[0, 0], [-6, -3], [5, -6]]) {
+      const w = fight('bows-stones'), b = w.bodies, bow = foes(w).filter((i) => ARCHETYPES[b.arch[i]].bolt), x = b.x[0] + ox, y = b.y[0] + oy;
+      const was = bow.map(() => [0, 0, 0]);
+      for (let t = 0; t < T(15); t++) {
+        b.hp[0] = b.maxHp[0]; b.x[0] = x; b.y[0] = y; step(w, still);
+        bow.forEach((i, n) => {
+          const [vx, vy, ai] = was[n], dx = x - b.x[i], dy = y - b.y[i], d = Math.hypot(dx, dy);
+          if (vx * b.vx[i] + vy * b.vy[i] < -0.5) turned++;
+          if (ai === AI.windup && b.ai[i] === AI.cooldown) { loosed++; if (landAlong(w, b.x[i], b.y[i], dx / d, dy / d, 0.28, d - 0.8)) met++; }
+          was[n] = [b.vx[i], b.vy[i], b.ai[i]];
+        });
+      }
     }
-    expect(blocked).toBe(0); expect(loosed).toBeGreaterThan(0);
+    expect(loosed).toBeGreaterThan(30); expect(met).toBe(0); expect(turned).toBeLessThan(15);
   });
 
   it('can begin with a part of what you have spent, which then comes back', () => {
     const w = fight('gang-spent'), s = w.seats, at = (e: number): number => s.runes[e - 1];
-    expect(s.conc[0]).toBeLessThanOrEqual(35); expect([at(EL.fire), at(EL.arcane), at(EL.lightning)]).toEqual([0, 0, 0]); expect(at(EL.water)).toBeGreaterThan(0);
-    run(w, 4);
-    expect(s.conc[0]).toBeGreaterThan(35); expect(at(EL.fire)).toBeGreaterThan(0);
+    expect(s.conc[0]).toBeLessThanOrEqual(10); expect([at(EL.fire), at(EL.arcane), at(EL.lightning)]).toEqual([0, 0, 0]); expect(at(EL.water)).toBeGreaterThan(0);
+    run(w, 4); expect(s.conc[0]).toBeLessThan(CASTING.blinkCost); // (the first seconds have no Blink)
+    run(w, 4); expect(s.conc[0]).toBeGreaterThan(CASTING.blinkCost); expect(at(EL.fire)).toBeGreaterThan(0);
   });
 });

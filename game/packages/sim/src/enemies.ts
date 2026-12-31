@@ -43,10 +43,10 @@ import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
 import { wadePace } from './wade';
-import { TERRAIN_HIT, clipRay, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
+import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, WILD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
@@ -74,6 +74,8 @@ const PULL = 11;
 
 /** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
+/** How wide an arrow or a bolt is, u from its middle. */
+const ARROW_R = 0.28;
 /** What an archer's arrow hits with: one arcane rune's worth (about 16 damage). It flies as a MISSILE.arrow. */
 const BOLT_ELS = new Uint8Array(N_EL);
 BOLT_ELS[EL.arcane - 1] = 1;
@@ -544,6 +546,16 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
   if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
+  const [x, y] = keepSpot(w, i, keep, tx, ty), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy), on = Math.min(1, LOOK_ON / (d || 1));
+  if (!rockBetween(w, i, tx, ty, b.x[i] + dx * on, b.y[i] + dy * on) && !rockBetween(w, i, tx, ty, x, y)) return [x, y];
+  // going there would put the rock between them again: it shoots from here, or comes nearer
+  return len(tx - b.x[i], ty - b.y[i]) <= a.reach ? [b.x[i], b.y[i]] : [tx, ty];
+}
+/** How far on along its way an archer looks for rock that would cost it its shot, u. */
+const LOOK_ON = 0.5;
+/** Where one who `keep`s its distance goes. */
+function keepSpot(w: World, i: number, keep: number, tx: number, ty: number): [number, number] {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   let front = -1, fd: number = COVER_FROM;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
@@ -555,14 +567,12 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   return keepApart(w, i, tx, ty, tx + (ax / al) * keep, ty + (ay / al) * keep);
 }
 /**
- * Has archer i the land's own rock (a hedge or a wall of water too) between it and (tx, ty), near enough to shoot? Then it walks on instead. A
- * wall that wizards made it shoots at: that wears it down. Only where enemies hunt. why: design/2026-12-31-archers-need-a-line-of-sight
+ * Has archer i, at (x, y), the land's own rock (a hedge or a wall of water too) in its arrow's way to (tx, ty)? Then it walks
+ * on instead. A wall that wizards made it shoots at: that wears it down. Only where enemies hunt. why: design/2026-12-31-archers-need-a-line-of-sight
  */
-function rockBetween(w: World, i: number, tx: number, ty: number): boolean {
-  const b = w.bodies, a = ARCHETYPES[b.arch[i]], dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy);
-  if (!w.mode.hunts || a.attack !== ATTACK.bolt || d > a.reach || d < 1e-6) return false;
-  const k = clipRay(w, b.x[i], b.y[i], dx / d, dy / d, d, b.team[i])[1];
-  return k === TERRAIN_HIT || (k >= 0 && (w.walls.owner[k] === TERRAIN || w.walls.owner[k] === WILD));
+function rockBetween(w: World, i: number, tx: number, ty: number, x = w.bodies.x[i], y = w.bodies.y[i]): boolean {
+  const a = ARCHETYPES[w.bodies.arch[i]], dx = tx - x, dy = ty - y, d = len(dx, dy), far = d - 0.8; // (up to the target's body)
+  return !!w.mode.hunts && a.attack === ATTACK.bolt && far > 0 && landAlong(w, x, y, dx / d, dy / d, ARROW_R, far);
 }
 /** The spot behind body j, seen from (tx, ty). */
 function behind(w: World, j: number, tx: number, ty: number): [number, number] {
@@ -597,14 +607,14 @@ function wallInReach(w: World, i: number, reach: number): number {
 function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
   if (j < 0) return;
-  w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = 0.28; w.missiles.life[j] = T(BOLT_REACH / v);
+  w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = ARROW_R; w.missiles.life[j] = T(BOLT_REACH / v);
 }
 
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
   if (j < 0) return;
-  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = 0.28;
+  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = ARROW_R;
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
 }
 

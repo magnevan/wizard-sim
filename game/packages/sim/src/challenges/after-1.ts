@@ -1,8 +1,8 @@
 import { BOWS, CROWD, GANG } from './grounds-1';
 import type { Foes, Round } from './challenge';
 
-/** The runes of the big openers, and too little Concentration for a Blink. */
-const SPENT = { conc: 35, runes: ['fire', 'arcane', 'lightning'] } as const;
+/** The runes of the big openers, and so little Concentration that a Blink is about 5 s away (40, at 5 a second in a fight). */
+const SPENT = { conc: 10, runes: ['fire', 'arcane', 'lightning'] } as const;
 /** The gang again, walking in from one side of the screen. */
 const from = (side: 1 | -1): readonly Foes[] => [['brute', 24, 0], ['goblin', 23, -4], ['goblin', 23.5, -2], ['goblin', 23.5, 2], ['goblin', 23, 4], ['archer', 26, -5], ['archer', 26, 5]].map(([who, x, y]) => [who, (x as number) * side, y] as Foes);
 
@@ -18,7 +18,7 @@ export const AFTER_1: Round = {
       id: 'gang-spent', name: 'A gang, when you are spent', place: 'verge', start: [0, 4], sudden: true, spent: SPENT,
       groups: [{ who: GANG }],
       aim: { feel: 'Tested', most: 'close', beside: 'far' },
-      guess: { looks: 3, hard: 3, fun: 3, choice: 'Back away until your best runes return, or make do with the four you have.', why: 'Rated 2 for hard with everything ready, when a ward, a big burst and a Blink settled it. None but the ward is there in the first seconds. The scripted wizard lost twice as much.' },
+      guess: { looks: 3, hard: 3, fun: 3, choice: 'Back away until your best runes return, or make do with the four you have.', why: 'Rated 2 for hard with everything ready, when a ward, a big burst and a Blink settled it. None but the ward is there in the first seconds. The scripted wizard lost three times as much.' },
     },
     {
       id: 'gang-more', name: 'Another gang on the turf', place: 'verge', start: [0, 4], sudden: true,
@@ -30,7 +30,7 @@ export const AFTER_1: Round = {
       id: 'bows-spent', name: 'Six bows, when you are spent', place: 'verge', start: [0, 4], sudden: true, spent: SPENT,
       groups: [{ who: BOWS }],
       aim: { feel: 'Tested', most: 'far' },
-      guess: { looks: 3, hard: 3, fun: 2, choice: 'Spend what Concentration you have on a ward, or save it for a Blink to one end of their line.', why: 'Rated 2 for hard with everything ready, and the Blinks let the player pick off one end. At the start there is only enough for a ward.' },
+      guess: { looks: 3, hard: 3, fun: 2, choice: 'Spend what Concentration you have on a ward, or save it for a Blink to one end of their line.', why: 'Rated 2 for hard with everything ready, and the Blinks let the player pick off one end. For the first five seconds there is only enough for a ward.' },
     },
     {
       id: 'crowd-more', name: 'Goblins coming over the turf', place: 'verge', start: [0, 4], sudden: true,

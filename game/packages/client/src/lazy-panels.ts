@@ -188,11 +188,19 @@ export class ProfileSlot extends PanelSlot<ProfilePanel> {
     p.always = this.always;
     return p;
   }
+  get measuring(): boolean { return !!this.real?.measuring; }
   frame(now: number): void { this.real?.frame(now); }
 }
 
 export class HeatSlot extends PanelSlot<HeatMap> {
-  constructor(private host: HeatHost) { super('left', 'F8', 'Heat', 'What slows the picture down', 5); }
+  /** Made after the report box and before the map and the menu, so its keys (Esc among them) come after the first's and before theirs. */
+  constructor(private host: HeatHost) {
+    super('left', 'F8', 'Heat', 'What slows the picture down', 5);
+    addEventListener('keydown', (e) => {
+      if (!this.open || /^F\d+$/.test(e.key) || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      e.stopImmediatePropagation(); this.real!.key(e);
+    }, true);
+  }
   protected async make(): Promise<HeatMap> { return new (await import('./heat-map')).HeatMap(this.button, this.host); }
   /** It is up: the game stands still, and `map` draws in its place. */
   get open(): boolean { return !!this.real?.open; }

@@ -532,9 +532,10 @@ async function boot(): Promise<void> {
     onToggle: () => { keyboard.release(); pads.resync(); },
   });
   // F8: what on the screen is slow to draw (heat-map.ts); after the report box, whose keys come first
+  let heatIn: World['def'] | null = null;
   const heat: HeatSlot | null = headless ? null : new HeatSlot({
-    view: () => view, goesOn: () => onlinePlay(),
-    refuses: () => (view.busy || after ? 'The heat map needs the land on the screen first' : report?.open || menu?.open ? 'Close this first, then press F8' : null),
+    view: () => { if (view.drawCount.counting) view.drawCount.stop(); heatIn = world.def; return view; }, goesOn: () => onlinePlay(),   // (F7's count hooks the renderer before the map's own does)
+    refuses: () => (view.busy || after ? 'The heat map needs the land on the screen first' : report?.open || menu?.open ? 'Close this first, then press F8' : profile?.measuring ? 'F7 is measuring: press F8 when it is done' : null),
     onToggle: () => { keyboard.release(); pads.resync(); }, note: (text) => flashNote(text),
   });
   /** The 3D view, no panels, at most 1280 px wide: rendered and read in one task, so the drawing buffer is still there. */
@@ -771,7 +772,7 @@ async function boot(): Promise<void> {
     inspect.frame();
     prof.end();
     try {
-      if (heat?.open && view.busy) heat.map!.hide();   // (the match went on to another land)
+      if (heat?.open && (heatIn !== world.def || view.busy || menu!.open)) heat.map!.hide();   // (the match went on to another land, which only a draw loads; a gamepad opened the menu)
       prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; if (heat?.open) heat.map!.frame(); else view.draw(world, acc / DT, now); prof.end();
       mapView?.frame(now);
       guideFrame();
@@ -788,7 +789,7 @@ async function boot(): Promise<void> {
       if (spikes && prof.lastFrame) spikes.end(prof.lastFrame, prof.scopes);
       lastWork = workTake();
       if (!workHeld) workCount(prof.on);
-      profile?.frame(now);
+      if (!heat?.open) profile?.frame(now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
       fps.frame(now, performance.now() - now);
       if (perf.frame.length > 600) { perf.frame.shift(); perf.render.shift(); }

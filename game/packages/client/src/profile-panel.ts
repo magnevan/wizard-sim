@@ -99,6 +99,8 @@ export class ProfilePanel extends DebugPanel {
   private costEl: HTMLElement | null = null;
   /** The measurement running, and those waiting (Measure all). */
   private run: CostRun | null = null;
+  /** A cost is being measured: the picture must go on as it is. */
+  get measuring(): boolean { return !!this.run; }
   private queue: CostTarget[] = [];
   /** Each target's last measurement, or why it failed. */
   private costs = new Map<string, CostResult | string>();

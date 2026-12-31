@@ -60,10 +60,11 @@ export class HeatProbe {
   private gl: WebGL2RenderingContext;
   private ext: TimerExt | null;
   private pool: WebGLQuery[] = [];
-  private pending: { q: WebGLQuery; done: (ms: number) => void }[] = [];
+  private pending: { q: WebGLQuery; done: (ms: number) => void; bad?: boolean }[] = [];
   private leave: ReadonlySet<string> = new Set();
   private mode: Mode | null = null;
   private n = 0;
+  private width = 1;
   private kinds = new Map<THREE.Object3D, Map<THREE.Material, string>>();
   private target: THREE.WebGLRenderTarget | null = null;
   private quad = new FullScreenQuad(BIT);
@@ -75,7 +76,7 @@ export class HeatProbe {
     this.ext = this.gl.getExtension('EXT_disjoint_timer_query_webgl2') as TimerExt | null;
     this.timers = !!this.ext;
     let stage: FxStage | null = null;
-    view.again((s) => { stage = s; });
+    view.again((s) => { stage = s; this.width = s.size.width; });
     const inner = R.renderBufferDirect;
     const hook: typeof inner = (camera, scene, geometry, material, object, group) => {
       // (the shadow map draws with no scene; a full-screen pass is no thing in the picture)
@@ -103,18 +104,22 @@ export class HeatProbe {
 
   /** The standing frame drawn once more with nothing of the profiler's round it (timer queries can't nest) and the shadow map left alone. */
   private draw(how: (stage: FxStage, world: THREE.Scene, cam: THREE.PerspectiveCamera, fxCam: THREE.PerspectiveCamera) => void): void {
-    const { shadowMap } = this.view.renderer, { on, light } = prof, auto = shadowMap.autoUpdate;
-    prof.on = false; prof.light = false; shadowMap.autoUpdate = false;
-    try { this.view.again(how); } finally { prof.on = on; prof.light = light; shadowMap.autoUpdate = auto; }
+    const { shadowMap } = this.view.renderer, auto = shadowMap.autoUpdate;
+    shadowMap.autoUpdate = false;
+    try { prof.quietly(() => this.view.again(how)); } finally { shadowMap.autoUpdate = auto; }
   }
 
   /** The frame as the player sees it, onto the canvas. */
   show(): void { this.draw((s, world, cam, fxCam) => s.render(this.view.renderer, world, cam, undefined, fxCam)); }
 
-  /** Time the frame inside `square` ('all' of it, 'none' of it), without the kinds in `leave`; `done` gets the ms, now or some frames on (`poll`). */
+  /**
+   * Time the frame inside `square` ('all' of it, 'none' of it), without the kinds in `leave`; `done` gets the ms, now or some frames on
+   * (`poll`). 'none' is one pixel and 'all' a pixel's column short: with something cut off, Direct3D smooths the whole picture's edges
+   * into a copy first, and with nothing left to draw it skips that, so all three must have the same kind of cut to be compared.
+   */
   time(square: Square | 'all' | 'none', done: (ms: number) => void, leave: ReadonlySet<string> = new Set()): void {
     const R = this.view.renderer, { gl, ext } = this;
-    const box = square === 'all' ? null : square === 'none' ? { x: 0, y: 0, w: 0, h: 0 } : square;
+    const box = square === 'all' ? { x: 0, y: 0, w: 1 - 1 / this.width, h: 1 } : square === 'none' ? { x: 0, y: 0, w: 0, h: 0 } : square;
     this.leave = leave;
     const run = () => this.draw((s, world, cam, fxCam) => { s.clip(R, box); try { s.render(R, world, cam, undefined, fxCam); } finally { s.clip(R, null); } });
     try {
@@ -133,16 +138,16 @@ export class HeatProbe {
   /** Timings asked for that the card hasn't answered. */
   get waiting(): number { return this.pending.length; }
 
-  /** Hand out the timings that have landed. When the card's clock was disturbed they are thrown away (NaN). */
+  /** Hand out the timings that have landed. When the card's clock was disturbed, those and all still under way are thrown away (NaN). */
   poll(): void {
     const { gl, ext } = this;
     if (!ext || !this.pending.length) return;
+    const landed: { q: WebGLQuery; done: (ms: number) => void; bad?: boolean; ms: number }[] = [];
+    while (this.pending.length && gl.getQueryParameter(this.pending[0].q, gl.QUERY_RESULT_AVAILABLE)) { const p = this.pending.shift()!; landed.push({ ...p, ms: (gl.getQueryParameter(p.q, gl.QUERY_RESULT) as number) / 1e6 }); }
+    // (asked after the results, and asking clears it)
     const bad = gl.getParameter(ext.GPU_DISJOINT_EXT) as boolean;
-    while (this.pending.length && gl.getQueryParameter(this.pending[0].q, gl.QUERY_RESULT_AVAILABLE)) {
-      const { q, done } = this.pending.shift()!, ns = gl.getQueryParameter(q, gl.QUERY_RESULT) as number;
-      this.pool.push(q);
-      done(bad ? NaN : ns / 1e6);
-    }
+    if (bad) for (const p of this.pending) p.bad = true;
+    for (const p of landed) { this.pool.push(p.q); p.done(bad || p.bad ? NaN : p.ms); }
   }
 
   /** How many times each pixel is painted (0 to 255), by everything or by one kind. Rows from the bottom up. */

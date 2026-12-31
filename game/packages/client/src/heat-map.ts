@@ -79,14 +79,13 @@ export class HeatMap {
 
   constructor(private button: PanelButton, private host: HeatHost) {
     addEventListener('resize', () => this.hide());
-    // (the report box's own listener comes first and keeps its keys: lazy-panels.ts)
-    addEventListener('keydown', (e) => {
-      if (!this.open || /^F\d+$/.test(e.key)) return;
-      e.stopImmediatePropagation();
-      if (e.key === 'Escape') { e.preventDefault(); this.hide(); return; }
-      if (e.code === 'KeyH') this.box.style.display = this.box.style.display ? '' : 'none';
-      const v = VIEWS[Number(e.key) - 1]; if (v) { e.preventDefault(); this.show(v[0]); }
-    }, true);
+  }
+
+  /** A key pressed while it is open (caught by lazy-panels.ts HeatSlot, before the menu and the game). */
+  key(e: KeyboardEvent): void {
+    if (e.key === 'Escape') { e.preventDefault(); this.hide(); return; }
+    if (e.code === 'KeyH') this.box.style.display = this.box.style.display ? '' : 'none';
+    const v = VIEWS[Number(e.key) - 1]; if (v) { e.preventDefault(); this.show(v[0]); }
   }
 
   toggle(): void {
@@ -105,6 +104,8 @@ export class HeatMap {
     this.open = false; this.button.el.classList.remove('on');
     this.root!.style.display = 'none'; this.tip.style.display = 'none';
     this.job = null; this.probe?.dispose(); this.probe = null;
+    this.found = null; this.over = {}; this.owner = null; this.painted = null; this.drawList = [];
+    this.still.width = this.still.height = this.canvas.width = this.canvas.height = 1;   // (tens of MB at full size)
     this.host.onToggle(false);
   }
 
@@ -114,6 +115,11 @@ export class HeatMap {
   frame(): void {
     const { probe } = this;
     if (!this.open || !probe || !this.job) return;
+    // (a job that failed can't go on: the game comes back, and its loop tells of the error)
+    try { this.step(probe); } catch (err) { this.hide(); throw err; }
+  }
+
+  private step(probe: HeatProbe): void {
     probe.poll();
     const t0 = performance.now();
     while (this.job && performance.now() - t0 < ASK_MS && probe.waiting < MOST_WAITING) {
@@ -145,9 +151,9 @@ export class HeatMap {
         yield;
       }
       yield 'land';
-      const base = median(none);
+      const base = median(none);   // (NaN when the card's clock was disturbed all through: the round is lost)
       f.none.push(...none);
-      for (let k = 0; k < n; k++) if (got[k] >= 0) f.tries[k].push(got[k] - base);
+      for (let k = 0; k < n; k++) if (got[k] - base > -Infinity) f.tries[k].push(got[k] - base);
       f.ms = f.tries.map((t) => median(t)); f.round = r + 1;
       this.paint(); yield;
     }
@@ -198,7 +204,7 @@ export class HeatMap {
       if (!f.round) return ['Counting what is in the picture ...'];
       const whole = median(f.whole), none = median(f.none), sum = f.ms.reduce((a, b) => a + b, 0), off = Math.abs(sum - (whole - none)) > 0.25 * (whole - none);
       return [
-        `The picture takes the graphics card ${whole.toFixed(1)} ms. ${none.toFixed(1)} of it has no place on the screen (triangles, full-screen copies). The sun's shadows come on top.`,
+        `The picture takes the graphics card ${whole.toFixed(1)} ms. ${none.toFixed(1)} of it has no place on the screen (triangles, smoothing edges, full-screen copies). The sun's shadows come on top.`,
         ...(this.timers ? [] : ['This browser has no clock on the graphics card, so the times are rough.']),
         ...(off ? [`The squares add up to ${sum.toFixed(1)} ms, not ${(whole - none).toFixed(1)}, so trust which is worse more than by how much.`] : []),
       ];

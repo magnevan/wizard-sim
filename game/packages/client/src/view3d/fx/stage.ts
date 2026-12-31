@@ -659,17 +659,17 @@ export class FxStage {
   get size(): { width: number; height: number } { return { width: this.rt?.width ?? 1, height: this.rt?.height ?? 1 }; }
 
   /**
-   * Cut every pass of `render` off outside `box` (fractions of the picture from its bottom left), or draw all of it again (null).
+   * Cut every pass of `render` off outside `box` (fractions of the picture from its bottom left; one pixel at least), or draw all of it again (null).
    * For the heat map (view3d/heat-probe.ts), after a whole frame: the targets it cuts are the ones that frame made.
    */
   clip(renderer: THREE.WebGLRenderer, box: Square | null): void {
     for (const t of [this.rt, this.rtMask, this.rtOut, this.rtOff, this.rtBent]) {
       if (!t) continue;
       const p = box ? pixels(box, t.width, t.height) : { x: 0, y: 0, w: t.width, h: t.height };
-      t.scissor.set(p.x, p.y, p.w, p.h); t.scissorTest = !!box;
+      t.scissor.set(p.x, p.y, Math.max(1, p.w), Math.max(1, p.h)); t.scissorTest = !!box;
     }
     const c = renderer.getDrawingBufferSize(new THREE.Vector2()), k = renderer.getPixelRatio(), p = box ? pixels(box, c.x, c.y) : { x: 0, y: 0, w: c.x, h: c.y };
-    renderer.setScissor(p.x / k, p.y / k, p.w / k, p.h / k); renderer.setScissorTest(!!box);
+    renderer.setScissor(p.x / k, p.y / k, Math.max(1, p.w) / k, Math.max(1, p.h) / k); renderer.setScissorTest(!!box);
   }
 
   /** The world, its water and the effects into `target`, cleared, as `render` draws them over the picture it last made (whose colours and depth the water and the effects read). */

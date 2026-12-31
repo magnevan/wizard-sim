@@ -54,7 +54,6 @@ export function busy(samples) {
   const last = samples.at(-1);
   if (!last) return 'no look at the laptop yet';
   if (!last.mains) return 'on battery';
-  if (last.locked) return 'it is locked';
   if (last.idle < IDLE_S) return USED;
   // (Windows drops into its Modern Standby with the screen, also on mains with the lid open; two timings made in it disagreed)
   if (!last.screen) return 'its screen is off';
@@ -76,15 +75,15 @@ export function disturbed(samples, from, to) {
   if (times.some((t, i) => i && t - times[i - 1] > SLEPT_MS)) out.push('the laptop slept, or stalled');
   if (in_.some((s) => !s.mains)) out.push('it ran on battery');
   if (in_.some((s) => !s.screen)) out.push('the screen went off, and Windows with it into standby');
-  if (in_.some((s) => s.locked)) out.push('it was locked');
+  if (in_.some((s) => s.locked)) out.push('told only: the laptop was locked, its screen on');
   if (in_.some((s) => s.saver)) out.push('the screensaver came on, which draws');
   if (in_.filter((s) => s.gpu >= GPU_BUSY).length >= 2) out.push('another program used the graphics card');
   if (in_.some((s) => s.idle * 1000 < s.t - from)) out.push('somebody touched the laptop');
   return out;
 }
 
-/** A touch alone is told but not worth another run. */
-export const again = (why) => why.some((w) => !w.startsWith('somebody'));
+/** A touch alone is told but not worth another run; nor is the lock screen, which nobody has seen change a timing (nor checked). */
+export const again = (why) => why.some((w) => !/^(somebody|told only)/.test(w));
 
 /** The branch is public: the home folder's path, in any of its spellings, becomes ~, and the user's name alone, as in an encoded path, goes too. */
 export function scrub(text, home) {

@@ -11,9 +11,9 @@ import { ANY_LAND, ANY_WIDE, LAND_STORIES, SCENARIOS, isLand, isWide, rolls, sce
 /** One dealt land. `room` is a RoomDef, `kit` a KitData, `stones` its paving laid stone by stone (kit-stones.ts), if it has any. */
 export interface Land { room: unknown; kit: unknown; stones?: unknown }
 
-/** Where they are: beside the page, or, on a dev server that has dealt none, at the public game. */
+/** Where they are: beside the page, or, for one that a dev server doesn't have, at the public game. */
 const HERE = `${import.meta.env.BASE_URL}lands/`, PUBLISHED = 'https://magnevan.github.io/wizard-sim/lands/';
-const places = import.meta.env.DEV ? [HERE, PUBLISHED] : [HERE];
+export const places: readonly string[] = import.meta.env.DEV ? [HERE, PUBLISHED] : [HERE];
 /** The prepared roads, for when no dealt land can be had. */
 const PREPARED = ['trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
 const SEEN = 'wizard-sim.lands-seen';
@@ -69,10 +69,10 @@ export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<str
 /** ms that lands dealt or fetched on a dev server's own machine are rolled there. After that the public game's are, which have the newest stories. */
 export const OWN_LAST = 24 * 3600_000;
 /** Is a dev server's own list one to roll from? why: code/2026-12-31-a-dev-server-skips-old-lands */
-export const isCurrent = (own: Dealt | null, now: number): own is Dealt => !!own?.lands.length && now - (own.at ?? 0) < OWN_LAST;
+export const isCurrent = (own: Dealt | null, now: number): boolean => !!own?.lands.length && now - (own.at ?? 0) < OWN_LAST;
 /** The list to roll from. It is asked for anew each time: an older one names lands that the last publish took away. */
 async function dealtList(): Promise<Dealt> {
-  const from = (at: string): Promise<Dealt | null> => getAt<Dealt>(at, 'index.json', 'no-cache');
+  const from = (at: string): Promise<Dealt | null> => getAt<Dealt>(at, 'index.json', 'no-cache').catch(() => null);
   const own = await from(HERE);
   if (!import.meta.env.DEV || isCurrent(own, Date.now())) return own ?? { lands: [] };
   return await from(PUBLISHED) ?? own ?? { lands: [] };

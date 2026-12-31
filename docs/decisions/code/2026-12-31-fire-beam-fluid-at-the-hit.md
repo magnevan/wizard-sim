@@ -25,7 +25,7 @@ On the laptop (Radeon 780M, 1920 x 1080, mains), four wizards with five-rune bea
 | held on a target | 31.2, 30.6, 31.1 | 27.0, 26.6, 27.4 |
 | swung | 32.0, 31.8, 31.9 | 28.9, 29.6, 44.1 |
 
-So the jet with its fluid is about 4 ms faster than the gas it replaced when held, and about 2.5 ms when swung, if the last run is left out: there every pass on the graphics card took about 1.7 times as long, cause unknown. The fluid itself takes 3.8 ms held and 6.2 swung for all four, so the small boxes don't need to take turns.
+So the jet with its fluid is about 4 ms faster than the gas it replaced when held, and about 2.5 ms when swung, if the last run is left out: there every pass on the graphics card took about 1.7 times as long, cause unknown. The fluid itself takes 3.8 ms held and 6.2 swung (again without that run) for all four, so the small boxes don't need to take turns.
 
 **Rejected.** All fluid round a white thread: the beam lost its speed in a soft cloud. Fluid all along the jet: three times the cost at the hit. Fluid that only puffs up where it strikes: the user missed its momentum.
 

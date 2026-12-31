@@ -43,10 +43,10 @@ import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
 import { wadePace } from './wade';
-import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
+import { TERRAIN_HIT, clipRay, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, WILD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
@@ -329,7 +329,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
@@ -543,6 +543,7 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
+  if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
   let front = -1, fd: number = COVER_FROM;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
@@ -552,6 +553,16 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (front >= 0) return behind(w, front, tx, ty);
   const ax = b.x[i] - tx, ay = b.y[i] - ty, al = len(ax, ay) || 1;
   return keepApart(w, i, tx, ty, tx + (ax / al) * keep, ty + (ay / al) * keep);
+}
+/**
+ * Has archer i the land's own rock (a hedge or a wall of water too) between it and (tx, ty), near enough to shoot? Then it walks on instead. A
+ * wall that wizards made it shoots at: that wears it down. Only where enemies hunt. why: design/2026-12-31-archers-need-a-line-of-sight
+ */
+function rockBetween(w: World, i: number, tx: number, ty: number): boolean {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy);
+  if (!w.mode.hunts || a.attack !== ATTACK.bolt || d > a.reach || d < 1e-6) return false;
+  const k = clipRay(w, b.x[i], b.y[i], dx / d, dy / d, d, b.team[i])[1];
+  return k === TERRAIN_HIT || (k >= 0 && (w.walls.owner[k] === TERRAIN || w.walls.owner[k] === WILD));
 }
 /** The spot behind body j, seen from (tx, ty). */
 function behind(w: World, j: number, tx: number, ty: number): [number, number] {

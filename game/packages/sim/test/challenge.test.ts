@@ -147,4 +147,24 @@ describe('the fights to rate', () => {
     expect(hashWorld(other)).toBe(hashWorld(w));
     expect([...w.walls.owner].filter((o) => o === TERRAIN).length).toBeGreaterThanOrEqual(2);
   });
+
+  it('an archer with a stone in the way walks round it instead of shooting at it', () => {
+    const w = fight('bows-stones'), b = w.bodies, bow = foes(w).filter((i) => ARCHETYPES[b.arch[i]].bolt);
+    expect(bow.length).toBeGreaterThan(3);
+    for (const i of foes(w)) if (i !== bow[0]) b.hp[i] = 0;
+    // behind the long stone just north of where you begin, the archer straight across it
+    const i = bow[0];
+    const rock = Array.from({ length: MAX_WALLS }, (_, k) => k).filter((k) => w.walls.type[k]).map((k) => [w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k]]).sort((p, q) => q[1] - p[1]);
+    expect(rock.length).toBeGreaterThan(5);
+    const long = rock.find(([x1, y1, x2, y2]) => Math.abs(y1 - y2) < 0.01 && Math.abs(x2 - x1) > 1)!, x = (long[0] + long[2]) / 2, y = long[1];
+    b.x[0] = x; b.y[0] = y + 1.5; b.x[i] = x; b.y[i] = y - 6;
+    let loosed = 0, blocked = 0, was = 0;
+    for (let t = 0; t < T(12); t++) {
+      b.hp[0] = b.maxHp[0]; step(w, still);
+      const n = Array.from(w.missiles.life).filter((l) => l > 0).length;
+      if (n > was) { loosed++; if (Math.sign(b.y[i] - y) !== Math.sign(b.y[0] - y) && Math.abs(b.x[i] - x) < 1) blocked++; }
+      was = n;
+    }
+    expect(blocked).toBe(0); expect(loosed).toBeGreaterThan(0);
+  });
 });

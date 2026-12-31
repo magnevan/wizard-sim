@@ -4,7 +4,7 @@ import {
   ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
-import { damageWall } from '../src/walls';
+import { damageWall, drainShield } from '../src/walls';
 import { strike } from '../src/enemies';
 
 class Driver {
@@ -465,6 +465,31 @@ describe('casting styles: Concentration and Bindings', () => {
     expect(w.seats.conc[0]).toBeLessThan(concMax(w, 0) - CASTING.blinkCost + 1);
     d.tick({}, 60);
     expect(w.seats.conc[0]).toBeGreaterThan(concMax(w, 0) - CASTING.blinkCost + CASTING.concRegen - 1);
+  });
+
+  it('where a Blink is priced by distance, a long one costs more, always lands, and may leave you below 0 with your ward gone', () => {
+    const was = CASTING.blinkPerU;
+    CASTING.blinkPerU = 2.5;
+    try {
+      const leap = (conc: number, to: number) => {
+        const { w, d } = arena(), x = w.bodies.x[0] = -10;
+        if (conc > 30) d.queue('shield').cast(BTN.self);
+        const warded = w.seats.ward[0]; w.seats.conc[0] = conc;
+        d.aimAt(x + to, w.bodies.y[0]).queue('shield').tick({ buttons: BTN.force });
+        const far = w.bodies.x[0] - x, left = w.seats.conc[0];
+        d.tick({}, 2);
+        return { far, left, warded, ward: w.seats.ward[0], queued: w.seats.queueLen[0], d, w };
+      };
+      const near = leap(100, 5), long = leap(100, 20), last = leap(28, 20), none = leap(20, 5);
+      expect(Math.abs(near.left - 60)).toBeLessThan(0.5);
+      expect(long.far).toBeGreaterThan(19); expect(Math.abs(long.left - (60 - 2.5 * (long.far - 12)))).toBeLessThan(0.5);
+      expect(last.far).toBeGreaterThan(19); expect(last.left).toBeLessThan(-20);
+      expect(none.far).toBeCloseTo(0, 1); expect(none.queued).toBe(1);
+      // in debt no blow on a wall lets you off it, and it is paid back at the usual pace
+      const at = last.w.seats.conc[0]; drainShield(last.w, 0, 5); expect(last.w.seats.conc[0]).toBe(at);
+      last.d.tick({}, 60); expect(last.w.seats.conc[0]).toBeGreaterThan(at + CASTING.concRegen - 1);
+      const deep = leap(45, 20); expect(deep.warded).toBeTruthy(); expect(deep.ward).toBeFalsy();
+    } finally { CASTING.blinkPerU = was; }
   });
 
   it('Concentration comes back slower for whoever fights, and fast for everybody else, however near an enemy stands', () => {

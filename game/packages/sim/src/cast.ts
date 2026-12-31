@@ -296,14 +296,17 @@ const short = (w: World, i: number): void => { w.events.push({ tick: w.clock[0],
 /** The queue a cast button held now is shaping, for previews and charging: what would go off, or all of it while it must wait. */
 export const heldQueue = (w: World, i: number, cast: Cast): Element[] => loaded(w, i, cast) ?? queueOf(w, i);
 
-/** What a Blink costs seat i (Concentration). */
+/** What a Blink costs seat i (Concentration), but for what a long one adds where it is priced by distance (blinkFar). */
 export const blinkCost = (w: World, i: number): number => Math.max(0, CASTING.blinkCost - blinkOff(w, i));
+
+/** What a Blink of `d` u costs on top of that. */
+const blinkFar = (d: number): number => Math.max(0, d - CASTING.blinkNear) * CASTING.blinkPerU;
 
 /** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
 const lumpOf = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
 
-/** The Concentration a Shield cast must be above: Blink's lump, else the reserve plus the wall's lump. */
-export const concNeed = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : STRUCT.reserve + lumpOf(w, i, spec));
+/** The Concentration a Shield cast must be above: Blink's lump (less where it is priced by distance: the rest leaves you below 0), else the reserve plus the wall's lump. */
+export const concNeed = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? (CASTING.blinkPerU > 0 ? Math.min(CASTING.blinkNeeds, blinkCost(w, i)) : blinkCost(w, i)) : STRUCT.reserve + lumpOf(w, i, spec));
 
 /**
  * The Place seat i is holding, as releasing it now would cast it, for the view's preview; `short` when it would be refused for
@@ -590,7 +593,9 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
     w.seats.castCharge[i] = charge;
     if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
   }
+  const b = w.bodies, x = b.x[i], y = b.y[i];
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
+  if (spec.shape === 'blink') w.seats.conc[i] -= blinkFar(len(b.x[i] - x, b.y[i] - y)); // (for the way it went, which rock or thorns may have cut short)
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }

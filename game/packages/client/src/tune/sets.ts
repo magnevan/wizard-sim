@@ -1,0 +1,36 @@
+/**
+ * Sets of knobs to try together, a button each on the Tune panel's "Try together" page. They are ordinary tuning: the host turns one on before
+ * or during a match, in any room, and it goes to everybody and into the report as the sliders do. (The fights room has a switch
+ * of its own, trial-rules.ts, for one player comparing the same fight.) To add one, add it to SETS.
+ * why: design/2026-12-31-changes-tried-together
+ */
+import { findTunable } from '@wizard-sim/sim';
+
+export interface TuneSet {
+  name: string;
+  /** What plays differently, a line each, for who is about to play it. */
+  says: readonly string[];
+  /** Knobs by their id (sim tuning.ts) and what they are turned to. */
+  set: Readonly<Record<string, number>>;
+}
+
+export const SETS: readonly TuneSet[] = [{
+  name: 'Side by side',
+  says: [
+    'Your spells and blows don\'t hurt, push or slow a friend. Fire and ice on the ground still do, and rain still soaks them.',
+    'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.',
+  ],
+  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5 },
+}];
+
+type Tuning = Readonly<Record<string, number>>;
+
+/** How many of the set's knobs stand as it says in the tuning `map`. */
+export const inSet = (map: Tuning, s: TuneSet): number => Object.entries(s.set).filter(([id, v]) => (map[id] ?? findTunable(id)!.def) === v).length;
+
+/** The tuning with the set on, or with its knobs back at the game's own values. The other knobs stay as they are. */
+export function withSet(map: Tuning, s: TuneSet, on: boolean): Record<string, number> {
+  const out = { ...map };
+  for (const id of Object.keys(s.set)) delete out[id];
+  return on ? { ...out, ...s.set } : out;
+}

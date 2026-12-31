@@ -17,7 +17,7 @@
  * address in place: the panel and the URL are two ways to set the same thing.
  * why: code/2026-12-22-tune-panel-reach
  */
-import { ARCHETYPES, findTunable, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, findTunable, overrides, tunables, tuningHash, hex, type Tunable, type World } from '@wizard-sim/sim';
 import { DebugPanel, h } from './debug-panel';
 import type { PanelButton } from './panel-bar';
 import type { TuneContext } from './tune-context';
@@ -27,6 +27,8 @@ import { GROUP_HOW, howOf, piecesOf, type HowLine } from './tune/guide';
 import { noteOf, type Note } from './tune/notes';
 import { CATALOGUE, GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
 import { liveSubjects, usesOf, type Live } from './tune/now';
+import { SETS, inSet, withSet } from './tune/sets';
+import { dropTrial } from './trial-rules';
 
 /** One thing to pick from a list: its knobs come up below. */
 interface Pick { name: string; why: string; ks: readonly Knob[]; draw(main: HTMLElement): void }
@@ -46,7 +48,7 @@ interface Row { k: Knob; el: HTMLElement; range: HTMLInputElement; num: HTMLInpu
 interface OptRow { o: DevOption; el: HTMLElement; render(): void }
 
 /** The pages that aren't a group of knobs. */
-const NOW = 'Now', STARS = 'Starred', CHANGED = 'Changed', URLS = 'URL options', SHARE = 'Save & share';
+const NOW = 'Now', STARS = 'Starred', CHANGED = 'Changed', TOGETHER = 'Try together', URLS = 'URL options', SHARE = 'Save & share';
 /** A knob beside the ones it works with: this and its id. */
 const WITH = 'with:';
 /** Rows a Now section shows before "Show all", and matches a search shows. */
@@ -124,6 +126,8 @@ export class TunePanel extends DebugPanel {
   private tabs: { name: string; b: HTMLButtonElement; n: HTMLElement }[] = [];
   private pick: HTMLSelectElement | null = null;
   private exp: HTMLTextAreaElement | null = null;
+  /** Shows on the "Try together" page which sets are on. */
+  private drawSets: (() => void) | null = null;
   private opts: { reload: HTMLElement; rows: OptRow[] } | null = null;
 
   constructor(button: PanelButton, private host: TuneHost) {
@@ -176,6 +180,7 @@ export class TunePanel extends DebugPanel {
     for (const r of this.rows) this.renderRow(r);
     for (const r of this.refs) renderRef(r.k, r.el);
     for (const c of this.chips) renderCount(c.ks, c.el);
+    this.drawSets?.();
     if (save && !this.online) saveTuning();
     this.tuned = tuningHash() !== 0;
     if (!this.el) return;
@@ -303,7 +308,7 @@ export class TunePanel extends DebugPanel {
     const first = h('option', '', 'All knobs…'); first.value = ''; pick.appendChild(first);
     pick.setAttribute('aria-label', 'All knobs');
     pick.addEventListener('change', () => { if (pick.value) this.go(pick.value); });
-    tab(NOW, false); tab(STARS, false); tab(CHANGED, false);
+    tab(NOW, false); tab(STARS, false); tab(CHANGED, false); tab(TOGETHER, false);
     rail.appendChild(h('div', 'tune-k grp', 'Every knob'));
     for (const g of new Set(this.all.map(pageOf))) tab(g, true);
     const away = this.away = h('button', 'tune-tabb tune-away grp');
@@ -355,13 +360,14 @@ export class TunePanel extends DebugPanel {
     if (!this.el) return;
     const main = this.el.main;
     main.textContent = '';
-    this.rows = []; this.refs = []; this.chips = []; this.shownPick = ''; this.opts = null; this.exp = null;
+    this.rows = []; this.refs = []; this.chips = []; this.shownPick = ''; this.opts = null; this.exp = null; this.drawSets = null;
     this.uses = usesOf(this.host.world, this.host.seat());
     this.say('');
     if (this.query) this.showSearch(main);
     else if (this.view === NOW) this.showNow(main);
     else if (this.view === STARS) this.section(main, 'Starred', 'The knobs you come back to. Star or unstar any knob with ☆.', this.all.filter((k) => this.stars.has(k.t.id)));
     else if (this.view === CHANGED) this.showChanged(main);
+    else if (this.view === TOGETHER) this.showSets(main);
     else if (this.view.startsWith(WITH)) this.showWith(main, this.view.slice(WITH.length));
     else if (this.view === URLS) this.optionsPage(main, '');
     else if (this.view === SHARE) this.sharePage(main);
@@ -449,6 +455,27 @@ export class TunePanel extends DebugPanel {
     bar.append(copy, reset);
     main.appendChild(bar);
     this.section(main, 'Changed', 'Kept in this browser until you reset them.', mine);
+  }
+
+  /** The sets of changes to try together (tune/sets.ts): on and off as one, their knobs below. */
+  private showSets(main: HTMLElement): void {
+    main.appendChild(h('div', 'tune-lead', 'Changes to try together. In a match the host turns them on for everybody.'));
+    const draws = SETS.map((s) => {
+      const n = Object.keys(s.set).length, lines = h('div', 'tune-body'), bar = h('div', 'tune-line'), on = h('button', '', 'Turn on'), off = h('button', '', 'Turn off'), state = h('span', 'tune-k');
+      const turn = (to: boolean): void => {
+        if (!this.online) dropTrial(); // (else the fights room's switch would take its knobs back later)
+        this.write(withSet(this.online ? this.gate!.now() : overrides(), s, to));
+      };
+      on.addEventListener('click', () => turn(true)); off.addEventListener('click', () => turn(false));
+      off.title = 'Its knobs go back to the game\'s own values';
+      bar.append(on, off, state);
+      lines.append(...s.says.map((t) => h('div', '', t)), bar);
+      main.append(h('h3', '', s.name), lines);
+      this.section(main, `${s.name}: its knobs`, 'Turn any of them further.', this.all.filter((k) => k.t.id in s.set));
+      return (): void => { const now = inSet(overrides(), s); on.disabled = now === n; off.disabled = now === 0; state.textContent = now === n ? 'On' : now ? `${now} of ${n} changes are on` : 'Off'; };
+    });
+    this.drawSets = () => { for (const d of draws) d(); };
+    this.drawSets();
   }
 
   /** One group, under a heading for each different reach: the widest first, so the ones to be careful with lead. */

@@ -155,6 +155,22 @@ try {
   if (xa.enemies !== c0.enemies + 1) fail(`B's one enemy: ${c0.enemies} -> ${xa.enemies}`);
   if ((await net(a)).desyncs || (await net(b)).desyncs) fail('desync after cheats');
   await Promise.all([a, b].map((p) => p.evaluate(() => { window.wizardSim.tools.toggle(); })));
+
+  // 2d. The Tune panel's changes to try together (tune/sets.ts), from the host's button: both pages play by them, also in the next room (3b).
+  const together = (p) => p.evaluate(() => { const n = window.wizardSim.net; return n.tuneOn === n.tunes.length - 1 ? n.tuning['friendly.damage'] : 'waiting'; });
+  const setButton = (text) => a.evaluate((t) => [...document.querySelectorAll('.tune-main button')].find((x) => x.textContent === t).click(), text);
+  await a.evaluate(() => window.wizardSim.tune.toggle());
+  await a.waitForSelector('.tune-tabb', { timeout: 20000 });
+  await a.evaluate(() => [...document.querySelectorAll('.tune-tabb')].find((x) => x.firstChild.textContent === 'Try together').click());
+  for (const [text, want] of [['Turn on', 0], ['Turn off', undefined], ['Turn on', 0]]) {
+    await setButton(text);
+    await sleep(2000);
+    const [ta, tb] = [await together(a), await together(b)];
+    console.log(`changes to try together, "${text}": friendly fire is ${ta ?? 'as ever'} for A, ${tb ?? 'as ever'} for B`);
+    if (ta !== want || tb !== want) fail(`"${text}" did not reach both pages`);
+  }
+  if ((await net(a)).desyncs || (await net(b)).desyncs) fail('desync after the changes to try together');
+  await a.evaluate(() => window.wizardSim.tune.toggle());
   await a.evaluate(() => { const l = window.wizardSim.net.link; l.lag = 0; l.jitter = 0; l.loss = 0; });
 
   // 3. B reloads mid-match: A drops it (the seat shows as gone), then B rejoins its seat.
@@ -198,6 +214,7 @@ try {
   console.log(`after the move to ${moveTo}: A`, ma, 'B', mb);
   if (ma.desyncs || mb.desyncs) fail('desync after the scenario switch');
   if (ma.tick < 60 || Math.abs(ma.tick - mb.tick) > 90) fail(`the moved match did not run in step (${ma.tick} vs ${mb.tick})`);
+  if ((await together(a)) !== 0 || (await together(b)) !== 0) fail('the changes to try together did not come along to the next room');
   const roomB = await b.evaluate(() => window.wizardSim.net.roomName);
   if (roomB !== moveTo) fail(`B's page plays ${roomB}, not ${moveTo}`);
 

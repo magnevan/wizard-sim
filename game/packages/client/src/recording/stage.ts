@@ -21,7 +21,7 @@ import { EnemyMagicView } from '../view3d/enemy-magic';
 import { fxTexReady } from '../view3d/fx/tex-ready';
 import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
-import { MomentView, momentBodyFx } from '../view3d/moment-view';
+import { MomentView, momentBodyFx, momentShows } from '../view3d/moment-view';
 import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
 import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
@@ -90,6 +90,8 @@ export class Stage implements Watched {
   private chair: ChairView | null = null;
   /** While the fight stands still the view goes in on whoever acts, as in the game: without it a recording seems to have stopped. */
   private readonly near: MomentView;
+  /** Whether there is something to go in on: what belongs to the room's scene isn't on the field. */
+  private seen = true;
   private readonly spoken: Captions;
   private readonly field: THREE.Mesh;
   private stones: THREE.InstancedMesh | null = null;
@@ -213,7 +215,7 @@ export class Stage implements Watched {
 
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
-    this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset();
+    this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
     this.magic?.rewind(w); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
@@ -256,7 +258,7 @@ export class Stage implements Watched {
   }
 
   /** Pose everybody without a picture, on the way to a moment: a fall starts as it is first seen. */
-  pass(w: World): void { this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), 0, (w.clock[0] / 60) * 1000, (x, y) => new THREE.Vector3(sceneX(x), 0, sceneZ(y))); }
+  pass(w: World): void { this.near.jumped(w); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), 0, (w.clock[0] / 60) * 1000, (x, y) => new THREE.Vector3(sceneX(x), 0, sceneZ(y))); }
 
   /** Draw `w`, `alpha` of the way from its last step to the next. `aim`: what the followed seat plays, for the mark where it points. `dt`: real seconds since the last frame. */
   draw(w: World, alpha: number, dt: number, aim: PlayerInput): void {
@@ -271,7 +273,9 @@ export class Stage implements Watched {
     this.camera.viewH = Math.max(VIEW_H, across(aspect)) / this.zoom;
     const [mx, my] = at(this.seat);
     this.lay(w, mx, my);
-    const near = this.near.frame(w, dt, this.seat);
+    const near = this.near.frame(w, dt, this.seat), acts = moment(w);
+    if (acts) this.seen = momentShows(acts);
+    if (!this.seen) near.k = near.over = 0;
     this.camera.pull = 1 + (near.pull - 1) * near.k;
     this.camera.follow([{ x: mx + (near.x - mx) * near.over, y: my + (near.y - my) * near.over }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);

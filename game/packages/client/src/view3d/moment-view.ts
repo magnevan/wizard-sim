@@ -74,6 +74,9 @@ export class MomentView {
     host.append(style, this.root);
   }
 
+  /** The world was put to another time: in as far as it would be by now, at once. */
+  jumped(w: World): void { const m = moment(w); this.k = m ? clamp(Math.min(m.t / LOOK.into, (m.s - m.t) / LOOK.early)) : 0; }
+
   /** Once a frame, `dt` real s: how far in it is (0 to 1), how far over to them (they are in the picture before it is close, and until it has gone back), and where the view goes then. */
   frame(w: World, dt: number, me: number): { k: number; over: number; x: number; y: number; pull: number } {
     const m = moment(w), b = w.bodies;
@@ -110,6 +113,9 @@ export class MomentView {
 
 /** How far body i has turned from the way it faces to the camera (radians), `t` s into something of `s` s. */
 export const toCamera = (w: World, i: number, t: number, s: number, past = 0): number => (((SOUTH + past - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2) * smooth(Math.min(clamp(t / TURNS), clamp((s - t) / TURNS)));
+
+/** Is who acts in it a body, or the chief in his chair, so that it can be seen without the room's own scene? */
+export const momentShows = (m: { name: MomentName }): boolean => !GOES[m.name] || m.name === 'hangs' || m.name === 'village';
 
 /** Body i as it acts, `more` steps past the last one; null for everybody else. */
 export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {

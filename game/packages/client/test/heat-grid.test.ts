@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blame, enough, fairShare, gridOf, holds, pixels, redFrom, scattered, tint, took, worst } from '../src/heat-grid';
+import { blame, blurred, enough, fairShare, gridOf, holds, intricate, pixels, redFrom, scattered, tint, took, triangleSize, worst } from '../src/heat-grid';
 
 describe('heat map: the squares', () => {
   it('cover every pixel once, whatever the picture\'s size', () => {
@@ -36,6 +36,25 @@ describe('heat map: whether the times hold', () => {
   });
   it('finds how much useless work takes a wanted time, within a bound', () => {
     expect(enough(4, 1, 12, 400)).toBe(48); expect(enough(4, 0, 12, 400)).toBe(400); expect(enough(4, 0.01, 12, 400)).toBe(400); expect(enough(4, 100, 12, 400)).toBe(1);
+  });
+});
+
+describe('heat map: triangles', () => {
+  it('are sized from how many of their edges run through a pixel', () => {
+    // a wall of squares of 10 pixels, each cut in two: every edge is drawn by both its triangles, 50 pixels each
+    const n = new Uint8Array(400 * 400);
+    for (let y = 0; y < 400; y++) for (let x = 0; x < 400; x++) n[y * 400 + x] = (x % 10 === 0 ? 2 : 0) + (y % 10 === 0 ? 2 : 0) + (x % 10 === y % 10 ? 2 : 0);
+    const size = triangleSize(blurred(n, 400, 400, 15)[200 * 400 + 200]);
+    expect(size).toBeGreaterThan(35); expect(size).toBeLessThan(65);
+    expect([intricate(1), intricate(4), intricate(400), intricate(Infinity)]).toEqual([1, 1, 0, 0]); expect(intricate(40)).toBeCloseTo(0.5);
+  });
+  it('are averaged over a box that stops at the picture\'s edge', () => {
+    const w = 7, hh = 5, n = Array.from({ length: w * hh }, (_, i) => (i * 7) % 11), r = 2, bad: number[] = [], got = blurred(n, w, hh, r);
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) {
+      let sum = 0, of = 0; for (let j = Math.max(0, y - r); j <= Math.min(hh - 1, y + r); j++) for (let i = Math.max(0, x - r); i <= Math.min(w - 1, x + r); i++) { sum += n[j * w + i]; of++; }
+      if (Math.abs(got[y * w + x] - sum / of) > 1e-5) bad.push(y * w + x);
+    }
+    expect(bad).toEqual([]);
   });
 });
 

@@ -3,11 +3,11 @@
  * squares; each is timed on the card many times over (view3d/heat-probe.ts) and tinted, yellow where it takes its fair share of a
  * 60 fps frame and red from three times that (later in a very slow picture: heat-grid.ts redFrom), and the dearest ones are named by leaving out one kind of thing after another. Two
  * more views of the same frame: how many times each pixel is painted, and each draw call in a shade of its own, the colour telling
- * what kind of thing it draws. Times that don't add up are not shown (heat-grid.ts holds). The game stands
+ * what kind of thing it draws. A fourth, made when first looked at, draws every triangle's edges, red where they are a few pixels large. Times that don't add up are not shown (heat-grid.ts holds). The game stands
  * still meanwhile (a match goes on). F9 sends the picture as it is shown, with the numbers. why: code/2026-12-31-heat-map
  */
 import { h, type PanelButton } from './panel-bar';
-import { blame, enough, fairShare, gridOf, holds, median, redFrom, scattered, tint, took, worst, type Grid, type Holds, type Part } from './heat-grid';
+import { blame, blurred, enough, fairShare, gridOf, holds, intricate, median, pixels, redFrom, scattered, tint, took, triangleSize, worst, type Grid, type Holds, type Part } from './heat-grid';
 import { HeatProbe, perSquare, type ProbeView } from './view3d/heat-probe';
 
 export interface HeatHost {
@@ -20,8 +20,8 @@ export interface HeatHost {
   note(text: string): void;
 }
 
-export type HeatView = 'time' | 'paints' | 'draws';
-const VIEWS: readonly [HeatView, string][] = [['time', 'Time'], ['paints', 'Overdraw'], ['draws', 'Draw calls']];
+export type HeatView = 'time' | 'paints' | 'draws' | 'tris';
+const VIEWS: readonly [HeatView, string][] = [['time', 'Time'], ['paints', 'Overdraw'], ['draws', 'Draw calls'], ['tris', 'Triangles']];
 /** Times each square is timed, and each kind of thing left out of a dear one. */
 const ROUNDS = 7, TRIES = 9;
 /** Squares that get a name. */
@@ -38,7 +38,7 @@ const MOST_PAINTS = 10;
 const CSS = `
 .heat { position: fixed; inset: 0; z-index: 20; background: #000; }
 .heat canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.heat-box { position: absolute; left: 12px; bottom: 12px; width: 340px; background: rgba(20, 18, 32, 0.93); border: 1px solid #3a3450; border-radius: 6px; padding: 10px 12px; color: #e8e4f0; font: 13px/1.45 system-ui, sans-serif; }
+.heat-box { position: absolute; left: 12px; bottom: 12px; width: 384px; background: rgba(20, 18, 32, 0.93); border: 1px solid #3a3450; border-radius: 6px; padding: 10px 12px; color: #e8e4f0; font: 13px/1.45 system-ui, sans-serif; }
 .heat-box .tune-btn { margin-right: 4px; }
 .heat-box p { margin: 8px 0 0; } .heat-box .dim { color: #a9a3bb; font-size: 12px; }
 .heat-box ol { margin: 6px 0 0; padding-left: 20px; }
@@ -90,6 +90,10 @@ export class HeatMap {
   private over: Partial<Record<HeatView, HTMLCanvasElement>> = {};
   private owner: ReturnType<HeatProbe['owners']> | null = null;
   private painted: ReturnType<HeatProbe['paints']> | null = null;
+  /** Edges through each pixel; what they are round it on average, and in each square. */
+  private edges: ReturnType<HeatProbe['edges']> | null = null;
+  private dense: Float32Array | null = null;
+  private perEdge: number[] = [];
 
   constructor(private button: PanelButton, private host: HeatHost) {
     addEventListener('resize', () => this.hide());
@@ -107,7 +111,7 @@ export class HeatMap {
     const no = this.host.refuses(); if (no) { this.host.note(no); return; }
     if (!this.root) this.build();
     this.open = true; this.button.el.classList.add('on');
-    this.found = null; this.over = {}; this.owner = null; this.painted = null; this.drawList = []; this.landing = false; this.most = MOST_WAITING;
+    this.found = null; this.over = {}; this.owner = null; this.painted = null; this.edges = null; this.dense = null; this.drawList = []; this.landing = false; this.most = MOST_WAITING;
     this.probe = new HeatProbe(this.host.view()); this.timers = this.probe.timers;
     this.job = this.work(this.probe);
     this.host.onToggle(true);
@@ -118,12 +122,34 @@ export class HeatMap {
     this.open = false; this.button.el.classList.remove('on');
     this.root!.style.display = 'none'; this.tip.style.display = 'none';
     this.job = null; this.probe?.dispose(); this.probe = null;
-    this.found = null; this.over = {}; this.owner = null; this.painted = null; this.drawList = [];
+    this.found = null; this.over = {}; this.owner = null; this.painted = null; this.edges = null; this.dense = null; this.drawList = [];
     this.still.width = this.still.height = this.canvas.width = this.canvas.height = 1;   // (tens of MB at full size)
     this.host.onToggle(false);
   }
 
-  show(v: HeatView): void { this.look = v; this.paint(); }
+  show(v: HeatView): void {
+    this.look = v; this.paint();
+    // (after the panel has said so: a land's lines take a moment the first time)
+    if (v === 'tris' && !this.edges) setTimeout(() => { if (this.open && this.look === 'tris' && !this.edges && this.owner) { this.drawEdges(); this.paint(); } }, 50);
+  }
+
+  private drawEdges(): void {
+    const own = this.probe ? null : new HeatProbe(this.host.view()), f = this.found!;
+    try { this.edges = (this.probe ?? own!).edges(); } finally { own?.dispose(); }
+    const { width, height, n } = this.edges;
+    this.dense = blurred(n, width, height, Math.max(4, Math.round(width / 160)));
+    this.perEdge = perSquare(this.edges, f.grid.squares);
+  }
+
+  /** What draws most of the edges in square k. */
+  private edgy(k: number): string {
+    const { x, y, w, h: hh } = pixels(this.found!.grid.squares[k], this.edges!.width, this.edges!.height), by = new Map<string, number>();
+    for (let j = y; j < y + hh; j++) for (let i = x; i < x + w; i++) {
+      const p = j * this.edges!.width + i, d = this.edges!.n[p] && this.drawList[this.owner!.n[p] - 1];
+      if (d) by.set(nameOf(d), (by.get(nameOf(d)) ?? 0) + this.edges!.n[p]);
+    }
+    return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unknown';
+  }
 
   /** Once a frame while open, in place of the game's own drawing. */
   frame(): void {
@@ -154,6 +180,7 @@ export class HeatMap {
     this.root!.style.display = ''; this.paint(); yield;
     this.owner = probe.owners(); this.drawList = probe.draws; yield;
     this.painted = probe.paints(); f.layers = perSquare(this.painted, grid.squares); this.paint(); yield;
+    if (this.look === 'tris') this.show('tris');   // (asked for before there was a picture, or left on from last time)
     for (const kind of new Set(probe.draws.map((d) => d.kind))) { f.kinds.set(kind, perSquare(probe.paints(kind), grid.squares)); yield; }
     for (let i = 0; i < 10; i++) { probe.time('all', () => { /* the card gets up to speed */ }); yield; }
     if (this.weighed && probe.timers) yield* this.weigh(probe, f);
@@ -240,6 +267,7 @@ export class HeatMap {
       return { k, text: !b ? ms : b.saves === null ? `${ms}, mostly ${b.kind}` : `${b.kind}: ${Math.min(b.saves, f.ms[k]).toFixed(2)} of ${ms}` };
     });
     if (this.look === 'paints') return worst(f.layers, f.grid, NAMED).filter((k) => f.layers[k] >= 2).map((k) => ({ k, text: `painted ${f.layers[k].toFixed(1)} times, most by ${this.parts(k)[0]?.kind ?? 'unknown'}` }));
+    if (this.look === 'tris' && this.edges) return worst(this.perEdge, f.grid, NAMED).map((k) => ({ k, text: `${sizeText(triangleSize(this.perEdge[k]))}, ${this.edgy(k)}` }));
     return [];
   }
 
@@ -265,6 +293,15 @@ export class HeatMap {
       `Each pixel is painted ${(f.layers.reduce((a, b) => a + b, 0) / f.layers.length).toFixed(1)} times on average. The see-through gaps in leaves and grass cost time too, but aren\'t counted.`,
       'Mist, foam and other see-through things are painted on top of all that lies behind them. That is a suspect, not proof: many cheap layers can cost less than one dear one, and Time shows which.',
     ] : [];
+    if (v === 'tris') {
+      if (!this.edges) return ['Drawing the edges of every triangle ...'];
+      const by = new Map<string, number>(); let all = 0;
+      for (const d of this.drawList) { by.set(d.kind, (by.get(d.kind) ?? 0) + d.triangles); all += d.triangles; }
+      return [
+        `${count(all)} triangles sent to the card, without the shadows, those outside the picture among them. Most: ${[...by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${count(n)}`).join(', ')}.`,
+        'A shape that is red all over has more detail than can be seen from here. Leaves and grass come out too blue: edges in their see-through parts aren\'t drawn.',
+      ];
+    }
     return [`${this.drawList.length} draw calls, without the shadows. A quiet road has about 150, a big waterfall about 300. From about 1000 they are likely to slow the processor.`];
   }
 
@@ -278,7 +315,7 @@ export class HeatMap {
   rows(): [string, string][] {
     if (!this.found) return [];
     const keep = this.look, out: [string, string][] = [['heat map', `shown: ${VIEWS.find(([v]) => v === keep)![1]}, ${this.found.grid.cols} x ${this.found.grid.rows} squares, ${this.found.round} of ${ROUNDS} rounds`]];
-    for (const [v, label] of VIEWS) { this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...(v === 'draws' ? [this.byKind().map(([k, n]) => `${k} ${n}`).join(', ')] : this.listed().map((l) => l.text))].join(' | ')]); }
+    for (const [v, label] of VIEWS) { if (v === 'tris' && !this.edges) continue; this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...(v === 'draws' ? [this.byKind().map(([k, n]) => `${k} ${n}`).join(', ')] : this.listed().map((l) => l.text))].join(' | ')]); }
     this.look = keep;
     const s = this.sound(), n = (x: number) => x.toFixed(2);
     out.push(['heat map, clock', `whole ${n(median(this.found.whole))}, empty ${n(median(this.found.none))}, squares together ${n(s.sum)}, one square ± ${n(s.doubt)}, sending a frame ${n(this.found.sending)}, work before each timing ${n(this.found.weighs)} ms`]);
@@ -294,8 +331,8 @@ export class HeatMap {
   }
 
   /** One of the two pixel views as a picture, made when first looked at. */
-  private pixels(v: 'paints' | 'draws'): HTMLCanvasElement | null {
-    const img = v === 'paints' ? this.painted : this.owner;
+  private pixels(v: 'paints' | 'draws' | 'tris'): HTMLCanvasElement | null {
+    const img = v === 'paints' ? this.painted : v === 'draws' ? this.owner : this.edges;
     if (!img) return null;
     if (this.over[v]) return this.over[v]!;
     const c = document.createElement('canvas'), g = c.getContext('2d')!, d = g.createImageData(c.width = img.width, c.height = img.height), to = new Uint32Array(d.data.buffer);
@@ -304,8 +341,12 @@ export class HeatMap {
       const [r, gr, b, a] = !n ? [0, 0, 0, 0] : v === 'paints' ? [...ramp((n - 1) / (MOST_PAINTS - 1)), 215] : [...shade(kinds.get(this.drawList[n - 1]?.kind) ?? 0, n), 205];
       return (a << 24 | b << 16 | gr << 8 | r) >>> 0;
     };
+    if (v === 'tris') for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+      const p = y * img.width + x, [r, gr, b] = STEPS[Math.round(255 * intricate(triangleSize(this.dense![p])))];
+      to[(img.height - 1 - y) * img.width + x] = ((img.n[p] ? 240 : 130) << 24 | b << 16 | gr << 8 | r) >>> 0;
+    }
     const known = new Map<number, number>();
-    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
+    if (v !== 'tris') for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) {
       const n = img.n[y * img.width + x]; let q = known.get(n); if (q === undefined) known.set(n, (q = colour(n)));
       to[(img.height - 1 - y) * img.width + x] = q;
     }
@@ -335,8 +376,9 @@ export class HeatMap {
     const u = e.clientX / innerWidth, v = 1 - e.clientY / innerHeight, { cols, rows } = f.grid, k = Math.min(rows - 1, Math.floor(v * rows)) * cols + Math.min(cols - 1, Math.floor(u * cols));
     const at = (i: { width: number; height: number; n: ArrayLike<number> } | null) => (i ? i.n[Math.min(i.height - 1, Math.floor(v * i.height)) * i.width + Math.min(i.width - 1, Math.floor(u * i.width))] : 0);
     const d = this.drawList[at(this.owner) - 1], out: string[] = [];
-    if (d) out.push(`${d.kind}${d.name && !d.kind.includes(d.name) ? ` (${d.name})` : ''}, ${d.triangles < 1000 ? d.triangles : `${(d.triangles / 1000).toFixed(1)}k`} triangles in its draw call`);
+    if (d) out.push(`${nameOf(d)}, ${count(d.triangles)} triangles in its draw call`);
     if (this.painted) out.push(`painted ${at(this.painted) === 1 ? 'once' : `${at(this.painted)} times`}`);
+    if (this.edges && this.look === 'tris') out.push(`triangles here: ${sizeText(triangleSize(this.dense![Math.min(this.edges.height - 1, Math.floor(v * this.edges.height)) * this.edges.width + Math.min(this.edges.width - 1, Math.floor(u * this.edges.width))]))}`);
     if (f.round && this.sound().ok) { const t = took(f.tries[k]); out.push(`this square: ${t.ms.toFixed(2)} ms${Number.isFinite(t.pm) ? ` ± ${t.pm.toFixed(2)}` : ''}`); }
     this.tip.textContent = out.join('\n');
     Object.assign(this.tip.style, { display: out.length ? 'block' : 'none', left: '0', top: '0' });
@@ -373,9 +415,9 @@ export class HeatMap {
     const say = (text: string, cls = ''): HTMLElement => h('p', cls, text), scale = h('div', 'heat-scale');
     const stops = Array.from({ length: 7 }, (_, i) => i / 6);
     if (look === 'time') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => { const [r, gr, b, a] = tint(s); return `rgba(${r},${gr},${b},${Math.min(1, a / 170)})`; }).join(',')})`;
-    else if (look === 'paints') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => `rgb(${ramp(s).join(',')})`).join(',')})`;
+    else if (look === 'paints' || look === 'tris') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => `rgb(${ramp(s).join(',')})`).join(',')})`;
     if (look === 'draws' || look === 'time' && !this.sound().ok) scale.style.display = 'none';
-    const means = look === 'time' ? !this.sound().ok ? 'How long the graphics card works on each square of the picture.' : `How long the graphics card works on each square. Clear: cheap. Yellow: ${(red / 3).toFixed(2)} ms. Red: ${red.toFixed(2)} ms or more. For 60 fps they may take ${fairShare(squares.length).toFixed(2)} ms each on average.` : look === 'paints' ? `How many times each pixel is painted. Blue: once. Red: ${MOST_PAINTS} times or more.` : 'A draw call is one order from the processor to the graphics card. The color tells what is drawn, and each shade of it is one order. A few big patches are good; confetti keeps the processor busy.';
+    const means = look === 'time' ? !this.sound().ok ? 'How long the graphics card works on each square of the picture.' : `How long the graphics card works on each square. Clear: cheap. Yellow: ${(red / 3).toFixed(2)} ms. Red: ${red.toFixed(2)} ms or more. For 60 fps they may take ${fairShare(squares.length).toFixed(2)} ms each on average.` : look === 'paints' ? `How many times each pixel is painted. Blue: once. Red: ${MOST_PAINTS} times or more.` : look === 'tris' ? 'How large the triangles are on the screen, with their edges drawn. Blue: 400 pixels or more each. Yellow: about 20. Red: 4 or fewer.' : 'A draw call is one order from the processor to the graphics card. The color tells what is drawn, and each shade of it is one order. A few big patches are good; confetti keeps the processor busy.';
     const busy = f.done ? 'Done.' : f.round < ROUNDS ? `Timing, round ${f.round + 1} of ${ROUNDS}${f.round ? `, about ${Math.ceil((performance.now() - this.began) / f.round * (ROUNDS - f.round) / 1000)} s left` : ''} ...` : `Finding out what is slow there: ${f.named.size} of ${NAMED} ...`;
     const legend = h('div', 'heat-kinds');
     if (look === 'draws') for (const [i, [kind, n]] of legendOf(this.byKind()).entries()) { const dot = h('i'), row = h('span', '', `${kind} ${n}`); dot.style.background = `rgb(${shade(i, 0).join(',')})`; row.prepend(dot); legend.append(row); }
@@ -388,6 +430,12 @@ function ramp(t: number): [number, number, number] {
   const s = Math.max(0, Math.min(1, t)) * 3, at = [[40, 70, 160], [60, 170, 110], [250, 205, 50], [225, 30, 30]], i = Math.min(2, Math.floor(s)), k = s - i;
   return at[i].map((v, j) => Math.round(v + (at[i + 1][j] - v) * k)) as [number, number, number];
 }
+/** The ramp in 256 steps. */
+const STEPS = Array.from({ length: 256 }, (_, i) => ramp(i / 255));
+const count = (n: number): string => (n < 1000 ? String(n) : n < 1e6 ? `${(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${(n / 1e6).toFixed(1)}M`);
+/** (a batch of many models carries only its place on the map as a name) */
+const nameOf = (d: { kind: string; name: string }): string => `${d.kind}${d.name && !d.name.startsWith('kit-square') && !d.kind.includes(d.name) ? ` (${d.name})` : ''}`;
+const sizeText = (px: number): string => (px < 1.5 ? 'a pixel or less each' : px > 1000 ? 'over 1000 pixels each' : `about ${px < 20 ? Math.round(px) : Math.round(px / 10) * 10} pixels each`);
 /** The colour of the `kind`-th kind of thing, light to dark by which draw call it is (0: as in the legend). */
 function shade(kind: number, draw: number): [number, number, number] {
   const [r, g, b] = KINDS[Math.min(kind, KINDS.length - 1)], k = draw ? 0.45 + 0.85 * ((draw * 0.618034) % 1) : 1, c = (v: number) => Math.round(k <= 1 ? v * k : v + (255 - v) * (k - 1) * 1.6);

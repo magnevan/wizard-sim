@@ -688,9 +688,9 @@ export class FxStage {
   }
 
   /** The world, its water and the effects into `target`, cleared, as `render` draws them over the picture it last made (whose colours and depth the water and the effects read). */
-  drawInto(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, world: THREE.Scene, camera: THREE.Camera, fxCamera: THREE.Camera): void {
+  drawInto(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, world: THREE.Scene, camera: THREE.Camera, fxCamera: THREE.Camera, over = false): void {
     const auto = renderer.autoClear;
-    renderer.setRenderTarget(target); renderer.clear();
+    renderer.setRenderTarget(target); if (!over) renderer.clear();
     renderer.autoClear = false;
     try {
       renderer.render(world, camera);

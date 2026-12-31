@@ -8,8 +8,10 @@
  *   less work than a frame's worth of orders. So each timing follows some work of no use (`weigh`), and the frame lies ready when its turn comes.
  * - `paints`: how many times each pixel is painted, by everything or by one kind of thing.
  * - `owners`: which draw call painted each pixel last.
+ * - `edges`: how many triangles' edges run through each pixel: the frame drawn once for its depth, a hair further off, and then again
+ *   as lines. An edge where a leaf card is see-through isn't drawn, so cards count for less than they are.
  *
- * The last two are counted in a stencil buffer, so they need no shaders of their own (compiling a second set freezes the game for
+ * The last three are counted in a stencil buffer, so they need no shaders of their own (compiling a second set freezes the game for
  * seconds) and follow every moving, cut-out and see-through surface exactly. A pixel a shader throws away (the gaps in a leaf
  * card) costs time and isn't counted. why: code/2026-12-31-heat-map
  */
@@ -30,7 +32,7 @@ export interface ProbeView {
 export interface Draw { kind: string; name: string; triangles: number }
 
 type TimerExt = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
-type Mode = { is: 'count'; kind: string | null } | { is: 'owner'; byte: 0 | 1 };
+type Mode = { is: 'count'; kind: string | null } | { is: 'owner'; byte: 0 | 1 } | { is: 'depth' } | { is: 'lines' };
 
 /** What a thing drawn is, in words a player would use. */
 export function kindOf(o: THREE.Object3D, m: THREE.Material, stage: Pick<FxStage, 'scene' | 'distort' | 'through'>): string {
@@ -100,6 +102,8 @@ export class HeatProbe {
       if (this.leave.has(kind)) return;
       const go = () => inner.call(R, camera, scene, geometry, material, object, group), mode = this.mode;
       if (!mode) { go(); return; }
+      if (mode.is === 'depth') { behind(material, go); return; }
+      if (mode.is === 'lines') { if ((object as THREE.Mesh).isMesh) lines(object as THREE.Mesh, geometry, material, go); return; }
       const { stencilWrite, stencilWriteMask, stencilFunc, stencilRef, stencilFuncMask, stencilFail, stencilZFail, stencilZPass } = material;
       const mark = mode.is === 'owner' || !mode.kind || mode.kind === kind;
       if (mode.is === 'owner' && !mode.byte) {
@@ -185,6 +189,9 @@ export class HeatProbe {
   /** How many times each pixel is painted (0 to 255), by everything or by one kind. Rows from the bottom up. */
   paints(kind: string | null = null): { width: number; height: number; n: Uint8Array } { return this.count({ is: 'count', kind }); }
 
+  /** How many edges run through each pixel (0 to 255). three keeps the lines' index of each geometry until the land goes. */
+  edges(): { width: number; height: number; n: Uint8Array } { return this.count({ is: 'lines' }); }
+
   /** Which draw painted each pixel last: 0 for none, else its place in `draws` plus one. Rows from the bottom up. */
   owners(): { width: number; height: number; n: Uint16Array } {
     this.draws = [];
@@ -202,8 +209,13 @@ export class HeatProbe {
         this.target?.dispose();
         this.target = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: true });
       }
-      t = this.target; this.mode = mode; this.n = 0;
-      try { stage.drawInto(R, t, world, cam, fxCam); } finally { this.mode = null; }
+      t = this.target; this.mode = mode.is === 'lines' ? { is: 'depth' } : mode; this.n = 0;
+      const { autoClearColor, autoClearDepth, autoClearStencil } = R;
+      try {
+        stage.drawInto(R, t, world, cam, fxCam);
+        // (a scene with a background clears by itself)
+        if (mode.is === 'lines') { this.mode = mode; R.autoClearColor = R.autoClearDepth = R.autoClearStencil = false; stage.drawInto(R, t, world, cam, fxCam, true); }
+      } finally { this.mode = null; Object.assign(R, { autoClearColor, autoClearDepth, autoClearStencil }); }
       // the stencil's eight bits, added up as numbers in the colour
       R.setRenderTarget(t); R.setClearColor(0x000000, 0); R.autoClear = false; R.clear(true, false, false);
       try { for (let b = 0; b < 8; b++) { BIT.uniforms.v.value = BIT.stencilRef = BIT.stencilFuncMask = 1 << b; this.quad.render(R); } }
@@ -223,6 +235,34 @@ export class HeatProbe {
     for (const q of [...this.pool, ...this.pending.map((p) => p.q)]) this.gl.deleteQuery(q);
     this.pool = []; this.pending = [];
   }
+}
+
+/** Draw with the surface a hair further off, so that its own edges, drawn later, lie in front of it. */
+function behind(m: THREE.Material, go: () => void): void {
+  const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = m;
+  Object.assign(m, { polygonOffset: true, polygonOffsetFactor: (polygonOffset ? polygonOffsetFactor : 0) + 1, polygonOffsetUnits: (polygonOffset ? polygonOffsetUnits : 0) + 4 });
+  try { go(); } finally { Object.assign(m, { polygonOffset, polygonOffsetFactor, polygonOffsetUnits }); }
+}
+
+/** Draw a mesh's triangles as lines, each adding one to the stencil. No program is made for it: three looks at `wireframe` as it draws. */
+function lines(o: THREE.Mesh, geo: THREE.BufferGeometry, m: THREE.Material, go: () => void): void {
+  const w = m as THREE.Material & { wireframe?: boolean }, { stencilWrite, stencilWriteMask, stencilFunc, stencilRef, stencilFuncMask, stencilFail, stencilZFail, stencilZPass, depthWrite, depthFunc } = m, was = w.wireframe;
+  // (three doubles a plain mesh's range for the lines, two ends an edge, but not a batch's)
+  const b = o as unknown as { isBatchedMesh?: boolean; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array }, { _multiDrawStarts: starts, _multiDrawCounts: counts } = b;
+  if (b.isBatchedMesh) { const k = 2 * lineBytes(geo) / (geo.index ? geo.index.array.BYTES_PER_ELEMENT : 1); b._multiDrawStarts = starts.map((x) => x * k); b._multiDrawCounts = counts.map((x) => x * 2); }
+  Object.assign(m, { wireframe: true, depthWrite: false, depthFunc: depthFunc === THREE.EqualDepth ? THREE.LessEqualDepth : depthFunc, stencilWrite: true, stencilWriteMask: 255, stencilFunc: THREE.AlwaysStencilFunc, stencilRef: 0, stencilFuncMask: 255, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.IncrementStencilOp });
+  try { go(); } finally {
+    Object.assign(m, { depthWrite, depthFunc, stencilWrite, stencilWriteMask, stencilFunc, stencilRef, stencilFuncMask, stencilFail, stencilZFail, stencilZPass });
+    if (was === undefined) delete w.wireframe; else w.wireframe = was;
+    if (b.isBatchedMesh) { b._multiDrawStarts = starts; b._multiDrawCounts = counts; }
+  }
+}
+/** Bytes of one number in the lines' index three makes of `geo` (its own rule: four when a vertex past 65534 is used). */
+function lineBytes(geo: THREE.BufferGeometry): number {
+  const ix = geo.index?.array;
+  if (!ix) return geo.attributes.position.count > 65535 ? 4 : 2;
+  for (let i = ix.length - 1; i >= 0; i--) if (ix[i] >= 65535) return 4;
+  return 2;
 }
 
 /** The mean of `n` in each square. */

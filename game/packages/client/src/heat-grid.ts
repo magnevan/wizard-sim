@@ -59,6 +59,31 @@ export function holds(tries: readonly (readonly number[])[], rest: number): Hold
 /** How many times to draw the useless work for it to take `want` ms, when `times` of it took `ms`; at most `most`. */
 export const enough = (times: number, ms: number, want: number, most: number): number => Math.min(most, Math.max(1, ms > 0 ? Math.ceil((times * want) / ms) : most));
 
+/**
+ * Pixels one triangle covers where `edges` of them run through each pixel on average. Each triangle draws its own three edges, so one
+ * with sides of s pixels draws about 2.7 s of them (a line paints a pixel per step along its longer way) on 0.43 s² pixels.
+ */
+export const triangleSize = (edges: number): number => 17 / (edges * edges);
+/** How red a triangle of so many pixels is, 0 to 1: blue from 400 pixels, red from 4 down, even steps between by how many times smaller. */
+export const intricate = (size: number): number => Math.max(0, Math.min(1, 1 - Math.log(size / 4) / Math.log(100)));
+
+/** The mean of `n` in a box of `2 r + 1` pixels round each pixel (less of it at the picture's edge). */
+export function blurred(n: ArrayLike<number>, width: number, height: number, r: number): Float32Array {
+  const out = new Float32Array(width * height), col = new Float64Array(width);
+  for (let y = 0; y <= Math.min(r, height - 1); y++) for (let x = 0; x < width; x++) col[x] += n[y * width + x];
+  for (let y = 0; y < height; y++) {
+    const rows = Math.min(height - 1, y + r) - Math.max(0, y - r) + 1;
+    let sum = 0; for (let x = 0; x <= Math.min(r, width - 1); x++) sum += col[x];
+    for (let x = 0; x < width; x++) {
+      out[y * width + x] = sum / rows / (Math.min(width - 1, x + r) - Math.max(0, x - r) + 1);
+      if (x + r + 1 < width) sum += col[x + r + 1];
+      if (x - r >= 0) sum -= col[x - r];
+    }
+    for (let x = 0; x < width; x++) { if (y + r + 1 < height) col[x] += n[(y + r + 1) * width + x]; if (y - r >= 0) col[x] -= n[(y - r) * width + x]; }
+  }
+  return out;
+}
+
 /** What one square may take if a whole picture of them is to take 1/60 s. */
 export const fairShare = (squares: number): number => 1000 / 60 / squares;
 

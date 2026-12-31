@@ -1,10 +1,13 @@
 // usage: node scripts/pixel-cost.mjs parts [spot ...] [--dist packages/client/dist]     what each per-pixel part of the world's shaders costs
+//        node scripts/pixel-cost.mjs layers [spot ...]                                  what the river, the falls, the plants, the ground ... cost
 //        node scripts/pixel-cost.mjs builds <old dist> <new dist> [spot ...]            two builds against each other, and a still of each
 //        [--rounds 10] [--frames 30] [--size 1920x1200] [--soft] [--out shots/pixel-cost]
 // Where the graphics card's time in the world's pass goes on the generated roads (SPOTS below; a spot is picked by part of its name).
 // Everything is timed in turn (A, B, B, A) with the card waited on, so a laptop that slows as it runs doesn't favour either side; a
 // saving is printed with two standard errors. It needs a real graphics card with nothing else on it: --soft draws with SwiftShader and
 // takes the stills only (small, no times), which is how to see that a change leaves the picture alone; `parts` with it only shows that the switches still work.
+// layers: what each kind of thing in the picture costs there: its draws left out of the world's pass and its shadow kept (so what lies
+//         behind it is drawn instead, and a saving can be less than nothing). The spots by water stand on lands of kept-lands/.
 // parts:  one page of one build (npm run build), each part switched off by a uniform put into the shaders as they are compiled: noise,
 //         the sun's shadow, contact shade, leaf shade, all of a pixel's colour (`flat`); then multisampling, and the slow floors that the
 //         ground cache leaves over (`unbaked`). A part whose code can't be found any more is named and left out.
@@ -12,27 +15,33 @@
 //         at one held clock, so they can be compared pixel by pixel.
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createGunzip } from 'node:zlib';
 import { launchChrome } from './serve.mjs';
 
 /** Shot, then where the first wizard is put: sim u, or (`by`) so far from where the shot has them. */
 const SPOTS = {
   meadow: { shot: 'trip', by: [0, 0] }, wood: { shot: 'trip', at: [-190, -38] }, camp: { shot: 'trip', at: [176, 20] },
   banks: { shot: 'trip3', by: [-60, 0] }, 'under-trees': { shot: 'trip3', by: [-120, 40] }, stones: { shot: 'land', by: [0, 0] },
+  'great-falls': { shot: 'landb10beb84', at: [4, -76] }, falls: { shot: 'landb1c30afe', at: [-62, 136] },
+  lake: { shot: 'landb1c30afe', at: [-42, 148] }, 'dry-land': { shot: 'landb1c30afe', by: [0, 0] },
 };
 const argv = process.argv.slice(2), val = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : argv.splice(i, 2)[1]; }, flag = (k) => { const i = argv.indexOf(`--${k}`); if (i >= 0) argv.splice(i, 1); return i >= 0; };
 const soft = flag('soft'), rounds = Number(val('rounds', 10)), frames = Number(val('frames', 30)), out = val('out', 'shots/pixel-cost'), dist = val('dist', 'packages/client/dist');
 const [width, height] = val('size', soft ? '640x400' : '1920x1200').split('x').map(Number);
 const mode = argv.shift(), dists = mode === 'builds' ? argv.splice(0, 2) : [dist];
-if (!['parts', 'builds'].includes(mode) || dists.length < (mode === 'builds' ? 2 : 1)) { console.error('see the usage at the top of scripts/pixel-cost.mjs'); process.exit(2); }
+if (!['parts', 'layers', 'builds'].includes(mode) || dists.length < (mode === 'builds' ? 2 : 1)) { console.error('see the usage at the top of scripts/pixel-cost.mjs'); process.exit(2); }
 for (const d of dists) if (!existsSync(join(d, 'index.html'))) { console.error(`no built client in ${d}`); process.exit(2); }
 const spots = Object.entries(SPOTS).filter(([n]) => !argv.length || argv.some((w) => n.includes(w)));
 if (!spots.length) { console.error(`no such spot: ${argv.join(' ')} (there are ${Object.keys(SPOTS).join(', ')})`); process.exit(2); }
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const KEPT = join(dirname(fileURLToPath(import.meta.url)), '../kept-lands');
 const serve = (dir) => new Promise((ok) => {
   const s = http.createServer((q, r) => {
-    const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+    const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname)), kept = /lands\/(land\w+\.json)$/.exec(f), gz = kept && join(KEPT, `${kept[1]}.gz`);
+    if (gz && existsSync(gz)) { r.writeHead(200, { 'content-type': 'application/json' }); createReadStream(gz).pipe(createGunzip()).pipe(r); return; }
     if (!existsSync(f) || statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); createReadStream(f).pipe(r);
   }).listen(0, '127.0.0.1', () => ok(s));
@@ -82,6 +91,36 @@ function turn(bits, pass) {
   v.scene.traverse((o) => { if (o.name === 'ground-unbaked') o.visible = pass !== 'unbaked'; });
 }
 
+/** In the page: leave the draws of some kinds of thing out of the world's pass (`leave(kinds)`), counting what each kind draws there. */
+function layered() {
+  const v = window.wizardSim.view, R = v.renderer, inner = R.renderBufferDirect.bind(R), kinds = new Map(), off = new Set(), tally = (window.__tally = {});
+  const kindOf = (o, m) => {
+    const key = String(m.customProgramCacheKey?.() ?? '');
+    if (key.startsWith('fall-') || (m.uniforms?.fRise && m.uniforms.fCol)) return 'falls';
+    if (m.name === 'river') return 'river';
+    for (let p = o; p; p = p.parent) if (p.userData.cat) return p.userData.cat;
+    return 'other';
+  };
+  window.__leave = (list) => { off.clear(); for (const k of list) off.add(k); };
+  R.renderBufferDirect = (camera, scene, geometry, material, object, group) => {
+    if (material.isMeshDepthMaterial || material.isMeshDistanceMaterial || !scene?.isScene) return inner(camera, scene, geometry, material, object, group);
+    let k = kinds.get(object); if (!k) kinds.set(object, (k = kindOf(object, material)));
+    if (window.__counting) { const t = (tally[k] ??= [0, 0]), c = R.info.render.calls, n = R.info.render.triangles; inner(camera, scene, geometry, material, object, group); t[0] += R.info.render.calls - c; t[1] += R.info.render.triangles - n; return; }
+    if (!off.has(k)) inner(camera, scene, geometry, material, object, group);
+  };
+}
+/** In the page: draws and triangles of each kind in one frame. */
+function count() {
+  const t = window.__tally; for (const k in t) delete t[k];
+  window.__counting = true; window.wizardSim.view.render(); window.__counting = false; return t;
+}
+/** In the page: ms the processor takes to send a frame off (the least of 20). */
+function sending() {
+  const v = window.wizardSim.view; let least = Infinity;
+  for (let i = 0; i < 20; i++) { const a = performance.now(); v.render(); least = Math.min(least, performance.now() - a); const g = v.renderer.getContext(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); }
+  return least;
+}
+
 const servers = []; for (const d of dists) servers.push(await serve(d));
 const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 try {
@@ -92,7 +131,7 @@ try {
       const page = await browser.newPage(); page.on('pageerror', (e) => console.log('page error:', e.message));
       await page.setViewport({ width, height });
       if (mode === 'parts') await page.evaluateOnNewDocument(instrument);
-      await page.goto(`http://127.0.0.1:${s.address().port}/index.html?shot=${shot}${soft ? '&msaa=0' : ''}`, { waitUntil: 'load', timeout: 180000 });
+      await page.goto(`http://127.0.0.1:${s.address().port}/index.html?shot=${shot}${/^land./.test(shot) ? '&local=0' : ''}${soft ? '&msaa=0' : ''}`, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 300 });
       const err = await page.evaluate(() => window.__error); if (err) throw new Error(err);
       pages.push(page);
@@ -102,14 +141,23 @@ try {
       console.log(name);
       for (const [i, page] of pages.entries()) {
         await page.bringToFront();
-        const pic = await page.evaluate(stand, spot, mode === 'builds');
-        if (pic) writeFileSync(join(out, `${name}-${['old', 'new'][i]}.png`), Buffer.from(pic.split(',')[1], 'base64'));
+        const pic = await page.evaluate(stand, spot, mode !== 'parts');
+        if (pic) writeFileSync(join(out, mode === 'builds' ? `${name}-${['old', 'new'][i]}.png` : `${name}.png`), Buffer.from(pic.split(',')[1], 'base64'));
       }
       if (mode === 'builds') {
         if (soft) continue;
         const was = [], d = [], run = async (p) => { await p.bringToFront(); return p.evaluate(time, frames); }, [A, B] = pages;
         for (let r = 0; r < rounds; r++) { const a = await run(A), b = await run(B), c = await run(B), e = await run(A); was.push((a + e) / 2); d.push((a + e - b - c) / 2); }
         line('new saves', was, d);
+      } else if (mode === 'layers') {
+        const [P] = pages;
+        if (!(await P.evaluate(() => !!window.__leave))) await P.evaluate(layered);
+        const tally = await P.evaluate(count), kinds = Object.keys(tally), was = {}, d = {};
+        console.log(`  the processor sends a frame off in ${(await P.evaluate(sending)).toFixed(1)} ms`);
+        const run = async (off) => { await P.evaluate((l) => window.__leave(l), off); return P.evaluate(time, frames); }, all = [...kinds.map((k) => [k, [k]]), ['all of it', kinds]];
+        for (let r = 0; r < rounds; r++) for (const [k, off] of all) { const a = await run([]), x = await run(off), y = await run(off), e = await run([]); (was[k] ??= []).push((a + e) / 2); (d[k] ??= []).push((a + e - x - y) / 2); }
+        await run([]);
+        for (const [k] of all) { line(k, was[k], d[k]); if (tally[k]) console.log(`               ${tally[k][0]} draws, ${tally[k][1]} triangles`); }
       } else {
         const found = await pages[0].evaluate(() => window.__found), bits = { noise: 1, shadow: 2, contact: 4, leaf: 8, flat: 16 }, parts = Object.keys(bits).filter((k) => found[k] || console.log(`  ${k}: its code wasn't found, look at instrument()`));
         const all = [...parts.map((k) => [k, bits[k]]), ...['msaa 4 to 2', 'msaa off', 'unbaked'].map((k) => [k, 0, k])], was = {}, d = {};

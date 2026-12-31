@@ -82,7 +82,7 @@ const CSS = `
 .cap.want .fill, .cap.barred .fill { display: block; }
 .cap.barred .fill s { background: #d8402c; opacity: .6; border-top-color: #ffb08a; }
 .cap.barred .icon { filter: grayscale(.7) brightness(.8); }
-.cap.barred .free { color: #ffd2bc; }
+.cap.barred .free { color: #ffe4d6; font-size: 11px; white-space: nowrap; }
 .cap.want.none .fill s { opacity: .8; }
 .cap.want.none .icon { filter: grayscale(1) brightness(.8); }
 .cap.dry .face { filter: drop-shadow(0 0 5px #ff3040) brightness(1.1); }

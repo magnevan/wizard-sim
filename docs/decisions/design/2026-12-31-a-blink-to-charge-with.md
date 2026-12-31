@@ -7,8 +7,8 @@ topic: Balance and tuning
 
 **A trial, off by default.** Today the elements in a Blink go off on the spot you left (Life's heal lands with you), at 0.8 of their Area cast. With the trial on:
 
-- **`blinkCharge`** (try 2): they go off where you land. Up to 6 u (`blinkChargeNear`) at 0.8 as now, then more for every unit, up to 2 times their Area cast at 20 u (`blinkChargeFar`). One Fire rune does 14 damage from 5 u, 23 from 12 u and 35 from 20 u; a goblin has 30. The ring is as wide as always, and never hurts you. The farther you came, the more dust it throws up.
-- **`blinkBack`** (try 10): Concentration back for each enemy they hit, up to what the Blink cost. A Blink without elements, or one that hits nobody, pays in full.
+- **`blinkCharge`** (try 2): they go off where you land. Up to 6 u (`blinkChargeNear`) at 0.8 as now, then more for every unit, up to 2 times their Area cast at 20 u (`blinkChargeFar`). One Fire rune does 14 damage from 5 u, 23 from 12 u and 35 from 20 u; a goblin has 30. The ring is as wide as always and doesn't hurt you, but Lightning in standing water does, as it does from an Area cast. The farther you came, the more dust it throws up (not Earth's quake). Life's heal stays at 0.8 from any distance: a stronger one would pay whoever flees.
+- **`blinkBack`** (try 10): Concentration back for each enemy the ring hits (brambles, straw and whoever else doesn't fight don't count), up to what the Blink cost. A Blink without elements, or one that hits nobody, pays in full.
 - **`blinkLock`** (try 1): for each enemy hit you can't Blink again for a second, 4 s at most (`blinkLockMax`). Walking, wards and everything else stay free. While a grabber holds you the lock doesn't count, since a Blink is the way out of its claws.
 
 The lock shows in two places. The Shield key turns red and counts the seconds. And as soon as you queue Shield, a red plate beside your runes says how long there is no Blink, so you know before you click.

@@ -309,7 +309,7 @@ export class PaintedHud {
       if (locked) this.lacks.add(element); else this.lacks.delete(element);
       if (locked) continue;
       runes++;
-      if (element === 'shield') { cap.noPool(); cap.bar(barred / T(Math.max(0.1, CASTING.blinkLockMax)), barred > 0 ? `Blink ${Math.ceil(barred / 60)}` : ''); }
+      if (element === 'shield') { cap.noPool(); cap.bar(barred / T(Math.max(0.1, CASTING.blinkLockMax)), barred > 0 ? `No Blink ${Math.ceil(barred / 60)}` : ''); }
       else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }

@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { BTN, CASTING, EL, NO_INPUT, createWorld, quantize, specOf, step } from '@wizard-sim/sim';
 import { blinkArea, isArcaneNova, isColdNova, isFireNova, isIceNova, isLifeNova, isSteamNova, isWaterNova } from '../src/view3d/fx/from-sim';
+import { HudCore } from '../src/hud-core';
 import { RingTracker, centerAt } from '../src/view3d/fx/ring-shape';
 import { FAMILIES, StandinNotes, type Family } from '../src/view3d/fx/standins-notes';
 
@@ -58,4 +59,14 @@ it('charged by its way, it is drawn where it lands, for the plain rings and the 
     const w = blink(el), jump = w.events.find(e => e.kind === 'blink')!;
     expect(blinkArea(w, 0, specOf(w, 0))).toMatchObject({ x: jump.x2, y: jump.y2 });
   }
+});
+
+it('says for how long there is no Blink as soon as Shield is queued, and not without it', () => {
+  const w = createWorld(1, 1, { dummies: false }), core = new HudCore();
+  const barred = (press0 = 0): number => { step(w, [quantize({ ...NO_INPUT, press0 }), NO_INPUT, NO_INPUT, NO_INPUT]); core.update(w, w.clock[0] / 60); return core.info.barred; };
+  w.seats.noBlink[0] = 150;
+  expect(barred()).toBe(0);
+  expect(barred(EL.shield)).toBe(3);
+  w.clock[0] = 150;
+  expect(barred()).toBe(0);
 });

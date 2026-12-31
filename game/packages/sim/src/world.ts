@@ -1436,7 +1436,7 @@ const newWeather = (): Weather => ({
 export function joinSeat(w: World, i: number): void {
   if (w.seats.active[i]) return;
   w.seats.active[i] = 1;
-  w.seats.fought[i] = 0; w.seats.noBlink[i] = 0;
+  w.seats.fought[i] = 0;
   w.seats.used[i] = 0; // whoever takes the seat is new to every cast
   spawnBody(w, i, KIND.wizard, TEAM.players, w.starts[i][0], w.starts[i][1], w.mode.wizardHp?.(w, i) ?? BODY.wizardHp, BODY.wizardRadius);
   fillSeat(w, i);
@@ -1445,7 +1445,7 @@ export function joinSeat(w: World, i: number): void {
 /** Seat `i`'s runes and Concentration, all full. */
 export function fillSeat(w: World, i: number): void {
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
-  w.seats.conc[i] = concMax(w, i);
+  w.seats.conc[i] = concMax(w, i); w.seats.noBlink[i] = 0;
 }
 
 /** Puts a body in `slot` (or the first free slot from MAX_SEATS on, if slot < 0). Returns the slot or -1. */

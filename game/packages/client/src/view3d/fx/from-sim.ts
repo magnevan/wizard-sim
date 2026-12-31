@@ -31,7 +31,7 @@ export function blinkArea(w: World, who: number, cast: SpellSpec | null) {
   rest[EL.shield - 1] = 0;
   if (!rest.some(Boolean)) return;
   const lands = rest[EL.life - 1] > 0 || CASTING.blinkCharge > 0;
-  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y, charged: blinkCharged(Math.hypot((jump.x2 ?? jump.x) - jump.x, (jump.y2 ?? jump.y) - jump.y)) };
+  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y, charged: rest[EL.life - 1] ? 0 : blinkCharged(Math.hypot((jump.x2 ?? jump.x) - jump.x, (jump.y2 ?? jump.y) - jump.y)) };
 }
 
 /** Resolve only the burst at the Area centre, leaving other bursts on this tick alone. */

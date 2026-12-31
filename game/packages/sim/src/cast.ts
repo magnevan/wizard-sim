@@ -19,11 +19,11 @@
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
-import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost } from './elements';
+import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost, queueFromCounts } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, type FireExtra } from './effects';
+import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, ringReach, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { fighting } from './fighting';
+import { fighting, foe } from './fighting';
 import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
@@ -614,11 +614,20 @@ export function selfReaches(w: World, i: number): { on: number; spec: SpellSpec 
   return on === i || noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec) ? null : { on, spec };
 }
 
-/** How many enemies of seat i the events from number `from` on tell of a hit on. */
-function foesHit(w: World, i: number, from: number): number {
-  const hit = new Set<number>(), b = w.bodies;
-  if (CASTING.blinkBack > 0 || CASTING.blinkLock > 0) for (const e of w.events.slice(from)) if (e.kind === 'hit' && e.src === i && b.kind[e.who] === KIND.enemy && b.team[e.who] !== b.team[i]) hit.add(e.who);
-  return hit.size;
+/**
+ * How many enemies who fight the elements of seat i's Blink `spec`, just landed, hit: by the events from number `from` on, and no
+ * farther off than the ring reaches (water carries Lightning on).
+ */
+function foesHit(w: World, i: number, spec: SpellSpec, from: number): number {
+  if (!(CASTING.blinkBack > 0 || CASTING.blinkLock > 0)) return 0;
+  const b = w.bodies, rest = spec.counts.slice(), hit: number[] = [];
+  rest[EL.shield - 1] = 0;
+  const reach = ringReach(compile(queueFromCounts(rest), 'area'));
+  for (let k = from; k < w.events.length; k++) {
+    const e = w.events[k];
+    if (e.kind === 'hit' && e.src === i && foe(w, e.who) && !ARCHETYPES[b.arch[e.who]].passive && b.team[e.who] !== b.team[i] && !hit.includes(e.who) && len(b.x[e.who] - b.x[i], b.y[e.who] - b.y[i]) <= reach + b.r[e.who]) hit.push(e.who);
+  }
+  return hit.length;
 }
 
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
@@ -637,9 +646,9 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
   if (spec.shape === 'blink') {
     const far = blinkFar(len(b.x[i] - x, b.y[i] - y)); // (for the way it went, which rock or thorns may have cut short)
-    const foes = foesHit(w, i, told);
+    const foes = foesHit(w, i, spec, told);
     w.seats.conc[i] = Math.max(0, w.seats.conc[i] - far) + Math.min(blinkCost(w, i) + far, CASTING.blinkBack * foes);
-    if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes));
+    if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = Math.max(w.seats.noBlink[i], w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes)));
   }
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });

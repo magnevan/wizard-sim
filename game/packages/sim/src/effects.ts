@@ -389,7 +389,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
         const rest = spec.counts.slice(); rest[EL.shield - 1] = 0;
         if (rest.some((c) => c > 0)) {
           const at = rest[EL.life - 1] || CASTING.blinkCharge > 0 ? [nx, ny] : [x, y];
-          fireSpell(w, src, compile(queueFromCounts(rest), 'area'), face, at[0], at[1], 0, { ox: at[0], oy: at[1], scale: k * blinkPower(len(nx - x, ny - y)) });
+          fireSpell(w, src, compile(queueFromCounts(rest), 'area'), face, at[0], at[1], 0, { ox: at[0], oy: at[1], scale: k * (rest[EL.life - 1] ? STRUCT.partingPower : blinkPower(len(nx - x, ny - y))) }); // (a heal is no stronger for coming from afar: that would pay whoever flees)
         }
       }
       break;

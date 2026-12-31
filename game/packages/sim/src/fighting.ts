@@ -10,7 +10,7 @@ import { KIND, MAX_SEATS, type World } from './world';
 
 const wizard = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.bodies.kind[i] === KIND.wizard;
 /** An enemy who fights: not one that only stands there to be hit. */
-const foe = (w: World, i: number): boolean => i >= 0 && w.bodies.kind[i] === KIND.enemy && !drillBody(w.bodies.arch[i]) && !standsBy(w.bodies.arch[i]);
+export const foe = (w: World, i: number): boolean => i >= 0 && w.bodies.kind[i] === KIND.enemy && !drillBody(w.bodies.arch[i]) && !standsBy(w.bodies.arch[i]);
 
 /** Is seat `i` in a fight now? */
 export const fighting = (w: World, i: number): boolean => w.seats.fought[i] > 0 && w.clock[0] - w.seats.fought[i] + 1 < T(RUNES.fightFor);

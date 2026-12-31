@@ -37,12 +37,14 @@ try { if (Test-Path -LiteralPath $list) { foreach ($s in (Get-Content -LiteralPa
 # so without its window, or with a runner that shows no sign of life, the screensaver may come.
 $testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'
 function Get-Panel { if (Test-Path -LiteralPath $panel) { $id = [int](Get-Content -LiteralPath $panel -Raw); $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'powershell') { return $id } }; return 0 }
-function Reset-Saver { if (Test-Path -LiteralPath $held) { [Laptop]::SetSaver($true); Remove-Item -LiteralPath $held -Force } }
+function Reset-Saver { if (Test-Path -LiteralPath $held) { if ((Get-Content -LiteralPath $held -Raw) -like '1*') { [Laptop]::SetSaver($true) }; Remove-Item -LiteralPath $held -Force } }
 function Test-Mains { [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne 'Offline' }
 function Update-Saver {
   $sign = Get-Item -LiteralPath $lock -ErrorAction SilentlyContinue
   if ($Hold -and (Test-Path -LiteralPath $testing) -and $sign -and ((Get-Date) - $sign.LastWriteTime).TotalMinutes -lt 7 -and (Test-Mains) -and (Get-Panel)) {
-    if (-not (Test-Path -LiteralPath $held) -and [Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value ''; [Laptop]::SetSaver($false) }
+    # (the file says 1 once one was switched off here, so that only that is given back; ASUS's own comes and goes from Windows' list by itself)
+    if ([Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value '1'; [Laptop]::SetSaver($false) }
+    elseif (-not (Test-Path -LiteralPath $held)) { Set-Content -LiteralPath $held -Value '0' }
   } else { Reset-Saver }
 }
 function Look {

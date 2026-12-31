@@ -26,8 +26,8 @@ const stranger = spawn(process.execPath, ['-e', sleeper], { stdio: 'ignore', win
 try {
   await wait(20e3); // (the orphan's parent has ended by now, and a look has seen it both ways)
   if (saver) {
-    const held = () => existsSync(join(dir, 'saver-held')), was = held(); runner.kill(); await wait(15e3); // (the watch or the window gives it back)
-    console.log('held off:', was, '| still after the runner ended:', held(), was ? '' : '(is the screensaver switched on, and did the window open?)');
+    const held = () => existsSync(join(dir, 'saver-held')), was = held() ? `yes, ${readFileSync(join(dir, 'saver-held'), 'utf8').trim() === '1' ? 'one was switched on' : 'none was switched on'}` : ''; runner.kill(); await wait(15e3); // (the watch or the window gives it back)
+    console.log('held off:', was || 'no', '| still after the runner ended:', held(), was ? '' : '(did the window open?)');
     process.exitCode = was && !held() ? 0 : 1; console.log(process.exitCode ? 'FAILED' : 'OK');
   }
   const pids = JSON.parse(readFileSync(join(dir, 'pids'), 'utf8'));

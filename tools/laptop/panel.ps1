@@ -18,7 +18,7 @@ public static class LaptopScreen {
 }
 '@
 
-function Reset-Saver { if (Test-Path -LiteralPath $held) { [LaptopScreen]::SaverBack(); Remove-Item -LiteralPath $held -Force } }
+function Reset-Saver { if (Test-Path -LiteralPath $held) { if ((Get-Content -LiteralPath $held -Raw) -like '1*') { [LaptopScreen]::SaverBack() }; Remove-Item -LiteralPath $held -Force } }
 if ($SaverBack) { Reset-Saver; exit 0 }
 function Test-Runner {
   $f = Get-Item -LiteralPath $lock -ErrorAction SilentlyContinue

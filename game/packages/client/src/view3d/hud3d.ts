@@ -178,12 +178,12 @@ export class Hud3D {
       return { x: p.x / k, y: p.y / k };
     };
     this.friends.update(w, this.seat, t, (s) => {
-      const [sx, sy] = at(s), g = ground(sx, sy), m = this.project(cam, g.x, g.y + AIM_H, g.z, false), p = overBar(w, s, { at, toHud });
+      const [sx, sy] = at(s), g = ground(sx, sy), m = this.project(cam, g.x, g.y + AIM_H, g.z, false), p = overBar(w, s, { at, toHud, lift: this.lift });
       return m.x > 0 && m.x < this.sw && m.y > 0 && m.y < this.sh ? { x: p.x * k, y: p.y * k } : null; // (NaN is off the view too)
     });
-    const me = this.seat, [mx, my] = at(me), feet = toHud(mx, my, 0), seen = w.bodies.kind[me] > 0 && feet.x > 0 && feet.x < this.hudW && feet.y > 0 && feet.y < this.hudH, head = overHead(w, me, { at, toHud });
+    const me = this.seat, [mx, my] = at(me), feet = toHud(mx, my, 0), seen = w.bodies.kind[me] > 0 && feet.x > 0 && feet.x < this.hudW && feet.y > 0 && feet.y < this.hudH, head = overHead(w, me, { at, toHud, lift: this.lift });
     this.marks.own = seen && this.paint.rect.shown ? me : -1;
-    this.marks.draw(c, w, { at, toHud }, t, ct);
+    this.marks.draw(c, w, { at, toHud, lift: this.lift }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
     const bar = this.device.lies, block = bar ? { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h } : this.paint.rect.shown ? this.paint.covers : undefined;
     const edgeCam: EdgeCamera = {
@@ -255,6 +255,9 @@ export class Hud3D {
     c.fillStyle = '#ffffff'; c.fillRect(px - 1, py - 1, 2, 2);
     c._fs = null;
   }
+
+  /** How far off the ground body i hangs, u (View3D sets it). */
+  lift: (i: number) => number = () => 0;
 
   /** A line of dev text at the top (the infusion demo's takes); null when none. */
   caption: string | null = null;

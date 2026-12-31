@@ -215,6 +215,8 @@ const PICK_FOOT = new THREE.Vector3(), PICK_MID = new THREE.Vector3(), PICK_A = 
 
 /** u the view is from the wizard when it jumps there instead of gliding. */
 const JUMPS = 25;
+/** Where the HUD is told a body is that can't be seen: it marks nothing there. */
+const NOWHERE: [number, number] = [NaN, NaN];
 
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
@@ -435,7 +437,7 @@ export class View3D implements GameView {
     this.scene.add(this.kit.root);
     this.bodies = new Bodies3D(this.scene);
     this.camera.pickBody = (w, ray, groundAt, but, square) => this.pickBody(w, ray, groundAt, but, square);
-    this.camera.missBody = (w, i, ray) => (possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
+    this.camera.missBody = (w, i, ray) => (this.spells.weather.hides(w, i) ? Infinity : possessed(w, i) ? offLimbs(ray, (limb) => this.batteryView.flower(w, i, limb)) : offLimbs(ray, (limb) => { this.bodies.limbs(i, 0, limb); }) - CLOTH);
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
@@ -896,7 +898,7 @@ export class View3D implements GameView {
     const b = w.bodies, pick = new Pick(ray, groundAt, square), t = this.camera.target, far = this.camera.span() * 1.2;
     let near = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
-      if (!b.kind[i] || i === but || isApart(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
+      if (!b.kind[i] || i === but || isApart(w, i) || this.spells.weather.hides(w, i) || Math.hypot(sceneX(b.x[i]) - t.x, sceneZ(b.y[i]) - t.z) > far) continue;
       const up = uprightOf(w, i);
       let foot = up ? null : this.bodies.stoodAt(i);
       if (up) {
@@ -1006,9 +1008,9 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
-    this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
+    this.bodies.standAt = (i) => (i === inside || this.spells.weather.hides(w, i) || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
@@ -1026,7 +1028,7 @@ export class View3D implements GameView {
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
-      alpha, localSeat: this.localSeat, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? this.friendLook.seat : undefined, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
       bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),
@@ -1279,7 +1281,7 @@ export class View3D implements GameView {
     prof.end();
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
-    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => lordAt(w, i) ?? this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
+    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.lift = (i) => this.spells.weather.lift(i, (w.clock[0] + alpha) / 60); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => (this.spells.weather.hides(w, i) ? NOWHERE : lordAt(w, i) ?? this.drawnAt(w, i, alpha)), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
     if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)

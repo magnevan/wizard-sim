@@ -335,7 +335,7 @@ const SKY: Partial<Record<Element, [title: string, line: string, more: string]>>
   earth: ['Rockfall', 'Rocks fall all over the fight.', 'They usually knock down whoever they hit.'],
   life: ['Bloom', 'Everyone in the fight heals slowly.', 'Enemies too, and friends who are down.'],
   ice: ['Hail', 'Hurts everyone in the fight, little by little.', 'Nobody can dodge it, but wards work.'],
-  steam: ['Fog', "Enemies can't aim at anyone more than a few steps away.", 'You see through it.'],
+  steam: ['Fog', "Enemies can't see anyone more than a few steps away.", 'Nor can you see them.'],
   arcane: ['Clear sky', 'Weakens every weather and wears down held magic.', 'Your own wards and turrets too.'],
 };
 /** The weather that a queue makes on Shift + Space held; null for a queue that makes none (weather.ts makesSky). */

@@ -103,6 +103,18 @@ const SHOTS: Record<string, Shot> = {
   'survive-ford': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [], face: 0.25 },
   // a beam from bank to bank
   'survive-river': { room: 'survive', wiz: [[76, 45], [73, 41]], gob: [[90, 44.5]], face: 0, spell: 'arcane+arcane+arcane/force', at: [90, 44.5], ticks: 60, hold: true },
+  // a weather (weather.ts) over a fight, 5 s after it is called: in the plaza by its steps, and at the river
+  'sky-call': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [153.5, 129.5]], face: 0.75, spell: 'fire+fire+fire/world', at: [145, 129], ticks: 20 },
+  'sky-rain': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [153.5, 129.5], [157, 131]], brutes: [[145, 127]], face: 0.75, spell: 'water+water+water/world', at: [145, 129], ticks: 460 },
+  'sky-drought': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [153.5, 129.5], [157, 131]], brutes: [[145, 127]], face: 0.75, spell: 'fire+fire+fire/world', at: [145, 129], ticks: 460 },
+  'sky-bloom': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [153.5, 129.5], [157, 131]], brutes: [[145, 127]], face: 0.75, spell: 'life+life+life/world', at: [145, 129], ticks: 460 },
+  'sky-stillness': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [153.5, 129.5], [157, 131]], brutes: [[145, 127]], face: 0.75, spell: 'cold+cold+cold/world', at: [145, 129], ticks: 460 },
+  'sky-fog': { wiz: [[141.5, 135.5], [148.5, 135.5]], gob: [[133, 131], [136.5, 129.5], [153.5, 129.5], [157, 131]], brutes: [[145, 127]], face: 0.75, spell: 'water+fire+water+fire+water+fire/world', at: [145, 129], ticks: 460 },
+  'sky-rain-river': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [[92, 76], [90, 84], [78, 75]], face: 0.25, spell: 'water+water+water/world', at: [92, 76], ticks: 20 },
+  'sky-storm': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [[92, 76], [90, 84], [78, 75]], face: 0.25, spell: 'lightning+lightning+lightning/world', at: [92, 76], ticks: 460 },
+  'sky-rocks': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [[92, 76], [90, 84], [78, 75]], face: 0.25, spell: 'earth+earth+fire+fire/world', at: [92, 76], ticks: 460 },
+  'sky-hail': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [[92, 76], [90, 84], [78, 75]], face: 0.25, spell: 'ice+ice+ice/world', at: [92, 76], ticks: 460 },
+  'sky-clear': { room: 'survive', wiz: [[84, 80], [87, 80]], gob: [[92, 76], [90, 84], [78, 75]], face: 0.25, spell: 'arcane+arcane+arcane/world', at: [92, 76], ticks: 460 },
   'survive-garden': { room: 'survive', wiz: [[27, 29], [31, 29]], gob: [], face: 0.25 },
   'survive-mill': { room: 'survive', wiz: [[94, 46], [97, 46]], gob: [], face: 0.25 },
   // the plaza, south of the armillary's dais: two wizards facing an arc of six goblins

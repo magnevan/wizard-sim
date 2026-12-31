@@ -23,6 +23,8 @@ export interface MarkView {
   at(i: number): [number, number];
   /** Sim (x, y) at `h` u over the ground there -> HUD px (NaN when it is behind the camera). */
   toHud(x: number, y: number, h: number): { x: number; y: number };
+  /** How far off the ground body i hangs (u), and its bars with it. */
+  lift?(i: number): number;
 }
 
 /** The orders view's colour per group. */
@@ -83,13 +85,13 @@ const archLift = (w: World, i: number): number => (arcOf(w, i).length ? 7 : 0);
 
 /** Just over where body i's health bar is or would be, clear of what a Life ward adds to it (HUD px; NaN behind the camera). */
 export function overBar(w: World, i: number, v: MarkView): { x: number; y: number } {
-  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
   return { x: Math.round(p.x), y: Math.round(p.y) - 9 - archLift(w, i) - (i < MAX_SEATS && w.seats.lifeHp[i] > 0 ? 3 : 0) };
 }
 
 /** Just over body i's head, or over the arc of their ward (HUD px; NaN behind the camera). */
 export function overHead(w: World, i: number, v: MarkView): { x: number; y: number } {
-  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
   return { x: p.x, y: p.y - archLift(w, i) };
 }
 
@@ -143,7 +145,7 @@ export class HudMarks {
       if (!b.kind[i] || b.downed[i]) continue;
       if (i === this.own || !barred(w, i)) continue;
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
-      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
+      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
       if (Number.isNaN(p.x)) continue;
       // (up on his barrow he can be over the view's top, while it is his health they fight for)
       if (b.arch[i] === ARCH.king && onTop(w)) p.y = Math.max(p.y, TOP);

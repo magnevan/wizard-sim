@@ -18,14 +18,14 @@ fights-line: Shift + Space held turns the weather over the whole fight
 | Earth | Rockfall | rocks, the same way; they usually knock down |
 | Life | Bloom | everyone heals slowly, the fallen too |
 | Ice | Hail | small steady damage that can't be dodged; wards work |
-| Steam | Fog | enemies can't pick anybody out further off than a few steps |
+| Steam | Fog | the air is clear a few steps round you; past that nobody sees anybody: not they you, nor you them |
 | Arcane | Clear sky | weakens every weather, and wears down held magic |
 
 - **Mixes.** Earth carries the other runes on its rocks (Earth + Fire: meteors). Arcane gathers the weather: half the reach, and stronger; in the Stillness it gives the party's runes their speed back instead. Everything else happens side by side.
 - **When weathers meet** they stack, each with its own caster's Sigil and its own 30 seconds. Opposites cancel rune for rune as the later one is cast, and a weather counts for the share of its time that is left. Each Arcane of a clear sky takes two runes, shared over all the weathers there are.
 - A queue with Shield or Sigil in it makes no weather, and there is none under a roof.
 
-**Why.** The user, on who it touches: "it’ll basically be limited to people in combat with you, not hitting people across the map". On Cold: "I think slow should slow down everything. Regen, spells ticking etc. it increases players time to think, without a direct mechanical advantage", and global for now, "because you’re not really meant to fight in separate battles". On hail: "just steady damage", where "wards still work". On falling things: "it’s important that it at least looks like stuff is falling more randomly". On stacking: "it's hard for like a weak wizard to like overpower something a strong wizard does ... let weather stack, but then, certain weathers would cancel each other proportionally to their strength"; "Arcane could be extra effective"; "a storm that has run for half its duration is proportionally easier to cancel".
+**Why.** The user, on who it touches: "it’ll basically be limited to people in combat with you, not hitting people across the map". On Cold: "I think slow should slow down everything. Regen, spells ticking etc. it increases players time to think, without a direct mechanical advantage", and global for now, "because you’re not really meant to fight in separate battles". On hail: "just steady damage", where "wards still work". On falling things: "it’s important that it at least looks like stuff is falling more randomly". On stacking: "it's hard for like a weak wizard to like overpower something a strong wizard does ... let weather stack, but then, certain weathers would cancel each other proportionally to their strength"; "Arcane could be extra effective"; "a storm that has run for half its duration is proportionally easier to cancel". On fog, after playing the first version, in which only enemies were blinded: "clear fog around you, and then rapidly rising density where thing become invisible beyond it. And then vision actually works like that, so enemies don’t know where you are unless you’re close, and you can’t see them either".
 
 **Trade-off.** One more hold on Space with Shift. Self under Shift + Space goes off on letting go, not on the press; plain Space is as fast as ever.
 

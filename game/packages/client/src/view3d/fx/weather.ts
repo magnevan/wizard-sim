@@ -1,15 +1,16 @@
 /**
  * The weather of the world spells (sim weather.ts), each in its own element's stuff: rain that rings and pools on the ground, the
- * Stillness's hanging crystals and creeping rime, a drought's cracking ground and embers, a storm's driving clouds, bolts and torn
+ * Stillness's hanging crystals and creeping rime, a drought's boiling air and embers, a storm's driving clouds, bolts and torn
  * leaves, rocks that come down with their shade before them, a bloom's falling gold and flowers, hail that gathers white, banks of
- * fog, and a clear sky's curtains of light. While one is called its element runs out over the ground from the caster.
+ * fog, and a clear sky's curtains of light. While one is called its element runs out over the ground from the caster, who rises off it
+ * with both hands to the sky.
  *
  * What lies on the ground is one sheet over the whole view that reads the depth, so it follows hills and bodies; what falls is one
  * draw a weather; both in weather-glsl.ts. Nothing of it is in the scene while there is no weather. Everything follows the sim's
  * time, so under the Stillness the rain itself hangs. why: code/2026-12-30-weather-is-one-sheet
  */
 import * as THREE from 'three';
-import { EL, EV, FALL, MAX_FALLS, MAX_SEATS, MAX_SKIES, N_EL, WEATHER, fallOf, fogSight, skyCalled, skyReach, skyRunes, countsOf, queueOf, type World } from '@wizard-sim/sim';
+import { EL, EV, FALL, KIND, cellAt, MAX_FALLS, MAX_SEATS, MAX_SKIES, N_EL, WEATHER, fallOf, fogSight, skyCalled, skyReach, skyRunes, countsOf, queueOf, type World } from '@wizard-sim/sim';
 import { EarthImpacts } from './earth-impact';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
@@ -18,7 +19,8 @@ import { NOISE_U } from './noise-tex';
 import { premulMaterial } from './particles';
 import { rockGeometry, stoneMaterial } from './rock-mesh';
 import { FX_U } from './stage';
-import { FALL_FRAG, FALL_VERT, MARK_FRAG, MARK_VERT, PUFF_FRAG, PUFF_VERT, SHEET_FRAG, SHEET_VERT } from './weather-glsl';
+import type { BodyFx } from './infusion';
+import { FALL_FRAG, FALL_VERT, HEAT_FRAG, FOG_FRAG, MARK_FRAG, MARK_VERT, PUFF_FRAG, PUFF_VERT, SHEET_FRAG, SHEET_VERT, WIND_FRAG, WIND_VERT } from './weather-glsl';
 
 /** The elements as the shaders count them. */
 const ORDER = [EL.water, EL.life, EL.cold, EL.lightning, EL.arcane, EL.earth, EL.fire, EL.ice, EL.steam] as const;
@@ -42,10 +44,16 @@ const AIR: Record<number, readonly Air[]> = {
 const BOX = { x: 52, y: 15, z: 44 };
 /** s a rock is seen coming, how far to the side it comes from a u of height, and u/s it falls. */
 const COMES = { s: 0.62, aside: 0.32, speed: 27 };
+/** How far the fog's clear air reaches while there is none, u: past the view; and s it takes to draw in to what can be seen (half the way each). */
+const FAR = 34, CLOSES = 0.45;
 /** Bolts keep this long, s: the light itself, then the scorch. */
 const BOLT = { s: 0.34, scorch: 3.2 };
+/** The caster's rise: s up and s down, u off the ground, and s it hangs there once the weather has turned. */
+const CALL = { rise: 0.7, sink: 0.45, lift: 0.9, flung: 0.4 };
 /** Cells each way in the picture of the ground's height, and u a cell. */
 const LAND = 40, LAND_STEP = 1.7;
+/** Ribbons of its element that wind round a wizard who calls the weather. */
+const STRANDS = 7;
 const MARKS = MAX_FALLS + 24, PUFFS = 420;
 
 interface Struck { t: number; x: number; z: number; seed: number; rock: boolean; el: number }
@@ -58,6 +66,21 @@ const quads = (cap: number, names: readonly string[]): THREE.InstancedBufferGeom
 };
 const material = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial =>
   premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { uSeed: { value: 7 }, uT: { value: 0 }, ...FX_U, ...NOISE_U, ...uniforms } }));
+
+/**
+ * Where water gathers, from the ground's heights: how far a cell lies under the ground round it (u, the ring of eight cells two steps
+ * off), and none on a slope, which it runs down, nor over `water`. Written with the heights, as half floats: r the height, g that.
+ */
+export function basins(h: Float32Array, out: Uint16Array, n = LAND, step = LAND_STEP, water: (i: number, j: number) => boolean = () => false): void {
+  const at = (i: number, j: number): number => h[Math.max(0, Math.min(n - 1, j)) * n + Math.max(0, Math.min(n - 1, i))];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    let ring = 0;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (a || b) ring += at(i + 2 * a, j + 2 * b) / 8;
+    const c = at(i, j), slope = Math.hypot(at(i + 1, j) - at(i - 1, j), at(i, j + 1) - at(i, j - 1)) / (2 * step);
+    out[(j * n + i) * 2] = THREE.DataUtils.toHalfFloat(c);
+    out[(j * n + i) * 2 + 1] = THREE.DataUtils.toHalfFloat(water(i, j) ? -3 : Math.max(-1.5, Math.min(0.9, (ring - c) * 2.2) - Math.max(0, slope - 0.06) * 5));
+  }
+}
 
 /** Rows of instances written anew each frame. */
 class Rows {
@@ -85,36 +108,57 @@ export class WeatherFx {
   private readonly rocks: THREE.InstancedMesh;
   private readonly marks: Rows;
   private readonly puffs: Rows;
+  private readonly winds: Rows;
+  /** For the stage's distortion pass: the heat of a drought. */
+  readonly haze = new THREE.Group();
+  private readonly hot: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly fog: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  /** How far whoever looks sees through the fog now, u (FAR: there is none), and whose eyes they are. */
+  private sight = FAR; private eye = 0;
+  /** Is body i an enemy the fog hides from this screen? As far as an enemy sees them (sim veil.ts hiddenFrom), so neither has the better of it. */
+  hides(w: World, i: number): boolean {
+    const b = w.bodies, sight = this.last < 0 ? fogSight(w, this.eye) : this.sight;   // (before the first frame, or after a jump in time: as far as it will be)
+    return sight < FAR && b.kind[i] === KIND.enemy && b.team[i] !== b.team[this.eye] && Math.hypot(b.x[i] - b.x[this.eye], b.y[i] - b.y[this.eye]) > sight + b.r[i];
+  }
+  /** Of each seat: how far it has risen into its call (0 to 1), and how far its hands are flung open since the weather turned (s ago). */
+  private readonly risen = new Float32Array(MAX_SEATS); private readonly flung = new Float32Array(MAX_SEATS).fill(9); private readonly called = new Float32Array(MAX_SEATS);
   /** How strong each weather is drawn, 0 to 1, where, and since when (s): eased, so they come and go. */
   private readonly k = new Float32Array(KINDS);
   private readonly zone = Array.from({ length: KINDS }, () => new THREE.Vector3(0, 0, 1));
-  private readonly since = new Float32Array(KINDS);
+  private readonly since = new Float32Array(KINDS); private readonly age = new Float32Array(KINDS);
   private struck: Struck[] = [];
   private last = -1;
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly e = new THREE.Euler(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3(); private readonly c = new THREE.Color();
 
   /** The ground's height round the view (LAND cells of LAND_STEP u each way), which tells the ground from what stands on it. */
-  private readonly land = new THREE.DataTexture(new Uint16Array(LAND * LAND), LAND, LAND, THREE.RedFormat, THREE.HalfFloatType);
+  private readonly land = new THREE.DataTexture(new Uint16Array(LAND * LAND * 2), LAND, LAND, THREE.RGFormat, THREE.HalfFloatType);
   /** The next reading of it: its middle, and the rows it has yet to read. */
   private readonly next = new THREE.Vector3(); private row = LAND;
   /** Read the ground anew once the view has moved on, a few rows a frame (all of it the first time). */
-  private survey(x: number, z: number): void {
+  private survey(w: World, x: number, z: number): void {
     const at = this.sheet.material.uniforms.uLandAt.value as THREE.Vector4, first = at.x > 1e8, n = this.next;
     if (this.row >= LAND && (first || Math.max(Math.abs(at.x - x), Math.abs(at.z - z)) > 6)) { n.set(x, this.h(x, z) || 0, z); this.row = 0; }
     if (this.row >= LAND) return;
     for (const end = first ? LAND : this.row + 4; this.row < end; this.row++) for (let i = 0; i < LAND; i++)
-      this.read[this.row * LAND + i] = THREE.DataUtils.toHalfFloat(Math.max(-500, Math.min(500, (this.h(n.x + (i + 0.5 - LAND / 2) * LAND_STEP, n.z + (this.row + 0.5 - LAND / 2) * LAND_STEP) || 0) - n.y)));
+      this.read[this.row * LAND + i] = Math.max(-500, Math.min(500, (this.h(n.x + (i + 0.5 - LAND / 2) * LAND_STEP, n.z + (this.row + 0.5 - LAND / 2) * LAND_STEP) || 0) - n.y));
     if (this.row < LAND) return;
-    (this.land.image.data as Uint16Array).set(this.read); this.land.needsUpdate = true; at.set(n.x, n.y, n.z, LAND * LAND_STEP);
+    // (a river or a lake shows the rain by its rings alone)
+    const half = LAND_STEP / 4, wet = (i: number, j: number): boolean => { const X = n.x + (i + 0.5 - LAND / 2) * LAND_STEP, Z = n.z + (j + 0.5 - LAND / 2) * LAND_STEP; return [[-half, -half], [half, -half], [-half, half], [half, half]].some(([a, b]) => { const c = cellAt(w, X + a, Z + b); return c >= 0 && !!w.terrain.water[c]; }); };
+    basins(this.read, this.land.image.data as Uint16Array, LAND, LAND_STEP, wet); this.land.needsUpdate = true; at.set(n.x, n.y, n.z, LAND * LAND_STEP);
   }
-  private readonly read = new Uint16Array(LAND * LAND);
+  private readonly read = new Float32Array(LAND * LAND);
 
   constructor(private h: HeightAt) {
     this.land.minFilter = this.land.magFilter = THREE.LinearFilter;
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    this.sheet = new THREE.Mesh(tri, material(SHEET_VERT, SHEET_FRAG, { uS: { value: this.k }, uAt: { value: this.zone }, uCast: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) }, uCastEl: { value: new Array<number>(MAX_SEATS).fill(0) }, uMe: { value: new THREE.Vector4() }, uFlash: { value: 0 }, uAge: { value: 0 }, uLand: { value: this.land }, uLandAt: { value: new THREE.Vector4(1e9, 0, 1e9, LAND * LAND_STEP) } }));
+    this.sheet = new THREE.Mesh(tri, material(SHEET_VERT, SHEET_FRAG, { uS: { value: this.k }, uAt: { value: this.zone }, uCast: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) }, uCastEl: { value: new Array<number>(MAX_SEATS).fill(0) }, uFlash: { value: 0 }, uAge: { value: this.age }, uLand: { value: this.land }, uLandAt: { value: new THREE.Vector4(1e9, 0, 1e9, LAND * LAND_STEP) } }));
     this.sheet.material.depthTest = false; this.sheet.frustumCulled = false; this.sheet.renderOrder = -6;
     this.group.add(this.sheet); this.sheet.name = 'weather.sheet';
+    this.fog = new THREE.Mesh(tri, material(SHEET_VERT, FOG_FRAG, { uMe: { value: new THREE.Vector4() }, uK: { value: 0 }, uFlash: { value: 0 }, uZone: { value: new THREE.Vector3(0, 0, 1) } }));
+    this.fog.material.depthTest = false; this.fog.frustumCulled = false; this.fog.visible = false; this.fog.renderOrder = 90; this.fog.name = 'weather.fog'; this.group.add(this.fog);
+    this.hot = new THREE.Mesh(tri, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SHEET_VERT, fragmentShader: HEAT_FRAG, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      uniforms: { uSeed: { value: 7 }, uT: { value: 0 }, uK: { value: 0 }, uPx: { value: 1 }, uZone: { value: new THREE.Vector3(0, 0, 1) }, ...FX_U, ...NOISE_U } }));
+    this.hot.frustumCulled = false; this.hot.visible = false; this.haze.add(this.hot);
     for (const [el, list] of Object.entries(AIR)) for (const o of list) {
       const g = new THREE.InstancedBufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -129,10 +173,15 @@ export class WeatherFx {
     const mark = material(MARK_VERT, MARK_FRAG, {}); mark.depthTest = false; mark.side = THREE.BackSide;
     this.marks = new Rows(new THREE.Mesh(box, mark), MARKS, 'aM', 'aN'); this.marks.mesh.renderOrder = -5; this.marks.mesh.name = 'weather.marks';
     this.puffs = new Rows(new THREE.Mesh(quads(PUFFS, ['aP', 'aQ']), material(PUFF_VERT, PUFF_FRAG, {})), PUFFS, 'aP', 'aQ'); this.puffs.mesh.renderOrder = 5; this.puffs.mesh.name = 'weather.puffs';
+    const strip = new THREE.InstancedBufferGeometry(), line = new THREE.PlaneGeometry(2, 1, 1, 36);
+    strip.setAttribute('position', line.getAttribute('position')); strip.setIndex(line.index);
+    for (const n of ['aW', 'aX']) strip.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAX_SEATS * STRANDS * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    const wind = material(WIND_VERT, WIND_FRAG, {}); wind.side = THREE.DoubleSide;
+    this.winds = new Rows(new THREE.Mesh(strip, wind), MAX_SEATS * STRANDS, 'aW', 'aX'); this.winds.mesh.renderOrder = 6; this.winds.mesh.name = 'weather.winds';
     this.rocks = new THREE.InstancedMesh(rockGeometry(37, 1), stoneMaterial(0.55), MAX_FALLS);
     this.rocks.setColorAt(0, new THREE.Color(1, 1, 1)); this.rocks.count = 0; this.rocks.castShadow = true; this.rocks.frustumCulled = false;
     this.impacts = new EarthImpacts(h);
-    this.group.add(this.marks.mesh, this.puffs.mesh, this.bolts.mesh, this.impacts.group);
+    this.group.add(this.marks.mesh, this.puffs.mesh, this.winds.mesh, this.bolts.mesh, this.impacts.group);
     this.meshes.add(this.rocks, this.impacts.meshes);
   }
 
@@ -148,10 +197,10 @@ export class WeatherFx {
     }
   }
   rewind(tick: number): void { this.struck = this.struck.filter((s) => s.t <= tick / 60 + 1e-6); this.impacts.rewind(tick / 60); }
-  reset(): void { this.struck = []; this.impacts.rewind(-1); this.k.fill(0); this.last = -1; }
+  reset(): void { this.sight = FAR; this.risen.fill(0); this.flung.fill(9); this.called.fill(0); this.struck = []; this.impacts.rewind(-1); this.k.fill(0); this.last = -1; }
 
   dispose(): void {
-    for (const m of [this.sheet, ...this.airs.map((a) => a.mesh), this.marks.mesh, this.puffs.mesh, this.rocks]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
+    for (const m of [this.sheet, this.hot, this.fog, ...this.airs.map((a) => a.mesh), this.marks.mesh, this.puffs.mesh, this.winds.mesh, this.rocks]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     this.land.dispose(); this.rocks.dispose(); this.bolts.dispose(); this.impacts.dispose();
   }
 
@@ -165,9 +214,23 @@ export class WeatherFx {
   /** Is there anything to draw? */
   get on(): boolean { return this.struck.length > 0 || this.k.some((k) => k > 0.004); }
 
+  /** How far seat i hangs off the ground now, u. */
+  lift(i: number, now: number): number { const r = i < MAX_SEATS ? this.risen[i] : 0; return r > 0 ? r * r * (3 - 2 * r) * (CALL.lift + 0.05 * Math.sin(now * 3.1 + i)) : 0; }
+  /** The body in seat i while it calls the weather: it rises off the ground with both hands to the sky, flings them open as the weather turns, and comes down. */
+  bodyFx(w: World, i: number, now: number): BodyFx | null {
+    const r = i < MAX_SEATS ? this.risen[i] : 0;
+    if (r <= 0 || w.bodies.hp[i] <= 0) return null;
+    const k = r * r * (3 - 2 * r), c = this.called[i], up = Math.min(1, c * 2.6 + (c > 0 ? 0 : 1)), e = up * up * (3 - 2 * up);
+    const f = Math.min(1, this.flung[i] / 0.14), open = this.flung[i] < 9 ? f * (2 - f) : 0, sway = 0.05 * Math.sin(now * 2.3 + i);
+    // from low before the body, up past the brow; then thrown wide
+    const ahead = 0.5 - 0.42 * e - 0.1 * open, high = 0.75 + 1.7 * e - 0.6 * open, wide = 0.28 + 0.62 * e + 0.55 * open;
+    return { lift: this.lift(i, now), lean: 0, away: [1, 0], flash: 0, stoop: -0.16 * k * e,
+      hold: { left: [ahead, high + sway, -wide], right: [ahead, high - sway, wide], k }, cloak: 0.35 * k };
+  }
+
   /** At effect time t (s), `alpha` of a step on; `cam` the effects' camera, `me` where the wizard at this screen stands. */
   update(w: World, t: number, alpha: number, cam: THREE.PerspectiveCamera, lights: SpellLights, bodyAt: (i: number) => [number, number], me: number): boolean {
-    const y = w.weather, now = t, dt = this.last < 0 ? 1 : Math.max(0, now - this.last);
+    const y = w.weather, now = t, anew = this.last < 0, dt = anew ? 1 : Math.max(0, now - this.last);
     this.last = now;
     // how strong each is and where: the one with the most runes gives its middle
     let calling = false;
@@ -182,24 +245,37 @@ export class WeatherFx {
     const u = this.sheet.material.uniforms, cast = u.uCast.value as THREE.Vector4[];
     for (let s = 0; s < MAX_SEATS; s++) {
       const c = w.seats.active[s] ? skyCalled(w, s) : 0;
+      if (dt > 0) {   // (no time passes in a still)
+        if (c <= 0 && this.called[s] > 0.95) this.flung[s] = 0; else this.flung[s] += dt;
+        const up = c > 0.06 || this.flung[s] < CALL.flung;
+        this.risen[s] = dt > 0.5 ? Number(up) : Math.max(0, Math.min(1, this.risen[s] + (up ? dt / CALL.rise : -dt / CALL.sink)));
+        this.called[s] = c;
+      }
       if (c <= 0) { cast[s].set(0, 0, 0, 0); continue; }
       calling = true;
       const [x, z] = bodyAt(s), els = countsOf(queueOf(w, s)), el = els[EL.earth - 1] ? EL.earth : els.reduce((b, n, e) => (n > (els[b - 1] ?? 0) ? e + 1 : b), 1);
       cast[s].set(x, z, 1.2 + 11.5 * c * c * (3 - 2 * c), Math.min(1, c * 6)); (u.uCastEl.value as number[])[s] = Math.max(0, at(el));
     }
     this.struck = this.struck.filter((s) => now - s.t < BOLT.scorch);
-    if (!this.on && !calling) { this.rocks.count = 0; return false; }
+    const eye = this.eye = Math.max(0, me), sees = Math.min(FAR, fogSight(w, eye));
+    this.sight = anew || Math.abs(this.sight - sees) < 0.02 ? sees : sees + (this.sight - sees) * Math.exp((-dt * Math.LN2) / CLOSES);
+    if (!this.on && !calling) { this.rocks.count = 0; this.hot.visible = false; return false; }
 
     // the middle of the view, on the ground
     const f = this.v.set(0, 0, -1).applyQuaternion(cam.quaternion);
     let gy = 0, mx = cam.position.x, mz = cam.position.z;
     for (let i = 0; i < 2; i++) { const d = (cam.position.y - gy) / Math.max(0.05, -f.y); mx = cam.position.x + f.x * d; mz = cam.position.z + f.z * d; gy = this.h(mx, mz); }
-    this.survey(mx, mz);
-    const [px, pz] = bodyAt(Math.max(0, me)), sight = fogSight(w, Math.max(0, me));
-    (u.uMe.value as THREE.Vector4).set(px, this.h(px, pz), pz, Number.isFinite(sight) ? sight : 6);
+    this.survey(w, mx, mz);
+    const [px, pz] = bodyAt(eye), mist = this.k[at(EL.steam)], fog = this.fog.material.uniforms;
     let flash = 0;
     for (const s of this.struck) if (!s.rock) { const a = now - s.t; if (a >= 0 && a < 0.5) flash = Math.max(flash, Math.exp(-a * 9) * (0.7 + 0.3 * Math.cos(a * 70))); }
-    u.uFlash.value = flash; u.uT.value = now % 3600; u.uAge.value = now - Math.min(...ORDER.map((_, j) => (this.k[j] > 0 ? this.since[j] : now)));
+    u.uFlash.value = flash; u.uT.value = now % 3600;
+    ORDER.forEach((_, j) => { this.age[j] = this.k[j] > 0 ? now - this.since[j] : 0; });
+    this.fog.visible = mist > 0.004;
+    if (this.fog.visible) { (fog.uMe.value as THREE.Vector4).set(px, this.h(px, pz), pz, this.sight); fog.uK.value = Math.min(1, mist * 2.2); fog.uT.value = now % 3600; fog.uFlash.value = flash; (fog.uZone.value as THREE.Vector3).copy(this.zone[at(EL.steam)]); }
+    const hot = at(EL.fire), heat = this.hot.material.uniforms;
+    this.hot.visible = this.k[hot] > 0.01;
+    if (this.hot.visible) { heat.uK.value = this.k[hot]; heat.uT.value = now % 3600; heat.uPx.value = FX_U.uRes ? FX_U.uRes.value.y / 1080 : 1; (heat.uZone.value as THREE.Vector3).copy(this.zone[hot]); }
 
     for (const a of this.airs) {
       const j = at(a.el), k = this.k[j], x = a.mesh.material.uniforms;
@@ -247,6 +323,16 @@ export class WeatherFx {
         lights.add(s.x, g + 0.8, s.z, LIGHT[s.el] ?? 0xffffff, 40 * (1 - a / 0.9), 9);
       }
     }
+    // the element gathers to whoever calls: ribbons of it wind up round them from the ground into their hands
+    this.winds.begin();
+    for (let s = 0; s < MAX_SEATS; s++) {
+      const c = this.called[s], el = (u.uCastEl.value as number[])[s];
+      if (c <= 0) continue;
+      const [x, z] = bodyAt(s), g = this.h(x, z), up = this.lift(s, now);
+      for (let k = 0; k < STRANDS; k++) this.winds.add([x, g, z, up], [k, el, c, s]);
+      lights.add(x, g + 1.9 + up, z, LIGHT[ORDER[el]] ?? 0xffffff, 8 + 44 * c * c, 8);
+    }
+    this.winds.end(); this.winds.mesh.material.uniforms.uT.value = now % 3600;
     this.marks.end(); this.puffs.end(); this.bolts.end(); this.impacts.update(now);
     this.marks.mesh.material.uniforms.uT.value = this.puffs.mesh.material.uniforms.uT.value = now % 3600;
     return true;

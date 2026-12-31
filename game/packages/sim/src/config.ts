@@ -177,7 +177,7 @@ export const WEATHER = {
   /** Hail: damage a second. */
   hail: { one: 1.5, four: 4 },
   /** Fog: 1 over the distance (u) within which an enemy can still pick you out. */
-  fog: { one: 0.167, four: 0.333 },
+  fog: { one: 0.1, four: 0.143 },
   /** Clear sky: disruption (DISRUPT) a second to all held magic. */
   clear: { one: 4, four: 10 },
 };

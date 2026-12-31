@@ -268,7 +268,8 @@ export class Stage implements Watched {
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
       alpha, localSeat: this.seat, cam, groundY: 0, bodyAt: at,
@@ -283,7 +284,7 @@ export class Stage implements Watched {
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();
     this.renderer.info.reset();
     this.spells.render(this.renderer, this.scene, cam);
-    this.hud(drawn, now, at, still, aim);
+    this.hud(drawn, now, (i) => (this.spells.weather.hides(w, i) ? [NaN, NaN] : at(i)), still, aim);
   }
 
   private hud(w: World, now: number, at: (i: number) => [number, number], still: boolean, aim: PlayerInput): void {
@@ -291,11 +292,11 @@ export class Stage implements Watched {
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => { const p = this.camera.project(sceneX(x), h, sceneZ(y)); return { x: p.x / k, y: p.y / k }; };
     c.clearRect(0, 0, hudW, hudH); c._fs = null;
     this.friends.update(w, this.seat, now, (s) => {
-      const [sx, sy] = at(s), m = toHud(sx, sy, 1), p = overBar(w, s, { at, toHud });
+      const [sx, sy] = at(s), m = toHud(sx, sy, 1), p = overBar(w, s, { at, toHud, lift: (i) => this.spells.weather.lift(i, now) });
       return m.x > 0 && m.x < hudW && m.y > 0 && m.y < hudH ? { x: p.x * k, y: p.y * k } : null;
     });
-    this.marks.draw(c, w, { at, toHud }, now, now);
-    const me = this.seat, [x, y] = at(me), feet = toHud(x, y, 0), head = overHead(w, me, { at, toHud }), seen = w.bodies.kind[me] > 0;
+    this.marks.draw(c, w, { at, toHud, lift: (i) => this.spells.weather.lift(i, now) }, now, now);
+    const me = this.seat, [x, y] = at(me), feet = toHud(x, y, 0), head = overHead(w, me, { at, toHud, lift: (i) => this.spells.weather.lift(i, now) }), seen = w.bodies.kind[me] > 0;
     this.core.update(w, now);
     this.self.update(w, me, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h - this.foot }, { x1: this.w, y1: this.h - this.foot });
     this.paint.update(w, now, this.core);

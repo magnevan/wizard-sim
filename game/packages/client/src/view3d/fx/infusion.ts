@@ -330,7 +330,7 @@ export interface BodyFx {
   reach?: readonly [number, number, number, number?];
   ears?: readonly [number, number];
   /** Where its palms are, its cloak swung out behind, and the whole body turned to its right (degrees), over whatever it does (art/model-pose.ts LivePose). */
-  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number]; k?: number };
   cloak?: number;
   twist?: number;
   /** Sitting, 0..1 (art/model-pose.ts LivePose). */

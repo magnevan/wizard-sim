@@ -5,6 +5,8 @@ Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026
 ## Where it stands
 The user finds loading slow, on a fresh load and on room switches, locally too. Every load times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`, `--profile dir` for a returning visit). Headless on the laptop GPU: a **cold** shader cache boots in 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12: all shader compile); a **warm** one in 28 s. (Numbers from 2026-12-20, before the shader work of 2026-12-22.) Left on a warm boot: shaders 13 s, build 5.4 s, batch 1.6 s, rehearsal 2.9 s.
 
+On the laptop on 2026-12-31 (queue job, headless, one load each, the wide land `landb1e2b1dc`, Direct3D): first load 100.6 s with the ground shaders of before that day (shaders 78.7), 51.4 s with those of [ground shaders per land](../decisions/code/2026-12-31-ground-shaders-per-land.md) (shaders 30.8, build 8.0, fetch 4.1); return loads 29.8 and 28.8 s (shaders about 15, build 5 to 6). The quicker build of the same day isn't in these.
+
 ## Where the time may go
 
 | Stage | What happens | When |
@@ -22,7 +24,6 @@ The scenario-change rows also run when switching rooms in a running game. A room
 [#107](https://github.com/magnevan/wizard-sim/issues/107) room data and effects eager in the bundle · [#219](https://github.com/magnevan/wizard-sim/issues/219) bake building meshes at content-build time · [#260](https://github.com/magnevan/wizard-sim/issues/260) KTX2 textures (measure texture cost before building a pipeline) · [#295](https://github.com/magnevan/wizard-sim/issues/295) GPU re-measure of the rehearsal.
 
 ## Next
-- [ ] Vulkan or OpenGL in Chrome (`--use-angle=vulkan`, `gl`) skips Direct3D's compiler; never tried on the laptop. `node scripts/load-paths.mjs` times all three.
 - [ ] The slowest shaders now, by Direct3D's compiler in the cloud: the laid stone 28 s, the meadow 23 s, a force field with Cold 14 s; the other 330 or so 190 s in all.
 - [ ] Return visits compile nearly everything again. Laptop, 2026-12-25, opening, the same shader sources every load, public page and dev server alike: 148 s first, 122 and 118 s after. Chrome keeps 6 MB of compiled shaders by default and the opening has more. Raising it (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`, `--enable-features=ANGLEPerContextBlobCache`) gave 32 to 34 s on loads soon after each other, but the first load after a pause of minutes to hours lost them all, five times of five; why is not known. So: fewer and smaller programs.
 - [ ] The opening's programs doubled in weight since 2026-12-22: 344 to 451, 15.5 to 25.7 MB of source. Compiled one at a time, the 108 largest take 241 s: the ground 125 s (58 s of it the twins now gone), pieces that can be cut away 63 s, 31 of those 40 never drawn on a walk of the route.
@@ -38,6 +39,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] Vulkan and OpenGL in Chrome (`--use-angle=`) tried on the laptop, 2026-12-31: Vulkan loads in 43 s, first or not, but freezes 12 s at the first frame and draws at 30 frames a second against 60; OpenGL finished no load in 35 minutes. Not a way out.
 - [x] A wide land's build on the processor: 31.5 s to 23.3 s in the cloud, two lookups ([code/2026-12-31-quicker-land-build](../decisions/code/2026-12-31-quicker-land-build.md)).
 - [x] The ground's shaders hold only the code of the land they are drawn on: the two slowest went from 94 and 114 s of Direct3D compile to 23 and 28 s, in the cloud ([code/2026-12-31-ground-shaders-per-land](../decisions/code/2026-12-31-ground-shaders-per-land.md)).
 - [x] Six natural floors share one ground shader: 387 to 380 programs in the opening, the baked ground the same to the byte ([code/2026-12-26-natural-floors-share](../decisions/code/2026-12-26-natural-floors-share.md)).

@@ -69,7 +69,7 @@ it('a beam\'s fire burns in small boxes of its own, thrown back where no body st
   type Held = { flame: FluidFlame | null; aura: Ground | null; x: number };
   const f = new FluidCasts(new THREE.Scene(), () => 0) as unknown as Omit<FluidCasts, 'casts'> & { casts: Map<string, Held>; dt: number };
   const w = createWorld(7, 1), foe = devSpawnEnemy(w, ARCH.swarmer, 5, 0);
-  const hit = (x: number, spot: 0 | 1): Ground => ({ at: null, x: x + 1.8, z: 0, spot, emits: [{ a: [x - 1, 1, 0], b: [x, 1, 0], r: 0.3, hot: 1, v: [20, 0, 0] }], wall: { at: null, x, z: 0, spot, emits: [] } });
+  const hit = (x: number, spot: 0 | 1, z = 0): Ground => ({ at: null, x: x + 1.8, z, spot, emits: [{ a: [x - 1, 1, z], b: [x, 1, z], r: 0.3, hot: 1, v: [20, 0, 0] }], wall: { at: null, x, z, spot, emits: [] } });
   const frame = (t: number, air: Ground): void => { f.update(w, t, [], undefined, undefined, new Map([[0, [air]]])); f.dt = 1 / 60; f.step(blind); };
   frame(1, hit(w.bodies.x[foe], 0));
   const first = f.casts.get('0firebeam0')!;
@@ -80,5 +80,19 @@ it('a beam\'s fire burns in small boxes of its own, thrown back where no body st
   expect(f.casts.get('0firebeam1')!.x).toBeCloseTo(-9);
   expect(first.flame!.busy).toBe(true);
   expect(first.aura).toBeNull();
+  frame(1.04, hit(w.bodies.x[0] + 1, 0, w.bodies.y[0]));
+  expect(first.aura!.wall).toBeUndefined();   // (only the caster stands near: it's still a wall)
+  f.dispose();
+});
+
+it('a beam\'s torn fire flies on by as much as each frame\'s own speed, however long its box has burned', () => {
+  const f = new FluidFlame('small'), S = (f as unknown as { S: Record<'uEmRun', { value: THREE.Vector4[] }> }).S;
+  const step = (x: number, torn = true): void => f.step(blind, 0.02, null, null, [], 0, 'fire', { at: null, x: 0, z: 0, emits: [{ a: [0, 1, 0], b: [1, 1, 0], r: 0.3, hot: 1, v: [x, 0, 0], torn }] });
+  for (let i = 0; i < 500; i++) step(20);
+  const was = S.uEmRun.value[0].x;
+  step(-20);
+  expect(S.uEmRun.value[0].x - was).toBeCloseTo(-0.32);
+  f.step(blind, 0.02, null, null, [], 0, 'fire');
+  expect(S.uEmRun.value[0].length()).toBe(0);
   f.dispose();
 });

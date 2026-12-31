@@ -70,6 +70,7 @@ uniform vec4 uBody[${BODIES}];      // x, z, radius, height (0: none)
 uniform float uBurn[${BODIES}];     // how hard each of them burns (0: not)
 uniform float uKind;                // 0 fire, 1 frost, 2 steam, 3 water, 4 life
 uniform vec4 uEmA[${EMITS}], uEmB[${EMITS}]; // small fires of their own, each along a line: from (xyz, radius) to (xyz, how hot; 0: none)
+uniform vec4 uEmRun[${EMITS}];      // how far a torn one's fire has flown (w: 1, it is torn along its flight)
 uniform vec3 uEmV[${EMITS}];        // and how fast each throws its fire (u/s)
 uniform float uGround;              // 1: something burns or steams on the floor (tGround, one texel a cell of wind)
 uniform sampler2D tGround;
@@ -145,8 +146,8 @@ float small(vec3 w, out vec3 way) {
     // (thinner and cooler toward where it was: a flying ball leaves a tail, not a pipe)
     float at1 = clamp(dot(w - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), d = length(w - a - ab * at1) / (r * mix(0.6, 1.0, at1));
     if (d > 1.2) continue;
-    vec3 run = length(uEmV[i]) > 9.0 ? uEmV[i] * uTime * 0.8 : vec3(0.0, uTime * 4.0 * r / 1.1, 0.0);   // (a beam's fire is torn along its flight)
-    float n = mix(length(uEmV[i]) > 9.0 ? 0.1 : 0.55, 1.0, smoothstep(0.3, 0.65, vnoise3((w - run) * (1.1 / r)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
+    vec3 run = uEmRun[i].w > 0.5 ? uEmRun[i].xyz : vec3(0.0, uTime * 4.0 * r / 1.1, 0.0);
+    float n = mix(uEmRun[i].w > 0.5 ? 0.1 : 0.55, 1.0, smoothstep(0.3, 0.65, vnoise3((w - run) * (1.1 / r)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
     if (k1 > k) { k = k1; way = uEmV[i]; }
   }
   return k;
@@ -541,8 +542,8 @@ export type Kind = 'fire' | 'frost' | 'steam' | 'water' | 'life';
 const KINDS: readonly Kind[] = ['fire', 'frost', 'steam', 'water', 'life'];
 /** A body in the way; burn: how hard it burns, 0..1. */
 export interface Body { x: number; z: number; r: number; h: number; burn?: number }
-/** A small fire along a line a-b, its radius, how hot (0..1) and how fast it throws its fire (u/s). */
-export interface Emit { a: readonly [number, number, number]; b: readonly [number, number, number]; r: number; hot: number; v: readonly [number, number, number] }
+/** A small fire along a line a-b, its radius, how hot (0..1) and how fast it throws its fire (u/s); torn: its flames are torn along that flight, as a beam's are. */
+export interface Emit { a: readonly [number, number, number]; b: readonly [number, number, number]; r: number; hot: number; v: readonly [number, number, number]; torn?: boolean }
 /** What burns without being cast: what seeps from the floor at (x, z), 0..1, and the small fires; the middle of the box
  * while nothing is being cast, and how big its cells of wind are (a small fire wants small ones); how long its flames last, beside the spray's (0.75 unless given). */
 export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number;
@@ -585,7 +586,7 @@ export class FluidFlame {
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uWall: { value: 99 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
     uLine: { value: 0 }, uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uMoved: { value: new THREE.Vector3() }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
-    uEmA: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmB: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmV: { value: Array.from({ length: EMITS }, () => new THREE.Vector3()) }, tGround: { value: null as THREE.Texture | null },
+    uEmA: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmB: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmRun: { value: Array.from({ length: EMITS }, () => new THREE.Vector4()) }, uEmV: { value: Array.from({ length: EMITS }, () => new THREE.Vector3()) }, tGround: { value: null as THREE.Texture | null },
     tWind: { value: null as THREE.Texture | null }, tCurl: { value: null as THREE.Texture | null }, tHeat: { value: null as THREE.Texture | null },
     tDiv: { value: null as THREE.Texture | null }, tPress: { value: null as THREE.Texture | null }, tFwd: { value: null as THREE.Texture | null }, tBwd: { value: null as THREE.Texture | null }, tSpark: { value: null as THREE.Texture | null },
   };
@@ -774,7 +775,7 @@ export class FluidFlame {
     }
     bodies.forEach((x, i) => { if (i < BODIES) S.uBurn.value[i] = kind === 'fire' && ground ? x.burn ?? 0 : 0; if (S.uBurn.value[i]) spots.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x.x, 0, x.z), new THREE.Vector3(3, 1, 3))); });
     S.uCast.value = spray || this.sinceCast < 1.5 ? 1 : 0;
-    for (let i = 0; i < EMITS; i++) { const e = ground?.emits?.[i]; if (!e) { S.uEmB.value[i].w = 0; continue; } S.uEmA.value[i].set(...e.a, e.r); S.uEmB.value[i].set(...e.b, e.hot); S.uEmV.value[i].set(...e.v); spots.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...e.a), new THREE.Vector3(...e.b)]).expandByScalar(e.r + 1 + Math.hypot(...e.v) * 0.12)); }
+    for (let i = 0; i < EMITS; i++) { const e = ground?.emits?.[i]; const run = S.uEmRun.value[i]; if (!e) { S.uEmB.value[i].w = 0; run.set(0, 0, 0, 0); continue; } const fly = e.torn ? dt * 0.8 : 0; run.set(run.x + e.v[0] * fly, run.y + e.v[1] * fly, run.z + e.v[2] * fly, e.torn ? 1 : 0); S.uEmA.value[i].set(...e.a, e.r); S.uEmB.value[i].set(...e.b, e.hot); S.uEmV.value[i].set(...e.v); spots.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...e.a), new THREE.Vector3(...e.b)]).expandByScalar(e.r + 1 + (e.torn ? Math.hypot(...e.v) * 0.12 : 0))); }
     S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
     S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; 
     // what the runes change besides size and colour: one is a lazy lick of fire (its smoke kept thin: a small flame is soon lost in it); five a fast, clean, spinning jet
@@ -848,7 +849,7 @@ export class FluidFlame {
   set layer(k: number) { this.group.children[0].renderOrder = this.water.mesh.renderOrder = k; }
 
   /** Seconds after letting go until the air is empty: water has fallen long before smoke has gone. */
-  private get rest(): number { return this.S.uKind.value === 3 ? 1.5 : REST; }
+  private get rest(): number { return this.S.uKind.value === 3 ? 1.5 : this.size === 'small' ? 3 : REST; }
 
   /** Whether anything still burns, falls or hangs in the air. */
   get busy(): boolean { return this.idle < this.rest || !!this.blast; }

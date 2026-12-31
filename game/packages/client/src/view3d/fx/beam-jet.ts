@@ -84,7 +84,7 @@ vec4 look(float along, float across, float len) {
 }`;
 
 /** Ribbons along the jet and, after them, at the hit; segments along each ribbon. */
-const ALONG = 340, SPLASH = 60, SEGS = 9;
+const ALONG = 560, SPLASH = 60, SEGS = 9;
 
 const TONGUE_VERT = /* glsl */ `
 ${HASH}
@@ -250,18 +250,18 @@ export class FireJet {
     if (this.struck.distanceTo(f.b) > 3) this.spot = this.spot ? 0 : 1;
     this.struck.copy(f.b);
     const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, back = Math.min(1.8, f.len * 0.5);
-    const at = this.along(f, f.len);
+    const ahead = 1.8, onAt = this.along(f, f.len + ahead), wallAt = this.along(f, f.len);
     const v = (k: number, up: number, side: number): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
     const land = Math.max(0, ...this.bursts(f.t, f.len - 2, f.len + 2).map(([u, s]) => s * (1 - Math.min(1, Math.abs(u - f.len) / 1.6))));
     const wag = Math.sin(f.t * 17), sw = this.sweep, r = R * (0.4 + 0.45 * land);
-    const off = (u: number, side: number): [number, number, number] => { const p = at(u); return [p[0] - d.z * side, p[1], p[2] + d.x * side]; };
-    const feed: Emit = { a: at(f.len - back), b: at(f.len - 0.2), r: 0.1 + r, hot: 1, v: v(V * 0.9, 0.4, wag * 1.5 + sw) };
+    const off = (at: typeof onAt, u: number, side: number): [number, number, number] => { const p = at(u); return [p[0] - d.z * side, p[1], p[2] + d.x * side]; };
+    const feed: Emit = { a: onAt(f.len - back), b: onAt(f.len - 0.2), r: 0.1 + r, hot: 1, torn: true, v: v(V * 0.9, 0.4, wag * 1.5 + sw) };
     const all = { at: null, spot: this.spot, cell: 0.25, life: 0.36, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.35 };
     // round a body it shoots on past both its sides; a wall throws it back and up
-    const past = [1, -1].map((k): Emit => ({ a: off(f.len - 0.9, k * 0.3), b: off(f.len + 1.1, k * 0.7), r: 0.08 + r * (0.7 + 0.35 * k * wag), hot: 0.95, v: v(V * 0.9, 0.8 + 1.5 * land, k * 3 + sw) }));
+    const past = [1, -1].map((k): Emit => ({ torn: true, a: off(onAt, f.len - 0.9, k * 0.3), b: off(onAt, f.len + 1.1, k * 0.7), r: 0.08 + r * (0.7 + 0.35 * k * wag), hot: 0.95, v: v(V * 0.9, 0.8 + 1.5 * land, k * 3 + sw) }));
     return {
-      ...all, x: f.b.x + d.x * 1.8, z: f.b.z + d.z * 1.8, emits: [feed, ...past],
-      wall: { ...all, x: f.b.x, z: f.b.z, emits: [{ a: at(f.len - 0.9), b: at(f.len - 0.5), r: 0.1 + r, hot: 1, v: v(-1, 4 + 3 * land, sw) }, ...[1, -1].map((k): Emit => ({ a: off(f.len - 0.35, k * 0.15), b: off(f.len - 0.8, k * 0.6), r: 0.12 + r * (0.9 + 0.35 * k * wag), hot: 0.95, v: v(-5 - 4 * land, 3.5, k * 7 + sw) }))] },
+      ...all, x: f.b.x + d.x * ahead, z: f.b.z + d.z * ahead, emits: [feed, ...past],
+      wall: { ...all, x: f.b.x, z: f.b.z, emits: [{ a: wallAt(f.len - 0.9), b: wallAt(f.len - 0.5), r: 0.1 + r, hot: 1, v: v(-1, 4 + 3 * land, sw) }, ...[1, -1].map((k): Emit => ({ torn: true, a: off(wallAt, f.len - 0.35, k * 0.15), b: off(wallAt, f.len - 0.8, k * 0.6), r: 0.12 + r * (0.9 + 0.35 * k * wag), hot: 0.95, v: v(-5 - 4 * land, 3.5, k * 7 + sw) }))] },
     };
   }
 
@@ -269,8 +269,8 @@ export class FireJet {
   private trail(f: BeamFrame): Ground {
     const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, cell = 0.5, reach = Math.min(f.len, 32 * cell * 0.72), mid = 32 * cell * 0.24, at = this.along(f, mid);
     const wag = Math.sin(f.t * 23) * 0.12, v = (k: number, up = 0, side = 0): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
-    const emits: Emit[] = [{ a: at(0.1), b: at(Math.max(0.2, reach)), r: 0.1 + R * 0.6, hot: 0.92, v: v(V * 0.7, 0.3, wag * V) }];
-    this.bursts(f.t, 0.6, reach).sort((p, q) => q[1] - p[1]).slice(0, 2).forEach(([u, s], i) => emits.push({ a: at(Math.max(0.2, u - 1.1)), b: at(u), r: 0.11 + R * (0.55 + 0.7 * s), hot: 1, v: v(V * 0.75, 1.5, (i ? 1 : -1) * 4 * s) }));
+    const emits: Emit[] = [{ a: at(0.1), b: at(Math.max(0.2, reach)), r: 0.1 + R * 0.6, hot: 0.92, torn: true, v: v(V * 0.7, 0.3, wag * V) }];
+    this.bursts(f.t, 0.6, reach).sort((p, q) => q[1] - p[1]).slice(0, 2).forEach(([u, s], i) => emits.push({ a: at(Math.max(0.2, u - 1.1)), b: at(u), r: 0.11 + R * (0.55 + 0.7 * s), hot: 1, torn: true, v: v(V * 0.75, 1.5, (i ? 1 : -1) * 4 * s) }));
     return { at: null, x: f.a.x + d.x * mid, z: f.a.z + d.z * mid, emits, spot: 2, cell, life: 0.34, hot: 0.14 + 0.08 * f.n, smoke: 0.32, rise: 0.5 };
   }
 

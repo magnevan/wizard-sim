@@ -157,7 +157,7 @@ export class FluidCasts {
       s.hand = s.apart || s.aura ? null : wizard ? castAt?.(i) ?? null : s.spray ? nozzle(w, i, t, this.heightAt) : null; s.floor = this.heightAt(x, z); s.bodies.length = 0;
       workAdd('fluid cast bodies', b.kind.length);
       for (let j = 0; j < b.kind.length; j++) {
-        if ((j === i && !s.apart) || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
+        if ((j === i && (!s.apart || s.small)) || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
         if (!wizard && Math.hypot(b.x[j] - x, b.y[j] - z) < 0.1) continue;   // (the goblin who casts it)
         s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * (b.arch[j] === ARCH.wheeler && guardUp(w, j) ? 2 : 1.25), h: b.r[j] * 3.6 });
       }
@@ -168,8 +168,9 @@ export class FluidCasts {
     this.spare = 1; for (let i = 0; i < MAX_SEATS; i++) this.spare += w.seats.active[i];
     // (the one let go last goes out first, so the others grow old; the last few stay, for the next cast)
     for (;;) {
-      const i = this.free.findIndex((f) => f.at < t - KEEP && f.flame !== this.first);
-      if (i < 0 || this.free.length + [...this.casts.values()].filter((c) => c.flame).length <= this.spare) break;
+      const full = this.free.filter((f) => f.flame.size === 'full').length + [...this.casts.values()].filter((c) => c.flame?.size === 'full').length;
+      const i = this.free.findIndex((f) => f.at < t - KEEP && f.flame !== this.first && (f.flame.size === 'small' || full > this.spare));
+      if (i < 0) break;
       this.free.splice(i, 1)[0].flame.dispose();
     }
   }
@@ -191,8 +192,8 @@ export class FluidCasts {
     const lit = [...this.casts.values()].filter((s) => s.flame);
     // each is laid over the frame whole, so the ones further from the camera (north) go first
     lit.sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame!.layer = 3 + k * 0.1; });
-    // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less (an aura has next to none)
-    const thick = lit.filter((s) => !s.worn && (s.spray || s.wave || s.flame!.busy)).map((s) => [s.x, s.z]);
+    // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less (an aura has next to none, and a beam's only thins its own)
+    const thick = lit.filter((s) => !s.worn && (s.spray || s.wave || s.flame!.busy));
     const worn = lit.filter((s) => s.worn);
     for (const s of worn) s.owed = Math.min(MOST_WORN, s.owed + dt);
     const waits = new Set(rehearsal ? [] : worn.sort((p, q) => q.owed - p.owed).slice(TURNS));
@@ -200,7 +201,7 @@ export class FluidCasts {
       const f = s.flame!, g = f.group;
       this.lay(f, s);
       f.plain = s.slot >= MAX_SEATS;
-      f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < NEAR / 2).length)); s.wave = null;
+      f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter((o) => (!o.small || s.small) && Math.hypot(o.x - s.x, o.z - s.z) < NEAR / 2).length)); s.wave = null;
       // (nothing moves while the game stands still)
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air']-- <= 0) { f.forget(); g.removeFromParent(); continue; }
       if (dt > 0 && !waits.has(s) && (s.spray || s.aura || f.busy)) { f.step(r, s.worn ? s.owed : dt, s.spray, s.hand, s.bodies, s.floor, s.kind, s.aura); s.owed = 0; }

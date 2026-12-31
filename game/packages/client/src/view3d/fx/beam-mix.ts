@@ -6,7 +6,7 @@
  * - **Lightning lesser** (on Fire's or Cold's beam): the Lightning beam's near-parallel filaments beside the core, arches
  *   of struck bolts bowing out from the jet and travelling toward the target, leaps to the floor, a crown of arcs over
  *   the held body. The beam's real jumps to a neighbour are the sim's zap events, drawn as any zap.
- * - **Fire lesser** (on Lightning's beam): the Fire beam's burning gas (beam-fire.ts FireVolume) as a thinner, fainter
+ * - **Fire lesser** (on Lightning's beam): burning gas (beam-fire.ts FireVolume) as a thinner, fainter
  *   sheath of flame round the rail, without its own white core (the rail is the core).
  * - **Cold lesser** (on Lightning's beam): the Cold beam's freezing vapour (beam-cold.ts ColdVolume) the same way.
  * One knob, `3d.beam.mix`: 0 the lead's beam alone, 1 the lesser element drawn (the default).

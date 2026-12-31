@@ -12,6 +12,8 @@ topic: 3D view
 - It feeds the fluid (`BeamParts.air`) in boxes with a quarter of the usual cells (`FluidFlame` size `small`). The grid's size is a uniform, so both sizes share their shaders.
 - **At the hit** the fire shoots on past both sides of a body. Where no body stands at the hit, `fluid-casts.ts` takes the source's `wall` instead, which throws it back. A hit that jumps more than 3 u goes to a second box, so the old fire burns out where it was.
 - **Behind a swing** a third small box, with cells twice as wide, keeps the fire the beam was swung out of. It burns only while the beam's end sweeps faster than `TRAIL`.
+- A beam's fire is torn along its flight (`Emit.torn`). How far it has flown is added up frame by frame for each fire: speed times the box's whole time would make the pattern jump with every change of speed, more the longer the box has burned.
+- The small boxes come on top of `BOXES` and `TURNS`, but rest after 3 s, where the others go on for 7.
 - `FireVolume` stays in `beam-fire.ts` for Fire as the lesser element on another's beam.
 
 **Why.** Fluid all along the beam looked best, but the user asked whether it was worth its cost. Extra time a frame in the effects lab, drawn in software (800 x 450, five runes, one beam): fluid all along 519 ms over the bare jet, only at the hit 173; while swinging 511 and 287. Only the proportions carry over to a graphics card; the laptop hasn't been timed yet.

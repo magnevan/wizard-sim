@@ -1,6 +1,7 @@
 /**
- * The land stories the 3D view draws (story.ts says what one is). A new story is a file here and a line in the list. The order counts in
- * one way: the first to answer for a body has it (bodyFx).
+ * The land stories the 3D view draws (story.ts says what one is). A new story is a file here and a line in the list. The order counts
+ * twice: the first to answer for a body has it (bodyFx), and the stag begins the list of lamps that light the ground (MOOD_U.mdGlows), so
+ * a story that adds to those comes after it.
  */
 import type { World } from '@wizard-sim/sim';
 import type { BodyFx } from '../fx/infusion';

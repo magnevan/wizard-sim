@@ -1,6 +1,6 @@
 /**
  * How a land's story plugs into the 3D view. A story keeps its own things to draw, how its people move and where the camera leans in one
- * file of this folder, and joins the list in index.ts; view3d.ts goes through that list and knows no story by name.
+ * file of this folder, and joins the list in index.ts; view3d.ts goes through that list.
  * why: code/2026-12-31-stories-plug-into-the-view
  */
 import type * as THREE from 'three';

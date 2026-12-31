@@ -1,16 +1,16 @@
 /** The drowned village: the lake and its Landlord, and his den. */
-import { moment } from '@wizard-sim/sim';
 import { DenView, denInView } from '../den';
 import { LakeView, lakeInView } from '../lake';
 import { LakeLook, lordBodyFx } from '../lord-moves';
+import { momentBodyFx } from '../moment-view';
 import type { Story } from './story';
 
 export const lakeStory: Story = (s) => {
   let lake: LakeView | null = null, den: DenView | null = null, look = new LakeLook();
   const held = (i: number, name: string) => s.bodies.held(i, name);
   return {
-    // (while everybody stands still for him, he does what that moment has him do: moment-view.ts)
-    bodyFx: (w, i, alpha, _more, x, y) => (moment(w)?.by === i ? null : lordBodyFx(w, i, alpha, x, y)),
+    // (while everybody stands still for him, he does what that moment has him do)
+    bodyFx: (w, i, alpha, more, x, y) => momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y),
     lean: (w, cx, cy, dt) => look.frame(w, cx, cy, dt),
     startOver: () => { look = new LakeLook(); },
     sync(w, f) {

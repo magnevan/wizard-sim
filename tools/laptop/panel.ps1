@@ -3,10 +3,11 @@
 #   powershell -File panel.ps1 -Folder <the queue's folder> [-Keep]    the window; without -Keep it goes when the queue is done
 #   powershell -File panel.ps1 -Folder <the queue's folder> -Stop      stop everything, no window
 #   powershell -File panel.ps1 -Folder <the queue's folder> -SaverBack give the screensaver back if it was held off, nothing else
-# Stopped means the file `paused` is there: nothing starts until it is gone (Run again, or install.mjs resume).
+# Stopped means the file `paused` is there: nothing starts until it is gone (one of the other two buttons, or install.mjs resume).
+# `mode` holds the choice between them: away (only when nobody is at the laptop, the usual) or along (also while the user works).
 param([string]$Folder, [switch]$Keep, [switch]$Stop, [switch]$SaverBack)
 $ErrorActionPreference = 'Stop'
-$paused = Join-Path $Folder 'paused'; $lock = Join-Path $Folder 'running'; $started = Join-Path $Folder 'started.json'; $now = Join-Path $Folder 'now.txt'; $mine = Join-Path $Folder 'panel'; $testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'; $show = Join-Path $Folder 'show'
+$paused = Join-Path $Folder 'paused'; $lock = Join-Path $Folder 'running'; $started = Join-Path $Folder 'started.json'; $now = Join-Path $Folder 'now.txt'; $list = Join-Path $Folder 'list.txt'; $mine = Join-Path $Folder 'panel'; $testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'; $show = Join-Path $Folder 'show'; $mode = Join-Path $Folder 'mode'
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class LaptopScreen {
@@ -63,39 +64,79 @@ public class QuietForm : System.Windows.Forms.Form {
 '@
 $form = New-Object QuietForm
 $form.Text = 'Wizard Sim tests'; $form.FormBorderStyle = 'FixedSingle'; $form.MaximizeBox = $false; $form.AutoScaleMode = 'Dpi'
-$form.ClientSize = New-Object System.Drawing.Size(380, 130); $form.Font = New-Object System.Drawing.Font('Segoe UI', 10); $form.StartPosition = 'Manual'
-$label = New-Object System.Windows.Forms.Label; $label.SetBounds(14, 12, 352, 66); $form.Controls.Add($label)
-$button = New-Object System.Windows.Forms.Button; $button.SetBounds(14, 86, 130, 32); $form.Controls.Add($button)
-$note = New-Object System.Windows.Forms.Label; $note.SetBounds(156, 84, 212, 38); $note.ForeColor = 'DimGray'; $note.Font = New-Object System.Drawing.Font('Segoe UI', 8.25); $form.Controls.Add($note)
+$form.ClientSize = New-Object System.Drawing.Size(500, 164); $form.Font = New-Object System.Drawing.Font('Segoe UI', 10); $form.StartPosition = 'Manual'
+$label = New-Object System.Windows.Forms.Label; $label.UseMnemonic = $false; $label.SetBounds(14, 12, 472, 62); $form.Controls.Add($label)
+$buttons = @{}; $x = 14
+foreach ($b in @(@('off', 'Off', 86), @('away', "When I'm away", 146), @('along', 'Also while I work', 158))) {
+  $c = New-Object System.Windows.Forms.Button; $c.SetBounds($x, 78, $b[2], 32); $c.Text = $b[1]; $c.Tag = $b[0]; $c.FlatStyle = 'Flat'; $form.Controls.Add($c); $buttons[$b[0]] = $c; $x += $b[2] + 6
+}
+$note = New-Object System.Windows.Forms.Label; $note.SetBounds(14, 118, 472, 40); $note.ForeColor = 'DimGray'; $note.Font = New-Object System.Drawing.Font('Segoe UI', 8.25); $form.Controls.Add($note)
+$about = @{
+  off = 'Nothing starts until you press one of the other two.'
+  away = 'Starts 3 minutes after you leave, and stops when you come back.'
+  along = 'Goes on beside writing and reading; results made so are marked. Not beside a game: then it waits.'
+}
+function Get-Mode { if (Test-Path -LiteralPath $paused) { return 'off' }; if ((Test-Path -LiteralPath $mode) -and (Get-Content -LiteralPath $mode -Raw) -like 'along*') { return 'along' }; return 'away' }
+# The user's press starts a runner at once, also without the scheduled task. It ends by itself when nothing waits.
+function Start-Runner {
+  if (Test-Runner) { return }
+  $node = (Get-Content -LiteralPath (Join-Path $Folder 'queue.json') -Raw | ConvertFrom-Json).node
+  if (-not $node) { return }
+  $runner = Join-Path $PSScriptRoot 'runner.mjs'
+  Start-Process conhost.exe -WindowStyle Hidden -ArgumentList "--headless `"$node`" `"$runner`" `"$Folder`" --wait"
+}
 function Set-Text($c, $t) { if ($c.Text -ne $t) { $c.Text = $t } }
+# What happens now, and under it what waits; the window grows and shrinks with it, upwards.
+function Set-Label($t) {
+  if ($form.WindowState -ne 'Normal') { return }
+  if (Test-Path -LiteralPath $list) { $l = [IO.File]::ReadAllText($list); if ($l) { $t = "$t`n`n$l" } }
+  $t = $t.Replace("`r", '').Replace("`n", "`r`n")
+  if ($label.Text -eq $t) { return }
+  $label.Text = $t; $old = $form.Bottom
+  $high = [Math]::Max($label.Font.Height * 2, $label.GetPreferredSize((New-Object System.Drawing.Size($label.Width, 0))).Height) + 6
+  $by = $high - $label.Height; if ($by -eq 0) { return }
+  $label.Height = $high; foreach ($c in @($buttons.Values) + $note) { $c.Top += $by }
+  $form.Height += $by; if ($script:shown) { $form.Top = [Math]::Max([System.Windows.Forms.Screen]::FromControl($form).WorkingArea.Top, $old - $form.Height) }
+}
 $script:gone = 0; $script:shown = $false; $script:hidden = $false
 function Update-Panel {
   if (Test-Path -LiteralPath $show) { Remove-Item -LiteralPath $show -Force; $script:hidden = $false; [void][QuietForm]::ShowWindow($form.Handle, 4) }
   # A runner that ended without tidying up doesn't keep the screensaver off.
   if ((Test-Path -LiteralPath $held) -and -not (Test-Runner)) { Reset-Saver }
   if (-not $script:shown) { $a = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $form.Location = New-Object System.Drawing.Point(($a.Right - $form.Width - 12), ($a.Bottom - $form.Height - 12)); [void][QuietForm]::ShowWindow($form.Handle, 4); $script:shown = $true }
-  if (Test-Path -LiteralPath $paused) { Set-Text $label 'Stopped. No test starts until you press Run again.'; Set-Text $button 'Run again'; Set-Text $note ''; return }
-  Set-Text $button 'Stop'; Set-Text $note 'Closing this window hides it; the tests go on.'
+  $is = Get-Mode
+  foreach ($c in $buttons.Values) { $c.BackColor = if ($c.Tag -eq $is) { [System.Drawing.Color]::FromArgb(205, 225, 250) } else { [System.Drawing.Color]::White } }
+  Set-Text $note $about[$is]
+  if ($is -eq 'off') { Set-Label 'Off. No test starts, whatever is waiting.'; return }
   $file = Get-Item -LiteralPath $lock -ErrorAction SilentlyContinue
   if ($file) {
     $script:gone = 0; $quiet = [int]((Get-Date) - $file.LastWriteTime).TotalMinutes
     $text = if (Test-Path -LiteralPath $now) { [IO.File]::ReadAllText($now) } else { 'Starting' }
-    if ($quiet -ge 7) { $text = "No sign of life for $quiet minutes. Stop ends it." }
-    Set-Text $label $text
-  } else { $script:gone++; Set-Text $label 'Nothing runs now.'; if ((-not $Keep -or $script:hidden) -and $script:gone -gt 5) { $form.Close() } }
+    if ($quiet -ge 7) { $text = "No sign of life for $quiet minutes. Off ends it." }
+    Set-Label $text
+  } else { $script:gone++; Set-Label 'Nothing runs now.'; if ((-not $Keep -or $script:hidden) -and $script:gone -gt 5) { $form.Close() } }
 }
-$button.Add_Click({
-  if (Test-Path -LiteralPath $paused) { Remove-Item -LiteralPath $paused -Force; Set-Text $label 'It goes on within a few minutes, if it is set to start by itself.' ; return }
-  $button.Enabled = $false; $label.Text = 'Stopping...'; $form.Refresh()
-  try { [void](Stop-Queue) } catch { [void][System.Windows.Forms.MessageBox]::Show("Stopping failed: $_`nTask Manager can end node.exe; no new test starts.", 'Wizard Sim tests') }
-  $button.Enabled = $true; Update-Panel
-})
+$press = {
+  param($from, $e)
+  $to = [string]$from.Tag
+  if ($to -eq 'off') {
+    if (Test-Path -LiteralPath $paused) { return }
+    foreach ($c in $buttons.Values) { $c.Enabled = $false }; $label.Text = 'Stopping...'; $form.Refresh()
+    try { [void](Stop-Queue) } catch { [void][System.Windows.Forms.MessageBox]::Show("Stopping failed: $_`nTask Manager can end node.exe; no new test starts.", 'Wizard Sim tests') }
+    foreach ($c in $buttons.Values) { $c.Enabled = $true }
+  } else {
+    Set-Content -LiteralPath $mode -Value $to; Remove-Item -LiteralPath $paused -Force -ErrorAction SilentlyContinue; $script:gone = 0
+    try { Start-Runner } catch { [void][System.Windows.Forms.MessageBox]::Show("Starting failed: $_", 'Wizard Sim tests') }
+  }
+  Update-Panel
+}
+foreach ($c in $buttons.Values) { $c.Add_Click($press) }
 # While the screensaver is held off for a run, the screen is black but for one dim line that moves every minute.
 $cover = New-Object QuietForm; $cover.FormBorderStyle = 'None'; $cover.BackColor = 'Black'; $cover.ShowInTaskbar = $false; $cover.TopMost = $true; $cover.StartPosition = 'Manual'; $cover.Bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
-$line = New-Object System.Windows.Forms.Label; $line.AutoSize = $true; $line.ForeColor = [System.Drawing.Color]::FromArgb(70, 70, 70); $line.Font = $form.Font; $line.Text = 'Wizard Sim tests are running. Move the mouse to get the laptop back.'; $cover.Controls.Add($line)
+$line = New-Object System.Windows.Forms.Label; $line.AutoSize = $true; $line.ForeColor = [System.Drawing.Color]::FromArgb(70, 70, 70); $line.Font = $form.Font; $line.Text = 'Wizard Sim tests are running. Move the mouse to see the screen again.'; $cover.Controls.Add($line)
 $script:moved = [DateTime]::MinValue; $random = New-Object System.Random
 function Update-Cover {
-  $on = (Test-Path -LiteralPath $held) -and (Test-Path -LiteralPath $testing) -and -not (Test-Path -LiteralPath $paused) -and [LaptopScreen]::Idle() -gt 60 -and (Test-Runner)
+  $on = (Test-Path -LiteralPath $held) -and (Test-Path -LiteralPath $testing) -and -not (Test-Path -LiteralPath $paused) -and [LaptopScreen]::Idle() -gt $(if ((Get-Mode) -eq 'along') { 300 } else { 60 }) -and (Test-Runner)
   if ($on -and ((Get-Date) - $script:moved).TotalSeconds -gt 60) { $script:moved = Get-Date; $a = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $line.Location = New-Object System.Drawing.Point(($a.X - $cover.Left + $random.Next([Math]::Max(1, $a.Width - $line.Width))), ($a.Y - $cover.Top + $random.Next([Math]::Max(1, $a.Height - $line.Height)))) }
   if ($on -ne $cover.Visible) { if ($on) { $cover.Bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen; $cover.Show() } else { $cover.Hide() } }
 }

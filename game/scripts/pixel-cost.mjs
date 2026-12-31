@@ -9,7 +9,8 @@
 // layers: what each kind of thing in the picture costs there: its draws left out of the world's pass and its shadow kept (so what lies
 //         behind it is drawn instead, and a saving can be less than nothing). The spots by water stand on lands of kept-lands/.
 // parts:  one page of one build (npm run build), each part switched off by a uniform put into the shaders as they are compiled: noise,
-//         the sun's shadow, contact shade, leaf shade, all of a pixel's colour (`flat`); then multisampling, and the slow floors that the
+//         the sun's shadow, contact shade, leaf shade, all of a pixel's colour (`flat`); then multisampling, a target of
+//         half the bytes (`small floats`), and the slow floors that the
 //         ground cache leaves over (`unbaked`). A part whose code can't be found any more is named and left out.
 // builds: two built clients (copy packages/client/dist aside before a change), a tab each. Stills go to <out>/<spot>-old.png and -new.png,
 //         at one held clock, so they can be compared pixel by pixel.
@@ -40,7 +41,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 const KEPT = join(dirname(fileURLToPath(import.meta.url)), '../kept-lands');
 const serve = (dir) => new Promise((ok) => {
   const s = http.createServer((q, r) => {
-    const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname)), kept = /lands\/(land\w+\.json)$/.exec(f), gz = kept && join(KEPT, `${kept[1]}.gz`);
+    const f = join(dir, decodeURIComponent(new URL(q.url, 'http://x').pathname)), kept = /lands[\\/](land\w+\.json)$/.exec(f), gz = kept && join(KEPT, `${kept[1]}.gz`);
     if (gz && existsSync(gz)) { r.writeHead(200, { 'content-type': 'application/json' }); createReadStream(gz).pipe(createGunzip()).pipe(r); return; }
     if (!existsSync(f) || statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
     r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); createReadStream(f).pipe(r);
@@ -88,6 +89,9 @@ function turn(bits, pass) {
   for (const p of window.__programs) { const l = g.isProgram(p) && g.getUniformLocation(p, 'pcOff'); if (l) { g.useProgram(p); g.uniform1i(l, bits); } }
   g.useProgram(was);
   window.__samples ??= st.samples; st.samples = pass === 'msaa 4 to 2' ? 2 : pass === 'msaa off' ? 0 : window.__samples;
+  // (the world's picture in 4 bytes a sample in place of 8: no alpha, 6 bits of each colour's finer steps)
+  const small = pass === 'small floats', t = st.rt.texture; window.__type ??= [t.type, t.format];
+  if ((t.type !== window.__type[0]) !== small) { st.rt.dispose(); [t.type, t.format] = small ? [35899, 1022] : window.__type; t.internalFormat = null; }
   v.scene.traverse((o) => { if (o.name === 'ground-unbaked') o.visible = pass !== 'unbaked'; });
 }
 
@@ -160,7 +164,7 @@ try {
         for (const [k] of all) { line(k, was[k], d[k]); if (tally[k]) console.log(`               ${tally[k][0]} draws, ${tally[k][1]} triangles`); }
       } else {
         const found = await pages[0].evaluate(() => window.__found), bits = { noise: 1, shadow: 2, contact: 4, leaf: 8, flat: 16 }, parts = Object.keys(bits).filter((k) => found[k] || console.log(`  ${k}: its code wasn't found, look at instrument()`));
-        const all = [...parts.map((k) => [k, bits[k]]), ...['msaa 4 to 2', 'msaa off', 'unbaked'].map((k) => [k, 0, k])], was = {}, d = {};
+        const all = [...parts.map((k) => [k, bits[k]]), ...['msaa 4 to 2', 'msaa off', 'small floats', 'unbaked'].map((k) => [k, 0, k])], was = {}, d = {};
         const run = async (b, pass) => { await pages[0].evaluate(turn, b, pass); return pages[0].evaluate(time, frames); };
         for (let r = 0; r < rounds; r++) for (const [k, b, pass] of all) { const a = await run(0), x = await run(b, pass), y = await run(b, pass), e = await run(0); (was[k] ??= []).push((a + e) / 2); (d[k] ??= []).push((a + e - x - y) / 2); }
         await pages[0].evaluate(turn, 0);

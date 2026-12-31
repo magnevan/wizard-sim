@@ -956,10 +956,10 @@ export function soilMaterial(): THREE.MeshStandardMaterial {
     Object.assign(sh.uniforms, GROUND_U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\n${GROUND_GLSL}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\n${groundGlsl()}`)
       .replace('#include <map_fragment>', 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);\ndiffuseColor.rgb *= grEarthOn > 0.5 ? groundEarthT(grEarth, grEarthS, vTpPos.xz, 1.0, 0.1) : vec3(0.3, 0.22, 0.16);');
   };
-  m.customProgramCacheKey = () => `soil-ridge-d-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `soil-ridge-d-${groundKey()}`;
   return m;
 }
 /** How much of a field's soil (kit.json grow.soil, m) is turned earth, in u: inset so a headland of grass shows between neighbours. */
@@ -995,9 +995,9 @@ vec3 grPushAt(vec2 p) {
 /** GLSL: how a tuft of open country's grass is shaded, standing or painted: g the sheet's grey, v 0 at its foot to 1 at its tips. */
 const TUFT_GLSL = `float tfK(float g, float v) { return mix(0.82, 1.42, g) * mix(0.62, 1.12, smoothstep(0.0, 0.75, v)); }
 `;
-export const GROUND_GLSL = `
+const GROUND_GLSL = `
 ${PUSH_GLSL}
-uniform float grLush, grCountry, grBent, grBn, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
+uniform float grLush, grBent, grOn, grTime, grWind, grSheen, grTuftWind, grTuftOn, grEarthS, grEarthOn, grBloomOn, grSoilS, grSoilOn; uniform sampler2D grMap, grTuft, grEarth, grBloom, grSoil; uniform vec2 grO, grS; uniform vec3 grFlwPal[8]; uniform vec3 grLawnMean; uniform vec4 grDrain[4]; uniform float grBsJ[56];
 // for the ground cache (ground-cache.ts): the sheen's strength here, and the stamped tufts' factor, set by groundLawn
 float grSheenK = 0.0, grTuftK = 1.0;
 // the ground point's screen derivatives (u per pixel), set by the host shader at its top, outside any branch: Direct3D
@@ -1694,6 +1694,30 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
 }
 `;
 
+/**
+ * What kind of ground the map has, written into the shaders as constants instead of uniforms: Direct3D's compiler works through a
+ * branch on a uniform, so with all kinds in every shader the meadow's and the laid stone's took longest of the whole load.
+ * why: code/2026-12-31-ground-shaders-per-land
+ */
+const groundKind = (): readonly (readonly [name: string, value: number])[] => (['grLand', 'grCountry', 'grWood', 'grBn'] as const).map((k) => [k, GROUND_U[k].value]);
+export const groundKindGlsl = (): string => `const float ${groundKind().map(([k, v]) => `${k} = ${v.toFixed(1)}`).join(', ')};\n`;
+/** GROUND_GLSL for the map's kind of ground. Take it as a shader compiles, with groundKey in the program's key. */
+export const groundGlsl = (): string => groundKindGlsl() + GROUND_GLSL;
+/** What a material with groundGlsl has in its program's key. */
+export const groundKey = (): string => `${GROUND_VER}k${groundKind().map(([, v]) => v).join('')}`;
+const kindOf = new WeakMap<THREE.Material, string>();
+/** Have the materials under root that outlive a map compiled again where they were made for another kind of ground (cloudify does it for a kit scene). */
+export function followGround(root: THREE.Object3D): void {
+  const now = groundKey();
+  root.traverse((o) => {
+    for (const m of [(o as THREE.Mesh).material ?? []].flat()) {
+      if (kindOf.get(m) === now) continue;
+      kindOf.set(m, now);
+      if (m.customProgramCacheKey().includes(now)) m.needsUpdate = true;
+    }
+  });
+}
+
 /** A fingerprint of GROUND_GLSL for materials' program cache keys, so an edit recompiles them (three keeps a program by its key). */
 export const GROUND_VER = (() => { let h = 0; for (let i = 0; i < GROUND_GLSL.length; i++) h = (h * 31 + GROUND_GLSL.charCodeAt(i)) | 0; return (h >>> 0).toString(36); })();
 
@@ -1772,7 +1796,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner;
       #define GR_NO_FLOWERS
       #define GR_CARD
-      ${GROUND_GLSL}
+      ${groundGlsl()}
       ${CACHE_GLSL}
       // the lawn's colour at a root, near enough to tell how dark it is (the ground cache's where it holds the meadow, as for the colour below; else a lawn's middle green)
       vec3 mgGround(vec2 p) { vec2 uv = grBkUv(p); vec4 x = uv.x >= 0.0 ? grBkAuxAt(uv) : vec4(0.0); return uv.x >= 0.0 && x.g < 0.1 && x.a > 0.9 ? grBkColAt(uv).rgb : vec3(0.09, 0.14, 0.02); }
@@ -1832,7 +1856,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         // on the pass what grass there is stands dry over grit and snow, and only in tufts here and there
         if (grLand > 1.5) { vMgG = vec3(0.27, 0.20, 0.085); if (!mgBrim && lwN(aRoot.xz * 0.55 + 7.0) < 0.52) transformed = aRoot; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D grTuft; uniform float grCountry, grLand;
+      uniform sampler2D grTuft; ${groundKindGlsl()}
       ${TUFT_GLSL}
       ${CACHE_GLSL}
       varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade; varying vec4 vMgM;
@@ -1863,7 +1887,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${groundKey()}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -2400,6 +2424,7 @@ export function cloudedAs(from: THREE.Material, to: THREE.Material): void {
 /** Let every lit material under root take the clouds' shadow on its sunlight (after any shader change it already makes). */
 export function cloudify(root: THREE.Object3D) {
   const feet = !!settledLand();
+  followGround(root);
   root.traverse((o) => {
     const mats = (o as THREE.Mesh).material;
     if (!mats) return;

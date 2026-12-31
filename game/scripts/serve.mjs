@@ -120,11 +120,11 @@ export function spawnVite(args, stdio = 'ignore') {
 export const portTaken = (url) => fetch(url, { signal: AbortSignal.timeout(3000) }).then(() => true, (e) => e.name === 'TimeoutError');
 
 /** Starts vite preview on PORT and resolves once it answers. Returns a stop() that ends only that process. */
-export async function startPreview() {
-  if (!existsSync(join(CLIENT, 'dist/index.html'))) throw new Error('No build: run npm run build first');
+export async function startPreview(dist = join(CLIENT, 'dist')) {
+  if (!existsSync(join(dist, 'index.html'))) throw new Error('No build: run npm run build first');
   const ours = async () => { try { const r = await fetch(ROOT, { signal: AbortSignal.timeout(5000) }); return r.ok && (await r.text()).includes('<title>Wizard Sim</title>'); } catch { return false; } };
   if (await portTaken(ROOT)) throw new Error(`Port ${PORT} is already in use by another server; stop it or set PREVIEW_PORT to a free port`);
-  const { child, stop } = spawnVite(['preview', '--port', String(PORT), '--strictPort']);
+  const { child, stop } = spawnVite(['preview', '--outDir', dist, '--port', String(PORT), '--strictPort']);
   // (vite exits at once if another server took the port after the check: then what answers isn't ours)
   for (let i = 0; i < 100 && child.exitCode === null; i++) {
     if (await ours() && child.exitCode === null) return stop;

@@ -77,7 +77,7 @@ npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
 npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python; `--wide 2` for wide lands, 80 s each); the public game gets its own every four hours
 npm run deal:lands -- --count 0 --wide 2 --story lamps   # wide lands that tell one story, by its trouble in tools/wilds/land-story.mjs; how a finished story gets into the menu and the random lands: docs/decisions/design/2026-12-29-stories-are-easy-to-find.md
-npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones
+npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones. A dev server rolls from lands dealt or fetched there for a day, then from the public game's
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
 npm run content -- list                        # each room: size, hash, rock walls, entities
@@ -90,14 +90,17 @@ npm run balance        # the balance harness: measures every common spell and bo
                        # Commit it, and balance:weapons' report, when a number in RUNES changes: a test fails until then
 node tools/fights/board.mjs <groups.json> <out.html> # filmed fights as storyboards on one page (tools/fights/README.md)
 node tools/wizard/run.mjs --skills player,expert --fights two-stones --n 4 # made fights played by a wizard that thinks ahead, at a level of skill (tools/wizard/README.md)
+node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
 npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/
 npm run textures:ktx2 [-- name]   # encodes the textures listed in content/generated/textures/ktx2.json to .ktx2 (scripts/textures-ktx2.mjs;
                        # --report: download and GPU bytes per texture). npm run check:textures fails on a missing or stale one
+node scripts/load-paths.mjs --room landb1e2b1dc   # after a build: a room's first load and return on each of Chrome's ways to the graphics card (Direct3D, Vulkan, OpenGL), with an empty Chrome profile, and the frame rate after; --dist <folder> times another build
 node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
                        # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program or a cut-away piece's
 node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, the whole of it, or --ticks N): fails on any program built in it
+npm run heat-map -- landb10beb84 --at 4,-76   # the F8 heat map of a spot, on the real GPU: its three views and its numbers -> shots/heat/
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to

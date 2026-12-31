@@ -17,7 +17,7 @@ import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
 import { TRUNK_U } from '../world/tall-trunk';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
-import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { followGround, GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
 import { fallNear } from '../world/kit-fall';
 import { currentAt } from '../world/kit-river';
 import { snowLies } from '../world/snow';
@@ -139,7 +139,7 @@ import { Bodies3D, leaping } from './bodies';
 import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
-import { lightsOf, setGrade } from './fx/stage';
+import { type FxStage, lightsOf, setGrade } from './fx/stage';
 import { WearyLook } from './weary-look';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
@@ -760,6 +760,7 @@ export class View3D implements GameView {
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
+      followGround(this.scene);   // (what isn't the kit's: the marks and tracks)
       this.spells.stage.rewarm();
       this.groundDue = this.spells.stage.hold;
       told.enter('shaders', 'handing them to the graphics driver');
@@ -1309,6 +1310,12 @@ export class View3D implements GameView {
     try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.newcomers?.end(); this.switches.end(); }
     this.renderMs = performance.now() - t0;
     this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
+  }
+
+  /** The frame that stands, for drawing again as often as it takes to time it (heat-probe.ts): nothing in it moves on, the fluid included. */
+  again(draw: (stage: FxStage, world: THREE.Scene, cam: THREE.PerspectiveCamera, fxCam: THREE.PerspectiveCamera) => void): void {
+    this.switches.begin(); this.newcomers?.begin();
+    try { draw(this.spells.stage, this.scene, this.camera.cam, this.spells.fxCam); } finally { this.newcomers?.end(); this.switches.end(); }
   }
 
   debug(): string {

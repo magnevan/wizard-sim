@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { pixels, type Square } from '../../heat-grid';
 import { prof } from '../../profiler';
 import { loadTiming } from '../../load-timing';
 import { painted } from '../../slices';
@@ -660,6 +661,35 @@ export class FxStage {
     } else this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
     prof.gpuEnd(); prof.end();
     if (box) { const s = renderer.getSize(new THREE.Vector2()); renderer.setViewport(0, 0, s.x, s.y); renderer.setScissorTest(false); }
+  }
+
+  /** The size of the picture last drawn (px). */
+  get size(): { width: number; height: number } { return { width: this.rt?.width ?? 1, height: this.rt?.height ?? 1 }; }
+
+  /**
+   * Cut every pass of `render` off outside `box` (fractions of the picture from its bottom left; one pixel at least), or draw all of it again (null).
+   * For the heat map (view3d/heat-probe.ts), after a whole frame: the targets it cuts are the ones that frame made.
+   */
+  clip(renderer: THREE.WebGLRenderer, box: Square | null): void {
+    for (const t of [this.rt, this.rtMask, this.rtOut, this.rtOff, this.rtBent]) {
+      if (!t) continue;
+      const p = box ? pixels(box, t.width, t.height) : { x: 0, y: 0, w: t.width, h: t.height };
+      t.scissor.set(p.x, p.y, Math.max(1, p.w), Math.max(1, p.h)); t.scissorTest = !!box;
+    }
+    const c = renderer.getDrawingBufferSize(new THREE.Vector2()), k = renderer.getPixelRatio(), p = box ? pixels(box, c.x, c.y) : { x: 0, y: 0, w: c.x, h: c.y };
+    renderer.setScissor(p.x / k, p.y / k, Math.max(1, p.w) / k, Math.max(1, p.h) / k); renderer.setScissorTest(!!box);
+  }
+
+  /** The world, its water and the effects into `target`, cleared, as `render` draws them over the picture it last made (whose colours and depth the water and the effects read). */
+  drawInto(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, world: THREE.Scene, camera: THREE.Camera, fxCamera: THREE.Camera): void {
+    const auto = renderer.autoClear;
+    renderer.setRenderTarget(target); renderer.clear();
+    renderer.autoClear = false;
+    try {
+      renderer.render(world, camera);
+      for (const s of this.through) if (s.children.length) renderer.render(s, camera);
+      if (!this.noEffects) renderer.render(this.scene, fxCamera);
+    } finally { renderer.autoClear = auto; }
   }
 
   dispose(): void { this.last = null; this.turn++; this.anyTarget.dispose(); this.rt?.dispose(); this.rtScene?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }

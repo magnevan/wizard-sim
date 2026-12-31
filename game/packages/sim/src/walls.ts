@@ -301,6 +301,23 @@ export function wallAt(w: World, x: number, y: number, r: number, team = -1, fee
   return -1;
 }
 
+/** Scratch for stopAlong: the walls that could be met. */
+const metWalls = new Int32Array(MAX_WALLS);
+/** Where something `r` u wide that flies from (x, y) along the unit way (dx, dy) in steps of `by` u is stopped, u, as wallAt says it at each step; -1 when nothing does within `reach`. */
+export function stopAlong(w: World, x: number, y: number, dx: number, dy: number, r: number, by: number, reach: number, team = -1): number {
+  const wl = w.walls, tr = w.terrain, wide = r + STRUCT.wallThickness, n = terrainAlong(tr, x, y, x + dx * reach, y + dy * reach, wide);
+  let m = 0;
+  for (let k = 0; k < MAX_WALLS; k++) if (stops(w, k, team)) metWalls[m++] = k;
+  if (!n && !m && !w.lake) return -1;
+  for (let d = by; d < reach; d += by) {
+    const px = x + dx * d, py = y + dy * d;
+    if (underWater(w, px, py)) return d;
+    for (let q = 0; q < n; q++) { const k = tr.out[q]; if (!tr.low[k] && !far(tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k], px, py, wide) && segLen(px, py, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]) <= wide) return d; }
+    for (let q = 0; q < m; q++) { const k = metWalls[q]; if (segLen(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) <= wide) return d; }
+  }
+  return -1;
+}
+
 /** Scratch for collideWalls: this step's rock walls, in slot order. */
 const rocks = new Int32Array(MAX_WALLS);
 

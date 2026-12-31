@@ -7,6 +7,7 @@
  * why: code/2026-12-26-land-that-settles
  */
 import { optOn } from '../dev-options';
+import { places } from '../lands';
 import { isLand } from '../scenario-list';
 
 export interface Settled { nx: number; ny: number; x0: number; y0: number; worn: Uint8Array; long: Uint8Array; slopeX: Uint8Array; slopeY: Uint8Array; leaves: Uint8Array; moss: Uint8Array; damp: Uint8Array }
@@ -32,10 +33,13 @@ export async function loadSettled(scene: string): Promise<void> {
   now = null;
   if (!optOn('settled')) return;
   try {
-    const r = await fetch(`${import.meta.env.BASE_URL}${isLand(scene) ? 'lands' : 'settled'}/${scene}.bin`, { signal: AbortSignal.timeout(GIVE_UP) });
-    // (a dev server answers a file it doesn't have with the page itself)
-    if (!r.ok || r.headers.get('content-type')?.includes('html')) return;
-    now = await readSettled(await r.arrayBuffer());
+    for (const at of isLand(scene) ? places : [`${import.meta.env.BASE_URL}settled/`]) {
+      const r = await fetch(`${at}${scene}.bin`, { signal: AbortSignal.timeout(GIVE_UP) });
+      // (a dev server answers a file it doesn't have with the page itself)
+      if (!r.ok || r.headers.get('content-type')?.includes('html')) continue;
+      now = await readSettled(await r.arrayBuffer());
+      return;
+    }
   } catch (e) { console.warn(`[kit-settled] ${scene}: ${(e as Error).message}`); }
 }
 

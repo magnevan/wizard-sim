@@ -30,7 +30,7 @@ import { journeyIn, journeys, type Journey } from './journeys';
 import { JourneyKeeper, partyFor } from './journey-keeper';
 import { KeyboardMouse } from './input';
 import { MapPanel, type MapWizard } from './map-panel';
-import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
+import { HeatSlot, InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
@@ -521,15 +521,22 @@ async function boot(): Promise<void> {
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   /** What a report says of where and on what it was played. */
   const aboutNow = (): About => ({
-    where: { name: scenario.name, id: scenario.id }, at: standingAt(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
+    where: { name: scenario.name, id: scenario.id }, at: standingAt(), checkpoint: world.mode.reached?.(world), rows: [...stats.info().rows, ...(heat?.open ? heat.map!.rows() : [])],
     machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
     load: stats.info().load?.(),
   });
-  const report = headless ? null : new ReportSlot({
+  const report: ReportSlot | null = headless ? null : new ReportSlot({
     about: aboutNow,
     log: () => log!.file(world.mode.id === 'challenge'), // a report from the fights to rate holds the one fight
-    shot: () => shotCanvas(),
+    shot: () => (heat?.open ? heat.map!.picture() : shotCanvas()),
     onToggle: () => { keyboard.release(); pads.resync(); },
+  });
+  // F8: what on the screen is slow to draw (heat-map.ts); after the report box, whose keys come first
+  let heatIn: World['def'] | null = null;
+  const heat: HeatSlot | null = headless ? null : new HeatSlot({
+    view: () => { if (view.drawCount.counting) view.drawCount.stop(); heatIn = world.def; return view; }, goesOn: () => onlinePlay(),   // (F7's count hooks the renderer before the map's own does)
+    refuses: () => (view.busy || after ? 'The heat map needs the land on the screen first' : report?.open || menu?.open ? 'Close this first, then press F8' : profile?.measuring ? 'F7 is measuring: press F8 when it is done' : null),
+    onToggle: () => { keyboard.release(); pads.resync(); }, note: (text) => flashNote(text),
   });
   /** The 3D view, no panels, at most 1280 px wide: rendered and read in one task, so the drawing buffer is still there. */
   const shotCanvas = (): HTMLCanvasElement => {
@@ -726,7 +733,7 @@ async function boot(): Promise<void> {
     lastFrame = now;
     if (benching) { spikes?.skip(); last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
-    if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
+    if (view.busy || heat?.open) spikes?.skip(); else spikes?.start(now, world.clock[0]);
     prof.begin('menu'); if (!after) menu!.frame(now); prof.end();
     const busy = view.busy;
     const travel = !!walkedFrom && walkedFrom !== world.def.id;
@@ -742,7 +749,7 @@ async function boot(): Promise<void> {
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (afterHolds()) { /* they look back at the last land */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || (tune.covering && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
+    else if (report?.open || (heat?.open && !onlinePlay()) || failureUp() && !onlinePlay() || menu!.pausing || (tune.covering && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else if (fights?.ahead) runAhead(performance.now());
     else {
@@ -765,7 +772,8 @@ async function boot(): Promise<void> {
     inspect.frame();
     prof.end();
     try {
-      prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; view.draw(world, acc / DT, now); prof.end();
+      if (heat?.open && (heatIn !== world.def || view.busy || menu!.open)) heat.map!.hide();   // (the match went on to another land, which only a draw loads; a gamepad opened the menu)
+      prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; if (heat?.open) heat.map!.frame(); else view.draw(world, acc / DT, now); prof.end();
       mapView?.frame(now);
       guideFrame();
       prof.begin('help'); if (!after) help?.frame(now); prof.end();
@@ -781,7 +789,7 @@ async function boot(): Promise<void> {
       if (spikes && prof.lastFrame) spikes.end(prof.lastFrame, prof.scopes);
       lastWork = workTake();
       if (!workHeld) workCount(prof.on);
-      profile?.frame(now);
+      if (!heat?.open) profile?.frame(now);
       perf.frame.push(performance.now() - now); perf.render.push(view.renderMs);
       fps.frame(now, performance.now() - now);
       if (perf.frame.length > 600) { perf.frame.shift(); perf.render.shift(); }
@@ -882,7 +890,7 @@ async function boot(): Promise<void> {
     },
   };
   (window as unknown as { wizardSim: unknown }).wizardSim = {
-    world, loads: loadTiming.loads, log, spikes, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
+    world, loads: loadTiming.loads, log, spikes, get heat() { return heat?.map ?? null; }, get recorder() { return recorder; }, tune, tools, stats, view, menu, audio, get net() { return net; }, perf, switchScenario, startWave: (n: number) => devStartWave(world, n, 1),
     cheat: (c: Cheat) => applyCheat(world, c), // offline only: online a cheat goes through the Tools panel
     // scripts/frame-cost.mjs --cost measures as the F7 panel's Measure cost does
     costMeasure: { meanPm, onInRun, RUNS, RUN_FRAMES, SKIP },

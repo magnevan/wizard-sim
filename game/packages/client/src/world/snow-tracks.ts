@@ -5,7 +5,7 @@
  * Only drawing: nothing in the sim knows of it. why: code/2026-12-29-thick-snow
  */
 import * as THREE from 'three';
-import { GROUND_GLSL, GROUND_U, GROUND_VER } from './kit-ground';
+import { GROUND_U, groundGlsl, groundKey } from './kit-ground';
 import { GroundPicture, wrap } from './ground-picture';
 import { LAND_U } from './land-look';
 import { workAdd } from '@wizard-sim/sim';
@@ -23,7 +23,7 @@ const material = (tex: THREE.Texture): THREE.ShaderMaterial => {
     fragmentShader: /* glsl */ `
 #include <common>
 varying vec2 vAt; uniform sampler2D stTex;
-${GROUND_GLSL}
+//ground
 vec2 pressed(vec2 p) { return textureLod(stTex, p * ${(1 / SIDE).toFixed(6)}, 0.0).rg; }
 float dip(vec2 p) { vec2 t = pressed(p); return 0.15 * t.y * (1.0 - t.x) - 0.34 * t.x; }
 void main() {
@@ -37,7 +37,8 @@ void main() {
   gl_FragColor = vec4(mix(vec3(1.0), c, on) * 0.5, 1.0);
 }`,
   });
-  m.customProgramCacheKey = () => `snow-tracks${GROUND_VER}`;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('//ground', groundGlsl()); };
+  m.customProgramCacheKey = () => `snow-tracks${groundKey()}`;
   return m;
 };
 

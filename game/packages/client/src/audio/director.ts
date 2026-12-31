@@ -19,6 +19,7 @@ import { aurasOn, auraRunes, wearersAbout,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
   ARCHETYPES, JOBS, classNow, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
+  AIM_AT,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeShieldKnock, composeShieldBreaks, composeRockStops, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -435,7 +436,7 @@ export class SoundDirector {
           if (spell.form === 'blink' || spell.shape === 'self' && w.events.some((o) => o.ev === EV.dispel && o.src === e.who && o.amount !== DISPELLED.nothing)) return;
           // what's placed sounds from where it lands, not from the hand
           const out = spell.shape === 'place';
-          this.ask('cast', out ? x + w.seats.aimX[e.who] : x, out ? y + w.seats.aimY[e.who] : y, () => composeSpell(spell, r));
+          this.ask('cast', out ? w.seats.castAim[e.who * AIM_AT + 2] : x, out ? w.seats.castAim[e.who * AIM_AT + 3] : y, () => composeSpell(spell, r));
         }
         return;
       case 'hit': {

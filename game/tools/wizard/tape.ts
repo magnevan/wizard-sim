@@ -4,7 +4,7 @@ import { xorRows, type LegFile } from '../../packages/client/src/match-log';
 import { toB64 } from '../../packages/client/src/net/bus';
 import { packSnap } from '../../packages/client/src/net/peer-msg';
 
-export function taper(w: World, checkpoint: string) {
+export function taper(w: World, checkpoint: string, room = 'challenge') {
   const first = tickOf(w), snap = packSnap(snapshot(w)), starts = structuredClone(w.starts), rows: Uint8Array[] = [], hashes: [number, number][] = [];
   let seats = 0;
   return {
@@ -15,7 +15,7 @@ export function taper(w: World, checkpoint: string) {
     },
     async leg(): Promise<LegFile> {
       const row = seats * INPUT_BYTES, all = new Uint8Array(rows.length * row); rows.forEach((r, n) => all.set(r, n * row));
-      return { room: 'challenge', checkpoint, players: 1, runes: false, starts, first, ticks: rows.length, seats, inputs: toB64(xorRows(all, row)), keyframes: [{ tick: first, snap: await snap }], hashes, tunes: [], notes: [], times: [] };
+      return { room, checkpoint, players: 1, runes: false, starts, first, ticks: rows.length, seats, inputs: toB64(xorRows(all, row)), keyframes: [{ tick: first, snap: await snap }], hashes, tunes: [], notes: [], times: [] };
     },
   };
 }

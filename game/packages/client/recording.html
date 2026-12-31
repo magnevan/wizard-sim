@@ -18,6 +18,8 @@
     #pick { flex: 1; min-width: 0; max-width: 520px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; text-overflow: ellipsis; }
     #pick:disabled { opacity: 1; border-color: transparent; background: none; appearance: none; padding: 0; }
     #view { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1d2027; touch-action: none; }
+    /* (what the page lays over a fight stays while a scene of it hides the runes: view3d/moment-view.ts) */
+    #view > #wait, #view > #who { opacity: 1 !important; }
     #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
     #wait { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); }
     #wait[hidden] { display: none; }

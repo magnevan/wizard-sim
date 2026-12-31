@@ -210,6 +210,8 @@ export interface Seats {
   castCharge: Float64Array; bufCharge: Float64Array;
   /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting; 0 while a held Force waits for runes. */
   bufCast: Uint8Array; bufTicks: Int32Array;
+  /** Where the waiting cast (`bufAim`) and the one winding up (`castAim`) were aimed when their button was let go: AIM_AT numbers a seat, the way from you, the spot, then whom a Self cast is for (-1: nobody else). cast.ts lockAim */
+  bufAim: Float64Array; castAim: Float64Array;
   /** The waiting press was a weapon gesture (no runes queued when pressed): it stays one even if runes are queued after. */
   bufHand: Uint8Array;
   /** A weapon blow's recovery: once this few ticks are left, a spell or a Retreat may cut it short (0: it can't). */
@@ -1159,11 +1161,13 @@ function bodies(n: number): Bodies {
     root: i32(n),
   };
 }
+/** Numbers a kept aim takes (Seats.bufAim): dx, dy, x, y, body. */
+export const AIM_AT = 5;
 function seats(n: number): Seats {
   return {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
-    areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
+    areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufAim: f64(n * AIM_AT), castAim: f64(n * AIM_AT), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(WEARERS * WARD_SLOTS), wardEls: u8(WEARERS * WARD_SLOTS * N_EL), wardHp: f64(WEARERS * WARD_SLOTS), wardMax: f64(WEARERS * WARD_SLOTS), wardBy: new Int16Array(WEARERS * WARD_SLOTS).fill(-1), lifeHp: f64(WEARERS), wearer: new Int16Array(ALLY_WEARERS).fill(-1), auraEls: u8(WEARERS * AURA_SLOTS * N_EL), aura: i32(WEARERS * AURA_SLOTS), auraBy: new Int16Array(WEARERS * AURA_SLOTS).fill(-1), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX), fought: i32(n),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),

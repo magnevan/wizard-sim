@@ -15,6 +15,7 @@ import type { PanelButton } from './panel-bar';
 import { CATEGORIES, CATEGORY_LABEL, type Category, type Census, type DrawCategory, type DrawCount, type DrawRow } from './census';
 import { PASSES, PASS_HELP, PASS_LABEL, type CostSwitches, type Pass } from './cost-switches';
 import { CostRun, RUNS, targetKey, type CostResult, type CostTarget } from './cost-measure';
+import { bars, batchState, COST_CSS, dearestFirst, scaleOf, shareCell, type Batch } from './cost-view';
 import { cellText, compareRows, loadSpots, makeSpot, MAX_SPOTS, saveSpots, type Spot } from './spot-pins';
 import type { FrameRec } from './profiler';
 
@@ -99,7 +100,16 @@ export class ProfilePanel extends DebugPanel {
   private costEl: HTMLElement | null = null;
   /** The measurement running, and those waiting (Measure all). */
   private run: CostRun | null = null;
+  /** A cost is being measured: the picture must go on as it is. */
+  get measuring(): boolean { return !!this.run; }
   private queue: CostTarget[] = [];
+  /** The last press of Measure or Measure all, and when it was (performance.now). */
+  private batch: Batch | null = null;
+  private began = 0;
+  private stateEl: HTMLElement | null = null;
+  private allBtn: HTMLButtonElement | null = null;
+  /** The rows' order when nothing was being measured: it holds still meanwhile. */
+  private order: string[] = [];
   /** Each target's last measurement, or why it failed. */
   private costs = new Map<string, CostResult | string>();
   /** Where each cost was measured, so a pin takes only those measured where it stands. */
@@ -170,53 +180,82 @@ export class ProfilePanel extends DebugPanel {
   /** Start measuring `ts` in turn (a click: between frames, so the first switch is in force from the next frame). */
   private measure(ts: CostTarget[]): void {
     this.stopMeasuring('stopped');
-    this.queue = ts.slice(1);
     if (!ts.length) return;
+    this.queue = ts.slice(1); this.began = performance.now();
+    this.batch = { total: ts.length, done: 0, failed: 0, runs: 0, label: '', secs: 0, ended: null };
+    this.begin(ts[0]);
+  }
+
+  private begin(t: CostTarget): void {
     if (this.host.draws().counting) this.host.draws().stop();
-    this.run = new CostRun(ts[0], { switches: this.host.switches(), draws: this.host.draws(), lastFrame: () => prof.frames[prof.frames.length - 1] ?? null, frame: (seq) => prof.frames.find((f) => f.seq === seq) });
+    this.run = new CostRun(t, { switches: this.host.switches(), draws: this.host.draws(), lastFrame: () => prof.frames[prof.frames.length - 1] ?? null, frame: (seq) => prof.frames.find((f) => f.seq === seq) });
+    Object.assign(this.batch!, { label: 'cat' in t ? CATEGORY_LABEL[t.cat] : PASS_LABEL[t.pass], runs: 0 });
     this.drawCost();
   }
 
   /** Step the measurement running; when it ends, keep its result and start the next waiting. */
   private stepRun(): void {
-    const r = this.run!;
+    const r = this.run!, b = this.batch!;
     const at = r.progress;
-    if (!r.step()) { if (r.progress !== at) this.drawCost(); return; }
+    if (!r.step()) { if (r.progress !== at) { b.runs = r.progress; this.drawCost(); } return; }
     this.costs.set(targetKey(r.target), r.result ?? r.failed ?? '?');
     if (r.result) this.costAt.set(targetKey(r.target), this.host.spot());
-    this.run = null;
+    this.run = null; b.done++; if (!r.result) b.failed++; b.runs = 0;
     const next = this.queue.shift();
-    if (next) this.measure([next, ...this.queue]); else this.drawCost();
+    if (next) this.begin(next); else { b.ended = 'done'; this.drawCost(); }
   }
 
   /** Stop the measurement running (its target keeps an earlier result, if it has one) and drop those waiting. */
   private stopMeasuring(why: string): void {
-    if (this.run) { const key = targetKey(this.run.target); this.run.stop(why); if (typeof this.costs.get(key) !== 'object') this.costs.set(key, why); }
+    if (this.run) { const key = targetKey(this.run.target); this.run.stop(why); if (typeof this.costs.get(key) !== 'object') this.costs.set(key, why); this.batch!.ended = 'stopped'; }
     this.run = null; this.queue = [];
+    this.drawState();
   }
 
-  /** The cost table: each category and pass with its switch, its last measurement and a Measure button. */
+  /** How far the measuring has come: a bar and a line over the table, and on the tab, so it shows from the other tabs too. */
+  private drawState(): void {
+    const b = this.batch, el = this.stateEl;
+    if (this.tabBtns[1]) this.tabBtns[1].textContent = !b ? 'Census' : b.ended === 'done' && !b.failed ? 'Census ✓' : b.ended ? 'Census' : `Census ${Math.round(100 * batchState(b).part)}%`;
+    if (this.allBtn) { this.allBtn.disabled = !!this.run; this.allBtn.textContent = this.run ? 'Measuring ...' : 'Measure all'; }
+    if (!el) return;
+    if (!b) { el.replaceChildren(); return; }
+    if (!b.ended) b.secs = (performance.now() - this.began) / 1000;
+    const { part, text } = batchState(b), track = h('div', 'track'), fill = h('i');
+    fill.style.width = `${(100 * part).toFixed(1)}%`; track.append(fill);
+    el.className = `cost-state ${b.failed && b.ended ? 'stopped' : b.ended ?? ''}`;
+    el.replaceChildren(track, h('div', '', text));
+  }
+
+  /** The cost table: each category and pass with its last measurement as bars, its switch and a Measure button. */
   private drawCost(): void {
+    this.drawState();
     const el = this.costEl;
     if (!el) return;
     const sw = this.host.switches(), c = this.nodes;
-    const ms = (d: { mean: number; pm: number } | null | undefined) => (!d || Number.isNaN(d.mean) ? '-' : `${d.mean.toFixed(2)}<small>±${d.pm.toFixed(2)}</small>`);
+    const resultOf = (t: CostTarget): CostResult | null => { const r = this.costs.get(targetKey(t)); return typeof r === 'object' ? r : null; };
+    const scale = scaleOf([...this.costs.values()].filter((r) => typeof r === 'object'));
     const row = (t: CostTarget, label: string, help: string, off: boolean) => {
       const key = targetKey(t), r = this.costs.get(key), going = this.run && targetKey(this.run.target) === key;
       const res = typeof r === 'object' ? r : null;
       const title = going ? `measuring: run ${Math.min(this.run!.progress + 1, RUNS)} of ${RUNS}` : res
         ? `${label} on costs ${res.cpu.mean.toFixed(2)} ms of CPU work a frame (±${res.cpu.pm.toFixed(2)})` + (res.gpu ? `, ${res.gpu.mean.toFixed(2)} ms GPU (±${res.gpu.pm.toFixed(2)})` : ', GPU n/a') +
           `, ${res.calls} draw calls, ${res.tris} triangles; over ${res.frames} frames` : typeof r === 'string' ? `not measured: ${r}` : help;
-      return `<tr title="${esc(title)}"><td>${esc(label)}</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td>` +
-        (going ? `<td colspan="3">${Math.min(this.run!.progress + 1, RUNS)}/${RUNS}...</td>` : `<td>${ms(res?.cpu)}</td><td>${res?.gpu ? ms(res.gpu) : res ? 'n/a' : '-'}</td><td>${res ? res.calls : typeof r === 'string' ? '!' : '-'}</td>`) +
-        `<td><button data-measure="${key}" title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
+      return `<tr title="${esc(title)}"><td class="cost-cell">${esc(label)}` +
+        (going ? '<div class="cost-none">measuring ...</div>' : res ? bars(res, scale) : typeof r === 'string' ? '<div class="cost-none">not measured</div>' : '') +
+        `</td><td><input type="checkbox" data-key="${key}" ${off ? 'checked' : ''}></td><td><button data-measure="${key}" ${this.run ? 'disabled' : ''} title="Measure: off and on 30 frames at a time, ${RUNS} times (about 6 s); stand still">▶</button></td></tr>`;
     };
-    const cats = CATEGORIES.filter((k) => !c || c.by[k].walked > 0);
-    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="hide it (or turn the pass off)">off</th><th title="CPU ms a frame it costs (± about 95% sure)">CPU</th>' +
-      '<th title="GPU ms a frame it costs, the timed passes (n/a: no timer queries)">GPU</th><th title="draw calls it costs, colour and shadow passes">calls</th><th></th></tr>' +
+    const inOrder = <T>(ks: readonly T[], of: (k: T) => CostTarget): T[] => {
+      const place = (k: T) => { const i = this.order.indexOf(targetKey(of(k))); return i < 0 ? this.order.length : i; };
+      return this.run ? [...ks].sort((a, b) => place(a) - place(b)) : dearestFirst(ks, (k) => resultOf(of(k)));
+    };
+    const cats = inOrder(CATEGORIES.filter((k) => !c || c.by[k].walked > 0), (cat) => ({ cat })), passes = inOrder(PASSES, (pass) => ({ pass }));
+    if (!this.run) this.order = [...cats.map((cat) => targetKey({ cat })), ...passes.map((pass) => targetKey({ pass }))];
+    const heads = (what: string) => `<tr><th>${what}</th><th title="hide it (or turn the pass off)">off</th><th></th></tr>`;
+    el.innerHTML = '<div class="cost-key"><i style="background:#338ced"></i>processor<i style="background:#e76624"></i>graphics card<i style="background:#e7662466"></i>may be</div>' +
+      `<div class="cost-key">ms a frame; a full bar is ${scale.toFixed(1)}</div><table class="tune-tab census">${heads('Category')}` +
       cats.map((k) => row({ cat: k }, CATEGORY_LABEL[k], `hide ${CATEGORY_LABEL[k]}: out of every pass, so no nodes, matrices, shadow or draws`, sw.isHidden(k))).join('') +
-      '<tr><th>Pass</th><th></th><th></th><th></th><th></th><th></th></tr>' +
-      PASSES.map((p) => row({ pass: p }, PASS_LABEL[p], PASS_HELP[p], sw.isOff(p))).join('') +
+      heads('Pass') +
+      passes.map((p) => row({ pass: p }, PASS_LABEL[p], PASS_HELP[p], sw.isOff(p))).join('') +
       '</table>';
   }
 
@@ -242,11 +281,11 @@ export class ProfilePanel extends DebugPanel {
       draw: d?.[k] ?? { calls: 0, tris: 0, inView: 0 },
     })).filter((r) => r.walked || r.updated || r.draw.calls).sort((a, b) => b.walked - a.walked || b.draw.calls - a.draw.calls);
     const sum = (f: (r: typeof rows[number]) => number) => rows.reduce((s, r) => s + f(r), 0);
-    const tr = (r: { label: string; walked: number; updated: number; draw: DrawRow }, b = false) => {
-      const td = (v: string) => `<td>${b ? `<b>${v}</b>` : v}</td>`;
-      return `<tr><td>${b ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${td(n(r.walked))}${td(n(r.updated))}${td(n(r.draw.inView))}${td(n(r.draw.calls))}${td(n(r.draw.tris))}</tr>`;
-    };
-    el.innerHTML = '<table class="tune-tab census"><tr><th>Category</th><th title="scene nodes walked every pass: the batches near the view, and everything unbatched on the whole map">nodes</th>' +
+    const cols: ((r: { walked: number; updated: number; draw: DrawRow }) => number)[] = [(r) => r.walked, (r) => r.updated, (r) => r.draw.inView, (r) => r.draw.calls, (r) => r.draw.tris];
+    const most = cols.map((f) => Math.max(0, ...rows.map(f)));
+    const tr = (r: { label: string; walked: number; updated: number; draw: DrawRow }, b = false) =>
+      `<tr><td>${b ? `<b>${esc(r.label)}</b>` : esc(r.label)}</td>${cols.map((f, i) => (b ? `<td><b>${n(f(r))}</b></td>` : shareCell(n(f(r)), f(r), most[i]))).join('')}</tr>`;
+    el.innerHTML = '<table class="tune-tab census frame"><tr><th>Category</th><th title="scene nodes walked every pass: the batches near the view, and everything unbatched on the whole map">nodes</th>' +
       '<th title="matrices: nodes whose matrix is recomputed every frame (not frozen)">mat</th><th title="in view: objects drawn in the colour pass, so past the frustum test (a batch counts once)">view</th>' +
       '<th title="draw calls, colour and shadow passes">calls</th><th title="triangles drawn, colour and shadow passes">tris</th></tr>' +
       rows.map((r) => tr(r)).join('') +
@@ -386,16 +425,12 @@ export class ProfilePanel extends DebugPanel {
   }
 
   private fillCensus(root: HTMLElement): void {
-    this.censusEl = h('div', 'tune-hint', 'Counting...');
-    const sec = panelSection('What is in the frame, by category', true, root);
-    sec.append(this.censusEl, h('div', 'tune-hint',
-      'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time, in view or not. ' +
-      'view: objects drawn (past the frustum test); calls and tris: one frame\'s, shadow pass included. Hover a heading for more. ' +
-      'scripts/frame-cost.mjs counts nodes and matrices the same way.'));
     const cost = panelSection('Cost: hide it, or measure it', true, root);
     this.costEl = h('div');
     this.costEl.addEventListener('click', (e) => this.costClick(e));
-    const all = h('button', '', 'Measure all');
+    this.stateEl = h('div', 'cost-state');
+    const style = h('style'); style.textContent = COST_CSS;
+    const all = this.allBtn = h('button', '', 'Measure all');
     all.title = 'Measure every category in turn (about 6 s each); stand still';
     all.addEventListener('click', () => this.measure(CATEGORIES.filter((k) => !this.nodes || this.nodes.by[k].walked > 0).map((cat) => ({ cat }))));
     const stop = h('button', '', 'Stop');
@@ -405,10 +440,16 @@ export class ProfilePanel extends DebugPanel {
     show.addEventListener('click', () => { if (!this.run) { this.host.switches().clear(); this.drawCost(); } });
     const acts = h('div', 'tune-chips');
     acts.append(all, stop, show);
-    cost.append(this.costEl, acts, h('div', 'tune-hint',
+    cost.append(style, acts, this.stateEl, this.costEl, h('div', 'tune-hint',
       'off: hide a category (gone from every pass: no nodes, matrices, shadow or draws) or turn a pass off. ' +
       '▶ measures what it costs where you stand: off and on, 30 frames at a time, for about 6 s. Stand still while it runs. ' +
-      'CPU: the frame\'s work; GPU: the timed passes; ± is about 95% sure. Hover a row for the full result. A hidden category draws nothing, so its calls above read 0.'));
+      'A bar is solid as far as the cost is about 95% sure and faint as far as it may be; "about 0" can\'t be told from nothing. Bars don\'t add up to a frame: what lies behind a hidden thing gets drawn instead. Hover a row for the numbers, draw calls included. A hidden category draws nothing, so its calls below read 0.'));
+    this.censusEl = h('div', 'tune-hint', 'Counting...');
+    const sec = panelSection('What is in the frame, by category', true, root);
+    sec.append(this.censusEl, h('div', 'tune-hint',
+      'Once a second. nodes: scene nodes walked; mat: matrices recomputed. Both cost processor time, in view or not. ' +
+      'view: objects drawn (past the frustum test); calls and tris: one frame\'s, shadow pass included. The more orange a number, the nearer it is to the largest in its column. Hover a heading for more. ' +
+      'scripts/frame-cost.mjs counts nodes and matrices the same way.'));
     this.drawCost();
   }
 

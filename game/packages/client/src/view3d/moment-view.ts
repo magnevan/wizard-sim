@@ -63,14 +63,19 @@ export class MomentView {
   private k = 0;
   private at = { x: 0, y: 0, pull: PULL };
 
-  constructor(private readonly host: HTMLElement) {
+  /** `watched`: in a recording, where nobody can hold a key to go on. */
+  constructor(private readonly host: HTMLElement, watched = false) {
     const style = document.createElement('style');
     style.textContent = CSS;
     this.root.className = 'moment';
     this.root.innerHTML = '<i></i><div></div><i></i><p><b><u></u>Space</b><span>hold to go on</span><span></span></p>';
     this.bars = [...this.root.querySelectorAll('i')]; this.line = this.root.querySelector('p')!; this.fill = this.root.querySelector('u')!; this.friends = this.root.querySelectorAll('span')[1];
+    if (watched) this.line.style.display = 'none';
     host.append(style, this.root);
   }
+
+  /** The world was put to another time: in as far as it would be by now, at once. */
+  jumped(w: World): void { const m = moment(w); this.k = m ? clamp(Math.min(m.t / LOOK.into, (m.s - m.t) / LOOK.early)) : 0; }
 
   /** Once a frame, `dt` real s: how far in it is (0 to 1), how far over to them (they are in the picture before it is close, and until it has gone back), and where the view goes then. */
   frame(w: World, dt: number, me: number): { k: number; over: number; x: number; y: number; pull: number } {
@@ -108,6 +113,9 @@ export class MomentView {
 
 /** How far body i has turned from the way it faces to the camera (radians), `t` s into something of `s` s. */
 export const toCamera = (w: World, i: number, t: number, s: number, past = 0): number => (((SOUTH + past - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2) * smooth(Math.min(clamp(t / TURNS), clamp((s - t) / TURNS)));
+
+/** Is who acts in it a body, or the chief in his chair, so that it can be seen without the room's own scene? */
+export const momentShows = (m: { name: MomentName }): boolean => !GOES[m.name] || m.name === 'hangs' || m.name === 'village';
 
 /** Body i as it acts, `more` steps past the last one; null for everybody else. */
 export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {

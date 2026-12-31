@@ -41,10 +41,9 @@ export const landName = (): string => LANDS[LAND_U.grLand.value];
  * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
  * textures/land-<name>.png, its tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, dry
  * thin turf with crumbs of chalk in it, chalk, loose chalk and flints. The pass: bare earth, snow, straw-coloured winter turf, its roads' grit, loose slate.
- * The loose stones keep their height in alpha, so the ground fills in between them (strewn). why: code/2026-12-28-loose-stones-by-height. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ * The loose stones keep their height in alpha, so the ground fills in between them (strewn). why: code/2026-12-28-loose-stones-by-height. Needs grLand (kit-ground.ts groundKindGlsl), lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
  */
 export const LAND_TILES_GLSL = /* glsl */ `
-uniform float grLand;
 // layer n of the painting at p, a tile of it u across, laid in patches so its repeat doesn't show: many patches to a tile (dens), and they blend over their middle from e to 1 - e
 vec4 landAt(float n, vec2 p, float u, float dens, float e) {
   float high = float(textureSize(grEarth, 0).y) / float(textureSize(grEarth, 0).x) * 512.0; vec2 K = vec2(1.0, -512.0 / high);

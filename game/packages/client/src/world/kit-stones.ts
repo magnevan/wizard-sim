@@ -14,7 +14,7 @@
  */
 import { unpackStones, type Packed } from './stones-pack';
 import * as THREE from 'three';
-import { GROUND_GLSL, setJointWeeds } from './kit-ground';
+import { groundGlsl, setJointWeeds } from './kit-ground';
 import { STONE_STYLES } from './stone-styles';
 
 type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number; k?: number };
@@ -86,7 +86,7 @@ export const STONE_U = {
   stWear: { value: null as THREE.Texture | null },
   /** The lawn's tile and its size in u (kit-render sets them), for weathered floors fraying into grass. */
   stLawn: { value: null as THREE.Texture | null }, stLawnS: { value: 4 },
-  /** 1 when the lawn is the meadow, which varies over the ground (LAWN_VARY). */
+  /** 1 when the lawn is the meadow, which varies over the ground (groundGlsl). */
   stLawnV: { value: 0 },
   /** The sand's tile and its size in u, for styles that fray into the shore (stone-styles.ts fray). */
   stSand: { value: null as THREE.Texture | null }, stSandS: { value: 4 },
@@ -295,11 +295,8 @@ function wearField(st: Stone[], holes: Stone[], lists: number[][], o: THREE.Vect
   return t;
 }
 
-/** The meadow's GLSL (lawnVary, groundLawn: kit-ground.ts), for weathered floors fraying into it with no seam. */
-export const LAWN_VARY = GROUND_GLSL;
-
-/** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS). */
-export const stoneDecl = (matId: number) => `${WORN.has(STONE_MATS[matId]) ? LAWN_VARY : ''}
+/** The fragment shader's declarations for a laid floor (matId: its place in STONE_MATS), with the meadow's (lawnVary, groundLawn: kit-ground.ts) for weathered floors, which fray into it with no seam. */
+export const stoneDecl = (matId: number) => `${WORN.has(STONE_MATS[matId]) ? groundGlsl() : ''}
 uniform float stOn; uniform sampler2D stTab, stGrid, stSheet${WORN.has(STONE_MATS[matId]) ? ', stWear, stLawn, stSand; uniform float stLawnS, stLawnV, stSandS' : ''}; uniform vec2 stGridO, stGridN;
 uniform vec3 stMean[${sheetOf(STONE_MATS[matId]).n}]; uniform vec3 stPal[6]; uniform vec3 stJoint; uniform vec4 stK; uniform float stMat;${WORN.has(STONE_MATS[matId]) ? ' uniform vec4 stLk, stLk2, stLk3; uniform float stLJ;' : ''}
 vec3 stNrm = vec3(0.0, 1.0, 0.0); float stLaid = 0.0;

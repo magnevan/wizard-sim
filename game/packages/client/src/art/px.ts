@@ -1,5 +1,5 @@
 /**
- * Crisp pixel primitives, ported from tools/art-pixel-hd/pixel.js. Everything is drawn into
+ * Crisp pixel primitives, ported from the pixel game. Everything is drawn into
  * low-res canvases in whole art pixels (fillRect on integers, own scanline fills, no
  * anti-aliasing), so everything sits on the same grid. Translucency is
  * ordered dither, never alpha blending, so it stays pixel art at any integer scale.

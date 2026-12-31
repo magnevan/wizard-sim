@@ -482,7 +482,7 @@
   // violet (the form). Charge: the plates pull in and the crystal stretches and whitens.
   // Recoil: the crystal kicks up, the plates flare out. Dry: the crystal sinks to a dull
   // ember, the plates droop and their runes dim. The same function is copied into
-  // tools/art-pixel-hd/render.js (sigilDevice); keep the two in step.
+  // tools/art-pixel-hd/render.js (sigilDevice), removed 2026-12-30.
   // op(fn) / em(fn) draw fn(c) as opaque (lit) or emissive pixels.
   function sigilDevice(op, em, x, y, t, o) {
     const R = o.R, SV = o.SV, fy = o.FY, rise = o.rise == null ? 1 : o.rise, rec = o.recoil || 0, ch = o.charge || 0, dry = o.dry || 0, feed = o.feed || 0;

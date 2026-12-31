@@ -18,7 +18,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pieces } from '../../tools/wilds/region.mjs';
@@ -121,11 +121,11 @@ async function worker() {
   process.send({ ready: true });
 }
 
-/** Writes index.json: the lands that lie there, which of them tell a story (the marker `tale-<trouble>`, region-scene.mjs), and which way one walks into each wide one (radians). */
+/** Writes index.json: the lands that lie there, which of them tell a story (the marker `tale-<trouble>`, region-scene.mjs), which way one walks into each wide one (radians), and when the newest was dealt (a dev server leaves an old list alone: lands.ts isCurrent). */
 function list() {
   const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort(), stories = {}, ways = {};
   for (const id of lands.filter(isWide)) { const { room } = JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')), tale = room.markers.find((m) => m.id.startsWith('tale-')), [a, , b] = room.starts; if (a && b) ways[id] = +Math.atan2(b[1] - a[1], b[0] - a[0]).toFixed(2); if (tale) stories[id] = tale.id.slice(5); }
-  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands, stories, ways }));
+  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands, stories, ways, at: Math.round(Math.max(0, ...lands.map((id) => statSync(join(OUT, `${id}.json`)).mtimeMs))) }));
   return lands;
 }
 
@@ -198,7 +198,8 @@ async function fetchPublished() {
   const index = await get('index.json'), { lands } = JSON.parse(index), files = [];
   for (const id of lands) files.push([`${id}.json`, await get(`${id}.json`)]);
   rmSync(OUT, { recursive: true, force: true }); mkdirSync(OUT, { recursive: true });
-  for (const [name, text] of [...files, ['index.json', index]]) writeFileSync(join(OUT, name), text);
+  // (fetched now, so they count as new here however old the publish is)
+  for (const [name, text] of [...files, ['index.json', JSON.stringify({ ...JSON.parse(index), at: Date.now() })]]) writeFileSync(join(OUT, name), text);
   // (a game published before lands settled has none of these)
   for (const id of lands) try { const r = await fetch(`${at}${id}.bin`, { signal: AbortSignal.timeout(30000) }); if (r.ok) writeFileSync(join(OUT, `${id}.bin`), Buffer.from(await r.arrayBuffer())); } catch (e) { console.error(`  ${id}: no weather: ${e.message}`); }
   console.log(`${lands.length} lands from ${at}`);

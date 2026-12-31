@@ -67,6 +67,9 @@ const LETTER: Record<number, string> = { [fire]: 'F', [cold]: 'C', [lightning]: 
 /** What a player has found out, kept from one fight to the next: how often it has cast each spell at each kind of enemy, and whose first guesses they are. */
 export interface Learned { who: number; tried: Map<string, number> }
 
+/** Where a fight is that isn't one of the made ones: whether it still waits to be walked up to, where to go with nobody in sight, and the middle of it, which it doesn't go further than `r` u from (a fight walked away from begins again). */
+export interface Ground { waits(): boolean; toward(): readonly [number, number] | undefined; middle(): readonly [number, number]; r: number }
+
 /** An idea: runes, a button held for so long, at a body or at a spot (u from the wizard). */
 interface Act { name: string; els: readonly number[]; button: number; hold: number; at: number; ox: number; oy: number }
 /** What it is doing: part of the copy too, so a try can go on from here. */
@@ -87,7 +90,7 @@ export class Mind {
   /** Ticks of the copy it has run, to see what a thought costs. */
   ticks = 0; used: Record<string, number> = {};
   /** `fresh` makes a world of the same layout, to think in. */
-  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }) {
+  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }, private ground?: Ground) {
     for (let e = 0; e <= N_EL; e++) this.top[e] = e ? w.seats.runes[me * N_EL + e - 1] : 0;
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }
@@ -141,6 +144,7 @@ export class Mind {
     const b = w.bodies, me = this.me; let v = 0, near = 99;
     for (const i of foesOf(w)) { v -= 0.35 * b.hp[i] / 100 + 0.15; near = Math.min(near, Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me])); }
     if (near < 99) v -= 0.03 * Math.max(0, near - 8); // out of reach nothing happens: come nearer
+    if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }
   private runes(w: World): number { let n = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) n += Math.min(1, w.seats.runes[this.me * N_EL + e - 1]); return n; }
@@ -232,7 +236,7 @@ export class Mind {
     if (k.react) { while (this.past.length > 1 && this.past[1].at <= t - k.react) this.free.push(this.past.shift()!.snap); if (t % 4 === 0) this.past.push({ at: t, snap: snapshotInto(w, this.free.pop() ?? null) }); }
     let input: PlayerInput = NO_INPUT;
     if (foes.length && !b.downed[me]) {
-      const wait = challengeNow(w)?.secs === 0, idle = !this.s.act && this.s.rest <= 0 && s.phase[me] === PHASE.idle && !s.queueLen[me];
+      const wait = this.ground ? this.ground.waits() : challengeNow(w)?.secs === 0, idle = !this.s.act && this.s.rest <= 0 && s.phase[me] === PHASE.idle && !s.queueLen[me];
       if (!this.s.act && s.queueLen[me] && s.phase[me] === PHASE.idle && ++this.stuck > 45) { this.stuck = 0; input = quantize({ ...NO_INPUT, buttons: BTN.clear }); this.done(input); return input; }
       if (!wait && !this.readied) { this.readied = 3; if (k.ready && !this.banned('ward', [shield]) && !s.ward[me] && s.conc[me] > 50) this.ward(); }
       if (wait && k.ready && this.readied < 3) input = this.ready(idle);
@@ -249,7 +253,7 @@ export class Mind {
         }
         if (walk && !seen.length) { // nobody in sight: go to where they must be, and round what is in the way
           const i = every.reduce((p, q) => (Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]) < Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) ? q : p), every[0]), held = Math.hypot(b.x[me] - this.wasAt[0], b.y[me] - this.wasAt[1]) < 0.3;
-          const to = Math.round(Math.atan2(b.y[i] - b.y[me], b.x[i] - b.x[me]) / (Math.PI / 4)) + (held ? this.s.side * (1 + Math.floor(this.rnd() * 3)) : 0); this.s.way = AWAY + ((to % 8) + 8) % 8;
+          const [gx, gy] = this.ground?.toward() ?? [b.x[i], b.y[i]], to = Math.round(Math.atan2(gy - b.y[me], gx - b.x[me]) / (Math.PI / 4)) + (held ? this.s.side * (1 + Math.floor(this.rnd() * 3)) : 0); this.s.way = AWAY + ((to % 8) + 8) % 8;
         }
         if (walk) this.wasAt = [b.x[me], b.y[me]];
         if (walk && seen.length) {

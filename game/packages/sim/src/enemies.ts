@@ -355,7 +355,7 @@ export function tickEnemies(w: World): void {
       // its blow, its leap or its grab goes after who runs on
       const follows = runs ? !!a.charge!.leaps && gap > a.charge!.from : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
       if (follows && live) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
-      if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) setAi(w, i, AI.dash); else attack(w, i, t); }
+      if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) { if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE; setAi(w, i, AI.dash); } else attack(w, i, t); } // (a charge hurts whoever it meets: no shockwave rolls from the last slam's place after it)
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
       else if (live && gap > a.reach && runOf(w, i)) move(w, i, [sx, sy], t, speed * HUNT.after); // who runs on doesn't lose it by its blow

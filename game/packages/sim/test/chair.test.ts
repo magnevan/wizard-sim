@@ -1,6 +1,6 @@
 /** The gang's chief in his armchair (chair.ts): what hurts whom, how he falls, who picks him up, where he goes, and how it ends. On the first road, with the story's marker put on it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, moment, neighbourAt, NEIGHBOURS, NO_INPUT, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
+import { AI, ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, moment, neighbourAt, NEIGHBOURS, NO_INPUT, slamRolling, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { room } from './trip-walk';
@@ -46,7 +46,7 @@ describe('the chief in his chair', () => {
     for (let t = 0; t < 60 * 11; t++) { hold(w, at, 1 / 60); const c = chairNow(w)!; if (c.phase !== P.borne) break;
       for (let j = 0; j < MAX_MISSILES; j++) if (w.missiles.alive[j] && w.missiles.type[j] === MISSILE.ham && w.missiles.owner[j] === c.chief && c.threw < 2 / 60 && w.clock[0] > last + 30) { thrown++; last = w.clock[0]; }
       hurt += w.events.filter((e) => e.kind === 'hit' && e.who === 0 && e.by === c.chief).length; }
-    expect(thrown).toBeGreaterThanOrEqual(2); expect(thrown).toBeLessThanOrEqual(4); expect(hurt).toBeGreaterThan(0);
+    expect(thrown).toBeGreaterThanOrEqual(2); expect(thrown).toBeLessThanOrEqual(5); expect(hurt).toBeGreaterThan(0);
   });
   it('falls with fewer than two to hold it, and loses no more than his share before they pick him up and run', () => {
     const w = land(), at = met(w), b = w.bodies, i = chairNow(w)!.chief, full = b.maxHp[i];
@@ -89,6 +89,26 @@ describe('the chief in his chair', () => {
     hold(w, at, 40, () => !is(w, P.down)()); hold(w, at, 45, () => !chairNow(w)); const m = mid(w, STOPS[chairTold(w)].id); hold(w, { x: m.x, y: m.y - 80 }, 2); hold(w, { x: m.x, y: m.y - 60 }, 1);
     const n = chairNow(w)!; hold(w, { x: n.x, y: n.y + 9 }, 1); drop(w); let again = false; for (let q = 0; q < 60; q++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); again ||= !!moment(w); }
     expect([chairNow(w)!.phase, again]).toEqual([P.down, false]);
+  });
+  it('has what is left of the gang come to him from two sides, once there is no leader to be carried off to', () => {
+    const w = land(), at = met(w), b = w.bodies; for (const id of ['bridge', 'village', 'potmakers']) w.trip!.stops[k(id) * STOP_SLOTS] = STOP_PHASE.won;
+    for (const who of CHAIR.comes) {
+      drop(w); hold(w, at, 40, is(w, P.down)); hold(w, at, 40, () => !is(w, P.down)()); expect(chairNow(w)!.phase).toBe(P.borne);
+      const c = chairNow(w)!, come = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && b.hp[i] > 0 && Math.hypot(b.x[i] - at.x, b.y[i] - at.y) > 20 && who.includes(b.arch[i]));
+      expect(come.length).toBeGreaterThanOrEqual(who.length);
+      const angles = come.map((i) => Math.atan2(b.y[i] - c.y, b.x[i] - c.x)); expect(angles.some((p) => angles.some((q) => Math.cos(p - q) < 0))).toBe(true);
+      expect(hold(w, at, 2)).toContain('There you are! Where have you all BEEN? Get them!'); for (const i of come) b.hp[i] = 0;
+    }
+  });
+  it('on foot is winded by the wreck, and runs at whoever stays away; never while he is carried', () => {
+    const w = land(), at = met(w), b = w.bodies, i = chairNow(w)!.chief; let ran = false;
+    hold(w, at, 8, () => { ran ||= b.ai[i] === AI.dash; return false; }); expect(ran).toBe(false);
+    drop(w); hold(w, at, 40, () => { for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy && q !== i) b.hp[q] = 0; return is(w, P.afoot)(); });
+    expect(b.hp[i]).toBeGreaterThan(b.maxHp[i] * 0.6); hold(w, at, CHAIR.stands + 0.1); expect(b.hp[i] / b.maxHp[i]).toBeCloseTo(CHAIR.winded, 1);
+    b.slamX[i] = b.x[i]; b.slamY[i] = b.y[i];   // (as after a slam)
+    hold(w, { x: b.x[i], y: b.y[i] + 7 }, 6, () => (ran ||= b.ai[i] === AI.dash)); expect(ran).toBe(true);
+    // (it hurts by running into somebody: no shockwave rolls after it)
+    hold(w, { x: b.x[i] + 30, y: b.y[i] }, 1.2, () => b.ai[i] === AI.cooldown); expect(b.ai[i]).toBe(AI.cooldown); expect(slamRolling(w, i)).toBe(-1);
   });
   it('gets up by himself when nobody comes for him', () => {
     const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5);

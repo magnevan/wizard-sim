@@ -157,8 +157,8 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'wardrum', name: 'War drum', question: 'Can you stop them beating it?', radius: 0.7, hp: 90, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, calls: { arch: 1, n: 3, most: 2, breakDamage: 0, retry: 0 } },
   // Whoever is caught where a fight is (bystanders.ts): walks about their day, and no part of any fight.
   { id: 'bystander', name: 'Villager', question: 'Who lives here?', radius: 0.45, hp: 999, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, apart: true, sight: 0.01 },
-  // The gang's chief: carried about in an armchair (chair.ts), and once he has to walk, a brute who is quicker on his feet than he looks.
-  { id: 'chief', name: 'The chief', question: 'Who is holding him up?', radius: 0.8, space: 1, heavy: true, hp: 520, speed: 2.7, attack: ATTACK.slam, reach: 2.4, windup: 0.9, cooldown: 1.5, damage: 30, knockback: 14, slamRadius: 2, slamSpeed: 14 },
+  // The gang's chief: carried about in an armchair (chair.ts), and once he has to walk, a brute who is quicker on his feet than he looks, and runs at whoever keeps away from him.
+  { id: 'chief', name: 'The chief', question: 'Who is holding him up?', radius: 0.8, space: 1, heavy: true, hp: 520, speed: 2.7, attack: ATTACK.slam, reach: 2.4, windup: 0.9, cooldown: 1.5, damage: 30, knockback: 14, slamRadius: 2, slamSpeed: 14, charge: { from: 3.4, to: 10, windup: 0.8, speed: 13, time: 0.85, damage: 24, rest: 0.9 } },
   // A stretch of the ox who follows a bell (ox.ts): what spells and blades meet of him.
   { id: 'ox', name: 'Ox', question: 'Where is his bell?', radius: 2, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
   // What the furrow woke (roots.ts, boars.ts).

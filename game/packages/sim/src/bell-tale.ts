@@ -65,9 +65,9 @@ export function bellStops(goesRound: number): readonly Stop[] {
     // three guides keep the last full fold in the pass, and goblins come at it from two sides for as long as somebody drums them on
     {
       id: 'lastfold', at: 'lastfold', name: 'the last full sheepfold', with: [['lastfold-held-0', ARCH.soldier], ['lastfold-held-1', ARCH.soldier], ['lastfold-held-2', ARCH.soldier]],
-      crews: [{ sees: 12, near: 20 }, { sees: 12, comes: ['lastfold-from-0'], follows: { crew: 0, secs: 5 }, again: { every: 12, most: 3, by: [2] } }, { sees: 12, comes: ['lastfold-from-1'], follows: { crew: 1, secs: 6 } }],
-      who: [['lastfold-0', S, 0], ['lastfold-1', S, 0], ['lastfold-drum', ARCH.drummer, 0], ['lastfold-0', S, 1], ['lastfold-0', S, 1], ['lastfold-0', D, 1], ['lastfold-1', S, 2], ['lastfold-1', S, 2], ['lastfold-1', G, 2]],
-      more: [['lastfold-0', S, 1], ['lastfold-1', S, 2], ['lastfold-0', C, 1]],
+      crews: [{ sees: 12, near: 20 }, { sees: 12, comes: ['lastfold-from-0'], follows: { crew: 0, secs: 3 }, again: { every: 12, most: 3, by: [2] } }, { sees: 12, comes: ['lastfold-from-1'], follows: { crew: 1, secs: 2 } }],
+      who: [['lastfold-0', S, 0], ['lastfold-1', S, 0], ['lastfold-drum', ARCH.drummer, 0], ['lastfold-0', S, 1], ['lastfold-0', S, 1], ['lastfold-0', D, 1], ['lastfold-1', S, 2, goesRound], ['lastfold-1', C, 2], ['lastfold-1', G, 2, goesRound], ['lastfold-0', C, 1], ['lastfold-1', ARCH.brute, 2, goesRound]],
+      more: [['lastfold-1', C, 2], ['lastfold-0', S, 1, goesRound], ['lastfold-0', D, 1]],
     },
     // fleeces hung to dry by the stream, grabbers behind them, and pots of fire above. They have wrapped their own link up (any spell strips it)
     {
@@ -78,8 +78,8 @@ export function bellStops(goesRound: number): readonly Stop[] {
     // four of them are off with the pot before the troll is done with it
     {
       id: 'trollpot', at: 'trollpot', name: 'the four with the pot', offRoad: true, crews: [{ sees: 11, walks: 'trollpot-walk', carries: true }],
-      who: [['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', D, 0]],
-      more: [['trollpot', S, 0], ['trollpot', C, 0]],
+      who: [['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', S, 0], ['trollpot', D, 0], ['trollpot', C, 0]],
+      more: [['trollpot', C, 0], ['trollpot', G, 0]],
     },
     // and with the pot back by the bowls, it is for whoever knocks to let him finish. All of it is bell-land.ts: nobody is on this list
     { id: 'trollhollow', at: 'trollhollow', name: "the troll's hollow", offRoad: true, crews: [], who: [], more: [] },

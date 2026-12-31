@@ -157,6 +157,16 @@ export class KeyboardMouse {
     if (!now) this.placed = false;
   }
 
+  /**
+   * What the mouse is on now, on the map (sim u): the body under it at its feet, else the ground. For the ruler, each frame
+   * it is on: it moves while the game stands still, and the input itself keeps only a heading once you stop casting.
+   */
+  pointAt(w: World, seat: number): [number, number] {
+    const b = w.bodies, p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, b.x[seat], b.y[seat]));
+    const i = this.camera.bodyUnder(w, this.sx, this.sy, seat, false);
+    return i >= 0 ? [b.x[i], b.y[i]] : [p.x, p.y];
+  }
+
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
     this.queued = w.seats.queueLen[seat] > 0; this.trial = !!w.mode.swordTrial;

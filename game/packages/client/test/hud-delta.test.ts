@@ -6,7 +6,7 @@ const run = (b: BarDelta, k: number, secs: number, hz: number): void => { for (l
 describe('bar delta cues', () => {
   it('snaps on first sight', () => {
     const b = new BarDelta(); b.step(0.6, 0.016);
-    expect([b.fill, b.chunk, b.lead]).toEqual([0.6, 0.6, 0.6]);
+    expect([b.fill, b.chunk]).toEqual([0.6, 0.6]);
   });
   it('a loss leaves a chunk at the old value, holds it, then drains it to the fill', () => {
     const b = new BarDelta(); b.step(1, 0.016);
@@ -18,13 +18,13 @@ describe('bar delta cues', () => {
     expect(b.chunk).toBe(b.fill);
     expect(b.fill).toBe(0.5);
   });
-  it('a gain puts a lead at the new value and the fill catches up', () => {
-    const b = new BarDelta(); b.step(0.2, 0.016);
-    b.step(0.8, 0.016);
-    expect(b.lead).toBe(0.8);
-    expect(b.fill).toBeLessThan(0.8);
-    run(b, 0.8, 2, 60);
-    expect(b.fill).toBe(0.8); expect(b.lead).toBe(0.8);
+  it('a gain only raises the fill: nothing is drawn ahead of it', () => {
+    const b = new BarDelta(); b.step(0.4, 0.016);
+    b.step(0.5, 0.016);
+    expect(b.fill).toBeLessThan(0.5);
+    expect(b.chunk).toBe(b.fill);
+    run(b, 0.5, 2, 60);
+    expect(b.fill).toBe(0.5); expect(b.chunk).toBe(0.5);
   });
   it('flashes on a big change only, and the flash fades', () => {
     const b = new BarDelta(); b.step(1, 0.016);

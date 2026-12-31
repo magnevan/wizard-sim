@@ -30,7 +30,6 @@ const CSS = `
 .self .bar { position: absolute; left: 0; width: ${BAR_W}px; height: ${BAR_H}px; }
 .self .bar .fill { left: 4px; top: 4px; width: 198px; height: 18px; object-fit: fill; }
 .self .bar .chunk { filter: brightness(1.9) saturate(.45); opacity: .9; }
-.self .bar .lead { filter: brightness(1.8) saturate(.8) drop-shadow(0 0 3px #fff); }
 .self .bar .glow { position: absolute; left: 4px; top: 4px; width: 198px; height: 18px; opacity: 0; mix-blend-mode: screen; }
 .self .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; }
 .self .bar .want.on { animation: self-want .5s ease-out; } @keyframes self-want { 0%, 55% { opacity: .85; } }
@@ -74,35 +73,35 @@ const CSS = `
 `;
 let styled = false;
 
-/** One bar: its trough, the damage chunk and heal lead behind its fill, a flash, an optional tick. */
+/** One bar: its trough, the damage chunk behind its fill, a flash, an optional tick. */
 class Bar {
   readonly root: HTMLElement;
-  private readonly fill: HTMLImageElement; private readonly chunk: HTMLImageElement; private readonly lead: HTMLImageElement;
+  private readonly fill: HTMLImageElement; private readonly chunk: HTMLImageElement;
   private readonly glow = mk('div', 'glow');
   private readonly d = new BarDelta();
-  private q = [-1, -1, -1]; private fq = 0; private fs = 0;
+  private q = [-1, -1]; private fq = 0; private fs = 0;
   private tick: HTMLElement | null = null; private want: HTMLElement | null = null;
   /** `over`: laid over another bar, with no trough of its own. */
   constructor(name: string, cls: string, over = false) {
-    this.fill = img(name, 'fill now'); this.chunk = img(name, 'fill chunk'); this.lead = img(name, 'fill lead');
-    this.root = mk('div', `bar ${cls}`, ...(over ? [] : [img('trough')]), this.chunk, this.lead, this.fill, this.glow);
+    this.fill = img(name, 'fill now'); this.chunk = img(name, 'fill chunk');
+    this.root = mk('div', `bar ${cls}`, ...(over ? [] : [img('trough')]), this.chunk, this.fill, this.glow);
     if (!over) (this.root.firstChild as HTMLElement).style.cssText = `left:0;top:0;width:${BAR_W}px;height:${BAR_H}px`;
   }
   /** Back to no animation: the next `set` snaps. */
-  reset(): void { this.d.forget(); this.q = [-1, -1, -1]; this.want?.classList.remove('on'); }
+  reset(): void { this.d.forget(); this.q = [-1, -1]; this.want?.classList.remove('on'); }
   /** `k` 0..1 now, `dt` seconds since the last call. */
   set(k: number, dt: number): void {
     const d = this.d;
     d.step(Math.max(0, Math.min(1, k)), dt);
     // Every frame: each write is skipped when what it draws hasn't changed. A slow gain lands on its target inside the step,
     // so "still moving?" can't say whether the bar on screen is out of date.
-    this.clip(0, this.fill, d.fill); this.clip(1, this.chunk, d.chunk); this.clip(2, this.lead, d.lead);
+    this.clip(0, this.fill, d.fill); this.clip(1, this.chunk, d.chunk);
     const f = Math.round(d.flash * 10);
     if (f !== this.fq || (f > 0 && d.flashSign !== this.fs)) {
       this.fq = f; this.fs = d.flashSign;
       this.glow.style.opacity = String(f * 0.05);
       this.glow.style.background = d.flashSign < 0 ? '#ff6a5a' : '#ffffff';
-      this.glow.style.clipPath = `inset(0 ${100 - Math.round(Math.max(d.chunk, d.lead, d.fill) * 200) / 2}% 0 0)`;
+      this.glow.style.clipPath = `inset(0 ${100 - Math.round(Math.max(d.chunk, d.fill) * 200) / 2}% 0 0)`;
     }
   }
   private clip(n: number, e: HTMLElement, k: number): void {

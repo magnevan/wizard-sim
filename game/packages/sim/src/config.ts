@@ -111,6 +111,16 @@ export const CASTING = {
   blinkNear: 12,
   /** A trial: what a Blink can't go through. 0: nothing but thorns and a roof's walls, 1: rock and walls, 2: big enemies and those with shields too. why: design/2026-12-31-a-blink-priced-by-distance */
   blinkStops: 0,
+  /**
+   * A trial, off at 0: a Blink's elements go off where it lands, not where you stood, and the stronger the farther it went: from
+   * partingPower at blinkChargeNear u (and nearer) to this much at blinkChargeFar. why: design/2026-12-31-a-blink-to-charge-with
+   */
+  blinkCharge: 0,
+  blinkChargeNear: 6, blinkChargeFar: 20,
+  /** A trial, off at 0: Concentration back for each enemy the elements of a Blink hit, up to what that Blink cost. */
+  blinkBack: 0,
+  /** With it, off at 0: s in which you can't Blink again, for each enemy hit so, and the most it comes to. It doesn't hold you in a grabber's claws. */
+  blinkLock: 0, blinkLockMax: 4,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */

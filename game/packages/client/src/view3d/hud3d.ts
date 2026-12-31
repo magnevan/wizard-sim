@@ -163,7 +163,8 @@ export class Hud3D {
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
       if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.self.shieldShort(w, e.who, e.amount);
       if (e.kind === 'blink' && e.who === this.core.seat) this.paint.worn.blinked(t);
-      if (e.refused && e.who === this.core.seat) this.core.refuse(t, queueIds(w, e.who).join(), selfWorks(w, e.who));
+      // (short of Concentration, or a Blink with something in its way or too soon after the last: the aim was right, so Space isn't what is missing)
+      if (e.refused && e.who === this.core.seat) this.core.refuse(t, queueIds(w, e.who).join(), e.amount === undefined && e.x2 === undefined && e.text !== 'locked' && selfWorks(w, e.who));
       if (e.kind === 'cast' && e.who === this.core.seat) for (let k = 0; k < s.castLen[e.who]; k++) this.core.spent(s.castQueue[e.who * 5 + k], t);
     }
   }

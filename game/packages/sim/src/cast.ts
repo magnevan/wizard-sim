@@ -19,11 +19,11 @@
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
 import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
-import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost } from './elements';
+import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost, queueFromCounts } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, type FireExtra } from './effects';
+import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, ringReach, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { fighting } from './fighting';
+import { fighting, foe } from './fighting';
 import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
@@ -305,6 +305,9 @@ export const blinkCost = (w: World, i: number): number => Math.max(0, CASTING.bl
 /** What a Blink of `d` u costs on top of that. */
 const blinkFar = (d: number): number => Math.max(0, d - CASTING.blinkNear) * CASTING.blinkPerU;
 
+/** Ticks until seat i can Blink again (CASTING.blinkLock); 0 while a grabber has it, since a Blink is the way out of its claws. */
+export const blinkLocked = (w: World, i: number): number => (w.bodies.heldBy[i] >= 0 ? 0 : Math.max(0, w.seats.noBlink[i] - w.clock[0]));
+
 /**
  * Where a Blink of seat i to its aim would have to end, if where it would land is too far to pay for or something it can't go through
  * is in the way (the trials: CASTING.blinkPerU, blinkStops); null when nothing hinders it. For who can pay for a Blink at all.
@@ -356,7 +359,7 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = landsOn(w, i, spec);
-    if (spec.shape === 'blink' && blinkShort(w, i)) return false;
+    if (spec.shape === 'blink' && (blinkLocked(w, i) > 0 || blinkShort(w, i))) return false;
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
@@ -612,6 +615,22 @@ export function selfReaches(w: World, i: number): { on: number; spec: SpellSpec 
   return on === i || noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec) ? null : { on, spec };
 }
 
+/**
+ * How many enemies who fight the elements of seat i's Blink `spec`, just landed, hit: by the events from number `from` on, and no
+ * farther off than the ring reaches (water carries Lightning on).
+ */
+function foesHit(w: World, i: number, spec: SpellSpec, from: number): number {
+  if (!(CASTING.blinkBack > 0 || CASTING.blinkLock > 0)) return 0;
+  const b = w.bodies, rest = spec.counts.slice(), hit: number[] = [];
+  rest[EL.shield - 1] = 0;
+  const reach = ringReach(compile(queueFromCounts(rest), 'area'));
+  for (let k = from; k < w.events.length; k++) {
+    const e = w.events[k];
+    if (e.kind === 'hit' && e.src === i && foe(w, e.who) && !ARCHETYPES[b.arch[e.who]].passive && b.team[e.who] !== b.team[i] && !hit.includes(e.who) && len(b.x[e.who] - b.x[i], b.y[e.who] - b.y[i]) <= reach + b.r[e.who]) hit.push(e.who);
+  }
+  return hit.length;
+}
+
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
   const [tx, ty] = target(w, i), on = landsOn(w, i, spec);
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
@@ -624,9 +643,14 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
     w.seats.castCharge[i] = charge;
     if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
   }
-  const b = w.bodies, x = b.x[i], y = b.y[i];
+  const b = w.bodies, x = b.x[i], y = b.y[i], told = w.events.length;
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
-  if (spec.shape === 'blink') w.seats.conc[i] = Math.max(0, w.seats.conc[i] - blinkFar(len(b.x[i] - x, b.y[i] - y))); // (for the way it went, which rock or thorns may have cut short)
+  if (spec.shape === 'blink') {
+    const far = blinkFar(len(b.x[i] - x, b.y[i] - y)); // (for the way it went, which rock or thorns may have cut short)
+    const foes = foesHit(w, i, spec, told);
+    w.seats.conc[i] = Math.max(0, w.seats.conc[i] - far) + Math.min(blinkCost(w, i) + far, CASTING.blinkBack * foes);
+    if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = Math.max(w.seats.noBlink[i], w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes)));
+  }
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
@@ -930,6 +954,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       if (!asAimed(w, i, s.bufAim, queued, () => stylePays(w, i, queued))) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
+        if (queued.shape === 'blink' && blinkLocked(w, i) > 0) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'locked', refused: 1 }); break; }
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(w, i, queued) ? concNeed(w, i, queued) : undefined;
         const far = asAimed(w, i, s.bufAim, queued, () => (noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {}));
         const none = CASTING.blinkPerU || CASTING.blinkStops ? { x: b.x[i], y: b.y[i], need } : null; // (short of any Blink at all: you can go nowhere)

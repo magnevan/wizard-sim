@@ -6,7 +6,7 @@ import { walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
-import { CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, grown, sprayShape } from './config';
+import { CASTING, CELL, CHARGE, COMBAT, SHAPES, STRUCT, SURFACE, T, grown, sprayShape } from './config';
 import { EL, N_EL, formCurve, queueFromCounts } from './elements';
 import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
@@ -381,14 +381,15 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       b.x[src] = nx; b.y[src] = ny;
       b.heldBy[src] = -1; // out of a grabber's claws, however short the way (enemies.ts grab)
       if (w.ice) w.ice.wetT[src] = 0; // out of the water, unless you land in it
-      // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there.
+      // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there
+      // (where you land, in the trial of a Blink to charge with: CASTING.blinkCharge).
       // Cast after you've gone, so it never catches you. Life lands with you instead: a rescue blink,
       // its Healing ring heals the partners you blink to, and you.
       if (spec.form === EL.shield) {
         const rest = spec.counts.slice(); rest[EL.shield - 1] = 0;
         if (rest.some((c) => c > 0)) {
-          const at = rest[EL.life - 1] ? [nx, ny] : [x, y];
-          fireSpell(w, src, compile(queueFromCounts(rest), 'area'), face, at[0], at[1], 0, { ox: at[0], oy: at[1], scale: k * STRUCT.partingPower });
+          const at = rest[EL.life - 1] || CASTING.blinkCharge > 0 ? [nx, ny] : [x, y];
+          fireSpell(w, src, compile(queueFromCounts(rest), 'area'), face, at[0], at[1], 0, { ox: at[0], oy: at[1], scale: k * (rest[EL.life - 1] ? STRUCT.partingPower : blinkPower(len(nx - x, ny - y))) }); // (a heal is no stronger for coming from afar: that would pay whoever flees)
         }
       }
       break;
@@ -416,6 +417,11 @@ function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: numbe
     x = b.x[next]; y = b.y[next];
   }
 }
+
+/** How far a Blink of `d` u is charged, 0..1 (CASTING.blinkCharge; 0 with that trial off). */
+export const blinkCharged = (d: number): number => (CASTING.blinkCharge > 0 ? Math.max(0, Math.min(1, (d - CASTING.blinkChargeNear) / Math.max(1, CASTING.blinkChargeFar - CASTING.blinkChargeNear))) : 0);
+/** How strong the elements of a Blink of `d` u go off, against their Area cast. */
+const blinkPower = (d: number): number => STRUCT.partingPower + (CASTING.blinkCharge - STRUCT.partingPower) * blinkCharged(d);
 
 /** Where a Blink of body src aimed at (tx, ty) lands: there, or the nearest free spot short of it, inside the room and not over a ring of thorns. */
 export function blinkLands(w: World, src: number, tx: number, ty: number): [number, number] {

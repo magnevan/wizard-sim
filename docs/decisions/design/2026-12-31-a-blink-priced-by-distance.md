@@ -32,6 +32,6 @@ The switch's trial ends as you leave the fights to rate or begin a match, and is
 - A shorter reach: the user asked for reach without a limit ([2026-12-23](2026-12-23-playtest-numbers.md)).
 - A dearer flat price ([25 to 40 on 2026-12-26](2026-12-26-blink-costs-more.md)): it hits the short escape as hard as the long one.
 
-**Open.** What elements do in a Blink. The user: "Maybe its an opportunity to revisit what elements on blink does as well". Claude's proposal, not answered: with Arcane it goes through everything, so passing a wall is something you plan and pay a rune for.
+**Open.** What elements do in a Blink ([a trial](2026-12-31-a-blink-to-charge-with.md)). The user: "Maybe its an opportunity to revisit what elements on blink does as well". Claude's proposal, not answered: with Arcane it goes through everything, so passing a wall is something you plan and pay a rune for.
 
 **Record.** `blinkShort` and `blinkFar` in `game/packages/sim/src/cast.ts`, the ghost in `game/packages/client/src/view3d/fx/blink.ts`, the switch in `game/packages/client/src/trial-rules.ts`. A trial there is a name and a set of Tune knobs, so other rules can be tried the same way; a rating given by one says so and isn't held against the fight's guess. Tests: "the trials of Blink" in `structures.test.ts`.

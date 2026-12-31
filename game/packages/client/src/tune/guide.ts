@@ -248,7 +248,10 @@ function under(s: Spell): HowLine[] {
   const lines = of({ ...s, form: lead(s)!, els }).filter(([l]) => l !== 'Cost' && l !== 'Charge').map(([l, t]): HowLine => [l, s.form === 'sigil' && s.cast === 'force' ? t.replace(/ Jumps (deal|heal) 80%\./, ' Turrets never jump.') : t]);
   if (s.form !== 'shield') return [...lines, ...mixed(lead(s)!, s.cast, els)];
   // the ring's sum ends at its first stop, comma or "to each"
-  return [...lines.map(([l, t]): HowLine => (l === 'Damage' || l === 'Healing' ? [`Ring ${l.toLowerCase()}`, t.replace(/(?=[.,] | to each )/, ' × {structures.partingPower}')] : [l, t])), ...mixed(lead(s)!, 'area', els, ' × {structures.partingPower}')];
+  const charge: HowLine[] = CASTING.blinkCharge > 0 ? [['Charge', 'Goes off where you land. Past {casting.blinkChargeNear} u the × {structures.partingPower} grows, to × {casting.blinkCharge} at {casting.blinkChargeFar} u.']] : [];
+  if (CASTING.blinkBack > 0) charge.push(['Pays back', '{casting.blinkBack} Concentration per enemy hit, up to what the Blink cost.']);
+  if (CASTING.blinkLock > 0) charge.push(['Lock', 'No other Blink for {casting.blinkLock} s per enemy hit, {casting.blinkLockMax} s at most.']);
+  return [...lines.map(([l, t]): HowLine => (l === 'Damage' || l === 'Healing' ? [`Ring ${l.toLowerCase()}`, t.replace(/(?=[.,] | to each )/, ' × {structures.partingPower}')] : [l, t])), ...mixed(lead(s)!, 'area', els, ' × {structures.partingPower}'), ...charge];
 }
 
 function spellHow(s: Spell): HowLine[] {

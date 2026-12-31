@@ -99,6 +99,7 @@ node scripts/load-paths.mjs --room landb1e2b1dc   # after a build: a room's firs
 node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
                        # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program or a cut-away piece's
 node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, the whole of it, or --ticks N): fails on any program built in it
+npm run heat-map -- landb10beb84 --at 4,-76   # the F8 heat map of a spot, on the real GPU: its three views and its numbers -> shots/heat/
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to

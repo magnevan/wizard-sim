@@ -131,6 +131,13 @@ export class Profiler {
     this.cur = null;
   }
 
+  /** Run `fn` as if there were no profiler: no scopes, no GPU queries (heat-probe.ts, whose own queries can't nest in them). */
+  quietly(fn: () => void): void {
+    const { cur, on, light } = this;
+    this.cur = null; this.on = false; this.light = false;
+    try { fn(); } finally { this.cur = cur; this.on = on; this.light = light; }
+  }
+
   begin(name: string): void {
     if (!this.cur) return;
     const parent = this.stack.length ? this.stack[this.stack.length - 1] : -1;

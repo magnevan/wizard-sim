@@ -1,5 +1,5 @@
 /**
- * The debug panels' row of buttons at the top right and their keys (F2 Tune, F3 Tools, F4 Stats, F7 Profile), in the
+ * The debug panels' row of buttons at the top right and their keys (F2 Tune, F3 Tools, F4 Stats, F7 Profile, F8 Heat), in the
  * entry chunk. The panels themselves (debug-panel.ts and each panel's file) load on first use: lazy-panels.ts holds
  * a stand-in per panel that the loop talks to, and a button's first press loads its panel.
  * why: code/2026-12-10-lazy-dev-panels

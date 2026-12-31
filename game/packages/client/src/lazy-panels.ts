@@ -1,6 +1,6 @@
 /**
  * Stand-ins for the dev panels, so the panels' code stays out of the entry chunk and loads on first use: Tune (F2),
- * Tools (F3), Stats (F4), Profile (F7), the report box (F9) and Inspect (hold Alt). Each stand-in owns what has to
+ * Tools (F3), Stats (F4), Profile (F7), the heat map (F8), the report box (F9) and Inspect (hold Alt). Each stand-in owns what has to
  * work from boot (the button and key, the Stats meters' count, the report box's key capture, Alt and the pointer)
  * and answers the loop with the defaults (not paused, time 1x, no cheats) until its panel has loaded; after that it
  * passes everything to the panel.
@@ -8,6 +8,7 @@
  */
 import { KIND, applyCheat, cheatInput, tuningHash, type Cheat, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
+import type { HeatHost, HeatMap } from './heat-map';
 import type { Inspect } from './inspect';
 import { Meters } from './meters';
 import { PanelButton } from './panel-bar';
@@ -187,7 +188,23 @@ export class ProfileSlot extends PanelSlot<ProfilePanel> {
     p.always = this.always;
     return p;
   }
+  get measuring(): boolean { return !!this.real?.measuring; }
   frame(now: number): void { this.real?.frame(now); }
+}
+
+export class HeatSlot extends PanelSlot<HeatMap> {
+  /** Made after the report box and before the map and the menu, so its keys (Esc among them) come after the first's and before theirs. */
+  constructor(private host: HeatHost) {
+    super('left', 'F8', 'Heat', 'What slows the picture down', 5);
+    addEventListener('keydown', (e) => {
+      if (!this.open || /^F\d+$/.test(e.key) || (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return;
+      e.stopImmediatePropagation(); this.real!.key(e);
+    }, true);
+  }
+  protected async make(): Promise<HeatMap> { return new (await import('./heat-map')).HeatMap(this.button, this.host); }
+  /** It is up: the game stands still, and `map` draws in its place. */
+  get open(): boolean { return !!this.real?.open; }
+  get map(): HeatMap | null { return this.real; }
 }
 
 /** Hold Alt: the Inspect card (inspect.ts), loaded the first time Alt goes down. */

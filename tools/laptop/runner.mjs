@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Runs the queued jobs on the user's laptop. Windows starts it every few minutes (install.mjs); it fetches what is new, and when
 // the laptop is on mains and nobody uses it, runs all that waits, one run at a time. Only fetching and sending need a connection.
-//   node runner.mjs <the queue's folder> [--dry]     --dry: say what waits and whether the laptop is free, run nothing
+//   node runner.mjs <the queue's folder> [--dry | --wait]     --dry: say what waits and whether the laptop is free, run nothing
+//   --wait: stay on battery too, until it is plugged in (for one start by hand; a task's starts come again by themselves)
 // In the folder: tree/ (a worktree of its own), dists/<commit>/ (built clients), jobs/, results/<id>/, runner.log.
 // It stops only processes that it started, by their id.
 // why: code/2026-12-31-laptop-tests-wait-in-a-queue
@@ -16,7 +17,7 @@ import { BRANCHES, git, headOf, ids, onBranch, readJson, tryGit } from './branch
 import { openPanel } from './open-panel.mjs';
 import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, runsOf, scrub, TRIES, USED } from './rules.mjs';
 
-const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry');
+const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry'), WAIT = process.argv.includes('--wait');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
 const { repo, hold } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
 const BORN = Date.now(), LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -255,9 +256,9 @@ try {
       rmSync(at('testing'), { force: true });
       log(`not now: ${why}`); say(`${waiting().length} waiting. They start when you have used the laptop and then left it alone for 3 minutes.`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
-      const over = () => stale || existsSync(at('paused')) || watcher.exitCode !== null || !samples.at(-1)?.mains, here = [USED, GONE].includes(why);
+      const over = () => stale || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;
-      for (const from = Date.now(); !over() && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < 5 * 60e3); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); }
+      for (const from = Date.now(); !over() && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); }
       if (over()) break;
     }
   }

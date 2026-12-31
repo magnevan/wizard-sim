@@ -43,8 +43,8 @@ function Update-Saver {
   $sign = Get-Item -LiteralPath $lock -ErrorAction SilentlyContinue
   if ($Hold -and (Test-Path -LiteralPath $testing) -and $sign -and ((Get-Date) - $sign.LastWriteTime).TotalMinutes -lt 7 -and (Test-Mains) -and (Get-Panel)) {
     # (the file says 1 once one was switched off here, so that only that is given back; ASUS's own comes and goes from Windows' list by itself)
-    if ([Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value '1'; [Laptop]::SetSaver($false) }
-    elseif (-not (Test-Path -LiteralPath $held)) { Set-Content -LiteralPath $held -Value '0' }
+    if ([Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value '1'; [Laptop]::SetSaver($false); [Console]::Error.WriteLine('the screensaver is held off') }
+    elseif (-not (Test-Path -LiteralPath $held)) { Set-Content -LiteralPath $held -Value '0'; [Console]::Error.WriteLine('no screensaver to hold off; the screen goes black') }
   } else { Reset-Saver }
 }
 function Look {

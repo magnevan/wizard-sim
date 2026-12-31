@@ -14,6 +14,17 @@ topic: Balance and tuning
 
 **Why.** The user asked how fights scale in co-op. Against the same enemies each of two wizards loses a third of what one alone does, and about three more for every four evens it out ([what a friend is worth](../../explorations/2026-12-29-what-a-friend-is-worth.md)). The roads give about a sixth more enemy health. With friendly fire off two wizards are stronger still. The user has not decided anything about the normal game.
 
+**Measured** on ten stops of the land stories, 8 tries each, with the simple scripted wizard and friendly fire off (`game/tools/wizard/stops.probe.ts`):
+
+| Who | Health bars lost, each | Won | Lasted |
+| --- | --- | --- | --- |
+| One wizard | 0.57 | 84 % | 55 s |
+| Two, as the game is | 0.26 | 95 % | 45 s |
+| Two, `party.crowd` 0.5 | 0.33 | 92 % | 50 s |
+| Two, 0.75 | 0.42 | 93 % | 50 s |
+
+At 0.75 a fight for two is still easier than for one, so it is a start and not the end of the scale.
+
 **Cost.** A second wizard who is new meets a much bigger crowd. Many enemies up the road at once can pin the party from two sides.
 
 **Rejected.** More health or harder blows for each friend: sturdier enemies mostly made the fight longer, and harder blows cost half the solo price (same page).

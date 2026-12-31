@@ -11,7 +11,7 @@ fights-line: The gang's chief throws hams oftener, is joined from two sides, and
 
 1. **Those who pick him up come from two sides**, two and two, so that one beam doesn't have them all.
 2. **With no leader left to be carried off to, what is left of the gang comes to him** as he is lifted, again from two sides: five small ones after his first fall, six with a grabber and a shield after his second. "There you are! Where have you all BEEN? Get them!"
-3. **On foot he is dangerous and short.** The wreck of the chair takes it out of him: he fights on with a third of his health at most. And he no longer only walks after you: from a few steps off he throws up both fists, runs at you and brings them down.
+3. **On foot he is dangerous and short.** The wreck of the chair takes it out of him: he fights on with a third of his health at most. And he no longer only walks after you: from a few steps off he stops, runs at you, throws up both fists and brings them down. The strip he will run shows on the ground first, as for others who charge.
 4. **The hams** come a little oftener and are aimed a little further ahead of you.
 
 And after [the barn](2026-12-29-the-barn-with-no-silver.md) half of the usual camp is still missing, but whoever has come there because the party has it easy is not.

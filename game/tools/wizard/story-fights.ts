@@ -22,18 +22,19 @@ for (const [path, v] of Object.entries(o.rules ?? {})) { const at = path.split('
 
 const SLOT = { phase: 0, by: 3 }, k = (id: string): number => STOPS.findIndex((s) => s.id === id);
 const land = (story: string): Room => { const s = stories.find((q) => q.id === story); if (!s) throw new Error(`no story ${story}: ${stories.map((q) => q.id).join(', ')}`); registerRoom(s.kept as Room, (JSON.parse(gunzipSync(readFileSync(`kept-lands/${s.kept}.json.gz`)).toString()) as { room: RoomDef }).room); return s.kept as Room; };
-/** Somewhere the stop can be walked to from, out of its sight. */
-function stand(w: World, x: number, y: number, seed: number): void {
-  for (const r of [34, 30, 26, 22, 40, 46, 18]) for (let q = 0; q < 16; q++) { const a = (q * 7 + seed) % 16 / 8 * Math.PI, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r; if (footNear(w, sx, sy, x, y)) { w.bodies.x[0] = sx; w.bodies.y[0] = sy; return; } }
+/** Somewhere the stop, or one of those there, can be walked to from, out of its sight. */
+function stand(w: World, at: readonly { x: number; y: number }[], seed: number): void {
+  for (const { x, y } of at) for (const r of [34, 30, 26, 22, 40, 46, 18]) for (let q = 0; q < 16; q++) { const a = (q * 7 + seed) % 16 / 8 * Math.PI, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r; if (footNear(w, sx, sy, x, y)) { w.bodies.x[0] = sx; w.bodies.y[0] = sy; return; } }
   throw new Error('no way to it');
 }
 let i = 0;
 for (const fight of o.fights) {
   const [story, id] = fight.split('/'), room = land(story), chair = id === 'chief', stop = chair ? 'camp' : id;
   for (let n = 0; n < o.n; n++) for (const by of o.grown) for (const who of o.skills) if (i++ % o.of === o.shard) {
-    const seed = 11 + n * 7, fresh = (): World => createWorld(seed, 1, { room }), w = fresh(), b = w.bodies, st = w.trip!.stops, m = markerOf(w.def, STOPS[k(stop)].at)!, took = performance.now();
+    const seed = 11 + n * 7, fresh = (): World => createWorld(seed, 1, { room }), w = fresh(), b = w.bodies, st = w.trip!.stops, m = STOPS[k(stop)] && markerOf(w.def, STOPS[k(stop)].at)!, took = performance.now();
+    if (!m) { console.log(`${fight}: this land has no such stop`); continue; }
     STOPS.forEach((_, q) => { st[q * STOP_SLOTS + SLOT.by] = by; }); for (const q of o.beaten ?? []) st[k(q) * STOP_SLOTS + SLOT.phase] = STOP_PHASE.won; if (o.barn) w.trip!.barn[0] = BARN_PHASE.beaten;
-    try { stand(w, m.x, m.y, seed); } catch (e) { console.log(`${fight}: ${(e as Error).message}`); continue; }
+    try { stand(w, [m, ...STOPS[k(stop)].who.map((p) => markerOf(w.def, p[0])!).filter(Boolean)], seed); } catch (e) { console.log(`${fight}: ${(e as Error).message}`); continue; }
     // (the chief has himself carried off from stop to stop, and the fight goes with him)
     const goal = (): { x: number; y: number } => { const c = chair && chairNow(w); if (c) return c; const at = chair ? chairTold(w) : -1; return at >= 0 ? markerOf(w.def, STOPS[at].at)! : m; };
     let secs = 0, over: 'won' | 'lost' | undefined; let foot = 0; const phases: Record<string, number> = {}, lostIn: Record<string, number> = {};

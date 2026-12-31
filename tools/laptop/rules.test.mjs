@@ -16,11 +16,11 @@ test('rounds take the steps in turn', () => {
   assert.deepEqual(distsOf(job().steps[0]), ['old', 'new']);
 });
 
-const quiet = { idle: 1000, mains: true, gpu: 1, cpu: 5 }, looks = (...s) => s.map((x, i) => ({ t: (i + 1) * 10e3, ...quiet, ...x }));
+const quiet = { idle: 1000, mains: true, screen: true, gpu: 1, cpu: 5 }, looks = (...s) => s.map((x, i) => ({ t: (i + 1) * 10e3, ...quiet, ...x }));
 test('the laptop is free on mains, untouched, with nothing else drawing', () => {
   assert.equal(busy(looks({}, {}, {})), null);
   assert.equal(busy(looks({}, { gpu: 60 }, {})), null, 'one spike');
-  for (const x of [{ idle: 5 }, { mains: false }, { gpu: 30 }, { cpu: 70 }]) assert.ok(busy(looks(x, x, x)), JSON.stringify(x));
+  for (const x of [{ idle: 5 }, { mains: false }, { screen: false }, { gpu: 30 }, { cpu: 70 }]) assert.ok(busy(looks(x, x, x)), JSON.stringify(x));
   assert.ok(busy([]));
 });
 test('a run stops for somebody who came back, not for one bump of the mouse', () => {
@@ -32,12 +32,13 @@ test('what spoils a run is told, and a touch alone is no reason to run it again'
   assert.deepEqual(disturbed(looks({}, {}, {}), 0, 40e3), []);
   assert.equal(again(disturbed(looks({}, {}), 0, 300e3)), true);
   assert.equal(again(disturbed(looks({ gpu: 50 }, { gpu: 50 }), 0, 30e3)), true);
+  assert.equal(again(disturbed(looks({}, { screen: false }), 0, 30e3)), true);
   const touched = disturbed(looks({}, { idle: 1 }), 0, 30e3);
   assert.equal(touched.length, 1); assert.equal(again(touched), false);
 });
 test('the home folder does not reach the public branch', () => {
   const home = 'C:\\Users\\some.one';
-  for (const s of ['at C:\\Users\\some.one\\Code\\x', '"C:\\\\Users\\\\some.one\\\\Code"', 'file:///C:/Users/some.one/Code', 'c:/users/Some.One']) assert.doesNotMatch(scrub(s, home), /some.?one/i);
+  for (const s of ['at C:\\Users\\some.one\\Code\\x', '"C:\\\\Users\\\\some.one\\\\Code"', 'file:///C:/Users/some.one/Code', 'c:/users/Some.One', '/c/Users/some.one/x', 'C%3A%5CUsers%5Csome.one']) assert.doesNotMatch(scrub(s, home), /some.?one/i);
   assert.equal(scrub('nothing here', home), 'nothing here');
 });
 test('old results go, and the oldest first when there is too much', () => {

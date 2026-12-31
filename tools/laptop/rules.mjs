@@ -3,7 +3,7 @@
 /** A run is timed only when nobody has touched the laptop for this long. */
 export const IDLE_S = 180;
 /** What other programs may use, in percent, before the laptop counts as busy. */
-export const GPU_BUSY = 10, CPU_BUSY = 40;
+export const GPU_BUSY = 5, CPU_BUSY = 40;
 /** Two looks at the laptop further apart than this: it slept in between. */
 export const SLEPT_MS = 90e3;
 /** How often a run is made again after it was disturbed or cut off. */
@@ -48,12 +48,15 @@ export const distsOf = (run) => [...new Set(run.run.flatMap((a) => [...a.matchAl
 
 const middle = (x) => [...x].sort((a, b) => a - b)[Math.floor(x.length / 2)] ?? 0;
 
-/** Why nothing should be timed now, or null. Samples: { t, idle (s since a key or the mouse), mains, gpu, cpu (percent, others only) }. */
+/** Why nothing should be timed now, or null. Samples: { t, idle (s since a key or the mouse), mains, screen (is it on), gpu, cpu (percent, others only) }. */
+export const USED = 'somebody is using it';
 export function busy(samples) {
   const last = samples.at(-1);
   if (!last) return 'no look at the laptop yet';
   if (!last.mains) return 'on battery';
-  if (last.idle < IDLE_S) return 'somebody is using it';
+  if (last.idle < IDLE_S) return USED;
+  // (Windows drops into its Modern Standby with the screen, also on mains with the lid open; two timings made in it disagreed)
+  if (!last.screen) return 'its screen is off';
   if (middle(samples.map((s) => s.gpu)) >= GPU_BUSY) return 'another program is using the graphics card';
   if (middle(samples.map((s) => s.cpu)) >= CPU_BUSY) return 'another program is using the processor';
   return null;
@@ -70,6 +73,7 @@ export function disturbed(samples, from, to) {
   const in_ = samples.filter((s) => s.t >= from && s.t <= to), out = [], times = [from, ...in_.map((s) => s.t), to];
   if (times.some((t, i) => i && t - times[i - 1] > SLEPT_MS)) out.push('the laptop slept, or stalled');
   if (in_.some((s) => !s.mains)) out.push('it ran on battery');
+  if (in_.some((s) => !s.screen)) out.push('the screen went off, and Windows with it into standby');
   if (in_.filter((s) => s.gpu >= GPU_BUSY).length >= 2) out.push('another program used the graphics card');
   if (in_.some((s) => s.idle * 1000 < s.t - from)) out.push('somebody touched the laptop');
   return out;
@@ -78,10 +82,12 @@ export function disturbed(samples, from, to) {
 /** A touch alone is told but not worth another run. */
 export const again = (why) => why.some((w) => !w.startsWith('somebody'));
 
-/** The branch is public: the home folder's path, in any of its spellings, becomes ~. */
+/** The branch is public: the home folder's path, in any of its spellings, becomes ~, and the user's name alone, as in an encoded path, goes too. */
 export function scrub(text, home) {
   const parts = home.split(/[\\/]+/).filter(Boolean).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return parts.length ? text.replace(new RegExp(`${/^[\\/]/.test(home) ? '[\\\\/]+' : ''}${parts.join('[\\\\/]+')}(?![\\w-])`, 'gi'), '~') : text;
+  if (!parts.length) return text;
+  const out = text.replace(new RegExp(`${/^[\\/]/.test(home) ? '[\\\\/]+' : ''}${parts.join('[\\\\/]+')}(?![\\w-])`, 'gi'), '~');
+  return parts.length > 1 && parts.at(-1).length > 2 ? out.replace(new RegExp(parts.at(-1), 'gi'), 'user') : out;
 }
 
 /** Which results stay on the branch: [{ id, made (ms), bytes }], newest kept first. */

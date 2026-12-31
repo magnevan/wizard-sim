@@ -8,7 +8,7 @@
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { git, ids, onBranch, readJson, tryGit } from './branch.mjs';
+import { BRANCHES, git, ids, onBranch, readJson, tryGit } from './branch.mjs';
 import { faults } from './rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), [what, which, ...rest] = process.argv.slice(2);
@@ -17,7 +17,7 @@ if (!['add', 'list', 'show', 'cancel'].includes(what) || (what !== 'list' && !wh
 
 if (what === 'add') {
   const job = JSON.parse(readFileSync(which, 'utf8'));
-  git(HERE, 'fetch', '-q', 'origin');
+  git(HERE, 'fetch', '-q', 'origin', ...BRANCHES);
   for (const [n, ref] of Object.entries(job.builds ?? {})) {
     const sha = [`origin/${ref}`, ref].map((r) => tryGit(HERE, 'rev-parse', '--verify', '-q', `${r}^{commit}`).stdout.trim()).find(Boolean);
     if (!sha) fail(`builds.${n}: there is no commit ${ref}`);

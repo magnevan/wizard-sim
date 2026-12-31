@@ -22,9 +22,12 @@ export const headOf = (repo) => git(repo, 'ls-remote', originOf(repo), `refs/hea
 
 export const bytesIn = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((n, e) => n + statSync(join(e.parentPath, e.name)).size, 0);
 export const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
-export const ids = (dir) => (existsSync(dir) ? readdirSync(dir).map((f) => f.replace(/\.json$/, '')).sort() : []);
+/** The ids in jobs/ (x.json) or results/ (a folder x); a file cut off while it was written isn't one. */
+export const ids = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory() || e.name.endsWith('.json')).map((e) => e.name.replace(/\.json$/, '')).sort() : []);
+/** What a fetch in somebody's clone takes: every branch but the two that are written anew each time, which would only fill it. */
+export const BRANCHES = ['+refs/heads/*:refs/remotes/origin/*', `^refs/heads/${BRANCH}`, '^refs/heads/clips'];
 
-/** Checks the branch out into a folder that is gone afterwards, and gives it to `use`. With a message, what `use` changed is pushed; again on top if somebody else's change came in between. */
+/** Checks the branch out into a folder that is gone afterwards, and gives it to `use`. With a message, what `use` changed is pushed; again on top if somebody else's change came in between. Returns the branch's commit that `use` saw or made. */
 export function onBranch(repo, use, message) {
   const origin = originOf(repo), who = ['user.name', 'user.email'].map((k) => [k, tryGit(repo, 'config', k).stdout.trim()]).filter(([, v]) => v);
   for (let n = 0; n < 6; n++) {
@@ -35,16 +38,16 @@ export function onBranch(repo, use, message) {
       for (const [k, v] of who) git(dir, 'config', k, v);
       if (was) { git(dir, 'fetch', '-q', '--depth', '1', 'origin', was); git(dir, 'checkout', '-q', '--detach', was); }
       for (const d of ['jobs', 'results']) mkdirSync(join(dir, d), { recursive: true });
-      const got = use(dir);
-      if (!message) return got;
+      use(dir);
+      if (!message) return was;
       const old = ids(join(dir, 'results')).map((id) => ({ id, made: Date.parse(readJson(join(dir, 'results', id, 'result.json')).at), bytes: bytesIn(join(dir, 'results', id)) })), stay = new Set(staying(old));
       for (const { id } of old) if (!stay.has(id) && !existsSync(join(dir, 'jobs', `${id}.json`))) rmSync(join(dir, 'results', id), { recursive: true });
       writeFileSync(join(dir, 'README.md'), README);
       git(dir, 'add', '-A');
-      if (was && !git(dir, 'status', '--porcelain')) return got;
+      if (was && !git(dir, 'status', '--porcelain')) return was;
       git(dir, 'checkout', '-q', '--orphan', 'new'); git(dir, 'commit', '-q', '-m', message);
       const r = tryGit(dir, 'push', '-q', `--force-with-lease=refs/heads/${BRANCH}:${was}`, 'origin', `HEAD:refs/heads/${BRANCH}`);
-      if (r.status === 0) return got;
+      if (r.status === 0) return git(dir, 'rev-parse', 'HEAD');
       if (!/stale info|rejected|fetch first|cannot lock/.test(r.stderr)) throw new Error(`git push: ${r.stderr.trim()}`);
     } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 3 }); }
   }

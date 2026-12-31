@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), DIR = mkdtempSync(join(tmpdir(), 'laptop-test-')), REPO = join(DIR, 'repo'), REMOTE = join(DIR, 'remote.git'), HOME = join(DIR, 'queue');
 after(() => rmSync(DIR, { recursive: true, force: true }));
-const env = { ...process.env, LAPTOP_REMOTE: REMOTE, LAPTOP_LOOK_S: '0.05', LAPTOP_WATCH: join(DIR, 'watch.mjs') };
+const env = { ...process.env, LAPTOP_REMOTE: REMOTE, LAPTOP_LOOK_S: '0.05', LAPTOP_STAY: '0', LAPTOP_WATCH: join(DIR, 'watch.mjs') };
 const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...a], { cwd: REPO, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 const queue = (...a) => spawnSync(process.execPath, [join(REPO, 'tools/laptop/queue.mjs'), ...a], { env, encoding: 'utf8' });
 const runner = () => spawnSync(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env, encoding: 'utf8', timeout: 60e3 });
-const laptop = (state) => writeFileSync(join(DIR, 'state.json'), JSON.stringify(state)), FREE = { idle: 9999, mains: true, gpu: 0, cpu: 0 };
+const laptop = (state) => writeFileSync(join(DIR, 'state.json'), JSON.stringify(state)), FREE = { idle: 9999, mains: true, screen: true, gpu: 0, cpu: 0 };
 const commit = (what) => { writeFileSync(join(REPO, 'game/what.txt'), what); git('add', '-A'); git('commit', '-qm', what); return git('rev-parse', 'HEAD'); };
 const add = (job) => { writeFileSync(join(DIR, 'job.json'), JSON.stringify(job)); const r = queue('add', join(DIR, 'job.json')); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
 const until = async (ok) => { for (let i = 0; i < 300; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail('it never happened'); };
@@ -26,6 +26,8 @@ writeFileSync(join(REPO, 'game/scripts/build.mjs'), `import { cpSync, mkdirSync 
 writeFileSync(join(REPO, 'game/scripts/time.mjs'), `import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { homedir } from 'node:os';
 console.log('here', readFileSync('what.txt', 'utf8'), ...process.argv.slice(2).map((d) => readFileSync(d + '/index.html', 'utf8')), homedir() + '/secret'); mkdirSync('shots/t', { recursive: true }); writeFileSync('shots/t/a.txt', homedir()); writeFileSync('shots/t/a.exe', 'x');`);
 writeFileSync(join(REPO, 'game/scripts/slow.mjs'), `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(join(DIR, 'began'))}, ''); setTimeout(() => console.log('slow done'), 1500);`);
+writeFileSync(join(REPO, 'game/scripts/hang.mjs'), `import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs';
+const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit', detached: true }); writeFileSync(${JSON.stringify(join(DIR, 'child'))}, String(c.pid)); c.unref(); console.log('parent done');`);
 writeFileSync(join(REPO, '.gitignore'), 'shots\ndist\nnode_modules\n');
 spawnSync('git', ['init', '-q', '--bare', '-b', 'main', REMOTE]); git('init', '-q', '-b', 'main'); git('config', 'user.name', 'T'); git('config', 'user.email', 't@example.com'); git('remote', 'add', 'origin', REMOTE);
 const OLD = commit('one'), NEW = commit('two'); git('push', '-q', 'origin', 'main');
@@ -56,6 +58,12 @@ test('somebody who comes back gets the laptop at once, and the run is made later
   laptop(FREE); runner();
   assert.match(queue('show', id).stdout, /done, 1 of 1 runs[^]*slow done/);
 });
+test('a runner that finds somebody at the laptop stays until they leave', async () => {
+  laptop({ ...FREE, idle: 1 });
+  const id = add(slow), child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env: { ...env, LAPTOP_STAY: '1' }, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r));
+  await until(() => queue('show', id).stdout.includes('waiting')); laptop(FREE); await over;
+  assert.match(queue('show', id).stdout, /done, 1 of 1/);
+});
 test('a cancelled job is dropped; a build that nobody pushed is refused', () => {
   rmSync(join(DIR, 'began'), { force: true });
   laptop({ ...FREE, mains: false }); const id = add(slow); runner(); assert.equal(queue('cancel', id).status, 0);
@@ -63,6 +71,14 @@ test('a cancelled job is dropped; a build that nobody pushed is refused', () => 
   assert.ok(!existsSync(join(DIR, 'began'))); assert.doesNotMatch(queue('list').stdout, new RegExp(id));
   writeFileSync(join(DIR, 'job.json'), JSON.stringify({ ...slow, builds: { new: commit('mine alone') } }));
   assert.match(queue('add', join(DIR, 'job.json')).stderr, /push it first/);
+});
+test('what a power cut or a stray program leaves behind doesn\'t stop the queue', async () => {
+  laptop({ ...FREE, mains: false }); const id = add(timed), other = add({ ...slow, title: 'Hangs', steps: [{ at: 'new', run: ['scripts/hang.mjs'] }] }); runner();
+  writeFileSync(join(HOME, 'results', id, 'result.json'), ''); writeFileSync(join(HOME, 'jobs/x.json.new'), '{'); writeFileSync(join(REPO, '.git/worktrees/tree/index.lock'), '');
+  laptop(FREE); runner();
+  assert.match(queue('show', id).stdout, /done, 2 of 2/);
+  assert.match(queue('show', other).stdout, /done, 1 of 1 runs[^]*parent done/);
+  process.kill(Number(readFileSync(join(DIR, 'child'), 'utf8')));
 });
 test('a script that fails ends its job, with what it printed', () => {
   const id = add({ ...timed, rounds: 1, steps: [{ at: 'new', run: ['scripts/time.mjs', 'no-such-folder'] }] }); runner();

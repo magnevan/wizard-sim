@@ -452,7 +452,7 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
 }
 
 /** A shockwave's start that is off any map: none was sent, or an old one's start would be taken for it. */
-const NOWHERE = 1e9;
+export const NOWHERE = 1e9;
 
 /** The mode has it wait at a spot (mode.ts restAt): it walks back there and stands, out of any attack. */
 function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post, pace = 1): void {

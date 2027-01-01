@@ -223,7 +223,7 @@ async function steps() {
   });
   const until = (w, secs = 120) => p.waitForFunction((x) => { const c = document.querySelector('.cf'); return !!c && !c.hidden && c.innerText.includes(x); }, { timeout: secs * 1000, polling: 100 }, w)
     .catch(async () => { throw new Error(`"${w}" never came up; the card says: ${await p.evaluate(() => document.querySelector('.cf')?.innerText)}`); });
-  const press = async (l) => { if (!await p.evaluate((x) => { const b = [...document.querySelectorAll('.cf button')].find((q) => q.innerText.trim().startsWith(x)); b?.click(); return !!b; }, l)) fail(`no button "${l}"`); };
+  const press = async (l) => { if (!await p.evaluate((x) => { const b = [...document.querySelectorAll('.cf button')].find((q) => q.innerText.trim().startsWith(x) && !/^\d\. /.test(q.innerText.trim())); b?.click(); return !!b; }, l)) fail(`no button "${l}"`); }; // (a digit and a stop is one of the play session's)
   const still = async (name) => { await new Promise((r) => setTimeout(r, draw ? 2500 : 50)); await p.screenshot({ path: join(out, `fights-${name}.png`) }); };
   // the fight's end by the test's hand: all of them fall, or the wizard does
   const end = async (won) => {

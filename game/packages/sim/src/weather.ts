@@ -13,6 +13,7 @@
  * What each does to whom is weather-acts.ts.
  * why: design/2026-12-30-weather-over-the-fight, code/2026-12-30-the-stillness-skips-steps
  */
+import { underRoof } from './indoors';
 import { T, WEATHER } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
@@ -61,7 +62,7 @@ export function over(w: World, i: number, id: number): number {
 
 /** Would these runes turn the weather here: a Sigil and some element, no Shield, under an open sky? why: design/2026-12-30-weather-over-the-fight */
 export const makesSky = (w: World, i: number, els: Uint8Array): boolean =>
-  !w.mode.indoors && !possessed(w, i) && !els[EL.shield - 1] && els[EL.sigil - 1] > 0 && els.some((n, e) => n > 0 && e !== EL.sigil - 1);
+  !underRoof(w) && !possessed(w, i) && !els[EL.shield - 1] && els[EL.sigil - 1] > 0 && els.some((n, e) => n > 0 && e !== EL.sigil - 1);
 
 /** The place for one more weather, or -1. */
 export const freeSky = (w: World): number => w.weather.owner.indexOf(-1);

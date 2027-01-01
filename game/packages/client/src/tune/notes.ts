@@ -113,6 +113,7 @@ add('friendly', {
   damage: { text: "Friendly fire damage, × what an enemy would take. Burning, wear on a friend's wards and guards, and Arcane's disruption follow it. 0, as the game is: none.", reach: 'spell weapon guard', works: 'friendly.push friendly.control' },
   push: { text: 'How far you shove friends, × what an enemy would be: Water, Earth, weapon blows, guard waves. 0 = they stay put.', reach: '+water +earth weapon guard:bulwark guard:tide', works: 'friendly.damage friendly.control shapes.push' },
   control: { text: 'Chill and soak build-up on friends, stun and knockdown chance, and how long a javelin pins them. A freeze that does land lasts as long as ever. 0 = none.', reach: '+cold +ice +water +lightning +earth weapon:cold guard:bulwark', works: 'friendly.damage friendly.push status.chillPerRune status.shockRate status.knockRate' },
+  through: { text: "1, as the game is: your shots, beams and the cold spear's dash go through a friend in the way, and a spray loses nothing to one, while the other three here are 0. They still stop at a friend they would thaw or put out, or who holds a guard up to them. 0 = a friend stops them.", reach: 'arcane/force earth/force ice/force weapon', works: 'friendly.damage friendly.push friendly.control' },
 });
 
 // ---- Statuses ----
@@ -175,7 +176,7 @@ add('status', {
 // ---- Spell shapes ----
 add('shapes', {
   beamRange: { text: 'Beam range (u). Past the screen edge by default.', reach: 'arcane/force life/force', works: 'shapes.beamWidth' },
-  beamWidth: { text: 'Beam width (u). It still stops at the first target; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
+  beamWidth: { text: 'Beam width (u). It still stops at the first enemy; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
   sprayRange: { text: 'Spray range (u) with one rune.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayPerRune shapes.sprayBulb' },
   sprayPerRune: { text: 'Spray range (u) per extra rune of the main element. In healing sprays, the one mixed with Life.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
   sprayBulb: { text: "Width of a spray's far end, as a share of its range.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
@@ -693,6 +694,15 @@ add('fan', {
   turns: { text: 'How often (s) each one takes a turn at skulking.', reach: 'enemy:swarmer', works: 'fan.lurk' },
   rush: { text: 'Walk speed multiplier of one that has just skulked.', reach: 'enemy:swarmer', works: 'fan.lurk' },
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
+});
+
+// ---- Fighting up close ----
+add('front', {
+  arms: { text: '1 = the Flame sword and the maul take Fire and Earth through the blade: a tap is a long blow, a hold a wave or a fissure. Earth through the maul stops anybody who is about to strike, brutes too. They cost no Binding, don\'t slow you and don\'t run out.', reach: 'weapon', works: 'front.floors' },
+  floors: { text: 'How long (s) an enemy lies on the ground when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
+  swing: { text: '1 = a raised guard stays up while you strike or queue runes, and every guard stops blows from its front.', reach: 'guard', works: 'front.back front.mend' },
+  back: { text: 'How long (s) a guard that breaks is down before it comes back, half whole. 0 = it is gone, and has to be conjured again.', reach: 'guard', works: 'front.mend' },
+  mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
 });
 
 // ---- Running from enemies ----

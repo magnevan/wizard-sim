@@ -150,7 +150,7 @@ export interface Mode {
   /** Enemies find their way over the whole room, not just the window round each wizard (config NAV): they come from its edges. */
   readonly navRoom?: boolean;
   /** Under a roof: the place's walls and shut doors stop all magic, a blink too (indoors.ts). */
-  readonly indoors?: boolean;
+  readonly indoors?: boolean | ((w: World) => boolean);
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** What a fight about the ox tells him (ox.ts). */

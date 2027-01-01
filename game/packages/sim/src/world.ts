@@ -9,7 +9,7 @@
 import type { Tally } from './tally';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
-import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
+import { ARENA, ARMS, BODY, CASTING, CELL, FRONT, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { itemRegen, itemRunes, oiled } from './worn';
 import { createRng, type RngState } from './rng';
@@ -552,7 +552,7 @@ export interface Walls {
 }
 
 /** Shield + Force: a front that sweeps forward and hits each body once. */
-export const FRONT_KIND = { ordinary: 1, crescent: 2 } as const;
+export const FRONT_KIND = { ordinary: 1, crescent: 2, fissure: 3 } as const;
 export interface Waves {
   alive: Uint8Array;
   x: Float64Array; y: Float64Array; dx: Float64Array; dy: Float64Array;
@@ -1500,8 +1500,10 @@ export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 /** Is body slot i in use at all: what bodies bump into and a blade meets. */
 export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
-export const trialSword = (w: World, i: number): boolean =>
-  !!w.mode.swordTrial && w.seats.weapon[i] === EL.fire && w.seats.weaponUses[i] > 0;
+/** Is a weapon led by `el` one that takes runes through the blade: the Flame sword and the maul while FRONT.arms is on, the sword alone with ?sword=1? */
+export const takesRunes = (w: World, el: number): boolean => (el === EL.fire && !!w.mode.swordTrial) || (!!FRONT.arms && (el === EL.fire || el === EL.earth));
+/** Does seat i hold one? */
+export const trialArm = (w: World, i: number): boolean => w.seats.weapon[i] > 0 && w.seats.weaponUses[i] > 0 && takesRunes(w, w.seats.weapon[i]);
 
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;

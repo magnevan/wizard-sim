@@ -25,7 +25,9 @@ const now = () => new Date().toISOString(), save = (f, v) => { const d = openSyn
 for (const d of ['jobs', 'results', 'dists']) mkdirSync(at(d), { recursive: true });
 const log = (m) => { console.log(m); try { if (statSync(at('runner.log')).size > 2e6) renameSync(at('runner.log'), at('runner.old.log')); } catch { /* none yet */ } appendFileSync(at('runner.log'), `${now()} ${m}\n`); };
 
-if (existsSync(at('paused')) && !DRY) process.exit(0);
+/** The window's "Off after this test" (the file `finish`): a run that goes is finished, also beside the user; then it is off, as with `paused`. */
+const finishing = () => existsSync(at('finish')), off = () => { if (finishing()) { writeFileSync(at('paused'), ''); rmSync(at('finish'), { force: true }); } return existsSync(at('paused')); };
+if (!DRY && existsSync(at('paused'))) process.exit(0);
 // One runner at a time: a file touched every half minute.
 // One whose process is gone doesn't count; one that slept for long and only now wakes does.
 const LOCK = at('running'), held = () => {
@@ -37,12 +39,14 @@ const LOCK = at('running'), held = () => {
   } catch { return false; }
 };
 if (held()) { if (DRY) console.log('a runner is at work'); process.exit(0); }
+if (!DRY && off()) process.exit(0); // (pressed, and the runner was ended before it could go off)
 rmSync(LOCK, { force: true });
 try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); } catch { process.exit(0); }
 const beat = setInterval(() => { try { utimesSync(LOCK, new Date(), new Date()); } catch { /* gone */ } }, 30e3);
 if (node !== process.execPath && !DRY) save(at('queue.json'), { ...readJson(at('queue.json')), node: process.execPath }); // (the window starts a runner with it)
 /** What the window shows (panel.ps1). */
-const say = (m) => { try { writeFileSync(at('now.txt'), m); tellList(); } catch { /* being read */ } };
+let said = '';
+const show = (m) => { try { writeFileSync(at('now.txt'), m); tellList(); } catch { /* being read */ } }, say = (m) => { said = m; show(m); };
 /** The job that is running or being made ready isn't among those that wait. */
 let current = null;
 function tellList() {
@@ -128,7 +132,7 @@ function startWatch() {
 }
 /** Four fresh looks, then why the laptop isn't free, or null. */
 async function look() {
-  if (existsSync(at('paused'))) return 'paused';
+  if (finishing() || existsSync(at('paused'))) return 'paused';
   const from = Date.now(), fresh = () => samples.filter((s) => s.t > from);
   while (fresh().length < 4 && Date.now() - from < 60e3 + LOOK_S * 6e3 && watcher.exitCode === null) await wait(LOOK_S * 20);
   if (WIN && !DRY && !shown && fresh().at(-1)?.mains) { shown = true; openPanel(HERE, HOME); } // (not on battery, where nothing can run)
@@ -146,6 +150,8 @@ async function sweep() {
 const saverBack = () => { if (WIN && existsSync(at('saver-held'))) spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME, '-SaverBack'], { stdio: 'ignore', windowsHide: true }); };
 
 // --- one command, stopped when somebody comes back ---
+/** So long somebody who comes back has to press "Off after this test" before the run is stopped. */
+const GRACE_MS = LOOK_S * 3e3;
 const GONE = 'somebody came back', PLAYING = 'another program needs the graphics card', yields = (code) => [GONE, PLAYING].includes(code), SILENT = 'nobody could tell whether somebody came back';
 /** Called as soon as a run is stopped for somebody: Stop doesn't wait for ever, and the try shouldn't count. */
 let atOnce = null;
@@ -156,8 +162,11 @@ function command(cmd, args, { minutes, shell = false }) {
     let out = '', stopped = null;
     const stop = (why) => { if (!stopped) { stopped = why; if (yields(why)) atOnce?.(); } killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
-    let tick = from, heard = from; // (after a sleep the watch gets time to say something first)
-    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if ((!along() && cameBack(samples, from)) || existsSync(at('paused'))) stop(GONE); else if (along() && playing(samples, from)) stop(PLAYING); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+    let tick = from, heard = from, back = 0; // (after a sleep the watch gets time to say something first)
+    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t;
+      const ready = !shell, beside = along() || (ready && finishing()); // (a build isn't the test: with "off after this test" it stops at once)
+      if (beside) { if (back) { back = 0; show(said); } } else if (!back && cameBack(samples, from)) { back = t; show(ready ? 'You\'re back, so this test stops in half a minute and is made again later. "Off after this test" lets it finish.' : 'You\'re back, so this stops in half a minute. The test hadn\'t begun yet.'); }
+      if ((back && t - back > GRACE_MS) || existsSync(at('paused')) || (!ready && finishing())) stop(GONE); else if (beside && playing(samples, from)) stop(PLAYING); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -230,8 +239,8 @@ async function work(id) {
     if (r.runs.some((x) => x.key === run.key)) continue;
     for (;;) {
       const why = await look();
-      if (why) return why;
       r = resultOf(id);
+      if (why) { if (r?.state === 'running') put(id, { ...r, state: 'waiting', why: 'it goes on when the laptop is free' }); return why; }
       const tries = (r.tries?.[run.key] ?? 0) + 1;
       if (tries > TRIES) return fail(`run ${run.key} didn't get through in ${TRIES} tries: ${r.trouble ?? 'it was cut off'}`);
       current = id;
@@ -251,7 +260,7 @@ async function work(id) {
       const from = Date.now(), got = await command(process.execPath, args, { minutes: run.minutes ?? 45 });
       if (yields(got.code)) return back(got.code);
       if (got.code === SILENT) { put(id, { ...resultOf(id), state: 'waiting', why: SILENT, trouble: SILENT }); return SILENT; }
-      const why2 = disturbed(samples, from, got.to, along());
+      const why2 = disturbed(samples, from, got.to, along() || finishing());
       if (again(why2) && tries < TRIES) { log(`${id}: run ${run.key} again: ${why2.join('; ')}`); continue; }
       r = resultOf(id);
       keep(id, run, from, r);
@@ -279,7 +288,9 @@ try {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
       const was = chosen(), why = await work(id);
-      if (existsSync(at('paused'))) break;
+      if (finishing()) sync(); // (what was finished is sent before it goes off)
+      if (off()) break;
+      if (why === 'paused') continue; // (taken back meanwhile)
       if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
       if (!why) continue;
@@ -289,7 +300,7 @@ try {
       const top = why.includes('graphics card') && samples.slice(-4).sort((a, b) => b.gpu - a.gpu)[0]?.top;
       log(`not now: ${why}${top ? ` (most: ${top})` : ''}`); say(`${was === 'along' && !alone ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
-      const over = () => (stale && !WAIT) || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
+      const over = () => (stale && !WAIT) || off() || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;
       for (const from = Date.now(); !over() && chosen() === was && next() === id && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); tellList(); }
       if (over()) break;

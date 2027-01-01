@@ -1,0 +1,236 @@
+{
+ "today": {
+  "open": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.16 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.15 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.19 },
+   "archers": { "n": 12, "won": 12, "lost": 0.36 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.37 },
+   "knights": { "n": 12, "won": 10, "lost": 0.75 },
+   "cult": { "n": 12, "won": 12, "lost": 0.22 }
+  },
+  "gap8": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.11 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.15 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.17 },
+   "archers": { "n": 12, "won": 12, "lost": 0.34 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.34 },
+   "knights": { "n": 12, "won": 11, "lost": 0.77 },
+   "cult": { "n": 12, "won": 12, "lost": 0.18 }
+  },
+  "gap5": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.16 },
+   "archers": { "n": 12, "won": 12, "lost": 0.29 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.12 },
+   "knights": { "n": 12, "won": 12, "lost": 0.54 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.19 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.3 },
+   "cult": { "n": 12, "won": 12, "lost": 0.27 }
+  },
+  "gap3": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.13 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.15 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.14 },
+   "archers": { "n": 12, "won": 12, "lost": 0.21 },
+   "knights": { "n": 12, "won": 12, "lost": 0.46 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.23 },
+   "cult": { "n": 12, "won": 12, "lost": 0.29 }
+  },
+  "flanked": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.1 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.11 },
+   "archers": { "n": 12, "won": 12, "lost": 0.3 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.18 },
+   "knights": { "n": 12, "won": 12, "lost": 0.59 },
+   "cult": { "n": 12, "won": 12, "lost": 0.17 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.37 }
+  },
+  "door": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.17 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.14 },
+   "brutes": { "n": 12, "won": 10, "lost": 0.51 },
+   "archers": { "n": 12, "won": 12, "lost": 0.41 },
+   "mixed": { "n": 12, "won": 9, "lost": 0.62 },
+   "knights": { "n": 12, "won": 8, "lost": 1.05 },
+   "cult": { "n": 12, "won": 11, "lost": 0.37 }
+  },
+  "doors": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.15 },
+   "archers": { "n": 12, "won": 12, "lost": 0.38 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.24 },
+   "knights": { "n": 12, "won": 8, "lost": 0.98 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.24 },
+   "mixed": { "n": 12, "won": 10, "lost": 0.62 },
+   "cult": { "n": 12, "won": 12, "lost": 0.44 }
+  },
+  "shut": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.15 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.19 },
+   "archers": { "n": 12, "won": 12, "lost": 0.57 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.29 },
+   "knights": { "n": 12, "won": 6, "lost": 1.13 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.4 },
+   "cult": { "n": 12, "won": 12, "lost": 0.42 }
+  },
+  "pillars": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.13 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.16 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.38 },
+   "archers": { "n": 12, "won": 12, "lost": 0.21 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.42 },
+   "knights": { "n": 12, "won": 6, "lost": 1.14 },
+   "cult": { "n": 12, "won": 12, "lost": 0.36 }
+  },
+  "refuge": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.19 },
+   "archers": { "n": 12, "won": 12, "lost": 0.3 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.18 },
+   "knights": { "n": 12, "won": 10, "lost": 0.7 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.2 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.57 },
+   "cult": { "n": 12, "won": 12, "lost": 0.31 }
+  },
+  "cover": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.07 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.18 },
+   "archers": { "n": 12, "won": 12, "lost": 0.2 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.19 },
+   "knights": { "n": 12, "won": 11, "lost": 0.68 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.24 },
+   "cult": { "n": 12, "won": 12, "lost": 0.21 }
+  }
+ },
+ "today-holds": {
+  "open": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.11 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.12 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.33 },
+   "archers": { "n": 12, "won": 12, "lost": 0.51 },
+   "knights": { "n": 12, "won": 10, "lost": 1.37 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.69 },
+   "cult": { "n": 12, "won": 11, "lost": 0.48 }
+  },
+  "gap8": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.15 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.12 },
+   "archers": { "n": 12, "won": 12, "lost": 0.47 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.47 },
+   "knights": { "n": 12, "won": 4, "lost": 1.43 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.38 },
+   "cult": { "n": 12, "won": 12, "lost": 0.29 }
+  },
+  "gap5": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.14 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.18 },
+   "archers": { "n": 12, "won": 12, "lost": 0.33 },
+   "knights": { "n": 12, "won": 5, "lost": 1.53 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.28 },
+   "cult": { "n": 12, "won": 12, "lost": 0.36 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.5 }
+  },
+  "gap3": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.13 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.11 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.23 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.38 },
+   "archers": { "n": 12, "won": 12, "lost": 0.32 },
+   "knights": { "n": 12, "won": 7, "lost": 1.43 },
+   "cult": { "n": 12, "won": 12, "lost": 0.43 }
+  },
+  "flanked": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.27 },
+   "archers": { "n": 12, "won": 11, "lost": 0.54 },
+   "knights": { "n": 12, "won": 8, "lost": 1.39 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.17 },
+   "cult": { "n": 12, "won": 12, "lost": 0.43 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.28 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.61 }
+  },
+  "door": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.18 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.48 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.14 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.52 },
+   "archers": { "n": 12, "won": 12, "lost": 0.49 },
+   "knights": { "n": 12, "won": 2, "lost": 1.46 },
+   "cult": { "n": 12, "won": 12, "lost": 0.42 }
+  },
+  "doors": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.11 },
+   "archers": { "n": 12, "won": 12, "lost": 0.72 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.16 },
+   "knights": { "n": 12, "won": 5, "lost": 1.33 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.43 },
+   "cult": { "n": 12, "won": 12, "lost": 0.53 },
+   "mixed": { "n": 12, "won": 10, "lost": 0.76 }
+  },
+  "shut": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.16 },
+   "brutes": { "n": 12, "won": 11, "lost": 0.56 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.23 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.61 },
+   "archers": { "n": 12, "won": 11, "lost": 0.74 },
+   "knights": { "n": 12, "won": 4, "lost": 1.45 },
+   "cult": { "n": 12, "won": 12, "lost": 0.35 }
+  },
+  "pillars": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.13 },
+   "archers": { "n": 12, "won": 12, "lost": 0.46 },
+   "knights": { "n": 12, "won": 3, "lost": 1.27 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.15 },
+   "cult": { "n": 12, "won": 12, "lost": 0.47 },
+   "brutes": { "n": 12, "won": 10, "lost": 0.77 },
+   "mixed": { "n": 12, "won": 10, "lost": 0.76 }
+  },
+  "refuge": {
+   "skeletons": { "n": 12, "won": 12, "lost": 0.1 },
+   "brutes": { "n": 12, "won": 11, "lost": 0.67 },
+   "goblins": { "n": 12, "won": 12, "lost": 0.14 },
+   "archers": { "n": 12, "won": 12, "lost": 0.52 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.6 },
+   "knights": { "n": 12, "won": 3, "lost": 1.47 },
+   "cult": { "n": 12, "won": 12, "lost": 0.43 }
+  },
+  "cover": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.11 },
+   "skeletons": { "n": 12, "won": 12, "lost": 0.11 },
+   "archers": { "n": 12, "won": 12, "lost": 0.26 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.37 },
+   "knights": { "n": 12, "won": 6, "lost": 1.28 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.37 },
+   "cult": { "n": 12, "won": 12, "lost": 0.39 }
+  }
+ },
+ "surround": {
+  "open": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.19 },
+   "knights": { "n": 12, "won": 11, "lost": 0.97 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.14 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.54 }
+  },
+  "gap3": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.15 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.24 },
+   "knights": { "n": 12, "won": 11, "lost": 1.06 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.32 }
+  },
+  "door": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.18 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.46 },
+   "knights": { "n": 12, "won": 3, "lost": 1.29 },
+   "mixed": { "n": 12, "won": 10, "lost": 0.62 }
+  },
+  "pillars": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.17 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.34 },
+   "knights": { "n": 12, "won": 4, "lost": 1.41 },
+   "mixed": { "n": 12, "won": 12, "lost": 0.59 }
+  },
+  "cover": {
+   "goblins": { "n": 12, "won": 12, "lost": 0.17 },
+   "brutes": { "n": 12, "won": 12, "lost": 0.12 },
+   "knights": { "n": 12, "won": 10, "lost": 1.09 },
+   "mixed": { "n": 12, "won": 11, "lost": 0.45 }
+  }
+ }
+}

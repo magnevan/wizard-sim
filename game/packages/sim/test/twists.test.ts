@@ -17,8 +17,8 @@ const won = (w: World): boolean => w.enc.state[3] > 0;
 describe('fights with a rule of their own', () => {
   beforeAll(async () => { await loadRoom('challenge'); });
 
-  it('tell their rule, and no other fight has one', () => {
-    for (const f of CHALLENGES) expect(!!f.twist, f.id).toBe(!!f.rule);
+  it('tell their rule, as those between walls do, and no other fight has one', () => {
+    for (const f of CHALLENGES) expect(!!f.twist || !!f.indoors || f.ready !== undefined, f.id).toBe(!!f.rule);
     expect(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }).twist).toBeNull();
   });
 

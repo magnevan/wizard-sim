@@ -13,3 +13,5 @@ topic: 3D view
 - The mist's cards have eight sides instead of four: the round puff is the same, without 17% of the card, all of it outside the puff.
 
 **Consequences.** The streaks and foam fall in other places than before, in the same look. `pixel-cost.mjs layers` times the curtain, puffs, spray, mist and wash apart, and stands at Magne's spot as `slow-falls`.
+
+**Measured** on the laptop's Radeon 780M, with the cheaper ground of the same PR, over two runs: 3.6 ± 0.6 and 3.0 ± 0.4 ms saved of about 20 at Magne's spot, 2.1 ± 0.4 and 1.3 ± 0.2 of about 15 by great falls. At his spot all the falls went from 3.9 to 2.0 ms, and the curtain from 2.1 to about 0.7.

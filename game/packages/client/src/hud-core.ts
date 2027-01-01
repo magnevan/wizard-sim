@@ -110,6 +110,7 @@ export class HudCore {
   onEvent(kind: string, who: number, look: number | undefined, text: string | undefined, t: number): void {
     if (who !== this.seat) return;
     if (kind === 'dry' && look) this.dryAt[look] = t;
+    if (kind === 'dry' && text === 'rest') { this.lastCastAt = t; this.lastTitle = 'Land a blow to hop back again'; }
     if (kind === 'dry' && text === 'far') { this.lastCastAt = t; this.lastTitle = 'Too far off to open'; }
     if (kind === 'dry' && text === 'runeless') { this.lastCastAt = t; this.lastTitle = 'No runes there to open'; }
     if (kind === 'cast') { this.lastCastAt = t; this.spellRecovery = true; if (text) this.lastTitle = text; }

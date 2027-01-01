@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { ARMS, CASTING } from '../src/config';
 import { thornsClip } from '../src/thorns';
 import { damageWall, landAlong, wallAt } from '../src/walls';
@@ -44,10 +44,11 @@ describe('the fights to rate', () => {
     // (what the camera holds at 16:9 with the panels up: further up the screen than down)
     for (const f of CHALLENGES) for (const [who, x, y] of f.groups[0].who) {
       const [sx, sy] = f.start ?? [0, 0];
+      if (f.outside && Math.hypot(x, y) > TWIST.hedge.from) continue; // (told of in words: the shaman and his guards are beyond the ring)
       if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
     }
     expect(hidden).toEqual([]);
-    const popUp = CHALLENGES.flatMap((f) => f.groups.slice(1).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
+    const popUp = CHALLENGES.flatMap((f) => (f.outside ? [] : f.groups.slice(1)).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
     expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen)
   });
 

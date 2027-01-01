@@ -89,6 +89,11 @@ export interface Challenge {
   readonly roams?: true;
   /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
   readonly again?: { readonly every: number; readonly who: readonly Foes[] };
+  /**
+   * The shaman of its hedge sings from outside the ring, with more health than others: whoever of the first group stands out there keeps their place until a wizard is near them or hurts one. Who comes later
+   * crawls out of the thorns, across the ring from the wizards, and nobody more does once the shaman is down. With everybody inside beaten the thorns wither too.
+   */
+  readonly outside?: true;
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
   /** Times everybody's health. */

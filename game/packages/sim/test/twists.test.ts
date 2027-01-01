@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SPOT, T, TWIST, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
-import { N, PIECES } from '../src/twists';
+import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
+import { N, PIECES, keepsPost } from '../src/twists';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -128,6 +128,23 @@ describe('fights with a rule of their own', () => {
       expect(kegs.length).toBe(2);
       for (const i of kegs) for (let s = 0; s < (far ? 2 : 1); s++) expect(Math.abs(b.x[i] - b.x[s])).toBeGreaterThan(21);
     }
+  });
+
+  it('a shaman outside his hedge stays there with his guards until a wizard is near, and with him down nobody more comes', () => {
+    const start = () => { const w = createWorld(3, 1, { room: 'challenge', checkpoint: 'sung-from-outside' }), b = w.bodies; b.hp[0] = b.maxHp[0] = 1e6; step(w, idle); return w; };
+    const w = start(), b = w.bodies, mid = w.twist!.mid, from = (i: number) => Math.hypot(b.x[i] - mid[0], b.y[i] - mid[1]);
+    const out = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => b.kind[i] === KIND.enemy && from(i) > TWIST.hedge.from + 1), shaman = out.find((i) => b.arch[i] === ARCH.shaman)!, at = out.map((i) => [b.x[i], b.y[i]]);
+    expect(out.length).toBe(4);
+    for (let t = 0; t < T(11); t++) step(w, idle);
+    out.forEach((i, k) => expect(Math.hypot(b.x[i] - at[k][0], b.y[i] - at[k][1])).toBeLessThan(0.5));
+    // (those of the second group crawled out of the thorns, inside them)
+    expect(b.kind.filter((k, i) => k === KIND.enemy && b.hp[i] > 0 && !out.includes(i) && from(i) < TWIST.hedge.from).length).toBeGreaterThan(6);
+    b.x[0] = b.x[shaman]; b.y[0] = b.y[shaman] + 6;
+    for (let t = 0; t < T(1); t++) step(w, idle);
+    expect(out.every((i) => !keepsPost(w, i))).toBe(true);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
+    for (let t = 0; t < T(3) && !challengeNow(w)!.over; t++) step(w, idle);
+    expect(challengeNow(w)!.over).toBe('won');
   });
 
   it('kegs are sent for as long as a necromancer stands, one for each', () => {

@@ -48,5 +48,23 @@ export const RULES_3: Round = {
       aim: { feel: 'Stretched', most: 'room', beside: 'grows' },
       guess: { looks: 2, hard: 3, fun: 4, choice: 'Which of them to spend a rune on, and which to bear or step round inside the ring.', why: 'The same place without the extra runes, so it is about making them last, against fewer. The script at the player\'s level won 2 of 16, the expert 8 of 8 for 0.8 health bars.' },
     },
+    {
+      id: 'sung-from-outside', name: 'Sung from outside', place: 'crossroads', start: [0, 3], twist: 'hedge', sudden: true, outside: true,
+      rule: 'The thorns close in, and goblins crawl out of them for a minute and a half, or until the shaman falls. He sings from outside, up the screen, with guards. Fire burns a way through, and it grows shut again.',
+      groups: [
+        { who: [...row('goblin', 6, 0, -7, 1.3), ['shaman', 0, -20.5], ...row('shieldbearer', 2, 0, -18.5, 2.6), ['brute', -3, -20]] },
+        { at: 9, who: row('goblin', 4, 0, 0, 1) },
+        { at: 18, who: row('skeleton', 3, 0, 0, 1) },
+        { at: 28, who: [...row('goblin', 4, 0, 0, 1), ['archer', 0, 0]] },
+        { at: 38, who: row('skeleton', 4, 0, 0, 1) },
+        { at: 48, who: [...row('goblin', 5, 0, 0, 1), ['archer', 0, 0]] },
+        { at: 58, who: [...row('goblin', 4, 0, 0, 1), ...row('shieldbearer', 2, 0, 0, 1)] },
+        { at: 68, who: row('skeleton', 5, 0, 0, 1) },
+        { at: 78, who: [...row('goblin', 5, 0, 0, 1), ...row('archer', 2, 0, 0, 1)] },
+        { at: 88, who: [...row('goblin', 4, 0, 0, 1), ['brute', 0, 0]] },
+      ],
+      aim: { feel: 'Stretched', most: 'room', beside: 'grows' },
+      guess: { looks: 3, hard: 4, fun: 4, choice: 'Go out to the shaman and end it, burn yourself some room for a while, or stand it out in less and less of it.', why: 'The ring comes in from 12.5 u to 4.5 in the first half minute, and after that every group is upon you as it stands up. Of scripted tries, 1 of 16 stood it out at a level like a player\'s and 16 of 16 at an expert\'s. Put outside the ring at the start, 5 of 8 and 8 of 8 won within three minutes, none lost, with a third to a half of the harm. He has five times a shaman\'s health and three guards, so getting out is not yet winning.' },
+    },
   ],
 };

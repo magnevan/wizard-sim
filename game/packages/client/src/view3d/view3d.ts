@@ -982,7 +982,7 @@ export class View3D implements GameView {
       if ((w.mode.id === 'challenge' || this.friendLook.turned) && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
       this.camera.pull += (near.pull - this.camera.pull) * near.k;
       const spot = { x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over };
-      this.camera.follow([inLobby(w) ? heldInHall(spot, this.camera.halfWidth(), this.camera.span()) : spot], dt);
+      this.camera.follow([inLobby(w) ? heldInHall(spot, this.camera.halfWidth(), this.camera.span(), (y1 - y0) / 2) : spot], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {

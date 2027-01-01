@@ -67,9 +67,10 @@ interface Door { pane: THREE.ShaderMaterial; glows: THREE.MeshBasicMaterial[]; s
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 
-/** Where the view may be aimed so that it stays in the hall (sim u): `half` u of it to each side, `deep` u from top to bottom. Nearer the doors it looks further up, so that their names show from the star. */
-export function heldInHall(at: { x: number; y: number }, half: number, deep: number): { x: number; y: number } {
-  const side = Math.max(0, HALL.half + 2.5 - half), up = 3.2 * Math.max(0, Math.min(1, (3 - at.y) / 8)), to = (v: number, a: number, b: number): number => Math.max(a, Math.min(Math.max(a, b), v));
+/** Where the view may be aimed so that it stays in the hall (sim u): `half` u of it to each side, `deep` u from top to bottom. Nearer the doors it looks further up, so that their names show from the star, as far as
+ * players `apart` u up and down the screen from their middle stay in it. */
+export function heldInHall(at: { x: number; y: number }, half: number, deep: number, apart = 0): { x: number; y: number } {
+  const side = Math.max(0, HALL.half + 2.5 - half), up = Math.min(3.2 * Math.max(0, Math.min(1, (3 - at.y) / 8)), Math.max(0, deep * 0.36 - apart)), to = (v: number, a: number, b: number): number => Math.max(a, Math.min(Math.max(a, b), v));
   return { x: to(at.x, -side, side), y: to(at.y - up, HALL.far - 7.5 + deep * 0.5, HALL.near - deep * 0.21) };
 }
 
@@ -151,7 +152,7 @@ export class LobbyView {
     this.flat(new THREE.MeshStandardMaterial({ map: starPicture(), transparent: true, roughness: 0.55, depthWrite: false }), STAR.r * 2, STAR.r * 2, STAR.x, LAID + 0.012, STAR.y).renderOrder = -1;
     const cloth = (wide: number, deep: number, x: number, y: number, field: string, band: string, mark: (g: CanvasRenderingContext2D, px: number) => void): void => {
       const t = clothPicture(wide, deep, field, band, mark), side = new THREE.MeshStandardMaterial({ color: field, roughness: 1 }), top = new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
-      const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(wide, 0.05, deep), [side, side, top, side, side, side])); m.position.set(x, 0.025, y); m.castShadow = true;
+      const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(wide, 0.044, deep), [side, side, top, side, side, side])); m.position.set(x, 0.022, y); m.castShadow = true;
     };
     const gem = (g: CanvasRenderingContext2D, x: number, y: number, r: number, col: string): void => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r * 1.3); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.3); g.lineTo(x - r, y); g.fill(); };
     /** A lattice with a flower in every other lozenge. */
@@ -191,7 +192,7 @@ export class LobbyView {
     });
     // its sign: a board in a gilt frame, hung out from the wall over the arch and leaning to the eye
     const [c] = canvas(640, 168), sign = new THREE.CanvasTexture(c); sign.colorSpace = THREE.SRGBColorSpace; sign.anisotropy = 8;
-    const sw = d ? 3.8 : 5.4, sh = (sw * c.height) / c.width, hung = new THREE.Group(); hung.position.set(x, arch + 1.02, HALL.far + 0.56); hung.rotation.x = LEAN; this.group.add(hung);
+    const sw = d ? 3.8 : 5.4, sh = (sw * c.height) / c.width, hung = new THREE.Group(); hung.position.set(x, arch + (d ? 1.02 : 0.72), HALL.far + 0.56); hung.rotation.x = LEAN; this.group.add(hung);
     const part = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number): void => { const o = new THREE.Mesh(g, m); o.position.set(px, py, pz); o.raycast = () => {}; o.castShadow = o.receiveShadow = true; hung.add(o); };
     part(new THREE.BoxGeometry(sw + 0.1, sh + 0.1, 0.12), this.board, 0, 0, -0.08);
     for (const e of [-1, 1]) { part(new THREE.BoxGeometry(sw + 0.26, 0.11, 0.18), this.brass, 0, e * (sh / 2 + 0.04), -0.05); part(new THREE.BoxGeometry(0.11, sh + 0.1, 0.18), this.brass, e * (sw / 2 + 0.07), 0, -0.05); part(new THREE.BoxGeometry(0.1, 0.1, 0.8), this.bracket, e * sw * 0.36, sh / 2 - 0.1, -0.5); }
@@ -236,7 +237,7 @@ export class LobbyView {
     if (this.doors.some((q, d) => (fightBehind(w, d) ?? null) !== q.shown)) {
       const seen = this.seen(w);
       this.frame(w, seen);
-      this.doors.forEach((q, d) => this.hang(q, fightBehind(w, d), seen[d], seen.indexOf(seen[d], 1) < d));
+      this.doors.forEach((q, d) => this.hang(q, fightBehind(w, d), seen[d], d > 0 && seen.indexOf(seen[d], 1) < d));
     }
     this.doors.forEach((q, d) => {
       const all = awaited(w, d), party = all.length, here = all.filter((s) => onStep(w, s) === d).length, k = opening?.door === d ? opening.k : 0;

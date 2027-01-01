@@ -14,7 +14,7 @@ export const HOLE = [{ w: 3.9, h: 3.5, sill: 0.1 }, { w: 2.7, h: 2.7, sill: 0.34
 export const PANE = HALL.far - 0.85, FRONT = HALL.far - 0.2;
 export type Frame = 'barn' | 'temple' | 'chapel' | 'palisade' | 'arch' | 'scaffold';
 /** The frames that suit a place, the best first. */
-const SUITS: Readonly<Record<Seen, readonly Frame[]>> = { road: ['barn', 'scaffold', 'temple'], bows: ['scaffold', 'palisade', 'barn'], dead: ['chapel', 'temple'], brutes: ['palisade', 'scaffold', 'barn'], rule: ['temple', 'arch'], street: ['arch', 'temple'], crossing: ['barn', 'arch', 'scaffold'] };
+const SUITS: Readonly<Record<Seen, readonly Frame[]>> = { road: ['barn', 'scaffold', 'temple', 'palisade'], bows: ['scaffold', 'palisade', 'barn'], dead: ['chapel', 'temple'], brutes: ['palisade', 'scaffold', 'barn'], rule: ['temple', 'arch'], street: ['arch', 'temple'], crossing: ['barn', 'arch', 'scaffold'] };
 /** One for each place, no two alike while another suits it. */
 export function framesFor(seen: readonly (Seen | undefined)[]): Frame[] {
   const used = new Set<Frame>();
@@ -109,9 +109,11 @@ export function layLeaves(q: Masonry, x: number): void {
   }
 }
 
+/** How high a step's ring lies: under the marks that spells leave on a floor (fx/, 0.05 u). */
+export const STEP = 0.045;
 /** A door's step: a round of flags in a ring of cut stones, `r` u across its middle. */
 export function layStep(q: Masonry, x: number, y: number, r: number): void {
-  const n = Math.round(r * 9), high = 0.13, low = 0.085, wide = 0.5, at = (a: number, d: number): [number, number] => [x + Math.cos(a) * d, y + Math.sin(a) * d];
+  const n = Math.round(r * 9), high = STEP, low = 0.036, wide = 0.5, at = (a: number, d: number): [number, number] => [x + Math.cos(a) * d, y + Math.sin(a) * d];
   for (let k = 0; k < n; k++) {
     const a = (k / n) * 6.28319 + 0.006, b = ((k + 1) / n) * 6.28319 - 0.006, m = (a + b) / 2, p = [at(a, r - wide), at(b, r - wide), at(b, r - 0.05), at(a, r - 0.05)], f = [at(a, r), at(b, r)], i = [at(a, r - wide - 0.02), at(b, r - wide - 0.02)];
     q.face('trim', [0, 0, 1], ...p.map((c): [number, number, number] => [...c, high]));
@@ -119,5 +121,3 @@ export function layStep(q: Masonry, x: number, y: number, r: number): void {
   }
   q.face('trim', [0, 0, 1], ...Array.from({ length: n }, (_, k): [number, number, number] => [...at((k / n) * 6.28319, r - wide), low]));
 }
-/** How high a step's ring lies. */
-export const STEP = 0.13;

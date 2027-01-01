@@ -7,9 +7,9 @@
  * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
 import { noteUsed } from './used';
-import { callingSky, canAct, tickSeat } from './cast';
+import { blinkSlowed, callingSky, canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
-import { BODY, KNOCK_DECAY } from './config';
+import { BODY, CASTING, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
@@ -58,7 +58,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let mx = inp.moveX / 127, my = inp.moveY / 127;
     const m = Math.sqrt(mx * mx + my * my);
     if (m > 1) { mx /= m; my /= m; }
-    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
+    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * (blinkSlowed(w, i) ? CASTING.blinkLockPace : hasteOf(w, i)) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i) || callingSky(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk

@@ -5,6 +5,8 @@ import { modelLoader } from '../world/gltf';
 
 /** How much of the kit's size it has, for a wizard's height; and how far a blow rocks it, rad. */
 const SIZE = 0.88, ROCKS = 0.16;
+/** How much lighter than its model: dark bronze is lost against the practice floor. */
+const LIGHT = 1.9;
 let art: THREE.Mesh | null = null, asked = false;
 
 function load(): void {
@@ -24,7 +26,7 @@ export function strawDummy(stand: THREE.Mesh, colour: THREE.Color, flash: number
     stand.parent.add(straw); stand.userData.straw = straw;
     (stand.material as THREE.Material).visible = false;
   }
-  straw.material.color.copy(colour); straw.material.emissive.setScalar(flash * 0.5);
+  straw.material.color.copy(colour).multiplyScalar(LIGHT); straw.material.emissive.setScalar(flash * 0.5);
   straw.rotation.x = -ROCKS * flash;
 }
 /** Its body is taken away. */

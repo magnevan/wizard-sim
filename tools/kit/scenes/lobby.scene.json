@@ -12,7 +12,7 @@
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-    "XXXXQQQXQQQXQQQXQQQQQXQQQXQQQXQQQXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
     "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
     "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
     "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
@@ -28,8 +28,8 @@
     "XXXXQQQQQQQQXQQQQQQQQQQQXQQQQQQQQXXXX",
     "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
     "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
-    "XXXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXXX",
-    "XXXXXXQQQQQQQQQQQQQQQQQQQQQQQQQXXXXXX",
+    "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
+    "XXXXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXXXX",
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
     "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
@@ -64,14 +64,14 @@
     {"id": "door-6", "kind": "marker", "at": [31, 3.5]},
     {"id": "book", "kind": "marker", "at": [18, 8.35]},
     {"id": "v-book", "kind": "vignette", "piece": "dress.name-book", "at": [18, 8.35], "front": "S", "name": "the book of fights"},
-    {"id": "v-cloaks", "kind": "vignette", "piece": "dress.cloak-stand", "at": [4.85, 9.5], "front": "S", "name": "cloaks to try on, one day"},
+    {"id": "v-cloaks", "kind": "vignette", "piece": "dress.cloak-stand", "at": [4.85, 9.5], "front": "S", "name": "cloaks to try on, one day", "scale": 0.72},
     {"id": "v-rack", "kind": "vignette", "piece": "dress.weapon-rack", "at": [6.5, 9.75], "front": "S", "name": "practice arms"},
     {"id": "v-chest", "kind": "vignette", "piece": "dress.coin-chest", "at": [4.5, 12], "front": "E", "name": "a chest for what you win"},
     {"id": "v-feast", "kind": "vignette", "piece": "dress.feast-table", "at": [8, 15.5], "front": "S", "name": "a table to sit round while friends read the book"},
-    {"id": "v-bales1", "kind": "vignette", "piece": "dress.straw-bales", "at": [31.5, 14], "front": "W", "name": ""},
-    {"id": "v-bales2", "kind": "vignette", "piece": "dress.straw-bales", "at": [31.5, 11], "front": "W", "name": ""},
     {"id": "v-barrel1", "kind": "vignette", "piece": "dress.barrel", "at": [4.25, 18.5], "front": "S", "name": ""},
     {"id": "v-barrel2", "kind": "vignette", "piece": "dress.barrel", "at": [5, 19], "front": "S", "name": ""},
-    {"id": "v-crates", "kind": "vignette", "piece": "dress.crates", "at": [4.5, 17.25], "front": "E", "name": ""}
+    {"id": "v-crates", "kind": "vignette", "piece": "dress.crates", "at": [4.6, 17.1], "front": "E", "name": ""},
+    {"id": "v-bench1", "kind": "vignette", "piece": "dress.bench", "at": [13.5, 20.75], "front": "N", "name": "a bench to wait on"},
+    {"id": "v-bench2", "kind": "vignette", "piece": "dress.bench", "at": [20.5, 20.75], "front": "N", "name": ""}
   ]
 }

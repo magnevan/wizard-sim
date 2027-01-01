@@ -90,7 +90,7 @@ import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
-import { LobbyView } from './lobby';
+import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
 import { lordAt } from './lord-moves';
 import { Stories } from './stories';
@@ -980,7 +980,8 @@ export class View3D implements GameView {
       // and a friend watched, or the way back from one, can be far off)
       if ((w.mode.id === 'challenge' || this.friendLook.turned) && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
       this.camera.pull += (near.pull - this.camera.pull) * near.k;
-      this.camera.follow([{ x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over }], dt);
+      const spot = { x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over };
+      this.camera.follow([inLobby(w) ? heldInHall(spot, this.camera.halfWidth(), this.camera.span()) : spot], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -1182,7 +1183,7 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
-      if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
+      if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });
       if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);
       // (after the stag's lamps, which say how many lights there are)

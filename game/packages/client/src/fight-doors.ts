@@ -4,11 +4,11 @@ import type { Challenge, Foe } from '@wizard-sim/sim';
 export type Seen = 'road' | 'bows' | 'dead' | 'brutes' | 'rule';
 const DEAD: readonly Foe[] = ['skeleton', 'dead knight', 'necromancer'], BIG: readonly Foe[] = ['brute', 'brute with rider', 'dead knight', 'cult bruiser', 'wheel bearer'];
 
-/** The place behind the door: a fight with a rule of its own has its own, and of the others whoever there are most of says. */
-export function seenThrough(f: Challenge): Seen {
-  if (f.rule || f.twist) return 'rule';
-  const all = f.groups.flatMap((g) => g.who.map(([who]) => who)), share = (of: readonly Foe[]): number => all.filter((q) => of.includes(q)).length / all.length;
-  return share(DEAD) > 0.4 ? 'dead' : share(['archer', 'ballista']) >= 0.3 ? 'bows' : share(BIG) >= 0.25 ? 'brutes' : 'road';
+/** The places that suit a fight, the best first: one with a rule of its own has its own, and of the others whoever there are most of says. */
+export function seenThrough(f: Challenge): Seen[] {
+  const all = f.groups.flatMap((g) => g.who.map(([who]) => who)), share = (of: readonly Foe[]): number => all.filter((q) => of.includes(q)).length / Math.max(1, all.length);
+  const fits: Readonly<Record<Seen, number>> = { rule: f.rule || f.twist ? 9 : -1, dead: share(DEAD) * 1.25, bows: share(['archer', 'ballista']) * 1.6, brutes: share(BIG) * 2, road: 0.5 };
+  return (Object.keys(fits) as Seen[]).sort((a, b) => fits[b] - fits[a]);
 }
 
 /** What they will have time for: known before anybody walks in. */

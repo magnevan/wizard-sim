@@ -24,7 +24,7 @@ import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
-import { beginTwist, forgetTwist, newTwist, stoneSends, tickTwist, twistOf, twistRegen } from './twists';
+import { beginTwist, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist } from './twists';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
@@ -82,7 +82,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
-  if (f.twist) beginTwist(w, f.twist, px, py, slot);
+  if (f.twist) beginTwist(w, [f.twist].flat(), px, py, slot);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -122,7 +122,7 @@ function director(w: World): void {
   st[2]++;
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
   if (k < 0) {
-    if (twistOf(w) === 'stone') { const nth = stoneSends(w, still); if (nth >= 0) bring(w, 1 + (nth % (f.groups.length - 1))); } // (they come again from the second group on)
+    if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still); if (nth >= 0) bring(w, 1 + (nth % (f.groups.length - 1))); } // (they come again from the second group on)
     else if (!still) st[3] = 1;
     return;
   }

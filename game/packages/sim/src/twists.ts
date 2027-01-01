@@ -26,8 +26,13 @@ import { KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from '.
 
 const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys'] as const;
 export type TwistKind = (typeof KINDS)[number];
-/** The rule of this fight's own, if it has one. */
-export const twistOf = (w: World): TwistKind | undefined => (w.twist ? KINDS[w.twist.n[3]] : undefined);
+/** Has this fight that rule? */
+export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << KINDS.indexOf(kind))) !== 0;
+/**
+ * What `n` holds: which of KINDS, a bit each. The stone's ticks of charge, ticks since the last group once all its own have come, and groups sent. The ring's radius in hundredths of a u, ticks since
+ * its last step, and the wall slot of its first piece (the others are below it). Ticks until the next volley, and how many there were.
+ */
+export const N = { rules: 0, charge: 1, waited: 2, sent: 3, ring: 4, still: 5, slot: 6, volley: 7, shot: 8 } as const;
 
 export const TWIST = {
   /** u/s a keg runs at; u from a wizard at which its fuse is short, and s it then has; how far it reaches, u, and how hard, times one Fire rune. */
@@ -49,17 +54,16 @@ export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3 } as const;
 export const SPOTS = 64;
 
 /**
- * `n`: numbers of the fight's own (stone: [0] ticks of charge, [1] ticks since the last group once all its own have come, [2] groups sent. hedge: [0] the ring's radius in hundredths of a u, [1] ticks since its last step.
- * volleys: [0] ticks until the next, [1] how many there were. All: [3] which of KINDS). Per body: `has` a keg (1); `t` ticks of its fuse, or of a necromancer's call (below 0: of his rest); `of` the spot he calls, plus one;
+ * `n`: numbers of the fight's own (N); `gap`: per piece of the ring, ticks since it was burnt. Per body: `has` a keg (1); `t` ticks of its fuse, or of a necromancer's call (below 0: of his rest); `of` the spot he calls, plus one;
  * and who it was a tick ago (`was`: its archetype, 0 for nobody) and where. Per spot: what lies there, its ticks, and of which archetype or element.
  */
 export interface Twist {
-  n: Int32Array; mid: Float64Array;
+  n: Int32Array; mid: Float64Array; gap: Int32Array;
   has: Uint8Array; t: Int32Array; of: Uint8Array; was: Uint8Array; px: Float64Array; py: Float64Array;
   kind: Uint8Array; st: Int32Array; what: Uint8Array; x: Float64Array; y: Float64Array;
 }
 export const newTwist = (): Twist => ({
-  n: new Int32Array(4), mid: new Float64Array(2),
+  n: new Int32Array(9), mid: new Float64Array(2), gap: new Int32Array(PIECES),
   has: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), of: new Uint8Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), px: new Float64Array(MAX_BODIES), py: new Float64Array(MAX_BODIES),
   kind: new Uint8Array(SPOTS), st: new Int32Array(SPOTS), what: new Uint8Array(SPOTS), x: new Float64Array(SPOTS), y: new Float64Array(SPOTS),
 });
@@ -87,11 +91,11 @@ function lay(w: World, kind: number, x: number, y: number, what: number): void {
 }
 
 /** The fight is laid out round (x, y). `slot`: the last wall slot that is free for thorns. */
-export function beginTwist(w: World, kind: TwistKind, x: number, y: number, slot: number): void {
+export function beginTwist(w: World, kinds: readonly TwistKind[], x: number, y: number, slot: number): void {
   const q = w.twist!;
-  q.mid[0] = x; q.mid[1] = y; q.n[3] = KINDS.indexOf(kind);
-  if (kind === 'volleys') q.n[0] = T(TWIST.volleys.first);
-  if (kind === 'hedge') { q.n[0] = Math.round(TWIST.hedge.from * 100); q.n[2] = slot; for (let k = 0; k < PIECES; k++) putThorns(w, slot - k, pieceAt(w, k)); }
+  q.mid[0] = x; q.mid[1] = y; q.n[N.rules] = kinds.reduce((bits, kind) => bits | (1 << KINDS.indexOf(kind)), 0);
+  if (hasTwist(w, 'volleys')) q.n[N.volley] = T(TWIST.volleys.first);
+  if (hasTwist(w, 'hedge')) { q.n[N.ring] = Math.round(TWIST.hedge.from * 100); q.n[N.slot] = slot; for (let k = 0; k < PIECES; k++) putThorns(w, slot - k, pieceAt(w, k)); }
 }
 
 // ---- the hedge -----------------------------------------------------------------------------------------------------------
@@ -99,7 +103,7 @@ export function beginTwist(w: World, kind: TwistKind, x: number, y: number, slot
 /** Pieces in the ring: no longer than a piece of any hedge while it is widest. */
 export const PIECES = Math.ceil((2 * Math.PI * TWIST.hedge.from) / THORNS.piece);
 function pieceAt(w: World, k: number): { x1: number; y1: number; x2: number; y2: number } {
-  const q = w.twist!, r = q.n[0] / 100, at = (n: number): [number, number] => [q.mid[0] + cosTurns(n / PIECES) * r, q.mid[1] + sinTurns(n / PIECES) * r], [x1, y1] = at(k), [x2, y2] = at(k + 1);
+  const q = w.twist!, r = q.n[N.ring] / 100, at = (n: number): [number, number] => [q.mid[0] + cosTurns(n / PIECES) * r, q.mid[1] + sinTurns(n / PIECES) * r], [x1, y1] = at(k), [x2, y2] = at(k + 1);
   return { x1, y1, x2, y2 };
 }
 const grows = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock && w.walls.owner[k] === WILD;
@@ -107,26 +111,26 @@ const grows = (w: World, k: number): boolean => w.walls.type[k] === WALL.rock &&
 function tickHedge(w: World): void {
   const q = w.twist!, b = w.bodies, wl = w.walls, h = TWIST.hedge;
   if (!some(w, ARCH.shaman)) { // nobody sings to it: it withers
-    for (let k = 0; k < PIECES; k++) if (grows(w, q.n[2] - k)) wl.type[q.n[2] - k] = 0;
+    for (let k = 0; k < PIECES; k++) if (grows(w, q.n[N.slot] - k)) wl.type[q.n[N.slot] - k] = 0;
     return;
   }
   // (what was burnt or cut down: its slot is empty, and `st` counts the ticks, a piece to a spot)
   for (let k = 0; k < PIECES; k++) {
-    const slot = q.n[2] - k;
-    if (grows(w, slot)) { q.st[k] = 0; continue; }
-    if (++q.st[k] < T(h.again) || wl.type[slot] || wl.charge[slot] > 0) continue;
+    const slot = q.n[N.slot] - k;
+    if (grows(w, slot)) { q.gap[k] = 0; continue; }
+    if (++q.gap[k] < T(h.again) || wl.type[slot] || wl.charge[slot] > 0) continue;
     const p = pieceAt(w, k), mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2;
     if (!b.kind.some((kind, i) => kind !== KIND.none && alive(w, i) && len(b.x[i] - mx, b.y[i] - my) < 2.2)) putThorns(w, slot, p);
   }
-  if (q.n[0] <= h.to * 100 || ++q.n[1] < T(h.every)) return;
-  q.n[1] = 0; q.n[0] -= Math.round(h.step * 100);
-  for (let k = 0; k < PIECES; k++) { const slot = q.n[2] - k; if (grows(w, slot)) { const p = pieceAt(w, k); wl.x1[slot] = p.x1; wl.y1[slot] = p.y1; wl.x2[slot] = p.x2; wl.y2[slot] = p.y2; } }
+  if (q.n[N.ring] <= h.to * 100 || ++q.n[N.still] < T(h.every)) return;
+  q.n[N.still] = 0; q.n[N.ring] -= Math.round(h.step * 100);
+  for (let k = 0; k < PIECES; k++) { const slot = q.n[N.slot] - k; if (grows(w, slot)) { const p = pieceAt(w, k); wl.x1[slot] = p.x1; wl.y1[slot] = p.y1; wl.x2[slot] = p.x2; wl.y2[slot] = p.y2; } }
   // (whoever stood at a piece of it is carried in with that)
-  const r = q.n[0] / 100;
+  const r = q.n[N.ring] / 100;
   for (let i = 0; i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.none) continue;
     const dx = b.x[i] - q.mid[0], dy = b.y[i] - q.mid[1], d = len(dx, dy), most = r * cosTurns(0.5 / PIECES) - b.r[i] - 0.45;
-    if (d > most && d < r + h.step && grows(w, q.n[2] - (Math.floor(atan2Turns(dy, dx) * PIECES + PIECES) % PIECES))) { b.x[i] = q.mid[0] + (dx / d) * most; b.y[i] = q.mid[1] + (dy / d) * most; }
+    if (d > most && d < r + h.step && grows(w, q.n[N.slot] - (Math.floor(atan2Turns(dy, dx) * PIECES + PIECES) % PIECES))) { b.x[i] = q.mid[0] + (dx / d) * most; b.y[i] = q.mid[1] + (dy / d) * most; }
   }
 }
 
@@ -147,11 +151,11 @@ function shortOf(w: World, s: number): number {
 }
 
 /** An enemy of `arch` went down at (x, y). */
-function fell(w: World, kind: TwistKind, i: number, arch: number, x: number, y: number): void {
+function fell(w: World, i: number, arch: number, x: number, y: number): void {
   const q = w.twist!;
-  if (kind === 'kegs' && q.has[i]) { q.has[i] = 0; burstPot(w, i, x, y, TWIST.keg.reach, TWIST.keg.harm); }
-  if (kind === 'bones' && isDead(arch)) lay(w, SPOT.bones, x, y, arch);
-  if (kind === 'motes') {
+  if (q.has[i]) { q.has[i] = 0; burstPot(w, i, x, y, TWIST.keg.reach, TWIST.keg.harm); }
+  if (hasTwist(w, 'bones') && isDead(arch)) lay(w, SPOT.bones, x, y, arch);
+  if (hasTwist(w, 'motes')) {
     const s = Math.max(0, nearestWizard(w, x, y)[0]), n = Math.min(TWIST.motes.most, Math.ceil(ARCHETYPES[arch].hp / TWIST.motes.per));
     for (let k = 0; k < n; k++) lay(w, SPOT.mote, x + (n > 1 ? cosTurns(k / n) * 0.8 : 0), y + (n > 1 ? sinTurns(k / n) * 0.8 : 0), shortOf(w, s));
   }
@@ -162,19 +166,19 @@ type Strike = (w: World, src: number, t: number, dmg: number, knock: number, dx:
 
 /** Once a tick, before anybody else acts; before the fight is `on` it only sees who falls. True: the fight is won, whoever still stands. */
 export function tickTwist(w: World, on: boolean, strike: Strike): boolean {
-  const q = w.twist!, b = w.bodies, kind = twistOf(w)!;
+  const q = w.twist!, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     const here = b.kind[i] === KIND.enemy && b.hp[i] > 0;
-    if (q.was[i] && !here) fell(w, kind, i, q.was[i], q.px[i], q.py[i]);
+    if (q.was[i] && !here) fell(w, i, q.was[i], q.px[i], q.py[i]);
     q.was[i] = here ? b.arch[i] : 0; q.px[i] = b.x[i]; q.py[i] = b.y[i];
   }
   if (!on) return false;
-  if (kind !== 'hedge') for (let k = 0; k < SPOTS; k++) if (q.kind[k]) q.st[k]++;
-  if (kind === 'hedge') tickHedge(w);
-  if (kind === 'bones') tickBones(w);
-  if (kind === 'motes') tickMotes(w);
-  if (kind === 'volleys') tickVolleys(w, strike);
-  return kind === 'stone' && tickStone(w);
+  for (let k = 0; k < SPOTS; k++) if (q.kind[k]) q.st[k]++;
+  if (hasTwist(w, 'hedge')) tickHedge(w);
+  if (hasTwist(w, 'bones')) tickBones(w);
+  if (hasTwist(w, 'motes')) tickMotes(w);
+  if (hasTwist(w, 'volleys')) tickVolleys(w, strike);
+  return hasTwist(w, 'stone') && tickStone(w);
 }
 
 // ---- the dead who get up -------------------------------------------------------------------------------------------------
@@ -216,27 +220,27 @@ export function callsBones(w: World, i: number): { x: number; y: number; k: numb
 
 function tickStone(w: World): boolean {
   const q = w.twist!, b = w.bodies, o = TWIST.stone;
-  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= o.near) { q.n[0]++; break; }
-  if (q.n[0] < T(o.needs)) return false;
+  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= o.near) { q.n[N.charge]++; break; }
+  if (q.n[N.charge] < T(o.needs)) return false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: 0, x: q.mid[0], y: q.mid[1], amount: 12, look: EL.arcane });
   return true;
 }
 /** The regen of seat s where the fight has one of its own, runes a second. */
 export function twistRegen(w: World, s: number): number | undefined {
-  const q = w.twist, kind = twistOf(w);
-  if (kind === 'motes') return TWIST.motes.regen;
-  return kind === 'stone' && len(w.bodies.x[s] - q!.mid[0], w.bodies.y[s] - q!.mid[1]) <= TWIST.stone.near ? RUNES.regen * TWIST.stone.runes : undefined;
+  const q = w.twist;
+  if (hasTwist(w, 'motes')) return TWIST.motes.regen;
+  return hasTwist(w, 'stone') && len(w.bodies.x[s] - q!.mid[0], w.bodies.y[s] - q!.mid[1]) <= TWIST.stone.near ? RUNES.regen * TWIST.stone.runes : undefined;
 }
 /** How much of the stone is charged, 0 to 1. */
-export const stoneCharged = (w: World): number => Math.min(1, w.twist!.n[0] / T(TWIST.stone.needs));
+export const stoneCharged = (w: World): number => Math.min(1, w.twist!.n[N.charge] / T(TWIST.stone.needs));
 /** All of the fight's own groups are there: is it time for one more, from which side, and the how manieth? */
 export function stoneSends(w: World, left: number): number {
   const q = w.twist!;
-  if (++q.n[1] < T(TWIST.stone.every) && left > 2) return -1;
+  if (++q.n[N.waited] < T(TWIST.stone.every) && left > 2) return -1;
   if (left >= TWIST.stone.most) return -1;
-  q.n[1] = 0;
-  return q.n[2]++;
+  q.n[N.waited] = 0;
+  return q.n[N.sent]++;
 }
 
 // ---- runes on the ground -------------------------------------------------------------------------------------------------
@@ -268,11 +272,11 @@ function tickVolleys(w: World, strike: Strike): void {
   }
   const bows: number[] = [];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i, ARCH.caster) && canAct(w, i)) bows.push(i);
-  if (!bows.length || --q.n[0] > 0) return;
-  q.n[0] = T(o.every);
+  if (!bows.length || --q.n[N.volley] > 0) return;
+  q.n[N.volley] = T(o.every);
   const [s] = nearestWizard(w, b.x[bows[0]], b.y[bows[0]]);
   if (s < 0) return;
-  const [lx, ly] = walkOf(w, s, o.falls), x = b.x[s], y = b.y[s], on = len(lx, ly), walks = on > BODY.walkSpeed * 0.4, ux = walks ? lx / on : 1, uy = walks ? ly / on : 0, n = Math.min(13, 2 + bows.length * 2), way = q.n[1]++ % 3;
+  const [lx, ly] = walkOf(w, s, o.falls), x = b.x[s], y = b.y[s], on = len(lx, ly), walks = on > BODY.walkSpeed * 0.4, ux = walks ? lx / on : 1, uy = walks ? ly / on : 0, n = Math.min(13, 2 + bows.length * 2), way = q.n[N.shot]++ % 3;
   const put = (k: number, px: number, py: number): void => lay(w, SPOT.mark, px, py, bows[k % bows.length]);
   if (way === 0) for (let k = 0; k < n; k++) { const side = ((k % 7) - 3) * 2.7, back = k < 7 ? 0 : 3; put(k, x + lx - uy * side - ux * back, y + ly + ux * side - uy * back); } // across the way they go
   else if (way === 1) { const a0 = atan2Turns(uy, ux); for (let k = 0; k < n; k++) { const a = a0 + ((k - (n - 1) / 2) * 0.82) / n; put(k, x + cosTurns(a) * 4.6, y + sinTurns(a) * 4.6); } } // all round them, open behind: the middle is safe
@@ -283,9 +287,9 @@ function tickVolleys(w: World, strike: Strike): void {
 
 /** What enemy i does because of the fight's rule instead of what it would do: true when that is all it does this tick. `run` takes it towards a spot at so many u/s. */
 export function twistWork(w: World, i: number, run: (x: number, y: number, pace: number) => void): boolean {
-  const q = w.twist!, b = w.bodies, kind = twistOf(w);
-  if (kind === 'volleys' && b.arch[i] === ARCH.caster) { b.aiT[i] = 0; return false; } // (he shoots with the others, and keeps his distance meanwhile)
-  if (kind === 'bones' && q.of[i]) { b.face[i] = atan2Turns(q.y[q.of[i] - 1] - b.y[i], q.x[q.of[i] - 1] - b.x[i]); return true; }
+  const q = w.twist!, b = w.bodies;
+  if (hasTwist(w, 'volleys') && b.arch[i] === ARCH.caster) { b.aiT[i] = 0; return false; } // (he shoots with the others, and keeps his distance meanwhile)
+  if (hasTwist(w, 'bones') && q.of[i]) { b.face[i] = atan2Turns(q.y[q.of[i] - 1] - b.y[i], q.x[q.of[i] - 1] - b.x[i]); return true; }
   if (!q.has[i]) return false;
   const [s, d] = nearestWizard(w, b.x[i], b.y[i]);
   if (s < 0) return false;
@@ -298,10 +302,10 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 
 /** Where a script that can't read the rule had better be: a place, and how near it is near enough. null: anywhere. */
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
-  const q = w.twist, b = w.bodies, kind = twistOf(w);
+  const q = w.twist, b = w.bodies;
   if (!q) return null;
-  if (kind === 'stone') return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
-  if (kind === 'motes') { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
-  if (kind === 'bones') { let best = -1, bd = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } } return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 }; }
+  if (hasTwist(w, 'stone')) return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
+  if (hasTwist(w, 'motes')) { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
+  if (hasTwist(w, 'bones')) { let best = -1, bd = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } } return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 }; }
   return null;
 }

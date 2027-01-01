@@ -4,7 +4,7 @@
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, stoneCharged, twistOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, stoneCharged, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
 
@@ -101,7 +101,7 @@ export class TwistView {
 
   /** `now`: s of the world. `at`: where a body is drawn. */
   sync(w: World, now: number, alpha: number, at: At, ground: Ground): void {
-    const q = w.twist!, b = w.bodies, kind = twistOf(w);
+    const q = w.twist!, b = w.bodies, stone = hasTwist(w, 'stone');
     if (!this.group.parent) this.parent.add(this.group);
     this.n = 0;
     let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, calls = 0;
@@ -121,7 +121,7 @@ export class TwistView {
         this.ring(t, 1.15, BONE, 0.95, call.k, 0.55, call.k, 0.12);
       }
     }
-    for (let k = 0; k < SPOTS && kind !== 'hedge'; k++) {
+    for (let k = 0; k < SPOTS; k++) {
       if (!q.kind[k]) continue;
       const p = ground(q.x[k], q.y[k]), s = (q.st[k] + alpha) / SIM_HZ;
       if (q.kind[k] === SPOT.bones) for (let e = 0; e < 6; e++) { const a = e * 2.4 + k; this.put(this.bones, bones++, p.x + Math.cos(a) * 0.3 * (0.4 + (e % 3) * 0.35), p.y + 0.06 + 0.04 * (e % 2), p.z + Math.sin(a) * 0.3 * (0.4 + (e % 3) * 0.35), 1, [0, a * 1.7, 0.2]); }
@@ -140,8 +140,8 @@ export class TwistView {
         }
       }
     }
-    this.stone.visible = kind === 'stone';
-    if (kind === 'stone') {
+    this.stone.visible = stone;
+    if (stone) {
       const p = ground(q.mid[0], q.mid[1]), k = stoneCharged(w), held = Array.from({ length: MAX_SEATS }, (_, s) => s).some((s) => w.seats.active[s] && !b.downed[s] && Math.hypot(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= TWIST.stone.near);
       this.stone.position.copy(p); this.stone.material.emissiveIntensity = 0.03 + 0.3 * k + (held ? 0.07 + 0.05 * Math.sin(now * 5) : 0);
       this.ring(p, TWIST.stone.near, held ? GOLD : STONE, held ? 1 : 0.75, 0, 0, k, 0.05);

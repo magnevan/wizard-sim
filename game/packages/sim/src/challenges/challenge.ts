@@ -83,7 +83,7 @@ export interface Challenge {
   /** Its brutes throw the goblins beside them (hurl.ts). */
   readonly hurls?: true;
   /** A rule of this fight's own (twists.ts), and what the player is told of it, before they fight and over it. */
-  readonly twist?: TwistKind;
+  readonly twist?: TwistKind | readonly TwistKind[];
   readonly rule?: string;
   /** Times everybody's health. */
   readonly tough?: number;

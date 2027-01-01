@@ -2,8 +2,8 @@
 status: proposed
 date: 2027-01-01
 topic: Enemies
-fights: [powder-runners, bone-callers, hold-the-stone, closing-hedge, runes-on-the-ground, volleys]
-fights-line: Six new fights, each with a rule that only it has
+fights: [powder-runners, bone-callers, hold-the-stone, closing-hedge, runes-on-the-ground, volleys, stone-under-fire, kegs-and-bones, empty-in-the-ring]
+fights-line: Six new fights with a rule of their own, and three hard ones with two such rules at once
 ---
 # Six fights, each with one rule of its own
 
@@ -33,6 +33,16 @@ fights-line: Six new fights, each with a rule that only it has
 
 The fights rated 1 for fun cost a circling wizard 0.3 to 0.45, those rated 4 cost 0.6 to 1. Hold the stone and Runes where they fall are at the low end, but circling doesn't win either of them: one needs you at the stone, the other leaves you without runes. None of this measures fun.
 
+**Two rules at once.** A second round of three hard fights puts two of these rules together, each pair pulling in two directions. The user asked to "find the boundary between difficult and unbeatable" (chat, 2026-12-31), and more enemies had only made fights longer.
+
+| Fight | The pull | Won of 32 | Health bars lost | Circling loses in 10 s |
+| --- | --- | --- | --- | --- |
+| Empty hands in the ring | Hedge and runes: less room, but the crowd is where your runes are | 22 | 1.1 | 1.75 |
+| The stone under fire | Stone and volleys: one wants you to stay, the other to leave | 15 | 1.4 | 1.06 |
+| Kegs and bones | Kegs and callers: time among the dead is what the kegs punish | 8 | 1.7 | 0.73 |
+
+The script at the expert level won 2 of 8 of a slightly harder Kegs and bones, so winning it takes more than quick hands.
+
 **What it costs.** Each rule has to be read before the fight. On the roads there is no such card, so a rule that is kept must be clear from what it looks like.
 
 **Rejected.**
@@ -43,4 +53,4 @@ The fights rated 1 for fun cost a circling wizard 0.3 to 0.45, those rated 4 cos
 
 **Open.** Which of the six are fun, and then whether that rule belongs to an enemy on the roads (the kegs and the callers could) or only to a place (the stone, the hedge).
 
-**Record.** `game/packages/sim/src/twists.ts` (`TWIST` has the numbers), `game/packages/client/src/view3d/twists.ts`, `game/packages/sim/src/challenges/rules-1.ts`.
+**Record.** `game/packages/sim/src/twists.ts` (`TWIST` has the numbers), `game/packages/client/src/view3d/twists.ts`, `game/packages/sim/src/challenges/rules-1.ts`, `rules-2.ts` beside it.

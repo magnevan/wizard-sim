@@ -145,6 +145,14 @@ describe('runes built into the weapon', () => {
     expect(miss).toEqual({ lost: 0, left: [2], cold: false });
     Object.assign(FRONT, { any: 0, infuse: 0 });
   });
+  it('asks both halves of an Ice rune', () => {
+    const made: [number, number][] = [[EL.ice, 1], [EL.water, 0], [EL.cold, 0]];
+    expect(swing(made, 2).left.slice(1)).toEqual([1.75, 1.75]); expect(swing(made, 0).left.slice(1)).toEqual([0, 0]);
+  });
+  it('changes nothing of a maul without runes while it is off', () => {
+    const down = (any: number) => { Object.assign(FRONT, { any }); const w = armed(EL.earth), i = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 1.4, w.bodies.y[0], { face: 0.5 }); w.bodies.hp[i] = w.bodies.maxHp[i] = 900; run(w, 2, { buttons: BTN.force }); let most = 0; for (let t = 0; t < 60; t++) { run(w, 1); most = Math.max(most, w.bodies.down[i]); } expect(w.bodies.hp[i]).toBeLessThan(900); return most; };
+    expect(down(2)).toBe(down(0));
+  });
   it('keeps the runes it was made with, and leaves your casts to your hand', () => {
     Object.assign(FRONT, { any: 2, infuse: 0.25 }); expect(armMatches(EL.fire, ['fire'])).toBe(false);
     FRONT.infuse = 0; expect(armMatches(EL.fire, ['fire'])).toBe(true); FRONT.any = 0;

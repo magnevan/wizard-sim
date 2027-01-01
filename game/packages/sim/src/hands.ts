@@ -97,13 +97,18 @@ function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload, scal
   }
 }
 
+const halves = (id: number): number[] => (id === EL.ice ? [EL.water, EL.cold] : id === EL.steam ? [EL.water, EL.fire] : [id]);
+
 /** The runes seat i's weapon was made with that it can pay a share of now (FRONT.infuse x `scale`), as the spell a blow carries, and what each pool owes once it lands. */
 function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: [number, number][] } | null {
   const s = w.seats, els = new Uint8Array(N_EL), costs: [number, number][] = [];
   for (let id = 1; id <= N_EL; id++) {
-    const k = i * N_EL + id - 1, n = s.weaponEls[k], cost = n * FRONT.infuse * scale;
-    if (!n || id === EL.life || s.runes[k] < cost) continue;
-    els[id - 1] = n; costs.push([k, cost]);
+    const n = s.weaponEls[i * N_EL + id - 1];
+    if (!n || id === EL.life) continue;
+    // Ice and Steam have no pool: both of their halves pay, beside what this blow already owes there
+    const owed = halves(id).map((e): [number, number] => [i * N_EL + e - 1, n * FRONT.infuse * scale]);
+    if (owed.some(([k, cost]) => s.runes[k] < cost + costs.reduce((a, [o, c]) => a + (o === k ? c : 0), 0))) continue;
+    els[id - 1] = n; costs.push(...owed);
   }
   return costs.length ? { spec: compile(queueFromCounts(els), 'conjure'), costs } : null;
 }
@@ -134,7 +139,7 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
   });
   if (!harmed.length) return;
   if (own) for (const [k, cost] of own.costs) w.seats.runes[k] -= cost;
-  if (!p || anyRunes() !== 2) return;
+  if (!p || !made || anyRunes() !== 2) return;
   if (lead === EL.lightning) jumpOn(w, i, harmed, p, own ? FRONT.infuse * scale : 1);
   if (lead === EL.earth) for (const j of harmed) if (w.bodies.arch[j] === ARCH.swarmer) w.bodies.down[j] = Math.max(w.bodies.down[j], T(EARTH_DOWN));
 }

@@ -103,6 +103,7 @@ export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
 export { SPOT, SPOTS, TWIST, callsBones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
+export { DOOR, GUARD_POST, POST_DOORS, postNow, type PostDoor } from './post';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { CHALLENGE, FOE_ARCH, challengeNow } from './challenge';
 export { CHALLENGES, FEELINGS, NEXT_UP, PLACES, ROUNDS, type Challenge, type Feeling, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Pressure, type Round } from './challenges';

@@ -19,6 +19,7 @@ import { CELL, STRUCT, T, WADE } from './config';
 import { len } from './geom';
 import { dryLine, wadeAt } from './wade';
 import { terrainAlong, terrainNear, type Terrain } from './terrain';
+import { doorAt } from './post';
 import { fieldTeam, isEnemyGlass, isField, segLen, segT } from './walls';
 import { workAdd } from './work';
 import { KIND, MAX_SEATS, MAX_WALLS, SURF, type Dims, type World } from './world';
@@ -100,10 +101,11 @@ function rebuildBlocked(w: World, s: number): void {
     const c = w.live.cells[q], lx = (c % gw) - ox, ly = Math.floor(c / gw) - oy;
     if (w.surf.kind[c] === SURF.floe && lx >= 0 && ly >= 0 && lx < ww && ly < wh && nb[off + ly * ww + lx] >= WET) nb[off + ly * ww + lx] = 0;
   }
-  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k]) && doorAt(w, k) < 0) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
-  // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
-  for (let k = 0; k < MAX_WALLS; k++) if (foeField(w, k)) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
+  // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long.
+  // A barred door (post.ts) is the same to them.
+  for (let k = 0; k < MAX_WALLS; k++) if (foeField(w, k) || doorAt(w, k) >= 0) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], BARRIER);
 }
 
 // Dial's bucket queue: edge costs are small integers, so a ring of buckets one per distance (more buckets than the
@@ -471,8 +473,10 @@ export function atBarrier(w: World, i: number, seat: number): boolean {
   const GW = w.nav.win[0], GH = w.nav.win[1], f = w.nav.field, base = seat * GW * GH, nb = w.nav.blocked;
   if (nb[base + c] === BARRIER) return true;
   const cx = c % GW, cy = (c - cx) / GW;
-  for (let q = 0; q < 8; q++) {
-    const nx = cx + NBX[q], ny = cy + NBY[q];
+  // (a big one is stopped by a door farther off than the next cell)
+  const far = w.post ? Math.max(1, Math.ceil(w.bodies.r[i] / CELL)) : 1;
+  for (let q = 0; q < 8 * far; q++) {
+    const n = 1 + (q >> 3), nx = cx + NBX[q & 7] * n, ny = cy + NBY[q & 7] * n;
     if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
     const nc = ny * GW + nx;
     if (nb[base + nc] === BARRIER && f[base + nc] < f[base + c] && f[base + nc] < OUT) return true;

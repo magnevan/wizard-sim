@@ -308,7 +308,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (fire) {
     // Fire on ice is spent freeing the body; on a chilled one each rune thaws some, and what is left of the flame burns
     const iced = b.frozen[t] > 0, thaw = fire * STATUS.thawPerRune * o.scale / frostPool(w, t);
-    const lit = b.chill[t] > 0 ? Math.max(0, 1 - b.chill[t] / thaw) : 1;
+    const lit = b.chill[t] > 0 ? Math.max(0, 1 - Math.min(1, b.chill[t]) / thaw) : 1; // (chill past full costs the flame nothing more)
     if (iced) b.frozen[t] = 0;
     else b.chill[t] = Math.max(0, b.chill[t] - thaw);
     if (iced || lit <= 0) { /* all of it went into the ice */ }
@@ -411,13 +411,13 @@ const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(
 export function addChill(w: World, t: number, amount: number): void {
   const b = w.bodies;
   if (onlyEarth(w, t)) return;
-  b.chill[t] = Math.min(1, b.chill[t] + amount / frostPool(w, t));
+  b.chill[t] = Math.min(b.kind[t] === KIND.enemy ? Math.max(1, STATUS.chillMax) : 1, b.chill[t] + amount / frostPool(w, t));
 }
 
 /** How much a body this chilled is slowed, 0..STATUS.chillSlow: by chill^(3/8), so the first of it slows most (square roots, as an engine's pow may round differently). */
 export function chillSlowOf(chill: number): number {
   if (chill <= 0) return 0;
-  const quarter = Math.sqrt(Math.sqrt(chill));
+  const quarter = Math.sqrt(Math.sqrt(Math.min(1, chill)));
   return STATUS.chillSlow * quarter * Math.sqrt(quarter);
 }
 

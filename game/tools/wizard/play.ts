@@ -18,8 +18,7 @@ const o = JSON.parse(process.argv[2]) as { fights: string[]; skills: string[]; n
 // other rules for this run: any number of config.ts by its path, how many runes of each element the wizard has, how tough everybody is
 if (o.combat) applyOverrides(NEW_COMBAT.set);
 const { runes, tough, ...numbers } = o.rules ?? {};
-for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables`); t[last] = v; }
-if (o.tape && Object.keys(overrides()).length !== Object.keys(numbers).length + (o.combat ? Object.keys(NEW_COMBAT.set).length : 0)) throw new Error('a recording keeps only numbers that Tune has (F2), changed from what they are');
+for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables`); const was = JSON.stringify(overrides()), old = t[last]; t[last] = v; if (o.tape && v !== old && JSON.stringify(overrides()) === was) throw new Error(`a recording keeps only numbers that Tune has (F2): not ${path}`); }
 if (tough) for (const f of CHALLENGES) (f as { tough?: number }).tough = (f.tough ?? 1) * tough;
 if (runes) { const was = CHALLENGE_MODE.runeMax!; (CHALLENGE_MODE as { runeMax: typeof was }).runeMax = (w, i, id) => (id !== EL.sigil && id !== EL.shield && was(w, i, id)! > 0 ? runes : was(w, i, id)); }
 await loadRoom('challenge');

@@ -8,6 +8,8 @@
 import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
+import { elementName } from '../../packages/sim/src/elements';
+import { rules } from '@wizard-sim/rules';
 import { twistWants } from '../../packages/sim/src/twists';
 import { clearWay } from '../../packages/sim/src/nav';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -51,7 +53,7 @@ export interface Skill {
   overlook?: number;
   /** Attacks with any mix of runes, not only with the ones written down in `ideas`: to find out which are strong. */
   mix?: boolean;
-  /** Blinks into a group with elements that go off (which pays where they go off on landing: CASTING.blinkCharge), and knows a shorter Blink than `leap` as well. */
+  /** Blinks into a group with elements (an act of its own, 'charge': a ban on 'blink' leaves it), which go off where it lands with CASTING.blinkCharge on and on the spot it left otherwise, and knows a shorter Blink than `leap` as well. */
   charge?: boolean;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
@@ -81,10 +83,10 @@ export const SKILLS = {
 /** Ways to play, whoever plays: what it keeps to, by what it may cast and how near it is content to be. Written `master+front`. Nobody has tuned one against another. */
 export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
   /** From afar: away again as soon as they come near. */
-  kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'blows', 'charge'] },
+  kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'shoot C', 'blows', 'charge'] },
   /** Among them, and stays: rings, blows, wards, walls and heals. */
   front: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'] },
-  /** In with a Blink that hits whoever it lands among, then as `front` until the next. */
+  /** In with a Blink with elements, then as `front` until the next. They go off where it lands only with CASTING.blinkCharge on (`--combat`), otherwise on the spot it left. */
   charge: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink'], charge: true },
 };
 /** The skill of `master`, or of `master+front`; undefined if there is none of that name. */
@@ -115,8 +117,10 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
 const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
-/** Every mix of the runes that hurt, one of each at most, without Fire and Cold together (they cancel), in the order they are pressed. */
-const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [lightning, arcane, fire, cold, earth, water].filter((_, i) => (n + 1) >> i & 1)).filter((q) => q.length < 6 && !(q.includes(fire) && q.includes(cold)));
+/** Every mix of the runes that hurt, one of each at most, that loses none of them as it is pressed (Lightning cancels Earth). Water comes before Lightning, which spares it once it is Ice or Steam. */
+const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [fire, cold, water, lightning, arcane, earth].filter((_, i) => (n + 1) >> i & 1)).filter((q) => { let queue: ReturnType<typeof elementName>[] = []; return q.every((e) => { const a = rules.addElement(queue, elementName(e)); queue = a.queue; return a.kind === null || a.kind === 'combine'; }); });
+/** Those that are a short spray when sent off: Fire, Cold, Water or Steam alone (Ice flies). */
+const isSpray = (els: readonly number[]): boolean => els.every((e) => e === fire || e === cold || e === water) && !(els.includes(cold) && els.includes(water));
 /** What it carries into a group with a Blink. */
 const CHARGES: readonly (readonly number[])[] = [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [cold, arcane, water], [fire, earth], [lightning, fire], [arcane, fire], [cold, earth, water], [lightning], [earth]];
 const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring', 'charge']);
@@ -227,8 +231,8 @@ export class Mind {
     if (b.hp[me] < 0.85 * b.maxHp[me]) add('heal', [life], BTN.self, 3, -1);
     if (!s.ward[me]) add('ward', [shield], BTN.self, 3, -1);
     const back = near.filter((i) => !small.has(b.arch[i])), targets = [...new Set([near[0], back[0], back[1]].filter((i) => i !== undefined && off(i) < 20))];
-    for (const t of targets) for (const els of this.k.mix ? MIXES : [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
-    if (near.length && off(near[0]) < 6 && !this.k.mix) for (const els of [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
+    for (const t of targets) for (const els of this.k.mix ? MIXES.filter((q) => !isSpray(q)) : [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
+    if (near.length && off(near[0]) < 6) for (const els of this.k.mix ? MIXES.filter(isSpray) : [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
     // the spots with most of them round it, half a second on
     const at = f.map((i) => [b.x[i] + b.vx[i] * 0.5 - x, b.y[i] + b.vy[i] * 0.5 - y]).filter((c) => Math.hypot(c[0], c[1]) < 18), spots = at.map((c) => [at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 2.4).length, c[0], c[1]]).sort((p, q) => q[0] - p[0]);
     for (const c of spots.length ? [spots[0], spots.find((q) => Math.hypot(q[1] - spots[0][1], q[2] - spots[0][2]) > 4)] : []) if (c) {

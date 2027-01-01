@@ -27,7 +27,7 @@ import { GROUP_HOW, howOf, piecesOf, type HowLine } from './tune/guide';
 import { noteOf, type Note } from './tune/notes';
 import { CATALOGUE, GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
 import { liveSubjects, usesOf, type Live } from './tune/now';
-import { SETS, inSet, withSet } from './tune/sets';
+import { SETS, inSet, othersOn, withSet } from './tune/sets';
 import { dropTrial } from './trial-rules';
 
 /** One thing to pick from a list: its knobs come up below. */
@@ -467,12 +467,16 @@ export class TunePanel extends DebugPanel {
         this.write(withSet(this.online ? this.gate!.now() : overrides(), s, to));
       };
       on.addEventListener('click', () => turn(true)); off.addEventListener('click', () => turn(false));
-      off.title = 'Its knobs go back to the game\'s own values';
+      off.title = 'Its knobs go back to the game\'s own values, but for those another set that is on has turned too';
       bar.append(on, off, state);
       lines.append(...s.says.map((t) => h('div', '', t)), bar);
       main.append(h('h3', '', s.name), lines);
       this.section(main, `${s.name}: its knobs`, 'Turn any of them further.', this.all.filter((k) => k.t.id in s.set));
-      return (): void => { const now = inSet(overrides(), s); on.disabled = now === n; off.disabled = now === 0; state.textContent = now === n ? 'On' : now ? `${now} of ${n} changes are on` : 'Off'; };
+      return (): void => {
+        const map = overrides(), now = inSet(map, s), others = othersOn(map, s), left = inSet(withSet(map, s, false), s);
+        on.disabled = now === n; off.disabled = now === left;
+        state.textContent = now === n ? 'On' : !now ? 'Off' : now === left && others.length ? `Off (${others.map((o) => o.name).join(' and ')} makes ${now} of its ${n} changes)` : `${now} of ${n} changes are on`;
+      };
     });
     this.drawSets = () => { for (const d of draws) d(); };
     this.drawSets();

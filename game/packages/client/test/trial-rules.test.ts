@@ -3,6 +3,7 @@ import { CHALLENGES, applyOverrides, findTunable, overrides, resetTuning } from 
 import { byTrial, ratingText, setupOf, standing, type FightRating } from '../src/challenge-run';
 import { ownTuning } from '../src/tune-io';
 import { TODAY, TRIALS, dropTrial, playBy, rulesOn } from '../src/trial-rules';
+import { SETS } from '../src/tune/sets';
 
 describe('the switch between today\'s rules and the trials', () => {
   afterEach(() => { dropTrial(); resetTuning(); });
@@ -36,6 +37,14 @@ describe('the switch between today\'s rules and the trials', () => {
     expect(ownTuning()).toEqual({ ...mine, 'casting.blinkPerU': 4 });
     dropTrial();
     expect(overrides()).toEqual({ ...mine, 'casting.blinkPerU': 4 });
+  });
+
+  it('puts the panel\'s sets aside, so that the rating is filed under the trial, and brings them back', () => {
+    const side = SETS.find((s) => s.name === 'Side by side')!;
+    applyOverrides(side.set);
+    for (const t of [TRIALS[0], TODAY]) { playBy(t); expect(rulesOn()).toBe(t); expect(ownTuning()).toEqual(side.set); }
+    dropTrial();
+    expect(overrides()).toEqual(side.set);
   });
 
   it('a rating given with a trial says so, and is not held against the guess', () => {

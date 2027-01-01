@@ -5,7 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
-import { SETS } from './tune/sets';
+import { NEW_COMBAT, SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -34,6 +34,7 @@ const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-k
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
+  { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
@@ -64,10 +65,10 @@ export function rulesOn(): Trial | null {
 /** The knobs the switch has turned: what each was before, and what it was turned to. */
 const held = new Map<string, { was: number; now: number }>();
 
-/** Turns every knob a trial has to this one's value, or back to the game's own. Other knobs stay as they are. */
+/** Turns every knob a trial has to this one's value, or back to the game's own, and the panel's sets off, so that the rating is filed under these rules. Other knobs stay as they are. */
 export function playBy(t: Trial): void {
   dropTrial();
-  for (const id of KNOBS) {
+  for (const id of [...KNOBS, ...BESIDE]) {
     const k = findTunable(id)!, was = k.get(), now = t.set[id] ?? k.def;
     if (was !== now) { held.set(id, { was, now }); k.set(now); }
   }

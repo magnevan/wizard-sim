@@ -179,3 +179,25 @@ it('is today\'s game while it is off', () => {
   run(w, 1, { buttons: BTN.self | BTN.force }); run(w, 2, { buttons: BTN.self | BTN.force }); expect(w.seats.guardT[0]).toBe(0);
   damageGuard(w, 0, 999); expect(w.seats.guard[0]).toBe(0);
 });
+
+describe('moving up close', () => {
+  const swingAt = (d: number, aim: Partial<PlayerInput> = {}, weapon: number = EL.fire) => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25, step: 2.5 }); const w = armed(weapon), x = w.bodies.x[0], i = spawnEnemy(w, ARCH.straw, x + d, w.bodies.y[0]);
+    const events = run(w, 2, { buttons: BTN.force, ...aim }).concat(run(w, 40, aim)), blow = events.find((e) => e.text === 'strike');
+    return { moved: w.bodies.x[0] - x, met: blow?.met !== 0, hurt: events.some((e) => e.kind === 'hit' && e.who === i) };
+  };
+  it('carries a blow the last step to whom it is meant for', () => {
+    const near = swingAt(1.6), out = swingAt(4.6), far = swingAt(9);
+    expect([near.moved, near.hurt]).toEqual([0, true]);
+    expect(out.hurt).toBe(true); expect(out.moved).toBeGreaterThan(1); expect(out.moved).toBeLessThan(3.2);
+    expect([far.moved, far.hurt]).toEqual([0, false]);
+    expect(swingAt(4, {}, EL.earth).hurt).toBe(true);
+  });
+  it('goes nowhere for a blow at the air, so it is no way out', () => expect(swingAt(4.6, { aimX: -200 }).moved).toBe(0));
+  it('hops back with the shield once, and again after a blow that lands', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25, leapBack: 3 }); const w = armed(EL.fire, EL.earth), b = w.bodies, back = () => { const x = b.x[0]; run(w, 1, { buttons: BTN.weapon }); run(w, 50); return x - b.x[0]; };
+    expect(back()).toBeGreaterThan(2.5); expect(back()).toBeCloseTo(0, 1);
+    const i = spawnEnemy(w, ARCH.straw, b.x[0] + 1.5, b.y[0]); run(w, 2, { buttons: BTN.force }); run(w, 60); expect(b.hp[i]).toBeLessThan(b.maxHp[i]);
+    expect(back()).toBeGreaterThan(2.5);
+  });
+});

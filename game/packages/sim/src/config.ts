@@ -1093,6 +1093,9 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * weapons, in place of the aimed cast they would be; 2 = and the lead element shapes the tapped blow (hands.ts SHAPED).
  * `infuse`: with `arms`, such a weapon keeps every rune it was made with, and a blow that lands spends this share of each and carries it; an element
  * you can't pay for stays out of that blow, and steel alone costs nothing (hands.ts infused). Queued runes are then cast from the hand as ever.
- * why: design/2027-01-01-runes-through-the-weapon
+ * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
+ * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
+ * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0 };

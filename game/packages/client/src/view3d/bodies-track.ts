@@ -27,7 +27,7 @@ import { attackK, hitT } from '../art/enemy-attacks';
 import { HURT_S, riseLead, riseTail } from '../art/live-pose';
 import { packInlay } from '../art/inlay';
 import { extrasOf } from '../art/accent';
-import { HitStops } from './hitstop';
+import { HitStops, hefty } from './hitstop';
 import { beamsArriving } from './fx/arcane';
 import { flames } from './burning';
 import { isRootFoe } from './furrow-foes';
@@ -273,7 +273,7 @@ export class BodyTrack {
     const a = t - this.recT[i] - this.stops.victimLag(i, t);
     if (!(a >= 0 && a < 0.5)) return null;
     const env = a < 0.06 ? Math.sin((a / 0.06) * Math.PI / 2) : Math.exp(-(a - 0.06) * 7) * Math.cos((a - 0.06) * 9);
-    return { lean: 0.2 * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
+    return { lean: (hefty(w, this.stops.byVictim[i]?.who ?? -1) ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
 
   shieldBurst(i: number): boolean { return this.burst[i] > 0; }

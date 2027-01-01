@@ -704,6 +704,10 @@ add('front', {
   floors: { text: 'How long (s) an enemy lies on the ground when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
   swing: { text: '1 = a raised guard stays up while you strike or queue runes, and every guard stops blows from its front.', reach: 'guard', works: 'front.back front.mend' },
   back: { text: 'How long (s) a guard that breaks is down before it comes back, half whole. 0 = it is gone, and has to be conjured again.', reach: 'guard', works: 'front.mend' },
+  step: { text: 'A blow of the Flame sword or the maul at an enemy out of reach by at most this (u) carries you up to it first. 0 = you swing where you stand.', reach: 'weapon', works: 'front.arms' },
+  leapBack: { text: 'How far (u) the Bulwark\'s Retreat hops back. 0 = its own short step.', reach: 'guard', works: 'front.leapRest' },
+  leapRest: { text: 'How long (s) until the Bulwark can hop back again. A blow of yours that lands makes it ready at once.', reach: 'guard', works: 'front.leapBack' },
+  feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
 });
 

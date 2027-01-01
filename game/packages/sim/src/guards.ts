@@ -543,9 +543,11 @@ export function guardRetreat(w: World, i: number, face: number): void {
   const push = (d: number, ux = bx, uy = by) => { b.kx[i] += ux * glide(d); b.ky[i] += uy * glide(d); }; // your own move: never blocked by Anchored
   switch (g) {
     case GUARD.bulwark: { // Shove step: a short step back, and the slab knocks back whatever was in front
-      push((ARMS.shoveStep * k));
+      const far = (FRONT.leapBack || ARMS.shoveStep) * k;
+      if (FRONT.leapBack) s.retreatT[i] = T(FRONT.leapRest);
+      push(far);
       cone(w, i, ARMS.shoveRange, 0.2, (j, ux, uy) => { if (b.team[j] !== b.team[i]) { addKnock(w, j, ux, uy, ARMS.shoveKnock); b.stun[j] = Math.max(b.stun[j], T(ARMS.shoveStun)); biteBack(w, i, j, ux, uy); } });
-      move(w, i, 'shovestep', x + bx * (ARMS.shoveStep * k), y + by * (ARMS.shoveStep * k));
+      move(w, i, 'shovestep', x + bx * far, y + by * far);
       return;
     }
     case GUARD.ember: {

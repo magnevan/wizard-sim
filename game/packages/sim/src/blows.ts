@@ -122,6 +122,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
     if (o.each && dealt > 0 && b.kind[i] === KIND.enemy) o.each(i);
+    if (FRONT.leapBack && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) w.seats.retreatT[src] = 0; // who fights on may hop back again
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }

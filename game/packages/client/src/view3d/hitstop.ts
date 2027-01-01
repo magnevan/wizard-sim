@@ -2,7 +2,7 @@
  * Hit-stop, drawn only: when a timed weapon's blow (ARMS.strikeStartup) hits something, the attacker's swing, the victim's pose and the blow's trace hold for a moment, then catch up. The sim never pauses; only
  * the drawn clocks are warped (stopWarp). why: design/2026-12-15-weapon-blow-timeline
  */
-import { ARMS, HIT_KIND, MAX_BODIES, MAX_SEATS, weaponKey, type World } from '@wizard-sim/sim';
+import { ARMS, EL, FRONT, HIT_KIND, MAX_BODIES, MAX_SEATS, trialArm, weaponKey, type SimEvent, type World } from '@wizard-sim/sim';
 
 /**
  * The stop's length (s) of each weapon's Strike, by its look; a Heavy holds HEAVY_ADD longer. The healing hands have
@@ -31,8 +31,25 @@ export const stopLag = (s: number, d: number): number => s - stopWarp(s, d);
 /** A timed weapon's Strike's stop (s) for its look (an element id), 0 for any other weapon. */
 export const strikeStopOf = (el: number): number => STOP[timedKey(el)] ?? 0;
 
+/** Is this a blow of a weapon whose hits are drawn and heard heavier (sim FRONT.feel)? why: design/2027-01-01-step-in-and-heavier-hits */
+export const hefty = (w: World, who: number): boolean => FRONT.feel > 0 && who >= 0 && who < MAX_SEATS && trialArm(w, who);
+/** Did this step's hit end body j? */
+export const felled = (w: World, j: number): boolean => w.bodies.hp[j] <= 0;
+/** A Strike's stop (s): longer, in a heavy weapon's hands, for a kill and for three or more at once. */
+export function blowStop(w: World, e: SimEvent, victims: readonly number[]): number {
+  const d = strikeStopOf(e.look ?? 0);
+  if (!d || !hefty(w, e.who)) return d;
+  return Math.min(0.16, d * 1.35 + (victims.some((j) => felled(w, j)) ? 0.035 : 0) + (victims.length > 2 ? 0.02 : 0));
+}
+/** How far (u) such a Strike knocks the view: nothing for steel that kills nobody, or the eye tires of it. */
+function blowKick(w: World, e: SimEvent, victims: readonly number[]): number {
+  if (!hefty(w, e.who)) return 0;
+  const k = (e.el ? 0.07 : 0) + (victims.some((j) => felled(w, j)) ? 0.07 : 0);
+  return e.look === EL.earth ? k * 1.5 : k;
+}
+
 /** One stop: who swung, who was hit, when (sim s), how long, the blow's line (a unit sim x, y) and whether it was heavy. */
-export interface Stop { who: number; at: number; d: number; dx: number; dy: number; heavy: boolean; victims: number[] }
+export interface Stop { who: number; at: number; d: number; dx: number; dy: number; heavy: boolean; victims: number[]; /** How far (u) it knocks the view, for a heavier blow (blowKick). */ kick?: number }
 
 /** A timed weapon's key ('fire', 'earth', ...) for a seat's look, or '' for one without a stop (the healing hands, the staff). */
 const timedKey = (el: number): string => {
@@ -72,7 +89,9 @@ export class HitStops {
       if (e.text !== 'strike') continue;
       const victims: number[] = [];
       for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !h.dot && !victims.includes(h.who)) victims.push(h.who);
-      if (victims.length) this.start(w, e.who, t, STOP[k], false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null);
+      if (victims.length) {
+        this.start(w, e.who, t, blowStop(w, e, victims), false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null, true, blowKick(w, e, victims));
+      }
     }
     // the wand's bolts and the bow's arrows stop only the body they hit, as they hit it
     for (const h of w.events) {
@@ -103,12 +122,12 @@ export class HitStops {
   }
 
   /** Starts a stop; `seat` false: only its victims stop (a Sweep's later contacts), the swing and the camera go on. */
-  private start(w: World, who: number, at: number, d: number, heavy: boolean, victims: number[], line: [number, number] | null, seat = true): void {
+  private start(w: World, who: number, at: number, d: number, heavy: boolean, victims: number[], line: [number, number] | null, seat = true, kick = 0): void {
     const b = w.bodies, v = victims[0];
     let [dx, dy] = line ?? [b.x[v] - b.x[who], b.y[v] - b.y[who]];
     const n = Math.hypot(dx, dy);
     if (n > 1e-6) { dx /= n; dy /= n; } else { dx = 1; dy = 0; }
-    const s: Stop = { who, at, d, dx, dy, heavy, victims };
+    const s: Stop = { who, at, d, dx, dy, heavy, victims, ...(kick ? { kick } : {}) };
     for (const j of victims) this.byVictim[j] = s;
     if (!seat) return;
     this.bySeat[who] = s;

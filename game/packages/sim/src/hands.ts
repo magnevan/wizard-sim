@@ -39,7 +39,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { DT, KIND, MAX_SEATS, PF, ZONE, alive, anyRunes, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
+import { DT, KIND, MAX_SEATS, PF, ZONE, alive, anyRunes, hopSafe, inWay, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -142,6 +142,46 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
   if (!p || !made || anyRunes() !== 2) return;
   if (lead === EL.lightning) jumpOn(w, i, harmed, p, own ? FRONT.infuse * scale : 1);
   if (lead === EL.earth) for (const j of harmed) if (w.bodies.arch[j] === ARCH.swarmer) w.bodies.down[j] = Math.max(w.bodies.down[j], T(EARTH_DOWN));
+}
+
+/** u/s of the step up to an enemy, and the share of the weapon's reach it stops at. */
+const STEP_SPEED = 14, STEP_TO = 0.8;
+/** Whom a blow is meant for: near the cursor (u), or this close to the line of the aim (turns). */
+const MEANT = { near: 1.5, turn: 0.08 };
+
+/** Is seat i being carried up to the enemy it strikes at (FRONT.step)? */
+export const steppingIn = (w: World, i: number): boolean => FRONT.step > 0 && i < MAX_SEATS && w.seats.blowT[i] > 0 && w.seats.dashT[i] > 0 && trialArm(w, i);
+
+/**
+ * A blow starts with the sword or the maul: if nobody it is meant for is in reach, and the nearest of them is out of it by FRONT.step at most, you
+ * are carried up to that one while the blow winds up. Returns the ticks that takes, 0 for no step. It goes to an enemy or not at all, so it is no way out.
+ * why: design/2027-01-01-step-in-and-heavier-hits
+ */
+export function stepIn(w: World, i: number, face: number): number {
+  const b = w.bodies, s = w.seats, reach = blowOf(armKey(w, i)).reach;
+  if (b.heldBy[i] >= 0 || b.root[i] > 0) return 0;
+  let at = -1, gap = Infinity;
+  for (let j = 0; j < b.kind.length; j++) {
+    if (j === i || b.team[j] === b.team[i] || !inWay(w, j) || hopSafe(w, j)) continue;
+    const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], turn = Math.abs(((atan2Turns(dy, dx) - face + 1.5) % 1) - 0.5);
+    if (turn > MEANT.turn && len(dx - s.aimX[i], dy - s.aimY[i]) > MEANT.near + b.r[j]) continue;
+    const g = len(dx, dy) - b.r[j] - reach; // how far out of reach he is
+    if (g < gap) { gap = g; at = j; }
+  }
+  if (at < 0 || gap <= 0 || gap > FRONT.step) return 0;
+  gap += reach * (1 - STEP_TO);
+  const n = Math.max(2, Math.round((gap / STEP_SPEED) * 60));
+  const dx = b.x[at] - b.x[i], dy = b.y[at] - b.y[i], d = len(dx, dy);
+  if (clipRay(w, b.x[i], b.y[i], dx / d, dy / d, d, b.team[i], true)[1] >= 0) return 0; // (not at a wall with him behind it)
+  b.kx[i] = (dx / d) * STEP_SPEED; b.ky[i] = (dy / d) * STEP_SPEED;
+  s.dashT[i] = n; // past whoever stands in between (guards.ts phased)
+  move(w, i, 'stepin', s.weapon[i], b.x[i] + (dx / d) * gap, b.y[i] + (dy / d) * gap);
+  return n;
+}
+/** Each tick of the step: it keeps its pace, unless a wall or a shove took it, and ends at a stand. */
+export function stepOn(w: World, i: number): void {
+  const b = w.bodies, v = len(b.kx[i], b.ky[i]), k = w.seats.dashT[i] <= 1 ? 0.1 : v < STEP_SPEED / 2 ? 1 : STEP_SPEED / v;
+  b.kx[i] *= k; b.ky[i] *= k;
 }
 
 export function strike(w: World, i: number, face: number): void {
@@ -398,7 +438,7 @@ export function hopLanding(w: World, i: number): [number, number] {
 /** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */
 export function retreat(w: World, i: number, face: number): void {
   const s = w.seats;
-  if (s.guard[i] && !guardDown(w, i)) { if (s.guardCd[i] > 0) return; guardRetreat(w, i, face); }
+  if (s.guard[i] && !guardDown(w, i)) { if (s.guardCd[i] > 0 || (FRONT.leapBack && s.retreatT[i] > 0)) return; guardRetreat(w, i, face); }
   else {
     // the hop: it replaces whatever was carrying you, and protects unless the last safe window is too recent (ARMS.hopGap)
     s.hopT[i] = T(ARMS.hopSafe);

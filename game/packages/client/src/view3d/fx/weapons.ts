@@ -37,7 +37,7 @@ import type { SpellLights } from './lights';
 import { inFlight } from './from-sim';
 import { AirPaths } from './air-path';
 import { TickList } from './tick-list';
-import { stopWarp, strikeStopOf } from '../hitstop';
+import { blowStop, felled, hefty, stopWarp, strikeStopOf } from '../hitstop';
 import { WhipRope, type Drive } from './whip-rope';
 type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt' | 'weaponAt' | 'weaponBase'> & { t: number; alpha: number; lights?: SpellLights };
 type Ground = (x: number, y: number) => number;
@@ -160,13 +160,18 @@ export class WeaponFx {
         };
         this.traces.push(swung);
         let struck = false;
+        const met: number[] = [], heft = move === 'strike' && hefty(w, e.who);
         for (const hit of w.events) {
           if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && !hit.dot && hit.look === e.look) {
             this.contact(tick, hit.x, hit.y, el, tint);
+            if (heft && hit.kind === 'hit') {
+              met.push(hit.who);
+              this.traces.push({ tick, x: hit.x, y: hit.y, el, tint, move: 'crash', face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: Math.min(2.2, 0.9 + (hit.amount ?? 0) / 30) * (felled(w, hit.who) ? 1.4 : 1), life: 0.26 });
+            }
             struck = true;
           }
         }
-        const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? strikeStopOf(el) : 0;
+        const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? (heft ? blowStop(w, e, met) : strikeStopOf(el)) : 0;
         if (d) swung.stop = d; // the swing's trace, not the contact bursts pushed after it
         // the whip cracks at its tip, struck or not (a Heavy's at the first body the chain takes)
         if (el === EL.lightning && (move === 'strike' || move === 'lash')) this.traces.push({ tick, who: e.who, move: 'crack', el, tint, x: e.x2 ?? e.x, y: e.y2 ?? e.y, face: swung.face, reach: 0, life: 0.22 });
@@ -346,7 +351,8 @@ export class WeaponFx {
         if (r.tint === EL.life) lifePulse(b, f, c, r.face, k, tau / 7);
         else burst(b, r.tint, c, k, 1, r.tick);
         light(f, r.tint, c, 6 * (1 - k));
-      } else if (r.move === 'knock') burst(b, r.tint, [r.x, g + 1, r.y], k, 1.1, r.tick, KNOCK_CHIP);
+      } else if (r.move === 'crash') crash(b, f, [r.x, g + 1, r.y], r.face, k, r.reach, r.tint, r.tick);
+      else if (r.move === 'knock') burst(b, r.tint, [r.x, g + 1, r.y], k, 1.1, r.tick, KNOCK_CHIP);
       else if (r.move === 'crack') crack(b, f, [r.x, g + 1.15, r.y], k, r.tick);
       else if (r.move === 'spray') {
         if (!r.from && r.who !== undefined) r.from = socket(r.who);
@@ -819,6 +825,22 @@ function release(b: WeaponSurface, f: Frame, p: number, c: Point, k: number, siz
   const e = 1 - k;
   gem(b, p, c, (0.1 + 0.25 * k) * size * e, (0.2 + 0.4 * k) * size, k * 5, e);
   light(f, p, c, 10 * size * e);
+}
+
+/** A heavier blow landing: a flash where it struck, and bright shards thrown on along the blow, `size` u far. why: design/2027-01-01-step-in-and-heavier-hits */
+function crash(b: WeaponSurface, f: Frame, [x, h, y]: Point, face: number, k: number, size: number, p: number, seed: number) {
+  const gone = 1 - k, out = 1 - gone ** 3, dx = Math.cos(face), dy = Math.sin(face);
+  for (let j = 0; j < 11; j++) {
+    const side = ((j + 0.5) / 11 - 0.5) * 2.5 + 0.3 * (noise(j + seed) - 0.5), up = 0.75 * noise(j + seed + 4) - 0.1, far = size * (0.55 + 0.75 * noise(j + seed + 9)) * Math.cos(side * 0.8);
+    const cx = dx * Math.cos(side) - dy * Math.sin(side), cy = dy * Math.cos(side) + dx * Math.sin(side), from = far * out * out, to = from + far * 0.75 * gone, wide = (0.05 + 0.06 * noise(j + 2)) * gone;
+    // a long thin shard, lying along its way, seen from above and from the side
+    for (const flat of [0, 1]) b.patch(p, 8, 1, (u, v) => {
+      const d = from + (to - from) * u, s = (v - 0.5) * 2 * wide * Math.sin(Math.PI * Math.min(1, 0.15 + 0.85 * u));
+      return [[x + cx * d - (flat ? cy * s : 0), Math.max(0.06, h + up * d + (flat ? 0 : s)), y + cy * d + (flat ? cx * s : 0)], 0.6 + 0.4 * gone, gone];
+    });
+  }
+  if (k < 0.5) { const q = 1 - k * 2; for (let j = 0; j < 3; j++) gem(b, p, [x, h, y], 0.2 * size * q, size * (0.9 + 0.5 * k), face + (j * Math.PI) / 3, q); }
+  light(f, p, [x, h, y], 14 * size * gone);
 }
 
 /** The bow's charge (the draw itself is the pose's): frost forms on the lance's tip, more at each stage; a glint at full. */

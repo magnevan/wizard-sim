@@ -1,6 +1,6 @@
 /** The game master at the fights to rate: what it reads of a go, how a fight it made gets to the player, and the hub's part in it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, T, checkpointOf, createWorld, fightBehind, loadRoom, readMade, replaceWorld, step, turnBook, type Challenge, type World } from '@wizard-sim/sim';
+import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, T, challengeNow, checkpointOf, createWorld, fightBehind, loadRoom, readMade, replaceWorld, step, turnBook, type Challenge, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import type { FightRating } from '../src/challenge-run';
 import { roundOf } from '../src/challenge-run';
@@ -37,6 +37,16 @@ describe('the game master reads a go', () => {
     expect(watch.fightText(w, 'three-calls')).toMatch(/go 2, lost:/);
   });
 
+  it('of two together: each of them, and its end once no late input can undo it', () => {
+    const w = createWorld(3, 2, { room: 'challenge', checkpoint: 'three-calls' }), watch = new FightsWatch(), news: News[] = [], go = (n: number): void => { for (let t = 0; t < n; t++) { step(w, still); news.push(...watch.step(w)); } };
+    go(T(1)); w.bodies.hp[MAX_SEATS] -= 1; w.bodies.hp[1] = w.bodies.maxHp[1] / 2; go(5);
+    expect(watch.text(w)).toMatch(/health player 1 \d+%, player 2 \d+%/);
+    for (let k = 0; k < 20 && !challengeNow(w)!.over; k++) { beat(w); go(1); for (let t = 0; t < 4 && !challengeNow(w)!.over; t++) go(1); }
+    expect([challengeNow(w)!.over, news.filter((n) => /^WON/.test(n.text)).length]).toEqual(['won', 0]);
+    go(T(1) + 2); const end = news.filter((n) => /^WON/.test(n.text));
+    expect(end).toHaveLength(1); expect(end[0].text).toMatch(/Player 1: [^]*Player 2: /); expect(end[0].players).toHaveLength(2);
+  });
+
   it('and what they said of it', () => {
     const f = CHALLENGES[0], text = ratedText(rating(f, { trial: 'new-combat', felt: ['Clever'], met: 'no', why: 'I ran' }), 'X');
     expect(text).toMatch(/^X: hard 1 \(Trivial\), fun 4 \(Fun\), looked 2, felt clever\. Won after 12 s/);
@@ -46,8 +56,8 @@ describe('the game master reads a go', () => {
 });
 
 describe('a fight the game master makes', () => {
-  const hall = () => {
-    const w = createWorld(3, 1, { room: 'lobby' }), turned: Challenge[] = [], told: string[] = [], rated: FightRating[] = [];
+  const hall = (players = 1) => {
+    const w = createWorld(3, players, { room: 'lobby' }), turned: Challenge[] = [], told: string[] = [], rated: FightRating[] = [];
     return { w, turned, told, rated, next: new NextFight({ world: w, turn: (f) => { turned.push(f); w.made = f; w.enc.state[1] = turnBook(f)[2] + 1; }, ratings: () => rated, tell: (t) => told.push(t) }) };
   };
   const go = (w: World, next: NextFight, n: number): (string | null)[] => { const out: (string | null)[] = []; for (let t = 0; t < n; t++) { step(w, still); out.push(next.step()); } return out.filter(Boolean); };
@@ -71,6 +81,14 @@ describe('a fight the game master makes', () => {
     replaceWorld(w, createWorld(3, 1, { room: 'challenge', checkpoint: checkpointOf(next.fight!) })); go(w, next, 2);
     replaceWorld(w, createWorld(3, 1, { room: 'lobby' })); expect(go(w, next, 5)).toEqual(['m3']);
     expect(fightBehind(w, 0)).toBeUndefined();
+  });
+
+  it('is told whether it was guessed for as many as play', async () => {
+    const two = hall(2), one = hall(1); go(two.w, two.next, 5); go(one.w, one.next, 5);
+    expect((await two.next.take(sketch('pair'), 'm1')).text).toMatch(/guessed for one wizard, and 2 play/);
+    expect((await two.next.take(sketch('trio', { players: 2 }), 'm2')).text).toMatch(/great door\.$/);
+    expect((await one.next.take(sketch('pair', { players: 2 }), 'm1')).text).toMatch(/great door\. .*two/);
+    expect([two.next.made('gm-trio')?.players, two.next.made('gm-none')]).toEqual([2, undefined]);
   });
 
   it('leaves the door to a player who has turned it to another, and is in the book', async () => {

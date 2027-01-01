@@ -9,7 +9,7 @@
  *   npm run gm -- players                           what each player has now: runes, Concentration, wards, weapon
  *   npm run gm -- knobs [words]                     the game's own numbers: what is changed, or those the words are about
  *   npm run gm -- ratings                           at the fights to rate: what the player has said of fights on this machine
- *   npm run gm -- try <fight.json> [n] [skills]     at the fights: scripted wizards fight it first (n goes each, 4; skills: player), with the rules that are on here: --rules <trial id>
+ *   npm run gm -- try <fight.json> [n] [skills]     at the fights: scripted wizards fight it first (n goes each, 4; skills: player), with the rules that are on here: --rules <trial id>; as many as it is made for, or --players 2
  *   npm run gm -- make <fight.json> --why "<reason>" at the fights: the next fight for whoever plays
  *   npm run gm -- do <move> ... --why "<reason>"    makes a move; `do` alone lists them
  *   npm run gm -- say "<text>"                      writes to the players' panel (F10)
@@ -45,8 +45,8 @@ const ways = {
   ratings: () => call('/ratings'),
   make: () => call('/make', { fight: readFileSync(fightFile(rest[0]), 'utf8'), why }),
   try: () => {
-    const r = rest.indexOf('--rules'), [file, n = '4', skills = 'player'] = r < 0 ? rest : rest.toSpliced(r, 2);
-    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/wizard/run.mjs', import.meta.url)), '--made', fightFile(file), '--skills', skills, '--n', n, ...(r < 0 ? [] : ['--trial', rest[r + 1]])], { stdio: 'inherit' });
+    const words = [...rest], flag = (name) => { const i = words.indexOf(name); return i < 0 ? undefined : words.splice(i, 2)[1]; }, rules = flag('--rules'), players = flag('--players'), [file, n = '4', skills = 'player'] = words;
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../tools/wizard/run.mjs', import.meta.url)), '--made', fightFile(file), '--skills', skills, '--n', n, ...(rules ? ['--trial', rules] : []), ...(players ? ['--players', players] : [])], { stdio: 'inherit' });
     return { code: run.status === 0 ? 200 : 1, text: '' };
   },
   look: () => call('/look'),

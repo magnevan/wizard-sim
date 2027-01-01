@@ -155,7 +155,7 @@ function setPiece(f: Obj, has: (k: string) => boolean): Pick<Challenge, 'rooms' 
 /** `layout` (one of LAYOUTS, moved by `shift`) may stand for `rocks` and `indoors`. */
 function build(v: unknown): Challenge {
   const f = obj(v, 'the fight'), has = (k: string): boolean => f[k] !== undefined && f[k] !== false, flag = <K extends string>(k: K): { [Q in K]?: true } => (has(k) ? (f[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${k} is true or left out`)) : {});
-  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'guess']);
+  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'players', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
@@ -193,7 +193,7 @@ function build(v: unknown): Challenge {
     id: id.startsWith('gm-') ? id : `gm-${id}`, name: text(f.name, 'name', 40), ...(has('made') ? { made: /^\d{4}-\d\d-\d\d$/.test(String(f.made)) ? String(f.made) : no('made is a day, as 2027-01-31') } : {}), place: one(f.place, 'place', Object.keys(PLACES) as (keyof typeof PLACES)[]),
     ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
     ...(f.sees === undefined ? {} : { sees: num(f.sees, 'sees', 1, 30) }), ...flag('sudden'), ...(f.ready === undefined ? {} : { ready: num(f.ready, 'ready', 1, 120) }), ...(spent ? { spent } : {}), ...flag('hurls'), ...(twist ? { twist } : {}), ...(has('rule') ? { rule: text(f.rule, 'rule', 400) } : {}),
-    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), guess: guess(f.guess),
+    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), ...(has('players') && num(f.players, 'players', 1, 2, true) === 2 ? { players: 2 as const } : {}), guess: guess(f.guess),
   };
 }
 
@@ -223,8 +223,6 @@ export function madeFight(checkpoint?: string): Challenge | undefined {
   keep(checkpoint, f);
   return f;
 }
-/** A checkpoint that can go to friends: a made fight's is too long for the message that starts a match, which would be refused whole. */
-export const forFriends = (checkpoint?: string): string | undefined => (checkpoint?.startsWith(TAG) ? undefined : checkpoint);
 export const isMade = (f: Challenge): boolean => !CHALLENGES.includes(f);
 /** Where the fights' room begins this fight: a listed one by its id, a made one whole. (Asked for every tick by what keeps a save and a log.) */
 export function checkpointOf(f: Challenge): string {
@@ -330,7 +328,7 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
     if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
-    if (!f.sudden && f.ready === undefined && len(x - sx, y - sy) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start, or sudden`);
+    if (!f.sudden && f.ready === undefined && Math.min(...CHALLENGE.seats.slice(0, f.players ?? 1).map(([a, b]) => len(x - sx - a, y - sy - b))) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start${f.players ? ' and from 1.6 u to its right, where the second wizard stands' : ''}, or sudden`);
   }
   if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, ${f.rooms ? '' : 'or roams, '}or an act that brings them up out of the ground`);
   return out;

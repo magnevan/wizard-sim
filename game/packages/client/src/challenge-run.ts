@@ -60,7 +60,7 @@ export function setupOf(f: Challenge): string {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 /** (a made fight is a round of its own) */
-export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f)) ?? { made: f.made ?? '', by: 'the game master', fights: [f] };
+export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f)) ?? { made: f.made ?? '', by: 'the game master', ...(f.players ? { players: f.players } : {}), fights: [f] };
 /** How many wizards a fight is made and guessed for. */
 export const madeFor = (f: Challenge): number => roundOf(f).players ?? 1;
 

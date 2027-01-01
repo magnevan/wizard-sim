@@ -38,23 +38,27 @@
  *   tune    {n, at, map}                  every peer swaps to `map` (the whole tuning) at tick `at`
  * and the match keeps the schedule, so every tick, replays included, runs with the tuning it had
  * (beforeTick). A change heard after its tick rewinds to it.
+ * In the lobby of the fights,
+ *   made    {f, e, made: {n, by, fight}}  the game master's fight, whole, for the great door to be turned to. No step depends on it, so it needs no tick.
+ *   rated   {f, e, rating}                what a player said of such a fight, for the game master beside another's page
+ * why: code/2027-01-01-a-made-fight-goes-to-friends
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, forFriends, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, inLobby, keepsGround, loadRoom, madeFight, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type Challenge, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { dropTrial } from '../trial-rules';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import type { MatchJourney } from '../journeys';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
-import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type Sender, type Side, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
+import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type MadeSaid, type RatingSaid, type Sender, type Side, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
 import type { NetNow } from '../match-log';
 import type { RtcBus } from './webrtc';
 import type { Room } from './lobby';
 
 /** Bump when the sim or the protocol changes in a way that breaks lockstep between builds. */
-export const NET_VERSION = 5;
+export const NET_VERSION = 6;
 /** Input delay in ticks with rollback: tiny (your own actions are instant); the rest is predicted and corrected. */
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
@@ -94,6 +98,10 @@ const HELD_MS = 90_000;
 const READY_MS = 5000;
 /** A seat asked for this long without an answer went to someone else: wait for the next chance. */
 const REJOIN_MS = 15_000;
+/** What is said and never answered is said at these times (ms): a message can be lost. */
+const SAY_MS = [0, 250, 700, 2000];
+/** And a made fight again this often while it waits in the lobby (ms): the host has to have it before the door can lead anywhere. */
+const MADE_MS = 4000;
 /** A newcomer's seat starts this many ticks after the coordinator's present, so the news reaches everyone first. */
 const RESUME_AHEAD = 45;
 /** What was said during an outage arrives all at once, oldest first or shuffled: wait this long and judge by the newest. */
@@ -252,6 +260,14 @@ export class NetPlay {
   /** The match's tuning schedule, oldest first, and which entry is in force in the world now. */
   private tunes: TuneAt[] = [];
   private tuneOn = -1;
+  /** The made fight that the lobby has, and when this page last said it. */
+  private made: MadeSaid | null = null;
+  private saidMade = 0;
+  /** Another player's page has brought a made fight for the great door. */
+  onMade: (fight: Challenge) => void = () => {};
+  /** Another player rated a fight; and what each has said, so that a repeat isn't told twice. */
+  onRated: (rating: RatingSaid, seat: number) => void = () => {};
+  private ratingsHeard = new Set<string>();
   /** Called when the match's tuning changes what the panel should show. */
   onTuning: () => void = () => {};
   /** How remote aim is guessed (Network test: world space, or the old repeat-the-last-aim, to compare). */
@@ -466,7 +482,7 @@ export class NetPlay {
   /** Out of a match (alone, or hosting a lobby that hasn't started): the room this page announces and will start. */
   setRoom(room: string, checkpoint?: string, party?: PartyState): void {
     if (this.state === 'playing') return;
-    this.room = room; this.checkpoint = forFriends(checkpoint); this.party = party; this.reached = null;
+    this.room = room; this.checkpoint = checkpoint; this.party = party; this.reached = null;
     this.render();
   }
 
@@ -483,7 +499,6 @@ export class NetPlay {
     const cheats = this.cheatsBySeat(), { from, stay } = this.seatsNext();
     if (party?.road) party = { ...party, road: onwardSeats(party.road, from.map((p, i) => (i < stay ? p : -1))) };
     const prev = this.match;
-    checkpoint = forFriends(checkpoint);
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev, journey: this.callsIt(!!party?.road) };
@@ -631,7 +646,7 @@ export class NetPlay {
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
     this.session.clock = () => performance.now();
-    this.seatFrom = 0; this.reached = null; this.place = this.stood = null;
+    this.seatFrom = 0; this.reached = null; this.place = this.stood = null; this.made = null;
     if (this.holdStarts) this.startMsg = m;
     this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.played.clear(); this.readyUntil = Infinity;
     this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning.'}`);
@@ -728,6 +743,14 @@ export class NetPlay {
       this.message = `${this.who(m.seat)} rejoined.`;
     } else if (m.t === 'tune') {
       this.addTune({ n: m.n, at: m.at, map: m.map });
+    } else if (m.t === 'made') {
+      if (this.withUs(m)) this.takeMade(m.made);
+    } else if (m.t === 'rated') {
+      const key = JSON.stringify([m.f, m.rating]);
+      if (!this.withUs(m) || this.ratingsHeard.has(key)) return;
+      if (this.ratingsHeard.size > 100) this.ratingsHeard.clear();
+      this.ratingsHeard.add(key);
+      this.onRated(m.rating, m.f);
     } else if (m.t === 'rejoin') {
       if (m.to !== this.bus.self || this.coordinator() !== this.seat || m.version !== NET_VERSION || m.build !== SIM_BUILD || m.maps !== CONTENT_HASH) return;
       await this.admit(m.peer, m.n);
@@ -879,7 +902,7 @@ export class NetPlay {
     if (this.session !== s) return; // left (or moved the match) while the snapshot packed: that match isn't ours to hand out
     const welcome: Welcome = {
       t: 'welcome', m: this.match, to: peer, seat, at, players: this.joinedPlayers.slice(), room: this.room, delay: NET_DELAY,
-      tick: h.tick, snap, inputs: toB64(h.inputs), gone: h.gone, tunes: this.tunes, journey: this.journey,
+      tick: h.tick, snap, inputs: toB64(h.inputs), gone: h.gone, tunes: this.tunes, journey: this.journey, checkpoint: this.checkpoint, ...(this.made ? { made: this.made } : {}),
     };
     entry.welcome = welcome;
     this.bus.emit('nc', welcome);
@@ -899,16 +922,17 @@ export class NetPlay {
     // A layout that doesn't come (a dealt land, on a poor line) is asked for again with the next welcome.
     if (!await loadRoom(roomOf(m.room)).then(() => true, () => false)) { r.answered = false; this.message = 'That room could not be loaded. Trying again.'; this.render(); return; }
     if (this.rejoin !== r || this.state !== 'joining') return;
-    const fresh = createWorld(0, m.players.length, { room: roomOf(m.room) }); // the snapshot's layout
+    const fresh = createWorld(0, m.players.length, { room: roomOf(m.room), checkpoint: m.checkpoint }); // the snapshot's layout
     if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
-    this.room = m.room; this.journey = m.journey ?? { name: '' };
+    this.room = m.room; this.checkpoint = m.checkpoint; this.journey = m.journey ?? { name: '' };
     const seats = m.players.map((_, i) => i);
     r.transport.self = m.seat; r.transport.since = m.at;
     this.transport = r.transport;
     this.tunes = m.tunes.slice(); this.tuneOn = -1;
     replaceWorld(this.world, fresh);
+    this.made = null;
     this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW, ROLLBACK_FAR);
     this.session.quiet = () => quiet(this.world);
     this.session.startMidway({ tick: m.tick, snap, inputs, gone: m.gone }, m.at);
@@ -920,6 +944,7 @@ export class NetPlay {
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
     this.session.clock = () => performance.now();
+    if (m.made) this.takeMade(m.made);
     this.playing(`Rejoined as seat ${this.seat + 1} of ${this.players}.`);
   }
 
@@ -986,6 +1011,7 @@ export class NetPlay {
       this.lastAnnounce = now;
       this.bus.emit('lobby', { t: 'host', match: this.match, name: `Wizard ${this.bus.self.slice(0, 4)}`, version: NET_VERSION, build: SIM_BUILD, maps: CONTENT_HASH, tuning: tuningHash(), room: this.room, players: this.joinedPlayers, rejoin: true } satisfies HostMsg);
     }
+    if (this.made?.by === this.seat && now - this.saidMade > MADE_MS) { this.saidMade = now; if (inLobby(this.world)) this.bus.emit('nc', { t: 'made', m: this.match, ...this.me, made: this.made } satisfies Control); }
     if (now - this.stat.at >= 1000) {
       this.stat.rewindsPerS = (s.replayed - this.stat.replayed) / ((now - this.stat.at) / 1000 || 1);
       this.stat.replayed = s.replayed; this.stat.at = now;
@@ -994,6 +1020,30 @@ export class NetPlay {
       this.stat.checked = s.guesses.checked; this.stat.wrong = s.guesses.wrong;
     }
   }
+
+  // ---- the game master's fights ----
+
+  /** This page turns the lobby's great door to a made fight: every other page gets it, so that it can show it, and the host lead there. */
+  sayMade(fight: string): void {
+    if (!this.session || (this.made?.fight === fight && this.made.by === this.seat)) return;
+    this.made = { n: (this.made?.n ?? 0) + 1, by: this.seat, fight };
+    this.sayAgain(() => ({ t: 'made', m: this.match, ...this.me, made: this.made! }), this.made);
+    this.saidMade = this.now;
+  }
+  /** `made`: said only as long as that is the fight the lobby has. */
+  private sayAgain(msg: () => Control, made?: MadeSaid): void {
+    const s = this.session;
+    for (const ms of SAY_MS) setTimeout(() => { if (this.session && (!made || (this.session === s && this.made === made))) this.bus.emit('nc', msg()); }, ms);
+  }
+  private takeMade(made: MadeSaid): void {
+    const had = this.made, fight = madeFight(made.fight);
+    if (!fight || !inLobby(this.world) || (had && (made.n < had.n || (made.n === had.n && made.by <= had.by)))) return;
+    this.made = made;
+    this.world.made = fight;
+    this.onMade(fight);
+  }
+  /** This player rated a made fight: the game master may sit beside another's page. The next match may have begun by now, with the same players. */
+  sayRated(rating: RatingSaid): void { if (this.session) this.sayAgain(() => ({ t: 'rated', m: this.match, ...this.me, rating })); }
 
   // ---- tuning, the host's ----
 

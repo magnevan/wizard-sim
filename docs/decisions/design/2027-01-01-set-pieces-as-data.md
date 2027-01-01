@@ -19,4 +19,4 @@ A boon shows as a coloured ring under whoever has it, which empties as it runs o
 
 **Rejected.** *Code written live by the game master*: it could do anything, but a slip would stop the fight, editing the game reloads the page, and a recording would need the same code for ever. *Models for the things*: a minute or more each, for something that may be met once; an idea worth keeping gets a real one later. *The building system for the rooms*: its houses are made when a land is, not while somebody waits at the door, and plain walls say "prototype" honestly.
 
-**Not in it yet.** Friends. Everything is part of the shared world already, but the message that starts a match still has no room for a whole fight.
+**With friends** too, since [made fights go to them whole](../code/2027-01-01-a-made-fight-goes-to-friends.md).

@@ -4,7 +4,7 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { DOOR, FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { DOOR, FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, isMade, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BOON_LOOK } from './view3d/set-piece';
@@ -355,11 +355,10 @@ export class ChallengePanel {
     return line;
   }
 
-  /** The game master's fights: the one that waits, then those rated on this machine, the newest first. Alone only: a friend's page has none of them. */
+  /** The game master's fights: the one that waits, the one the great door has (a friend's page knows of no other), then those rated on this machine, the newest first. */
   private masters(all: readonly FightRating[]): Challenge[] {
-    if (this.host.who().players > 1) return [];
-    const ready = this.host.master()?.fight, seen = new Map<string, Challenge>();
-    if (ready) seen.set(ready.id, ready);
+    const seen = new Map<string, Challenge>();
+    for (const f of [this.host.master()?.fight, this.host.world.made]) if (f) seen.set(f.id, f);
     for (const r of [...all].reverse()) if (r.made && !seen.has(r.id)) { const f = readMade(r.made); if (typeof f !== 'string') seen.set(f.id, f); }
     return [...seen.values()];
   }
@@ -478,7 +477,7 @@ export class ChallengePanel {
       h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
       h('p', '', 'What did it feel like? Any that fit, or none.'), this.feelings(),
       ...(went.end === 'lost' ? this.lost() : []),
-      words, row, h('p', 'dim', 'Saving sends your answers with a recording of this fight, the game\'s version, and your browser and graphics card. No name.'),
+      words, row, h('p', 'dim', `Saving sends your answers with a recording of this fight, the game's version, and your browser and graphics card. No name.${who.players > 1 && isMade(f) ? ' The game master reads your answers at once.' : ''}`),
     ];
   }
 
@@ -539,8 +538,8 @@ export class ChallengePanel {
     });
     met.append(...buttons);
     const row = h('div', 'row'), kind = this.kind(f), up = kind && offered(kind) && climb(ratings(), kind, who.players, this.trial()).next;
-    const master = who.players === 1 ? this.host.master() : null, ready = master?.fight, making = !ready && !!master?.here;
-    if (ready) row.append(this.button(`The game master's next: ${ready.name}`, () => this.play(ready), 'main'));
+    const master = this.host.master(), ready = master?.fight, making = !ready && !!master?.here;
+    if (ready && who.leads) row.append(this.button(`The game master's next: ${ready.name}`, () => this.play(ready), 'main'));
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), ready || making ? '' : 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
@@ -550,7 +549,7 @@ export class ChallengePanel {
       // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
-      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', 'The game master may be making your next fight. It comes to this card, and to the great door in the hall.')] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', `The game master may be making your next fight. It comes to ${who.leads ? 'this card, and to ' : ''}the great door in the hall.`)] : ready && !who.leads ? [h('p', 'dim', `The game master has a fight for you: ${ready.name}. It waits behind the great door in the hall, where whoever hosts can take you.`)] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 

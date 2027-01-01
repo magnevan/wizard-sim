@@ -7,6 +7,7 @@ import { foesText, playersText } from './ask';
 import { FightsWatch, NextFight, atFights, ratedText, ratingsText } from './fights';
 import { ratings } from '../challenge-post';
 import type { FightRating } from '../challenge-run';
+import type { RatingSaid } from '../net/peer-msg';
 import { changedText, changesText, knobsText, readKnob, withKnob, type KnobMove } from './knobs';
 import { met, readMove, refusal, type GmMove } from './moves';
 import { GmPanel } from './panel';
@@ -23,8 +24,6 @@ export type Place = 'trip' | 'fights' | '';
 export interface GmHost {
   world: World;
   seat: () => number;
-  /** No match is on, and none is waited for. */
-  alone: () => boolean;
   /** Not while waiting for a match to begin. */
   playing: () => boolean;
   /** Puts a cheat in the game: in a match through this player's input (lazy-panels.ts ToolsSlot). */
@@ -77,11 +76,10 @@ export class GmLink {
     this.greet();
   }
 
-  /** With friends the fights have no game master yet: what it makes reaches this page alone. */
   private get at(): Place {
     const w = this.host.world;
     if (!this.host.playing()) return '';
-    return w.trip ? 'trip' : atFights(w) && [...w.seats.active].filter(Boolean).length === 1 && this.host.alone() ? 'fights' : '';
+    return w.trip ? 'trip' : atFights(w) ? 'fights' : '';
   }
 
   /** The fight that waits for this player, for the cards (challenge-panel.ts), and whether another may be on its way. */
@@ -92,9 +90,18 @@ export class GmLink {
   /** They rated a fight, or said more of it. */
   rated(r: FightRating, f: Challenge): void {
     if (this.at !== 'fights') return;
-    this.send('gm:news', { news: [{ tick: this.host.world.clock[0], text: `RATED ${ratedText(r, `${f.name} (${f.id})`)}\n  guessed: looks ${f.guess.looks}, hard ${f.guess.hard}, fun ${f.guess.fun}`, wake: true }] });
-    const id = this.next.rated(r);
+    this.tellRated(r, f, r.players > 1 ? r.seat : undefined);
+    // (with friends its reason, which the guess can be told from, waits until they all have left the fight)
+    const id = r.players > 1 ? null : this.next.rated(r);
     if (id) this.send('gm:met', { id });
+  }
+  /** A friend rated one of its fights, on their own page. */
+  friendRated(r: RatingSaid, seat: number): void {
+    const on = this.host.world.made, f = this.next.made(r.id) ?? (on?.id === r.id ? on : undefined);
+    if (f && this.at === 'fights') this.tellRated(r, f, seat);
+  }
+  private tellRated(r: RatingSaid, f: Challenge, seat?: number): void {
+    this.send('gm:news', { news: [{ tick: this.host.world.clock[0], text: `${seat === undefined ? '' : `PLAYER ${seat + 1} `}RATED ${ratedText(r, `${f.name} (${f.id})`)}\n  guessed: looks ${f.guess.looks}, hard ${f.guess.hard}, fun ${f.guess.fun}`, wake: true }] });
   }
 
   /** Says who we are, when that has changed. */
@@ -108,7 +115,7 @@ export class GmLink {
   }
 
   /** After a step that rollback made again. */
-  stepAgain(): void { if (this.host.world.trip) this.watch?.again(this.host.world); }
+  stepAgain(): void { if (this.host.world.trip) this.watch?.again(this.host.world); else if (this.at === 'fights') this.goes.again(this.host.world); }
 
   /** After every step the player saw. */
   step(): void {
@@ -228,7 +235,7 @@ export class GmLink {
     // (one that lay waiting while the page built a land: it was asked about the land before, and the hub has given it up)
     if (d.what === 'move' && Date.now() > d.until) { answer(false, 'It came too late: the game was busy. Look again.'); return; }
     if (this.at === 'fights') { this.askFights(d); return; }
-    if (d.what === 'make' || d.what === 'ratings') { answer(false, 'They are not at the fights, or not alone: a fight can be made only for somebody in the hall of doors or the fights\' room by themselves.'); return; }
+    if (d.what === 'make' || d.what === 'ratings') { answer(false, 'They are not at the fights: a fight can be made only for somebody in the hall of doors or the fights\' room.'); return; }
     if (d.what === 'look') { answer(true, w.trip ? `${(this.watch ??= new TripWatch(w)).text(w)}\n${changedText(usesOf(w, this.host.seat()))}` : 'The game is not on the trip.'); return; }
     if (d.what === 'move' && d.words[0] === 'set') { this.turn(d); return; }
     if (d.what !== 'move') {

@@ -9,6 +9,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 | `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--made fight.json,...` | Fights in no list, as the game master writes them ([how](../../../.claude/skills/game-master/fights.md)), instead of `--fights`. Says what is wrong with one that can't be played |
+| `--players 2` | How many wizards fight together; a `--made` fight's own number if left out. Each plans as if the other stood still, and nobody gets the other up, so they do worse together than two people. `lost` is the mean of both, `falls` the sum; not with `--film` |
 | `--trial new-combat` | Plays by the rules of a trial (`packages/client/src/trial-rules.ts`) |
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |

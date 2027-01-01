@@ -1,6 +1,6 @@
 # Making the next fight while somebody plays
 
-For somebody by themselves in the hall of doors (`#lobby`) or at the fights to rate (`#challenge`), on the dev server. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it. Not with friends yet.
+For whoever is in the hall of doors (`#lobby`) or at the fights to rate (`#challenge`) on the dev server, alone or with friends. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it.
 
 **While anybody plays, never edit under `game/packages/`, switch branch or pull**: the page reloads, and the fight they are in is gone. Drafts go in `game/gm-log/`, which git ignores.
 
@@ -16,6 +16,16 @@ For somebody by themselves in the hall of doors (`#lobby`) or at the fights to r
 Make the first guess at a next fight while they still play, and send it when the rating has come or has nothing new to say: they are in the hall for a minute or so, and a door that is shut is a game master who was late.
 
 Stop when they say so, or when three waits in a row bring nothing and nobody is there.
+
+## With friends
+
+- **Getting them in:** "Play with a friend" in `npm run servers` (`f`; `tools/servers/README.md`) gives the user this dev server and the friend a built copy, by a link. The host picks the hall of doors in the lobby. Start you at the host's computer: you sit beside the page on this machine, and the friend needs nothing.
+- `look` says how many play. Write `"players": 2` in the fight, also for three or four; then your guess is for two, `try` sends two scripted wizards, and the flaws count the second one's place. Without it you are told so.
+- Everybody walks onto the door's step, so a fight waits until they are all done with the last.
+- Each rates on their own page: `PLAYER 1 RATED`, `PLAYER 2 RATED`. Wait for both before you make the next. When they disagree, ask why: one of them may have had nothing to do.
+- **Two change a fight.** They split the enemies, one draws and one casts, and one gets the other up. So a single threat is easier than it looks, and what makes it a fight for two is a reason to part: a bell to hold while the door is held, threats from two sides, a heart that one of them gives up.
+- A pickup goes to who takes it; `boon` with `to: "wizards"` is for all. `stand` counts anybody.
+- They fight by today's rules: trials are off in a match, so leave `--rules` out.
 
 ## A fight
 
@@ -37,6 +47,7 @@ Stop when they say so, or when three waits in a row bring nothing and nobody is 
 - `layout` brings rocks, walls and the start; `shift` moves all of it. At `verge` a room has to sit low (`[0, 6]`), or later groups start in view.
 - Give an element to shamans only. A cult priest or necromancer with one doesn't cast it, and a priest with one may only stand there (#1265).
 - `sees`, `sudden` or `ready` decide how it begins: they wait for you, they are on you, or you have so many seconds.
+- `players: 2` is for a fight made for two (With friends, above).
 - A new `id` for every fight, also for one you changed after they played it. The name and the rule say what can be seen, never how hard it is.
 
 ## Rooms, things and what happens

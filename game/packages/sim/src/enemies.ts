@@ -309,7 +309,7 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
-    const hurry = cutsOff(i) ? runOf(w, i) / a.speed : huntPace(w, i, t, gap);
+    const hurry = cutsOff(i, t) ? runOf(w, i) / a.speed : huntPace(w, i, t, gap);
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
@@ -321,7 +321,7 @@ export function tickEnemies(w: World): void {
       const c = a.charge;
       if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && (c.thorns ? boarsWay(w, i, b.x[i], b.y[i], sx, sy) : clearWay(w, b.x[i], b.y[i], sx, sy))) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
-        if (hangsBack(i)) {
+        if (hangsBack(i, t)) {
           const wait = hangBack(w, i, t, sx, sy, walked);
           if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, (speed / hurry) * (0.7 + (hurry - 0.7) * wait.hurry)); }
           continue;

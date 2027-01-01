@@ -144,6 +144,25 @@ describe('running from enemies', () => {
     } finally { HUNT.block = was; }
   });
 
+  it('small ones who share the work may change from a wizard who walks to one who stands', () => {
+    const was = HUNT.block; HUNT.block = 4;
+    try {
+      const lost: number[] = [];
+      for (let seed = 0; seed < 12; seed++) {
+        const w = createWorld(seed, 2, { room: 'foes', dummies: false }), b = w.bodies;
+        for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
+        b.x[0] = -3; b.y[0] = 0; b.x[1] = 3; b.y[1] = 0;
+        for (const [x, y] of ring(10, 5 + seed * 0.2)) spawnEnemy(w, ARCH.swarmer, x, y);
+        for (let k = 0; k < 150; k++) {
+          const a = (k / 120 + seed / 12) * 2 * Math.PI, inp = { ...NO_INPUT, moveX: Math.round(127 * Math.cos(a)), moveY: Math.round(127 * Math.sin(a)) };
+          b.hp[0] = b.hp[1] = 100; step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p === 0 ? inp : NO_INPUT)));
+        }
+        if (![...b.x, ...b.y, ...b.vx, ...b.vy].every(Number.isFinite)) lost.push(seed);
+      }
+      expect(lost).toEqual([]);
+    } finally { HUNT.block = was; }
+  });
+
   it('archers walk once they are near', () => {
     const w = field('foes', ARCH.caster, [[-16, 0]]), b = w.bodies, i = MAX_SEATS, paces: number[] = [];
     go(w, 0, 60 * 8, () => { const d = Math.hypot(b.x[i], b.y[i]); if (d < 9.2) paces.push(Math.hypot(b.vx[i], b.vy[i])); }, 0);

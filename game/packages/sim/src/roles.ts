@@ -18,6 +18,8 @@ import { MAX_BODIES, MAX_SEATS, type World } from './world';
 /** Seconds until each body meets its wizard (0: it isn't cutting them off), and how far beside that spot its own place is, u. */
 const meets = new Float64Array(MAX_BODIES), meetX = new Float64Array(MAX_BODIES), meetY = new Float64Array(MAX_BODIES), beside = new Float64Array(MAX_BODIES);
 const back = new Uint8Array(MAX_BODIES);
+/** The wizard each was given its work for: one who goes for another since then (enemies.ts picks after planFan) has none this tick. */
+const whose = new Int32Array(MAX_BODIES);
 /** u between two who stand in the way, and from how far off they let go of that and come straight in. */
 const ABREAST = 1.6, STRAIGHT = 1.5;
 /** How finely they look ahead, s. */
@@ -67,7 +69,7 @@ export function takeCutters(w: World, t: number, pack: number[]): void {
     // (one who already runs that way comes before one who would have to turn, so that they don't swap about)
     const [c, n] = bow(w, t, s), dx = b.x[t] - b.x[i] + (b.vx[t] * c - b.vy[t] * n) * s, dy = b.y[t] - b.y[i] + (b.vy[t] * c + b.vx[t] * n) * s;
     late[i] = s + (dx * b.vx[i] + dy * b.vy[i] > 0.7 * len(dx, dy) * runOf(w, i) ? 0 : SWAP);
-    if (late[i] <= HUNT.soon) { meets[i] = s; cut.push(i); }
+    if (late[i] <= HUNT.soon) { meets[i] = s; whose[i] = t; cut.push(i); }
   }
   cut.sort((i, j) => late[i] - late[j] || i - j);
   while (cut.length > HUNT.block) meets[cut.pop()!] = 0;
@@ -80,17 +82,17 @@ export function takeCutters(w: World, t: number, pack: number[]): void {
     pack.splice(pack.indexOf(i), 1);
   }
 }
-/** Those who hang back. */
-export function holdBack(rest: readonly number[]): void { for (const i of rest) back[i] = 1; }
+/** Gives `rest` the work of hanging back from wizard t. */
+export function holdBack(t: number, rest: readonly number[]): void { for (const i of rest) { back[i] = 1; whose[i] = t; } }
 
-/** Does body i run to get in its wizard's way? */
-export const cutsOff = (i: number): boolean => meets[i] > 0;
-/** Does body i hang back? */
-export const hangsBack = (i: number): boolean => back[i] === 1;
+/** Does body i run to get in wizard t's way? */
+export const cutsOff = (i: number, t: number): boolean => meets[i] > 0 && whose[i] === t;
+/** Does body i hang back from wizard t? */
+export const hangsBack = (i: number, t: number): boolean => back[i] === 1 && whose[i] === t;
 
 /** Where body i runs to get in the way of wizard t, `gap` u off; null: it doesn't, or its way there is shut. */
 export function blockSpot(w: World, i: number, t: number, gap: number): [number, number] | null {
-  if (!meets[i]) return null;
+  if (!cutsOff(i, t)) return null;
   const b = w.bodies, v = len(b.vx[t], b.vy[t]), off = (beside[i] * Math.max(0, Math.min(1, (gap - STRAIGHT) / 2))) / v;
   const x = meetX[i] - b.vy[t] * off, y = meetY[i] + b.vx[t] * off;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;

@@ -73,7 +73,7 @@ export function planFan(w: World): void {
     if (FAN.fit && pack.length > FAN.fit) {
       pack.sort(byNear);
       const rest = pack.splice(FAN.fit);
-      if (shares) { holdBack(rest); places(w, t, rest, 1); }
+      if (shares) { holdBack(t, rest); places(w, t, rest, 1); }
       for (const i of rest) { waits[i] = 1; if (!shares) out.push(i); }
     }
     places(w, t, pack);

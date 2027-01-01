@@ -41,7 +41,7 @@ export const TRIALS: readonly Trial[] = [
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
   { id: 'archers-round', name: 'Archers read a circle', says: 'Archers, shamans and priests aim at where you will be if you go on circling round them. Turn back or stop just before they shoot, and they miss. Fire pots and the ballista aim as today.', set: { 'hunt.round': 1 } },
   { id: 'archers-surround', name: 'Archers surround you', says: 'As Archers read a circle, and archers run to places all the way round you instead of standing side by side. If you run straight on you still leave them behind.', set: { 'hunt.round': 1, 'hunt.ring': 1 } },
-  { id: 'small-roles', name: 'Small ones share the work', says: 'The six small ones nearest to you (goblins, skeletons, cultists, shades, wolves) chase you as today. While you walk, up to four of the others run to where they can get in your way, and the rest hang back, spread out, until there is room or a chance.', set: { 'hunt.block': 4 } },
+  { id: 'small-roles', name: 'Small ones share the work', says: 'While you walk, up to four of the small ones after you (goblins, skeletons, cultists, shades, wolves) run to where they can get in your way. The six nearest of the others chase you as today, and the rest hang back, spread out, until there is room or a chance.', set: { 'hunt.block': 4 } },
   { id: 'all-roles', name: 'Everyone works together', says: 'Small ones share the work and Archers surround you, together.', set: { 'hunt.block': 4, 'hunt.round': 1, 'hunt.ring': 1 } },
 ];
 /** Every knob a trial turns. */

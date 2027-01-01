@@ -12,7 +12,7 @@ import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 import { GLOW, flame } from './indoor-walls';
 import { HOLE, PANE, STEP, framesFor, layFrame, layGreat, layLeaves, layStep } from './lobby-doors';
-import { BOWL, HALL, LAID, Masonry, SAND, SHADED, STAR, clothPicture, hangings, layHall, sandPicture, shadePicture, starPicture, stuffs, type Bay } from './lobby-hall';
+import { BOWL, HALL, LAID, Masonry, SAND, SHADED, clothPicture, hangings, layHall, sandPicture, shadePicture, stuffs, type Bay } from './lobby-hall';
 
 const PLACES = import.meta.glob<string>('../../../../content/assets/fight-doors/*.webp', { eager: true, query: '?url', import: 'default' });
 const placeUrl = (s: Seen): string => Object.entries(PLACES).find(([at]) => at.endsWith(`/${s}.webp`))![1];
@@ -146,10 +146,9 @@ export class LobbyView {
     }
     this.fx.add(this.burn.mesh);
 
-    // what lies on the floor: the dark along the walls, the star where everybody begins, a runner on to the great door, rugs, and the sand
+    // what lies on the floor: the dark along the walls, rugs, and the sand
     const round = [...pillars.map((p) => ({ x: p.x, y: p.y, r: 1.5 })), ...w.def.markers.filter((m) => m.id === 'book').map((m) => ({ x: m.x, y: m.y, r: 1.3 }))];
     const dark = this.flat(new THREE.MeshBasicMaterial({ map: shadePicture(round), transparent: true, depthWrite: false }), HALL.half * 2, SHADED.deep, 0, LAID + 0.006, SHADED.y); dark.renderOrder = -2;
-    this.flat(new THREE.MeshStandardMaterial({ map: starPicture(), transparent: true, roughness: 0.55, depthWrite: false }), STAR.r * 2, STAR.r * 2, STAR.x, LAID + 0.012, STAR.y).renderOrder = -1;
     const cloth = (wide: number, deep: number, x: number, y: number, field: string, band: string, mark: (g: CanvasRenderingContext2D, px: number) => void): void => {
       const t = clothPicture(wide, deep, field, band, mark), side = new THREE.MeshStandardMaterial({ color: field, roughness: 1 }), top = new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
       const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(wide, 0.044, deep), [side, side, top, side, side, side])); m.position.set(x, 0.022, y); m.castShadow = true;
@@ -166,8 +165,6 @@ export class LobbyView {
         for (let n = 0; n < 4; n++) gem(g, x + Math.cos(n * 1.5708) * px * 0.15, y + Math.sin(n * 1.5708) * px * 0.15, px * 0.07, col);
       }
     };
-    const great = stepAt(w, 0), from = great.y + great.r + 0.1, to = STAR.y - STAR.r - 0.1;
-    cloth(2.9, to - from, 0, (from + to) / 2, '#2c3570', '#cf9f48', lattice('rgba(207,159,72,0.5)'));
     cloth(8.8, 4, -22.2, -5.9, '#7c2b35', '#d2a04c', lattice('rgba(224,178,96,0.45)'));
     cloth(8.4, 5.6, -20, 6, '#3d4a35', '#cba258', lattice('rgba(214,180,110,0.4)'));
     joined(this.group, new Set([leaves, ...this.doors.flatMap((q) => q.lamps)]));

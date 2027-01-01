@@ -13,7 +13,7 @@ export const SESSION = {
   fights: NEXT_UP,
 };
 
-/** The same rules but for what casters do: a fight without any is the same by them. */
+/** The same rules but for what casters do and how long extra Cold lasts: near enough, in a fight without casters, not to ask for it again. */
 const BEFORE = 'new-combat', CASTERS = ['shaman', 'cult priest', 'necromancer'];
 const byRules = (r: FightRating, f: Challenge): boolean => r.trial === SESSION.rules || (r.trial === BEFORE && !f.groups.some((g) => g.who.some(([who]) => CASTERS.includes(who))));
 

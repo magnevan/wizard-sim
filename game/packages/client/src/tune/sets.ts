@@ -29,12 +29,13 @@ export const NEW_COMBAT: TuneSet = {
     'Goblins, skeletons and other small ones get all the way round you before they close in. Archers spread round you too, and read a circle: turn back or stop just before they shoot, and they miss.',
     'Dead knights and cult bruisers come from different sides. Their charge keeps them coming, turns a little after you and mostly strikes, for half the harm.',
     'Each caster has one job. Fire puts a burning wall across your way, which spares his own side. Cold sends a cloud after you that slows you, and hurts if you stay in it. Life mends the big ones. Shield carries a wide glass in front of the archers. A necromancer calls up the skeletons and knights you have beaten, and when he falls they all drop. Arcane undoes what any of them has cast.',
+    'Extra Cold makes enemies stay slowed for longer, 20 seconds at most instead of 10. It slows them no more than a full chill does, and freezes no longer.',
     'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. Rock, walls and big enemies stop it. One that can\'t go costs nothing, and a ghost of you shows how far you could go.',
     'The elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most. Until then you walk at 0.7 times your speed.',
   ],
-  set: { ...WITHOUT_CASTERS, 'casters.trades': 1, 'hunt.run.shaman': 5, 'hunt.run.cult-priest': 5, 'hunt.run.necromancer': 5 },
+  set: { ...WITHOUT_CASTERS, 'status.chillMax': 2, 'casters.trades': 1, 'hunt.run.shaman': 5, 'hunt.run.cult-priest': 5, 'hunt.run.necromancer': 5 },
 };
-/** The same with casters as the game has them: what the first ratings of it were made by (trial-rules.ts). */
+/** The same with casters and chill as the game has them: what the first ratings of it were made by (trial-rules.ts). */
 export const NEW_COMBAT_1 = WITHOUT_CASTERS;
 
 export const SETS: readonly TuneSet[] = [NEW_COMBAT, {

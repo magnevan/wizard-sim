@@ -6,7 +6,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 | Flag | What it does |
 | --- | --- |
-| `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
+| `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |

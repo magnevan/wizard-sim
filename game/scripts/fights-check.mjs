@@ -210,7 +210,7 @@ async function alone() {
   await p.close();
 }
 
-/** One kind of fight in rising steps: up two after a win, down after a loss, which is asked about, then the step between. */
+/** Two steps of one kind, picked by hand: one won, one lost, which is asked about. The kind is laid to rest, so none of it is offered. */
 async function steps() {
   const p = await browser.newPage(), posted = [];
   p.on('pageerror', (e) => fail('page error: ' + e.message));
@@ -234,17 +234,20 @@ async function steps() {
   };
   await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
   await until('Fights to rate', 240);
-  await press('Next: A goblin crowd, step 3'); await end(true);
+  if (/Next: A goblin crowd/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('a kind laid to rest is offered');
+  await press('3'); await end(true);
   if (/Could you have won it/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('a won fight is asked about as a lost one');
   await p.keyboard.press('2'); await p.keyboard.press('3'); await p.keyboard.press('Enter');
   await until('won step 3');
-  await press('Next: A goblin crowd, step 5'); await end(false);
+  await press('List'); await until('Fights to rate'); await press('5'); await end(false);
   await until('Could you have won it?'); await press('Maybe, with practice');
   await p.keyboard.press('5'); await p.keyboard.press('2');
   await still('step-lost');
   await p.keyboard.press('Enter');
-  await until('won step 3, lost step 5'); await until('Next: A goblin crowd, step 4');
-  if (/edge should lie/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('the guess at the edge is told before it is found');
+  await until('won step 3, lost step 5');
+  const card = await p.evaluate(() => document.querySelector('.cf').innerText);
+  if (/Next: A goblin crowd/.test(card)) fail('a kind laid to rest is offered after a fight of it');
+  if (!/The choice it was meant to force/.test(card)) fail('the guess of a kind laid to rest is kept back');
   await still('step-guess');
   await press('List'); await until('Fights to rate');
   await still('step-list');

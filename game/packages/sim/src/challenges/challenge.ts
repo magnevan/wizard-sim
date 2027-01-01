@@ -86,8 +86,8 @@ export interface Challenge {
   readonly groups: readonly Group[];
   /** What it is made to feel like, the pressure it is about and the one beside it, to hold against a film of it. */
   readonly aim?: { readonly feel: Feeling; readonly most: Pressure; readonly beside?: Pressure };
-  /** One of several fights of one kind, each with more enemies than the last: which kind, which step (from 1), and whether to begin there. */
-  readonly step?: { readonly of: string; readonly n: number; readonly first?: true };
+  /** One of several fights of one kind, each harder than the last: which kind, which step (from 1), and whether to begin there. `rest`: the kind is no longer offered as the next one, only picked. */
+  readonly step?: { readonly of: string; readonly n: number; readonly first?: true; readonly rest?: true };
   readonly guess: Guess;
 }
 

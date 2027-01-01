@@ -1,8 +1,10 @@
-import { CHALLENGES } from '@wizard-sim/sim';
+import { CHALLENGES as MADE, type Challenge } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { ratingText, setupOf, type FightRating } from '../src/challenge-run';
-import { climb, climbText, kindsOf, nextStep, wentAt } from '../src/challenge-steps';
+import { climb, climbText, kindsOf, nextStep, offered, wentAt } from '../src/challenge-steps';
 
+/** As if none of the kinds were laid to rest. */
+const CHALLENGES = MADE.map((f): Challenge => (f.step ? { ...f, step: { ...f.step, rest: undefined } } : f));
 const kind = kindsOf(CHALLENGES)[0], first = kind.steps.findIndex((f) => f.step!.first) + 1;
 const went = (n: number, end: FightRating['end'], over: Partial<FightRating> = {}): FightRating => ({ id: kind.steps[n - 1].id, setup: setupOf(kind.steps[n - 1]), at: '', looks: 0, hard: 3, fun: 3, words: '', knew: false, end, secs: 9, lost: 0, falls: 0, goes: 1, players: 1, seat: 0, report: '', ...over });
 
@@ -53,8 +55,15 @@ describe('the same fight in rising steps', () => {
     expect(nextStep([], [], undefined, 2)).toBeUndefined();
   });
 
+  it('offers no step of a kind laid to rest, not even to who has just fought one', () => {
+    const crowd = kindsOf(MADE)[0];
+    expect(offered(crowd)).toBe(false);
+    expect(nextStep([], MADE, crowd)).toBeUndefined();
+    expect(nextStep([], [...MADE.filter((f) => f.step?.of === crowd.of), ...CHALLENGES.filter((f) => f.step && f.step.of !== crowd.of)], crowd)?.step!.of).toBe(kindsOf(MADE)[1].of);
+  });
+
   it('says in the report whether a lost fight could have been won', () => {
-    expect(ratingText(went(3, 'lost', { could: 'no' }), kind.steps[2])).toContain('Could they have won it: No, it was too much');
-    expect(ratingText(went(3, 'won'), kind.steps[2])).not.toContain('Could they');
+    expect(ratingText(went(3, 'lost', { could: 'no' }), kindsOf(MADE)[0].steps[2])).toContain('Could they have won it: No, it was too much');
+    expect(ratingText(went(3, 'won'), kindsOf(MADE)[0].steps[2])).not.toContain('Could they');
   });
 });

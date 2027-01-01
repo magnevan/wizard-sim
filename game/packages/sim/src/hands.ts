@@ -21,7 +21,7 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { ARMS, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
+import { ARMS, CHAIN, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, blowKey, formOf, queueFromCounts, weaponKey } from './elements';
 import { ARCH } from './archetypes';
 import { compile, type SpellSpec } from './compile';
@@ -72,6 +72,21 @@ function blow(w: World, i: number, face: number, move: string, o: { half?: numbe
 const freeMiss = (w: World, i: number): boolean => held(w, i) === EL.sigil;
 
 /** A weapon that takes runes (world.ts trialArm): what its blade does on top of its element, and the lane a paid Heavy sends out. */
+/**
+ * A chain of Strikes with the sword or the maul (FRONT.chain): seat i's place in it, 0 to 2. Kept in linkT, which only the healing hands'
+ * Link counts in otherwise: the place times CHAINED and the ticks left to go on.
+ */
+const CHAINED = 1024;
+export const chainAt = (w: World, i: number): number => (FRONT.chain && trialArm(w, i) ? Math.floor(w.seats.linkT[i] / CHAINED) : 0);
+/** A Strike begins: the next of the chain, or its first. */
+export function chainOn(w: World, i: number): void {
+  const t = w.seats.linkT;
+  if (FRONT.chain && trialArm(w, i)) t[i] = (t[i] % CHAINED ? (Math.floor(t[i] / CHAINED) + 1) % 3 : 0) * CHAINED + T(CHAIN.gap);
+}
+/** Free to strike and not striking, the chain's time runs out. */
+export function chainWanes(w: World, i: number): void { const t = w.seats.linkT; if (t[i] % CHAINED && --t[i] % CHAINED === 0) t[i] = 0; }
+export const chainEnds = (w: World, i: number): void => { if (FRONT.chain) w.seats.linkT[i] = 0; };
+
 const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; rest: number; kind: number; text: string }> = {
   [EL.fire]: { dmg: 7, knock: 4, heavyKnock: 9, rest: 0.62, kind: FRONT_KIND.crescent, text: 'firewave' },
   [EL.earth]: { dmg: 14, knock: 6, heavyKnock: 12, rest: 1.1, kind: FRONT_KIND.fissure, text: 'fissure' },
@@ -132,13 +147,13 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
     move(w, i, a.text, anyRunes() ? formOf(spell.counts) : el, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
     return;
   }
-  const scale = heavy ? 1.4 + charge : 1, own = spell || !FRONT.infuse ? null : infused(w, i, scale), made = spell ?? own?.spec;
+  const at = heavy ? 0 : chainAt(w, i), scale = heavy ? 1.4 + charge : CHAIN.scale[at], own = spell || !FRONT.infuse ? null : infused(w, i, scale), made = spell ?? own?.spec;
   const lead = anyRunes() && made ? formOf(made.counts) : el, shape = (made && anyRunes() === 2 && SHAPED[lead]) || {}, harmed: number[] = [];
   const p = made ? spellPayload(made) : FRONT.infuse ? null : weaponPayload(w.seats.weaponEls, i);
   let reach = armReach(w, i, charge, spell, made ? lead : 0);
   if (shape.reach) reach = clipRay(w, w.bodies.x[i], w.bodies.y[i], cosTurns(face), sinTurns(face), reach, w.bodies.team[i])[0]; // a longer cut stops at rock, as the beam it replaces
   weaponBlow(w, i, face, {
-    move: 'strike', look: el, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock) * (shape.knock ?? 1),
+    move: 'strike', look: el, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock * CHAIN.knock[at]) * (shape.knock ?? 1),
     half: shape.half ?? (heavy ? 0.22 : blade.half), swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
     reach,
     scale, power: own ? FRONT.infuse * scale * 1.6 : undefined, lead: !spell && FRONT.infuse ? (own ? lead : 0) : undefined,
@@ -167,7 +182,7 @@ export const steppingIn = (w: World, i: number): boolean => FRONT.step > 0 && i 
 export function stepIn(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): number {
   const b = w.bodies, s = w.seats;
   if (b.heldBy[i] >= 0 || b.root[i] > 0) return 0;
-  const made = spell ?? (FRONT.infuse ? infused(w, i, charge === null ? 1 : 1.4 + charge)?.spec : undefined);
+  const made = spell ?? (FRONT.infuse ? infused(w, i, charge === null ? CHAIN.scale[chainAt(w, i)] : 1.4 + charge)?.spec : undefined);
   const reach = armReach(w, i, charge, spell, made && anyRunes() ? formOf(made.counts) : 0);
   let at = -1, gap = Infinity;
   for (let j = 0; j < b.kind.length; j++) {
@@ -470,7 +485,7 @@ export function retreat(w: World, i: number, face: number): boolean {
  */
 export function strikeRecovery(w: World, i: number): number {
   const el = held(w, i), t = ARMS.strikeRecovery as Record<string, number>;
-  if (trialArm(w, i)) return TAKES[el].rest;
+  if (trialArm(w, i)) return TAKES[el].rest * (FRONT.chain ? CHAIN.rest[chainAt(w, i)] : 1);
   return t[el ? blowKey(el) : 'staff'] ?? RHYTHM.recovery;
 }
 
@@ -480,7 +495,7 @@ export const heavyCharge = (held: number): number => Math.max(0, Math.min(1, (he
 /** The element name a weapon's per-weapon tables are keyed by ('staff' with none held). */
 const armKey = (w: World, i: number): string => { const el = held(w, i); return el ? weaponKey(el) : 'staff'; };
 /** A timed weapon's Strike startup (s, ARMS.strikeStartup; the bow's longer when it must be raised first), or 0 for a weapon that strikes on the release. */
-export const strikeStartup = (w: World, i: number): number => { const k = armKey(w, i); return k === 'ice' && !bowDrawn(w, i) ? ARMS.bowRaise : ARMS.strikeStartup[k] ?? 0; };
+export const strikeStartup = (w: World, i: number): number => { const k = armKey(w, i); return k === 'ice' && !bowDrawn(w, i) ? ARMS.bowRaise : (ARMS.strikeStartup[k] ?? 0) * CHAIN.startup[chainAt(w, i)]; };
 /** Is seat i's bow drawn: a shot within ARMS.bowLinger, or its aim on an enemy in range (the view raises it then too)? */
 export function bowDrawn(w: World, i: number): boolean {
   const s = w.seats, b = w.bodies;

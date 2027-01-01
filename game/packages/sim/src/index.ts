@@ -54,7 +54,7 @@ export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } fr
 export { fallOf, underSky } from './weather-acts';
 export { anySky, fogSight, foggy, grow, leadOf, makesSky, over as skyOver, pace, skyReach, skyRunes, willStandStill } from './weather';
 export { steamAbout, steamVeil, veilLeft, veilReach } from './veil';
-export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
+export { TAP, blowSnap, bowDrawn, chargeStage, heavyCharge, strikeReach, strikeRecovery, strikeStartup, chainAt, hopLanding, sweepFling, sweepSpan, sweepSpin, sweepTurn } from './hands';
 export * from './replay';
 export { scriptedInput, scriptedReplay } from './script';
 export { bowAt, bowFace, coverFor, driven, drumming, guardUp, hiveOf, potFlight, riderSees, riderWaits } from './jobs';

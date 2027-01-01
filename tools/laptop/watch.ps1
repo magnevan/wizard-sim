@@ -3,7 +3,7 @@
 # the screen on and doesn't go to sleep by itself (the request ends with this process; no setting is changed). It ends when the runner does.
 # `left` lists the programs that the runner's runs started and that still live: those whose parent has ended count too, told
 # by their id and the time they started, since Windows gives an id out again.
-param([int]$Root, [string]$Folder, [int]$Every = 10, [int]$Quiet = 180, [switch]$Hold)
+param([int]$Root, [string]$Folder, [int]$Every = 10, [int]$Quiet = 180, [int]$Linger = 1500, [switch]$Hold)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -50,8 +50,9 @@ function Update-Saver {
 function Look {
   $mains = Test-Mains; $saver = [Laptop]::Saver(); $runs = Test-Path -LiteralPath $testing
   $here = (Get-Process -Id $PID).SessionId; $locked = [bool](Get-Process -Name LogonUI -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $here })
-  # (when nothing can run for another reason, or the screen is already off, the laptop may sleep as always)
-  [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Quiet + 120))
+  # (on battery, or with the screen already off, the laptop may sleep as always. Left alone, it gets $Linger seconds to become
+  # free: another program often keeps the graphics card busy for a while, and once the screen is off nothing starts before the next touch)
+  [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Linger))
   # Somebody is at the laptop and no run of ours is going: nothing more is asked of it, so that this isn't felt in a game.
   # (unless the user chose that tests go on beside their work: then it has to know how much that takes)
   $along = (Test-Path -LiteralPath $mode) -and (Get-Content -LiteralPath $mode -Raw) -like 'along*'
@@ -78,12 +79,13 @@ function Look {
   $script:known = $next
   $told = ConvertTo-Json -Compress -InputObject @($began)
   if ($told -ne $script:last) { Set-Content -LiteralPath $list -Value $told; $script:last = $told } # (for panel.ps1's Stop, and the next runner)
-  $gpu = 0
+  $gpu = 0; $most = 0; $who = 0
   foreach ($e in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "UtilizationPercentage > 0 AND Name LIKE '%engtype_3D%'")) {
-    if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage }
+    if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage; if ($e.UtilizationPercentage -gt $most) { $most = $e.UtilizationPercentage; $who = [int]$Matches[1] } }
   }
+  $top = ''; if ($who) { $top = [string](Get-Process -Id $who -ErrorAction SilentlyContinue).ProcessName } # (for the log on the laptop only)
   $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
-  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; locked = $locked; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($next.Keys) } | ConvertTo-Json -Compress))
+  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; locked = $locked; saver = $saver; gpu = [double]$gpu; top = $top; cpu = [double]$cpu; left = @($next.Keys) } | ConvertTo-Json -Compress))
 }
 Reset-Saver
 try {

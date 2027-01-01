@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Goblin chase test field</title>
-<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger and goblins drawn as circles chase you. Switch between how they chase today and a new way in which they surround you, choose how many there are and where they start, and count their blows.">
+<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger and goblins drawn as circles chase you. Switch between how they chase today and a new way in which they surround you, choose how many there are and where they start, put boulders or walls in the way, and count their blows.">
 <style>
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -24,26 +24,27 @@ details[open]{max-height:38vh;overflow:auto}
 <div class="row" id="rule"><button data-v="0">Today</button><button data-v="12">Surround you</button></div>
 <div id="key"><b style="background:#e08a1e"></b>goes straight in <b style="background:#c2361f"></b>gets round you <b style="background:#3f8a3a"></b>second rank</div>
 <div class="row" id="who"><button data-v="you">You run</button><button data-v="auto">A runner does</button></div>
+<div class="row" id="ground"><button data-v="open">Open field</button><button data-v="boulders">Boulders</button><button data-v="walls">Walls</button></div>
 <div class="row"><button id="n"></button><button id="from"></button><button id="again">Start over</button></div>
 <details><summary>Adjust</summary><div id="knobs"></div></details>
 </footer>
 <script type="module">
-import { HUNT, field, flee, look, ready, tick } from './chase.js';
+import { GROUNDS, HUNT, field, flee, look, ready, tick } from './chase.js';
 const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
-const s = { rule: 12, who: 'you', n: 16, round: false }, COUNTS = [8, 16, 24, 40];
+const s = { rule: 12, who: 'you', n: 16, round: false, ground: 'boulders' }, COUNTS = [8, 16, 24, 40];
 let w, blows, ticks, seed = 1, go = [0, 0], held = false, from = null, flash = 0, trail = [];
 const KNOBS = [
   ['How many are in the front rank', 'block', 6, 24, 1], ['How closed the ring is before they close in (degrees open)', 'shut', 60, 240, 10, 360],
   ['How far off they go round you', 'wide', 3, 9, 0.5], ['How far off the second rank stays', 'back', 5, 14, 0.5], ['How much faster they run to get round you', 'sprint', 1, 1.5, 0.05]];
-const over = () => { w = field(seed++, s.n, s.round); blows = ticks = 0; trail = []; show(); };
+const over = () => { w = field(seed++, s.n, s.round, s.ground); blows = ticks = 0; trail = []; show(); };
 function show() {
   HUNT.block = s.rule;
-  for (const k of ['rule', 'who']) for (const b of $(k).children) b.setAttribute('aria-pressed', String(s[k]) === b.dataset.v);
+  for (const k of ['rule', 'who', 'ground']) for (const b of $(k).children) b.setAttribute('aria-pressed', String(s[k]) === b.dataset.v);
   $('n').textContent = s.n + ' goblins'; $('from').textContent = s.round ? 'From all round' : 'From one side';
   $('key').style.visibility = s.rule ? 'visible' : 'hidden';
   $('say').hidden = s.who === 'auto' || held;
 }
-for (const k of ['rule', 'who']) for (const b of $(k).children) b.onclick = () => { s[k] = k === 'rule' ? +b.dataset.v && (s.front ?? 12) : b.dataset.v; if (k === 'rule') b.dataset.v = s[k]; over(); };
+for (const k of ['rule', 'who', 'ground']) for (const b of $(k).children) b.onclick = () => { s[k] = k === 'rule' ? +b.dataset.v && (s.front ?? 12) : b.dataset.v; if (k === 'rule') b.dataset.v = s[k]; over(); };
 $('n').onclick = () => { s.n = COUNTS[(COUNTS.indexOf(s.n) + 1) % COUNTS.length]; over(); };
 $('from').onclick = () => { s.round = !s.round; over(); };
 $('again').onclick = over;
@@ -63,6 +64,9 @@ function draw() {
   g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z);
   g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
   g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40);
+  g.lineCap = g.lineJoin = 'round'; g.fillStyle = '#8d9581'; g.strokeStyle = s.ground === 'walls' ? '#5d6653' : '#6d7562'; g.lineWidth = s.ground === 'walls' ? 0.6 : 0.3;
+  const rock = GROUNDS[s.ground], line = s.ground === 'walls' ? 1 : 6; // (a boulder is six lines)
+  for (let k = 0; k < rock.length; k += line) { g.beginPath(); g.moveTo(rock[k][0], rock[k][1]); for (let q = k; q < k + line; q++) g.lineTo(rock[q][2], rock[q][3]); if (line > 1) g.fill(); g.stroke(); }
   g.strokeStyle = '#2b6cff55'; g.lineWidth = 0.25; g.beginPath(); trail.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
   for (const d of look(w)) { g.fillStyle = s.rule ? ['#e08a1e', '#c2361f', '#3f8a3a'][d.rank] : '#e08a1e'; g.beginPath(); g.arc(d.x, d.y, 0.42, 0, 7); g.fill(); if (d.hits) { g.strokeStyle = '#20301a'; g.lineWidth = 0.12; g.stroke(); } }
   g.fillStyle = flash > 0 ? '#fff' : '#2b6cff'; g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.beginPath(); g.arc(cx, cy, 0.5, 0, 7); g.fill(); g.stroke();

@@ -16,7 +16,7 @@ import { angleDiff, len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
-import { clearRoles, cutsOff, sharesOut, surround } from './roles';
+import { clearRoles, cutsOff, lookRound, openTo, wayAt, sharesOut, surround } from './roles';
 import { workAdd } from './work';
 import { AI, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -84,10 +84,13 @@ export function planFan(w: World): void {
 /** Body t's pack by roles.ts: the front rank's places all round it, the second rank's behind them, and the fan for who goes straight in. */
 function shareOut(w: World, t: number): void {
   pack.sort(byNear);
-  const front = pack.slice(0, HUNT.block), second = pack.slice(HUNT.block);
+  const front = pack.slice(0, HUNT.block), second = pack.slice(HUNT.block), b = w.bodies;
+  lookRound(w, t);
+  for (const i of pack) bearing[i] = openTo(bearing[i]); // (so that evenly round means evenly over the ways that are open)
   let gap = 1;
   if (front.length > 1) { front.sort(byBearing); gap = bearing[front[0]] - bearing[front[front.length - 1]] + 1; for (let k = 1; k < front.length; k++) gap = Math.max(gap, bearing[front[k]] - bearing[front[k - 1]]); }
   places(w, t, front, 1); places(w, t, second, 1);
+  for (const i of pack) { const to = wayAt(bearing[i] + toGo[i]); bearing[i] = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]); toGo[i] = angleDiff(to, bearing[i]); }
   surround(w, t, pack, front.length, gap, toGo);
   const inside = pack.filter((i) => !cutsOff(i, t));
   for (const i of inside) toGo[i] = toEdge[i] = 0;

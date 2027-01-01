@@ -87,8 +87,33 @@ export const cutsOff = (i: number, t: number): boolean => meets[i] > 0 && whose[
 /** Where body i runs to get in the way of wizard t; null: it doesn't, or its way there is shut. */
 export function blockSpot(w: World, i: number, t: number): [number, number] | null {
   const b = w.bodies;
-  return cutsOff(i, t) && clearWay(w, b.x[i], b.y[i], meetX[i], meetY[i]) ? [meetX[i], meetY[i]] : null;
+  if (!cutsOff(i, t)) return null;
+  const x = b.x[i], y = b.y[i], dx = meetX[i] - x, dy = meetY[i] - y, d = len(dx, dy);
+  if (clearWay(w, x, y, meetX[i], meetY[i])) return [meetX[i], meetY[i]];
+  // round what stands there: the least turn off its way that is free for some steps
+  const on = Math.min(d, ROUND_BY), tries = clearWay(w, x, y, b.x[t], b.y[t]) ? TURNS.length : 4; // (behind something long: round that first, the way everybody goes)
+  for (let k = 0; k < tries; k++) { const turn = TURNS[k], c = cosTurns(turn), s = sinTurns(turn), px = x + ((dx * c - dy * s) / d) * on, py = y + ((dx * s + dy * c) / d) * on; if (clearWay(w, x, y, px, py)) return [px, py]; }
+  return null;
 }
+/** Turns off its way that one tries to get round something, and for how far each has to be free, u. */
+const TURNS = [0.06, -0.06, 0.12, -0.12, 0.18, -0.18, 0.25, -0.25, 0.31, -0.31], ROUND_BY = 2.5;
+
+// Which ways out of a wizard are open: the ring is spread over those, since rock shuts the others by itself.
+const RAYS = 24, SHUT = 0.15;
+/** How much of what is open lies before each ray, as a share of all of it. */
+const opens = new Float64Array(RAYS + 1);
+/** Looks which ways out of wizard t are open for HUNT.wide u. */
+export function lookRound(w: World, t: number): void {
+  const b = w.bodies, x = b.x[t], y = b.y[t];
+  let sum = 0;
+  for (let k = 0; k < RAYS; k++) { opens[k] = sum; const a = (k + 0.5) / RAYS; sum += clearWay(w, x, y, x + cosTurns(a) * HUNT.wide, y + sinTurns(a) * HUNT.wide) ? 1 : SHUT; }
+  for (let k = 0; k < RAYS; k++) opens[k] /= sum;
+  opens[RAYS] = 1;
+}
+const wrap = (a: number): number => a - Math.floor(a);
+/** The share of what is open that lies between direction 0 and direction `a` (turns), and back. */
+export function openTo(a: number): number { const at = wrap(a) * RAYS, k = Math.min(RAYS - 1, Math.floor(at)); return opens[k] + (opens[k + 1] - opens[k]) * (at - k); }
+export function wayAt(share: number): number { const s = wrap(share); let k = 0; while (k < RAYS - 1 && opens[k + 1] <= s) k++; return (k + (s - opens[k]) / (opens[k + 1] - opens[k])) / RAYS; }
 
 /** How much sooner than in reach body i lifts its weapon at wizard t, who walks into its way, u: as far as they come while it does. */
 export function awaits(w: World, i: number, t: number, windup: number): number {

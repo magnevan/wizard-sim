@@ -2,20 +2,34 @@
 import { AI, ARCH, HUNT, KIND, MAX_SEATS, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../../packages/sim/src';
 import { FAN } from '../../packages/sim/src/config';
 import { clearWay } from '../../packages/sim/src/nav';
+import { createTerrain } from '../../packages/sim/src/terrain';
 import { rankOf } from '../../packages/sim/src/roles';
 
 export { FAN, HUNT };
 export const ready = loadRoom('foes');
 export interface Dot { x: number; y: number; r: number; rank: number; hits: boolean }
 
+type Line = [number, number, number, number];
+const boulder = (x: number, y: number, r: number, turn: number): Line[] => Array.from({ length: 6 }, (_, k): Line => { const p = (q: number): [number, number] => { const a = (q / 6 + turn) * 2 * Math.PI, s = r * (q % 2 ? 0.85 : 1); return [x + Math.cos(a) * s, y + Math.sin(a) * s]; }; return [...p(k), ...p((k + 1) % 6)]; });
+const BOULDERS = [[-7, 4, 1.8, 0.1], [-5, -6, 2.2, 0], [5, -4.5, 1.6, 0.05], [7, 4.5, 2.3, 0.12], [0, 9, 1.9, 0.02], [14, -2, 2, 0.1], [-15, -1, 2.1, 0.03], [13, -11, 2.4, 0.07], [-14, 11, 2.2, 0.09], [1, -13, 2, 0], [15, 11, 1.8, 0.04], [-17, -12, 1.9, 0.1], [22, 3, 2.2, 0.02], [-23, 4, 2, 0.06]] as const;
+/** What may stand on the field (u from its middle, where the wizard begins). */
+export const GROUNDS: Record<string, Line[]> = {
+  open: [],
+  boulders: BOULDERS.flatMap(([x, y, r, t]) => boulder(x, y, r, t)),
+  walls: [[-12, -6, -3, -6], [3, -6, 12, -6], [-12, -6, -12, 0], [12, -6, 12, 0], [-8, 6, 2, 6], [7, 6, 13, 6], [13, 6, 13, 12], [-16, 6, -16, 13], [-16, 13, -7, 13], [-4, -13, 5, -13], [20, -10, 20, 3], [-21, -11, -21, 1]],
+};
+
 /** `n` goblins who begin on one side, or all round. */
-export function field(seed: number, n: number, round: boolean): World {
+export function field(seed: number, n: number, round: boolean, ground = 'open'): World {
   const w = createWorld(seed, 1, { room: 'foes', dummies: false }), b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
   b.x[0] = b.y[0] = 0;
+  if (GROUNDS[ground].length) w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, ...GROUNDS[ground]] });
   for (let k = 0; k < n; k++) {
     const u = (k + seed * 7) * 0.618034 % 1, v = (k + seed * 3) * 0.41421 % 1, a = round ? (k + u * 0.6 + seed * 0.3) / n * 2 * Math.PI : Math.PI + (u - 0.5) * 1.1, r = round ? 10 + 2 * v : 9 + v * 6; // (every seed its own places)
-    spawnEnemy(w, ARCH.swarmer, Math.cos(a) * r, Math.sin(a) * r);
+    let x = Math.cos(a) * r, y = Math.sin(a) * r;
+    if (ground === 'boulders') for (const [bx, by, br] of BOULDERS) { const d = Math.hypot(x - bx, y - by); if (d < br + 0.9) { x = bx + (x - bx) / d * (br + 0.9); y = by + (y - by) / d * (br + 0.9); } }
+    spawnEnemy(w, ARCH.swarmer, x, y);
   }
   return w;
 }

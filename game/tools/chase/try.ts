@@ -1,14 +1,14 @@
 /** How a runner who looks for room fares against the chase: `node tools/chase/try.mjs`. One line a case. */
 import { HUNT, FAN, field, flee, look, ready, tick } from './chase';
 
-const o = JSON.parse(process.argv[2]) as { rules: Record<string, number>; secs: number; n: number };
+const o = JSON.parse(process.argv[2]) as { rules: Record<string, number>; secs: number; n: number; ground: string };
 for (const [k, v] of Object.entries(o.rules)) { const [t, f] = k.split('.'); (({ HUNT, FAN }) as unknown as Record<string, Record<string, number>>)[t][f] = v; }
 await ready;
 const mean = (a: number[]): number => a.reduce((p, q) => p + q, 0) / a.length;
 for (const [n, round] of [[16, false], [40, false], [16, true]] as const) {
   const blows: number[] = [], slow: number[] = [], open: number[] = [], first: number[] = [], ahead: number[] = [], lump: number[] = [], idle: number[] = [];
   for (let seed = 1; seed <= o.n; seed++) {
-    const w = field(seed, n, round), b = w.bodies; let hit = 0, held = 0, go: [number, number] = [0, 0], at = o.secs, gaps = 0, looks = 0, lead = 0, same = 0, still = 0;
+    const w = field(seed, n, round, o.ground), b = w.bodies; let hit = 0, held = 0, go: [number, number] = [0, 0], at = o.secs, gaps = 0, looks = 0, lead = 0, same = 0, still = 0;
     for (let t = 0; t < o.secs * 60; t++) {
       if (t % 9 === 0) go = flee(w);
       const x = b.x[0], y = b.y[0], h = tick(w, go[0], go[1]); hit += h; if (h && at === o.secs) at = t / 60;

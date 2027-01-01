@@ -7,6 +7,7 @@ import {
 import { remaining } from '../src/encounter';
 import { aimDrum, conjure, heavy, inputs, phase, put, run, stand, strike } from './drum-play';
 import { LessonBot, bp, her, play, type Way } from './lesson-play';
+import { friendlyFire } from './friendly-fire';
 
 const opening = (players = 1, checkpoint?: string): World => {
   const w = createWorld(7, players, { room: 'opening', checkpoint });
@@ -179,7 +180,7 @@ describe('the drill in the opening', () => {
     expect(st(w)[DS.need]).toBe(DRUM.cracks);
   });
 
-  it('nudges a friend on the floor only; in the court a blow lands as anywhere', () => {
+  it('nudges a friend on the floor only; in the court a blow lands as anywhere', () => { friendlyFire();
     const w = opening(2, 'yard');
     const swing = (place: () => void): number => {
       place();

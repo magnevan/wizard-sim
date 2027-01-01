@@ -4,6 +4,7 @@ import { applyHit, type HitOpts } from '../src/hit';
 import { heldMagic, HELD, disruptDevices } from '../src/held';
 import { damageWall, disruptOf, wardResist } from '../src/walls';
 import { WALL } from '../src/compile';
+import { friendlyFire } from './friendly-fire';
 
 const opts = (over: Partial<HitOpts> = {}): HitOpts => ({ scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, ...over });
 const els = (c: Partial<Record<keyof typeof EL, number>>): Uint8Array => {
@@ -70,7 +71,7 @@ describe('Arcane disruption', () => {
     expect(heldMagic(w, 1).map(([k]) => k)).toEqual([HELD.weapon, HELD.aura]);
   });
 
-  it('a burst strips a turret of HP and a glyph or orbital of at least one charge, never its owner\'s', () => {
+  it('a burst strips a turret of HP and a glyph or orbital of at least one charge, never its owner\'s', () => { friendlyFire();
     const w = world(), dv = w.devices;
     dv.type[0] = DEVICE.turret; dv.owner[0] = 1; dv.x[0] = 5; dv.y[0] = 5; dv.life[0] = DISRUPT.turretHp;
     dv.type[1] = DEVICE.glyph; dv.owner[1] = 1; dv.x[1] = 5.2; dv.y[1] = 5; dv.charges[1] = 3;

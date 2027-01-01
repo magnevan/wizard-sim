@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import { ARCH, ARCHETYPES, BTN, EV, HIT_KIND, KIND, NO_INPUT, TEAM, createWorld, elementId, hashWorld, quantize, spawnAlly, spawnEnemy, step, type World } from '../src';
+import { friendlyFire } from './friendly-fire';
 
 /** A quiet arena (no wave director) with one wizard at the origin, far from the fight unless the test moves it. */
 function arena(wx = 0, wy = 0): World {
@@ -61,7 +62,7 @@ describe('allies', () => {
     expect(goblinsAlive(w)).toBeGreaterThan(0);
   });
 
-  it("a wizard's Life beam heals him, and a Fire beam burns him (friendly fire)", () => {
+  it("a wizard's Life beam heals him, and a Fire beam burns him (friendly fire)", () => { friendlyFire();
     const heal = arena(), s = spawnAlly(heal, ARCH.soldier, 4, 0);
     heal.bodies.hp[s] = 40;
     queue(heal, 'life'); run(heal, 60, [4, 0], BTN.force);

@@ -7,6 +7,7 @@ import {
 import { damageWall } from '../src/walls';
 import { TERRAIN } from '../src/world';
 import { strike } from '../src/enemies';
+import { friendlyFire } from './friendly-fire';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -101,7 +102,7 @@ describe('Shield', () => {
     expect(w.bodies.hp[t]).toBe(400);
   });
 
-  it('an ice wall stabs whoever presses against it, and stands shorter than rock', () => {
+  it('an ice wall stabs whoever presses against it, and stands shorter than rock', () => { friendlyFire();
     const { w, d } = arena(2);
     w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0;
     const hp0 = w.bodies.hp[1];
@@ -111,7 +112,7 @@ describe('Shield', () => {
     expect(walls(w, WALL.ice)).toBe(0);
   });
 
-  it("an ice wall's touch is touchPower of an Ice hit twice a second, and leaves the frozen frozen", () => {
+  it("an ice wall's touch is touchPower of an Ice hit twice a second, and leaves the frozen frozen", () => { friendlyFire();
     const { w, d } = arena(2);
     w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0;
     d.aimAt(ARC, 0).queue('shield', 'water', 'cold').cast(BTN.area, 20, 20);
@@ -382,7 +383,7 @@ describe('Shield', () => {
     expect(past).toBe(0);
   });
 
-  it('a barrier is a force field: your team walks and shoots through it, the other team is stopped', () => {
+  it('a barrier is a force field: your team walks and shoots through it, the other team is stopped', () => { friendlyFire();
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
     // the ally outside throws a rock through it, at you: it lands
@@ -399,7 +400,7 @@ describe('Shield', () => {
     expect(m.w.bodies.x[2]).toBeGreaterThan(1.8);
   });
 
-  it('Shield + Fire on yourself is a ward that resists fire', () => {
+  it('Shield + Fire on yourself is a ward that resists fire', () => { friendlyFire();
     const a = arena(2), b = arena(2);
     a.d.queue('shield', 'fire').cast(BTN.self, 1, 20);
     expect(a.w.seats.ward[0]).toBe(WARD.ward);
@@ -892,7 +893,7 @@ describe('Sigil', () => {
     }
   });
 
-  it('the sculpting wand spares allies from your harm', () => {
+  it('the sculpting wand spares allies from your harm', () => { friendlyFire();
     const lost: number[] = [];
     for (const wand of [true, false]) {
       const { w, d } = arena(2);

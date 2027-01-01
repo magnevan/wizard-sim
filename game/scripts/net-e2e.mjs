@@ -157,16 +157,16 @@ try {
   await Promise.all([a, b].map((p) => p.evaluate(() => { window.wizardSim.tools.toggle(); })));
 
   // 2d. The Tune panel's changes to try together (tune/sets.ts), from the host's button: both pages play by them, also in the next room (3b).
-  const together = (p) => p.evaluate(() => { const n = window.wizardSim.net; return n.tuneOn === n.tunes.length - 1 ? n.tuning['friendly.damage'] : 'waiting'; });
+  const together = (p) => p.evaluate(() => { const n = window.wizardSim.net; return n.tuneOn === n.tunes.length - 1 ? n.tuning['tide.on'] : 'waiting'; });
   const setButton = (text) => a.evaluate((t) => [...document.querySelectorAll('.tune-main button')].find((x) => x.textContent === t).click(), text);
   await a.evaluate(() => window.wizardSim.tune.toggle());
   await a.waitForSelector('.tune-tabb', { timeout: 20000 });
   await a.evaluate(() => [...document.querySelectorAll('.tune-tabb')].find((x) => x.firstChild.textContent === 'Try together').click());
-  for (const [text, want] of [['Turn on', 0], ['Turn off', undefined], ['Turn on', 0]]) {
+  for (const [text, want] of [['Turn on', 1], ['Turn off', undefined], ['Turn on', 1]]) {
     await setButton(text);
     await sleep(2000);
     const [ta, tb] = [await together(a), await together(b)];
-    console.log(`changes to try together, "${text}": friendly fire is ${ta ?? 'as ever'} for A, ${tb ?? 'as ever'} for B`);
+    console.log(`changes to try together, "${text}": the tide stone is ${ta ?? 'as ever'} for A, ${tb ?? 'as ever'} for B`);
     if (ta !== want || tb !== want) fail(`"${text}" did not reach both pages`);
   }
   if ((await net(a)).desyncs || (await net(b)).desyncs) fail('desync after the changes to try together');

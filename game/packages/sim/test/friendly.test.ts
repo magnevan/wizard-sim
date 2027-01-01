@@ -3,6 +3,7 @@ import type { Element } from '@wizard-sim/rules';
 import { ARCH, BTN, FRIENDLY, N_EL, NO_INPUT, createWorld, elementId, hashWorld, quantize, resetTuning, spawnEnemy, step, type World } from '../src';
 import { applyHit } from '../src/hit';
 import { wardsOn } from '../src/wards';
+import { friendlyFire } from './friendly-fire';
 
 afterEach(() => resetTuning());
 
@@ -32,6 +33,7 @@ function cast(w: World, els: readonly Element[], way: (k: number) => number, t =
 
 describe('friendly fire', () => {
   it('each share scales its own part and leaves the others', () => {
+    friendlyFire();
     const full = cast(pair(), ['water'], FORCE), fire = cast(pair(), ['fire'], FORCE), cold = cast(pair(), ['cold'], FORCE);
     expect(full.moved).toBeGreaterThan(0.5); expect(fire.hurt).toBeGreaterThan(5); expect(cold.held).toBe(true);
     FRIENDLY.push = 0;
@@ -49,6 +51,7 @@ describe('friendly fire', () => {
   });
 
   it('enemies take the same whatever the shares', () => {
+    friendlyFire();
     const at = (): number => {
       const w = pair(); w.bodies.x[1] = -20;
       const g = spawnEnemy(w, ARCH.brute, 2, 0); w.bodies.speedMult[g] = 0;
@@ -79,7 +82,7 @@ describe('friendly fire', () => {
     expect(bad).toEqual([]);
   });
 
-  it('with all three at 0 no spell, weapon or wall hurts, moves or holds a friend, but for the ground it leaves', () => {
+  it('as the game is, no spell, weapon or wall hurts, moves or holds a friend, but for the ground it leaves', () => {
     const els: Element[] = ['fire', 'water', 'cold', 'lightning', 'arcane', 'earth', 'ice'];
     const mixes: Element[][] = [...els.map((e) => [e]), ...els.map((e) => ['shield', e] as Element[]), ...els.map((e) => ['sigil', e] as Element[]), ['water', 'fire'], ['earth', 'fire'], ['arcane', 'lightning']];
     // what is held on which tick: a held cast, a tapped and a held area, and a weapon conjured, then struck, swung heavy and used for its Special
@@ -92,8 +95,8 @@ describe('friendly fire', () => {
       const t = cast(pair(), m, way, 1, 230, true);
       return t.hurt > 1e-6 || t.moved > 0.05 || t.held;
     }).map(([name]) => `${m.join('+')}/${name}`));
-    expect(touched('force').length).toBeGreaterThan(10); // (at full shares they do)
-    FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
+    friendlyFire(); expect(touched('force').length).toBeGreaterThan(10); // (at full shares they do)
+    resetTuning();
     expect(touched()).toEqual(['fire/tap', 'fire/hold', 'sigil+cold/weapon']); // the floor they light or frost (the javelin's), underfoot for the one tick it lasts here
   });
 });

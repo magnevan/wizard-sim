@@ -140,15 +140,15 @@ const SELF: Partial<Record<Element, { line: string; more?: string; hurts?: true 
 
 /** The auras: Sigil and an element on yourself. */
 const AURA: Partial<Record<Element, Say>> = {
-  fire: ['Burns enemies who come close to you.', 'Friends right beside you burn too.'],
+  fire: ['Burns enemies who come close to you.'],
   cold: ['Chills and slows enemies who come close to you.'],
   water: ['Soaks enemies who come close to you.', 'Puts out burning friends.'],
   life: ['Your health slowly comes back.'],
   earth: ['You shove enemies aside as you walk into them.'],
-  lightning: ['Lightning keeps striking the nearest enemy.', 'Friends right beside you are struck too.'],
+  lightning: ['Lightning keeps striking the nearest enemy.'],
   arcane: [`Your runes come back ${share(OPENING.regen - 1)} again as fast, but hits cost you more.`, `Every hit costs you ${share(OPENING.share)} more, and no ward stops the extra. On a friend, they get the runes and you take the extra.`],
   steam: ['Steam around you scalds enemies who come close and hides you.'],
-  ice: ['Ice spikes stab enemies who come close to you.', 'Friends right beside you are stabbed too.'],
+  ice: ['Ice spikes stab enemies who come close to you.'],
 };
 /** What a Sigil device does to whoever sets it off, by its leading element: [turret, glyph]; the orbs' is ORB. */
 const DOES: Partial<Record<Element, readonly [turret: string, glyph: string]>> = {
@@ -172,7 +172,7 @@ const WEAPON: Partial<Record<Element | 'none', Say>> = {
   water: ['A long trident that shoves enemies away.', 'Its Heavy sends out a wave that shoves and soaks.'],
   fire: ['A sword that sets what it hits alight.', 'Its Heavy sends a wave of flame rolling forward.'],
   cold: ['A long spear that slows what it hits.', 'Its Heavy dashes forward and shatters the frozen. Its Special throws a copy of the spear.'],
-  ice: ['A bow with very quick arrows of ice.', 'Its Heavy is one big arrow that goes through everyone in line. Its Special rains ice at the cursor, on friends too.'],
+  ice: ['A bow with very quick arrows of ice.', 'Its Heavy is one big arrow that goes through everyone in line. Its Special rains ice at the cursor.'],
   steam: ['A long trident that scalds.', 'Its Heavy sends out a wave of steam.'],
 };
 const GUARD: Partial<Record<Element | 'none', Say>> = {
@@ -288,12 +288,12 @@ function shieldText(others: readonly Element[], rest: readonly Element[], geo: '
   if (rest.includes('earth')) {
     const what = rest.includes('life') ? 'A thick hedge' : 'A rock wall';
     return { line: `${what} ${where} that stops everyone and every shot, your team's too.`, more: '',
-      adds: adds(rest.filter((e) => e !== 'earth'), (e) => (e === 'life' ? 'It grows back when damaged, but fire burns it fast.' : e === 'arcane' ? 'It stores the magic that hits it, and bursts with it when it breaks.' : `Whoever touches it is ${FEEL[e]}, friends too.`)) };
+      adds: adds(rest.filter((e) => e !== 'earth'), (e) => (e === 'life' ? 'It grows back when damaged, but fire burns it fast.' : e === 'arcane' ? 'It stores the magic that hits it, and bursts with it when it breaks.' : `Enemies who touch it are ${FEEL[e]}.`)) };
   }
   if (rest.includes('ice')) {
     const life = rest.includes('life'); // (a wall with Life in it heals whoever touches it, and stabs nobody)
-    return { line: `A wall of ice ${where} that stops everyone and ${life ? 'heals' : 'stabs'} whoever touches it.`, more: 'Weaker than rock, and fire melts it.',
-      adds: life ? [] : adds(rest.filter((e) => e !== 'ice'), (e) => (FEEL[e] ? `Whoever touches it is also ${FEEL[e]}, friends too.` : HIT[e])) };
+    return { line: `A wall of ice ${where} that stops everyone and ${life ? 'heals whoever touches' : 'stabs enemies who touch'} it.`, more: 'Weaker than rock, and fire melts it.',
+      adds: life ? [] : adds(rest.filter((e) => e !== 'ice'), (e) => (FEEL[e] ? `Enemies who touch it are also ${FEEL[e]}.` : HIT[e])) };
   }
   if (!lead) return { line: `A shield ${where} that stops enemies and their shots, but not your team.`, more: ring ? '' : 'Drag to draw a straight one.', adds: [] };
   const bites = rest.filter((e) => FEEL[e]), wear = 'The coating wears off with use.';

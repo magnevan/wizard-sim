@@ -9,6 +9,7 @@ import type { Cast, Element } from '@wizard-sim/rules';
 import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
+import { clearWay } from '../../packages/sim/src/nav';
 import habits from './habits.json';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
 
@@ -43,6 +44,8 @@ export interface Skill {
   beam: number; habit: number;
   /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth` (it then also thinks of a burst of Lightning, Arcane and Fire). */
   leap?: number; room?: number; big?: number;
+  /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. (What enemies can't walk through counts as shut, so its own barrier too.) */
+  pinned?: number;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
@@ -50,7 +53,7 @@ export interface Skill {
   /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
   ward?: string; aura?: string; weapon?: string; turret?: string;
 }
-const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2 } as const satisfies Skill;
+const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2, pinned: 0.6 } as const satisfies Skill;
 
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. */
@@ -152,6 +155,7 @@ export class Mind {
     for (const i of foesOf(w)) { v -= 0.35 * b.hp[i] / 100 + 0.15; near = Math.min(near, Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me])); }
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
+    if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }
   private runes(w: World): number { let n = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) n += Math.min(1, w.seats.runes[this.me * N_EL + e - 1]); return n; }

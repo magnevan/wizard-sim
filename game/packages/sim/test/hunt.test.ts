@@ -125,6 +125,21 @@ describe('running from enemies', () => {
     try { const [line, half, round] = [widest(0), widest(0.5), widest(1)]; expect({ line: line > 200, half: half > 150 && half < 250, round: round < 120 }, `widest gap between two of them: ${line} ${half} ${round}`).toEqual({ line: true, half: true, round: true }); } finally { HUNT.ring = was; }
   });
 
+  it('small ones who get round you leave no side free to who runs circles, and change nothing for who stands', () => {
+    const was = HUNT.flank, circled = (flank: number, still = false): { side: number; at: string } => {
+      HUNT.flank = flank;
+      const w = field('foes', ARCH.swarmer, ring(10, 1.5).map(([x, y]) => [x - 9, y])), b = w.bodies; let all = 0, n = 0;
+      for (let k = 0; k < 20 * 60; k += 10) {
+        go(w, still ? 0 : k / 420, 10, undefined, still ? 0 : 1);
+        if (k < 300) continue;
+        const a = Array.from({ length: 10 }, (_, q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q), gap = Math.max(...a.map((v, q) => (q < 9 ? a[q + 1] : a[0] + 2 * Math.PI) - v));
+        n++; if (gap > Math.PI * 4 / 3) all++;
+      }
+      return { side: all / n, at: [...b.x, ...b.y].join() };
+    };
+    try { const [ball, round] = [circled(0), circled(0.5)]; expect({ ball: ball.side > 0.5, round: round.side < ball.side / 2, still: circled(0, true).at === circled(0.5, true).at }, `all on one side: ${ball.side} ${round.side}`).toEqual({ ball: true, round: true, still: true }); } finally { HUNT.flank = was; }
+  });
+
   it('archers walk once they are near', () => {
     const w = field('foes', ARCH.caster, [[-16, 0]]), b = w.bodies, i = MAX_SEATS, paces: number[] = [];
     go(w, 0, 60 * 8, () => { const d = Math.hypot(b.x[i], b.y[i]); if (d < 9.2) paces.push(Math.hypot(b.vx[i], b.vy[i])); }, 0);

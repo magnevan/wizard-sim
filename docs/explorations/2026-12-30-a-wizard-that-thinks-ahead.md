@@ -193,6 +193,20 @@ The old script was itself built from those six packs, so the last row favours it
 
 It fights more as he does, and orders his fights no better: with eight tries at each, both are at chance. The largest misses are the crowd on the turf (he: 1 for hard, 0.07 bars lost; it: 0.89), which he clears with one burst, and two stones on the field (he: 4 and 1.34 bars, his first rated fight; it: 0.13). His ratings also come from two sittings with other rules and more practice between them, and one rating a fight.
 
+### Room behind it
+
+2027-01-01. The user watched it win and lose three small fights: "They look oddly human, but it also looks like he sort of "panics" and gets stuck in a corner when he loses", and "I don't think i would lose these". It was so: its feet look about a second ahead, and nothing told it that a wall at its back is bad. In two of the three losses it ended running to and fro along the edge with half of the ways out shut. `player` now minds that (`pinned`), by how many of eight ways out are shut within 6 u while an enemy is within 14 u.
+
+| `player`, 32 tries each | Won before | Won now |
+| --- | --- | --- |
+| Bones all round | 16 | 24 |
+| Two knights and their bows | 17 | 24 |
+| Five bows | 30 | 32 |
+| A goblin crowd, step 3 | 18 | 26 |
+| Health bars lost in a fight, mean | 1.06 | 0.93 |
+
+Minding it nearly twice as much (1 for 0.6) gave 96 wins of 128 instead of 106. On the nine fights rated first it loses 0.21 health bars now and 0.30 before, where he lost 0.48, much of it in his very first rated fight: so it still makes those fights look easier than they were for him, and the hard ones harder. Results from before this date are with the older wizard.
+
 ## What does a fight ask for?
 
 Better than asking how hard a fight is: take a tool away and see in which fights it is missed. Then two runs of the same wizard are compared, so what it does unlike a person is in both. One flaw is left: when it thinks ahead, it still imagines casting the banned spells later on, so it may walk into what it can't get out of, and a missing tool can look more needed than it is. Health bars lost, a fall counted as one more, `player`, eight tries, the error of the mean in brackets:

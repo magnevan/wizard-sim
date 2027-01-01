@@ -67,7 +67,7 @@ export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. (It waits between spells all the same: with its runes spent on small ones it loses more.) */
   best: { ...PLAYER, react: 0, press: 1, hand: 1, pause: 60, aim: 0, ideas: 99, ways: 13, feet: 15, doubt: 0, calm: 0.03, screen: false, overlook: 0 },
   /** The strongest with a person's hands and eyes: it sees late, its mouse travels, its keys take time and it knows what the screen shows. It thinks of any mix of runes and misjudges nothing. */
-  master: { ...PLAYER, react: 12, press: 4, hand: 8, pause: 60, aim: 0.35, ideas: 99, ways: 13, feet: 20, doubt: 0, calm: 0.05, overlook: 0.3, mix: true, charge: true, big: 0, aura: 'G' },
+  master: { ...PLAYER, react: 12, press: 4, hand: 8, pause: 120, aim: 0.35, ideas: 99, ways: 13, feet: 20, doubt: 0, calm: 0.05, overlook: 0.3, mix: true, charge: true, big: 0, aura: 'G' },
   expert: { ...PLAYER, react: 12, press: 3, hand: 6, pause: 60, aim: 0.3, ideas: 24, ways: 10, feet: 20, doubt: 0.05, calm: 0.05, overlook: 0.3 },
   good: { ...PLAYER, react: 14, press: 4, hand: 9, pause: 120, aim: 0.6, ideas: 18, ways: 8, feet: 30, doubt: 0.1, calm: 0.08, overlook: 0.7 },
   /** Fitted to one player's replayed fights (played.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */

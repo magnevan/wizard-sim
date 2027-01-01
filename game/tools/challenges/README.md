@@ -17,6 +17,7 @@ A place in the game (`#challenge`) where a player fights made fights and rates t
    `FIGHTS=your-id npx vitest run --config vitest.probe.config.ts tools/challenges/try.probe.ts`
 5. Run `npx vitest run packages/sim/test/challenge.test.ts` (it finds enemies inside what stands at their place, taken ids and missing guesses), and `npm run check:fights`.
 6. **What does it take to win?** `node tools/wizard/run.mjs --skills player,one --fights your-id --n 8`. `one` has a single attack, and no walls, glyphs, turrets or weapons. If it wins as often, the fight asks nothing of your choice of spell, which is no fault in itself: what won the user's fights was movement, and this doesn't test that ([why, and what this can't tell](../../../docs/decisions/design/2027-01-01-a-fight-one-spell-solves.md)). More enemies never made a fight less solved.
+7. **Does running circles win it?** `node tools/wizard/circle.mjs --fights your-id` has a wizard who never casts and can't fall run circles round them, and says what that costs and how often all enemies are on one side of them. The fights to which the user gave a 1 for fun cost 0.3 to 0.45 health bars in 10 s, those with a 4 cost 0.6 to 1. It is a warning, not a measure of fun. Few enemies at the right places cost more than many ([why](../../../docs/decisions/design/2027-01-01-threats-from-more-than-one-side.md)).
 
 Rules that keep the ratings honest:
 - The name tells what a player can see, never how hard it is or what comes later.

@@ -1,6 +1,7 @@
 /** Every fight to rate, a round to a file, the newest round first. */
 import type { Challenge, Round } from './challenge';
 import { GROUNDS_1 } from './grounds-1';
+import { SIDES_1 } from './sides-1';
 import { EDGE_1 } from './edge-1';
 import { AFTER_1 } from './after-1';
 import { HURLS_1 } from './hurls-1';
@@ -12,5 +13,5 @@ import { WAVES } from './waves';
 
 export { FEELINGS, PLACES } from './challenge';
 export type { Challenge, Feeling, Foe, Foes, Group, Guess, Pressure, Round } from './challenge';
-export const ROUNDS: readonly Round[] = [EDGE_1, AFTER_1, GROUNDS_1, HURLS_1, THORNS_1, THORNS_2, PAIRS_1, ROUND_1, PLANS_1, WAVES];
+export const ROUNDS: readonly Round[] = [SIDES_1, EDGE_1, AFTER_1, GROUNDS_1, HURLS_1, THORNS_1, THORNS_2, PAIRS_1, ROUND_1, PLANS_1, WAVES];
 export const CHALLENGES: readonly Challenge[] = ROUNDS.flatMap((r) => r.fights);

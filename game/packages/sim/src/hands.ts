@@ -32,13 +32,13 @@ import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, douse, soakOf } from './hit';
 import { friendShare, spared, sparedBy } from './friendly';
-import { grounded, guardRetreat, throughFriend } from './guards';
+import { grounded, guardDown, guardRetreat, throughFriend } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialSword, type World } from './world';
+import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -50,7 +50,7 @@ const held = (w: World, i: number): number => (w.seats.weapon[i] && w.seats.weap
 
 function spend(w: World, i: number, uses: number): void {
   const s = w.seats;
-  if (trialSword(w, i)) return;
+  if (trialArm(w, i)) return;
   s.weaponUses[i] -= uses;
   if (s.weaponUses[i] <= 0) loseWeapon(w, i);
 }
@@ -70,22 +70,31 @@ function blow(w: World, i: number, face: number, move: string, o: { half?: numbe
 /** Does a blow of seat i's weapon that meets nobody cost it nothing? The plain blade's: it is what you learn to hit with. why: design/2026-12-22-a-miss-shows */
 const freeMiss = (w: World, i: number): boolean => held(w, i) === EL.sigil;
 
-/** Flame sword trial. Only a paid Heavy sends the crescent away from the wizard. */
-export function swordBlow(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): void {
-  const blade = blowOf('fire'), heavy = charge !== null;
+/** A weapon that takes runes (world.ts trialArm): what its blade does on top of its element, and the lane a paid Heavy sends out. */
+const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; rest: number; kind: number; text: string }> = {
+  [EL.fire]: { dmg: 7, knock: 4, heavyKnock: 9, rest: 0.62, kind: FRONT_KIND.crescent, text: 'firewave' },
+  [EL.earth]: { dmg: 14, knock: 6, heavyKnock: 12, rest: 1.1, kind: FRONT_KIND.fissure, text: 'fissure' },
+};
+
+/**
+ * A Strike (`charge` null) or a Heavy of such a weapon, with the runes that were queued (`spell`) or none. Runes make a Strike longer and a
+ * Heavy a travelling wave. Any blow of the sword and the maul breaks a goblin's wind-up; one of the maul's with runes breaks anybody's.
+ */
+export function armBlow(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): void {
+  const el = w.seats.weapon[i], a = TAKES[el], blade = blowOf(blowKey(el)), heavy = charge !== null, quake = el === EL.earth;
   if (spell && heavy) {
-    const range = ARMS.fireRange + 2 * charge + Math.sqrt(spell.power) - 1;
-    spawnFront(w, i, spell.counts, face, ARMS.fireHalf, 1.3 + charge, range, FRONT_KIND.crescent);
-    move(w, i, 'firewave', EL.fire, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
+    const range = (quake ? ARMS.quakeRange : ARMS.fireRange) + 2 * charge + Math.sqrt(spell.power) - 1;
+    spawnFront(w, i, spell.counts, face, quake ? ARMS.quakeHalf : ARMS.fireHalf, 1.3 + charge, range, a.kind);
+    move(w, i, a.text, el, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
     return;
   }
   weaponBlow(w, i, face, {
-    move: 'strike', look: EL.fire, heavy, dmg: 7, knock: heavy ? 9 : 4,
-    half: heavy ? 0.22 : blade.half, swing: ARMS.swingHalf.fire,
+    move: 'strike', look: el, heavy, dmg: a.dmg, knock: heavy ? a.heavyKnock : a.knock,
+    half: heavy ? 0.22 : blade.half, swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
     reach: blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0),
     scale: heavy ? 1.4 + charge : 1,
     p: spell ? spellPayload(spell) : weaponPayload(w.seats.weaponEls, i),
-    interrupt: true,
+    breaks: quake && spell ? 'all' : 'goblins',
   });
 }
 
@@ -343,7 +352,7 @@ export function hopLanding(w: World, i: number): [number, number] {
 /** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */
 export function retreat(w: World, i: number, face: number): void {
   const s = w.seats;
-  if (s.guard[i]) { if (s.guardCd[i] > 0) return; guardRetreat(w, i, face); }
+  if (s.guard[i] && !guardDown(w, i)) { if (s.guardCd[i] > 0) return; guardRetreat(w, i, face); }
   else {
     // the hop: it replaces whatever was carrying you, and protects unless the last safe window is too recent (ARMS.hopGap)
     s.hopT[i] = T(ARMS.hopSafe);
@@ -359,7 +368,7 @@ export function retreat(w: World, i: number, face: number): void {
  */
 export function strikeRecovery(w: World, i: number): number {
   const el = held(w, i), t = ARMS.strikeRecovery as Record<string, number>;
-  if (trialSword(w, i)) return 0.62;
+  if (trialArm(w, i)) return TAKES[el].rest;
   return t[el ? blowKey(el) : 'staff'] ?? RHYTHM.recovery;
 }
 

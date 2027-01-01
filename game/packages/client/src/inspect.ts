@@ -5,7 +5,7 @@
  * card is plain DOM text beside the cursor. A start, to grow as the game does.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { isHaste, aurasOn, bucketHandOf, gardenBody, gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, wardsOn, type World } from '@wizard-sim/sim';
+import { guardDown, isHaste, aurasOn, bucketHandOf, gardenBody, gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, wardsOn, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 
 const HOVER = 0.9;
@@ -125,7 +125,8 @@ export class Inspect {
     for (const j of wardsOn(w, i)) out.push(`· ${s.ward[j] === WARD.stone ? 'stone ward' : elements(s.wardEls, j, [ID('shield')]) ? 'ward' : 'general ward (softens all magic a little)'}${elements(s.wardEls, j, [ID('shield')]) ? `: resists ${elements(s.wardEls, j, [ID('shield'), ID('earth')])}` : ''}`);
     for (const j of aurasOn(w, i)) out.push(`· ${isHaste(w, j) ? 'Haste' : `aura: ${elements(s.auraEls, j, [ID('sigil')])}`}`);
     if (k === KIND.wizard && i < MAX_SEATS) {
-      if (s.guard[i]) {
+      if (guardDown(w, i)) out.push(`· the guard is beaten down, back in ${Math.ceil(s.guardCd[i] / 60)} s`);
+      else if (s.guard[i]) {
         const gd = GUARD_TEXT[GUARD_NAME[s.guard[i]]];
         if (gd) out.push(`· ${gd[0]} (guard ${Math.ceil(s.guardHp[i])}): Space ${gd[1]} · Shift+RMB ${gd[2]} · ${gd[3]}${s.guardT[i] > 0 ? ' · blocking' : ''}`);
         const lead = GUARD_EL[s.guard[i]], mixed = elements(s.guardEls, i, [lead]);

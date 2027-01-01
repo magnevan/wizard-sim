@@ -6,6 +6,7 @@
  */
 import { stageFurrowLand, stageOx, type FurrowLandMoment } from './shots-ox';
 import { stageLake, type LakeMoment } from './shots-lake';
+import { FRONT_MOMENTS, stageFront, type FrontMoment } from './shots-front';
 import { stageStag, type StagMoment } from './shots-stag';
 import { stageNecromancer, type NecromancerMoment } from './shots-necromancer';
 import { stageWar, type WarMoment } from './shots-sledge';
@@ -42,6 +43,7 @@ import type { View3D } from './view3d/view3d';
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
 export interface Shot {
+  /** Fighting up close by the trial's rules (shots-front.ts). */ front?: FrontMoment;
   /** The necromancer at the stones, once he casts that (shots-necromancer.ts). */ necromancer?: NecromancerMoment;
   /** A place or moment on the land of the oath (shots-oath-land.ts). */
   oathLand?: OathPart;
@@ -347,6 +349,8 @@ const SHOTS: Record<string, Shot> = {
   'sun-supper': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'supper', ticks: 0 },
   'sun-hill': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'hill', ticks: 0 },
   'sun-sunrise': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'sunrise', ticks: 0 },
+  // the sword, the maul and the guard by the trial's rules (shots-front.ts; --also "a=shot=front-swing&shotTicks=14&cam=10&local=0")
+  ...Object.fromEntries(FRONT_MOMENTS.map((front): [string, Shot] => [`front-${front}`, { room: 'foes', wiz: [[31, 20.5], [20, 20.5]], gob: [], front, ticks: 14 }])),
   // the necromancer at the stones as he casts (shots-necromancer.ts), `ticks` on; only on a land that has him
   ...Object.fromEntries((['mends', 'fire', 'cold'] as const).map((necromancer): [string, Shot] => [`necromancer-${necromancer}`, { room: 'trip2', wiz: [[0, 0], [2, 0]], gob: [], necromancer, ticks: 80 }])),
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
@@ -1479,6 +1483,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.sun) shotStep = stageSun(world, view, shot.sun, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.war) shotStep = stageWar(world, view, shot.war, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.necromancer) shotStep = stageNecromancer(world, view, shot.necromancer, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.front) shotStep = stageFront(world, view, shot.front, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.stag) shotStep = stageStag(world, view, shot.stag, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.furrowLand) shotStep = stageFurrowLand(world, view, shot.furrowLand, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yoke) shotStep = stageYoke(world, view, shot.yoke, optNum('shotTicks', shot.ticks ?? 0));

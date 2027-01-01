@@ -1,13 +1,13 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
-import { openPrice } from './auras';
-import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
+import { bulldozes, openPrice } from './auras';
+import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT, T } from './config';
 import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { RES, taken } from './guards';
+import { RES, mendGuard, taken } from './guards';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
@@ -16,8 +16,10 @@ import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
-import { ARCH } from './archetypes';
-import { AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
+import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
+import { breakCall } from './jobs';
+import { NOWHERE } from './enemies';
+import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -44,7 +46,7 @@ export interface Blow {
   swing?: number;
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
-  interrupt?: boolean;
+  breaks?: 'goblins' | 'all';
 }
 
 /** The most a nudged friend is pushed (u/s). */
@@ -112,9 +114,8 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       }
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
-    if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
-      b.ai[i] = AI.cooldown; b.aiT[i] = 0;
-    }
+    if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
+    if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }
   // its elements reach the harbor's two sources too
@@ -123,6 +124,18 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);
   if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
+}
+
+/**
+ * Breaks body i's wind-up: a goblin's, which then rests, or (`all`) anybody's, who also lies on the ground for FRONT.floors s. Things that
+ * only stand there keep their beat (a war drum), a caller tries again as after any broken call, and a slam broken off sends no shockwave.
+ */
+export function breakWindup(w: World, i: number, all: boolean): void {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
+  if (b.kind[i] !== KIND.enemy || b.ai[i] !== AI.windup || a.passive || (!all && b.arch[i] !== ARCH.swarmer)) return;
+  if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE;
+  if (a.calls) breakCall(w, i); else { b.ai[i] = AI.cooldown; b.aiT[i] = 0; }
+  if (all && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(FRONT.floors));
 }
 
 /** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */

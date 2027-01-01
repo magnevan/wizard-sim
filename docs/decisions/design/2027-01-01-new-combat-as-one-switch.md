@@ -11,6 +11,7 @@ topic: Balance and tuning
 - [Long Blinks cost more](2026-12-31-a-blink-priced-by-distance.md), and rock, walls and big enemies stop them.
 - [A Blink to charge with](2026-12-31-a-blink-to-charge-with.md), with [a slow while its lock lasts](2027-01-01-slow-after-a-charge.md), 0.7 times your walk.
 - [Casters with one job each](2027-01-01-casters-in-new-combat.md), added later the same day; the numbers below are from before.
+- [Extra Cold makes the slow last longer](2027-01-01-extra-cold-lasts-longer.md), added after the casters.
 
 It is in two places: a rule to pick in the fights to rate, and a button on the Tune panel's "Try together" page, for any room and for friends. There it can be on beside ["Side by side"](2026-12-31-changes-tried-together.md): what both turn, they turn alike, and turning one off leaves the other whole.
 
@@ -48,4 +49,4 @@ It never charges with a Blink, and the last fight is longer than the 180 s it is
 - *Half speed after a charge*, as in the older trial: with these enemies backing out then cost a scripted front-liner with a healer more than staying (26 against 21 of 100 health in 5 s, sturdier enemies), and without a slow it stayed the cheap choice (8 against 15). At 0.7 the two come near each other (17 against 19). If the big ones are made to run faster, check this again.
 - *The same fights by today's rules too*, to compare: twice the playing, and the fights are meant to change along with the wizard.
 
-**Record.** `NEW_COMBAT` in `game/packages/client/src/tune/sets.ts`, `new-combat-casters` in `trial-rules.ts` (`new-combat` without the casters), `fight-session.ts`.
+**Record.** `NEW_COMBAT` in `game/packages/client/src/tune/sets.ts`, `new-combat-casters` in `trial-rules.ts` (`new-combat` without the casters and the longer chill), `fight-session.ts`.

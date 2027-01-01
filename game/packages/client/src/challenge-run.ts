@@ -5,7 +5,7 @@
  * fight can be watched back. It only reads the world.
  * why: design/2026-12-28-fights-to-rate
  */
-import { ROUNDS, T, challengeNow, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { ROUNDS, T, challengeNow, isMade, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { trialNamed } from './trial-rules';
 
 export const FUN = ['Dull', 'So-so', 'Fine', 'Fun', 'Great'] as const;
@@ -46,6 +46,8 @@ export interface FightRating {
   end: 'won' | 'lost' | 'stopped';
   /** s, health bars lost (falls and all), falls, and how many goes they had at it since the last rating. */
   secs: number; lost: number; falls: number; goes: number;
+  /** The whole fight, where it is in no list: the game master's (sim made.ts). */
+  made?: Challenge;
   /** The report it went out with. */
   report: string;
 }
@@ -57,7 +59,8 @@ export function setupOf(f: Challenge): string {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
-export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f))!;
+/** (a made fight is a round of its own) */
+export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f)) ?? { made: f.made ?? '', by: 'the game master', fights: [f] };
 /** How many wizards a fight is made and guessed for. */
 export const madeFor = (f: Challenge): number => roundOf(f).players ?? 1;
 
@@ -226,7 +229,7 @@ export class ChallengeRun {
     const f = this.fight!;
     const r: FightRating = {
       id: f.id, setup: setupOf(f), at: new Date().toISOString(), looks: this.looks.get(f.id) ?? looksBefore, hard, fun, words: words.trim(),
-      knew: this.knows(f), players: who.players, seat: who.seat, ...this.went!, report,
+      knew: this.knows(f), players: who.players, seat: who.seat, ...this.went!, ...(isMade(f) ? { made: f } : {}), report,
     };
     this.goes.delete(f.id);
     this.ask = 'guess';

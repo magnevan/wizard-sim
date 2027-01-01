@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CHALLENGES, PLACES, ROUNDS } from '@wizard-sim/sim';
-import { FOE_ARCH } from '../../sim/src/challenge';
+import { FOE_ARCH } from '../../sim/src/challenge-sizes';
 import { PLAYER_TAGS, fightLog, together, type FightChange, type KeptRating } from '../src/fight-log';
 // @ts-expect-error a plain script
 import { load } from '../../../../tools/docs-check/decisions.mjs';

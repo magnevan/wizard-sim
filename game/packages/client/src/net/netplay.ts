@@ -41,7 +41,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, forFriends, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { dropTrial } from '../trial-rules';
 import { roomOf, scenarioOfRoom } from '../scenarios';
@@ -466,7 +466,7 @@ export class NetPlay {
   /** Out of a match (alone, or hosting a lobby that hasn't started): the room this page announces and will start. */
   setRoom(room: string, checkpoint?: string, party?: PartyState): void {
     if (this.state === 'playing') return;
-    this.room = room; this.checkpoint = checkpoint; this.party = party; this.reached = null;
+    this.room = room; this.checkpoint = forFriends(checkpoint); this.party = party; this.reached = null;
     this.render();
   }
 
@@ -483,6 +483,7 @@ export class NetPlay {
     const cheats = this.cheatsBySeat(), { from, stay } = this.seatsNext();
     if (party?.road) party = { ...party, road: onwardSeats(party.road, from.map((p, i) => (i < stay ? p : -1))) };
     const prev = this.match;
+    checkpoint = forFriends(checkpoint);
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev, journey: this.callsIt(!!party?.road) };

@@ -7,7 +7,7 @@ topic: Tools, checks and tests
 
 **Context.** The user wants a wizard strong enough to find strong ways to play and to tell whether a fight can be won at all, but without cheating, such as a cursor or keys that are instant. `best` has no hands at all, and both choose among attacks somebody wrote down.
 
-**Decision.** A level `master`: quick human hands and eyes, no misjudging, and attacks with any mix of the six runes that hurt (`MIXES`). Ways of playing are written after the level (`master+front`), as what it may cast and how near it stays (`STYLES`). `--combat` plays by the New combat set, `--secs` says when a fight is given up.
+**Decision.** A level `master`: quick human hands and eyes, no misjudging, and attacks with any mix of the six runes that hurt (`MIXES`). Ways of playing are written after the level (`master+front`), as what it may cast and how near it stays (`STYLES`). `--secs` says when a fight is given up.
 
 **Why.** It won 37 of 40 tries at the ten hardest fights it wasn't tuned on, so a fight it loses is worth a look. [What it found](../../explorations/2027-01-01-a-very-strong-wizard.md).
 

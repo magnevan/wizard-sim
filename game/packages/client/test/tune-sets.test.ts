@@ -16,7 +16,7 @@ describe('the sets of changes to try together', () => {
       expect([inSet(mine, s), inSet(on, s)]).toEqual([0, n]);
       expect(withSet(on, s, false)).toEqual(mine);
       // a fight rated with a set on is filed under the trial that is the same, never under one that turns only some of the same knobs
-      applyOverrides(on); expect(rulesOn()).toBe(s === NEW_COMBAT ? trialNamed('new-combat') : null); resetTuning(); expect(rulesOn()).toBe(TODAY);
+      applyOverrides(on); expect(rulesOn()).toBe(s === NEW_COMBAT ? trialNamed('new-combat-casters') : null); resetTuning(); expect(rulesOn()).toBe(TODAY);
       expect(inSet({ ...on, [Object.keys(s.set)[0]]: 0.123 }, s)).toBe(n - 1);
     }
   });

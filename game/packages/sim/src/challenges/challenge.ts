@@ -72,6 +72,8 @@ export interface Challenge {
   readonly id: string;
   /** What the player reads before the fight, so it gives nothing of the guess away. */
   readonly name: string;
+  /** The day it was made, of a fight that is in no round (made.ts). */
+  readonly made?: string;
   readonly place: keyof typeof PLACES;
   /** Where the wizards begin (default: the place's middle). */
   readonly start?: readonly [x: number, y: number];

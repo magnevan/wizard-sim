@@ -589,9 +589,12 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
-  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
+  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2, shaman: 0, 'cult-priest': 0, necromancer: 0 },
   from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, big: 0, bend: 0, hold: 1, apart: 4, abreast: 5,
 };
+
+/** `trades` 1: each enemy who casts puts a pressure of his own on you (trades.ts). 0: shamans cast as in casters.ts, and priests and necromancers only loose bolts. */
+export const CASTERS = { trades: 0 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
@@ -1098,6 +1101,12 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
  * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
  * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
- * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits
+ * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0 };
+/**
+ * The three Strikes of such a chain (FRONT.chain: a cut, the cut back, a finisher), as shares of the weapon's own: how long each winds up and how long
+ * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.
+ */
+export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 1, 1.6], knock: [1, 1, 1.8], gap: 0.6 } as const;

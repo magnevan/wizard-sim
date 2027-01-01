@@ -709,7 +709,13 @@ add('front', {
   leapBack: { text: 'How far (u) the Bulwark\'s Retreat hops back. 0 = its own short step.', reach: 'guard', works: 'front.leapRest' },
   leapRest: { text: 'How long (s) until the Bulwark can hop back again. A blow of yours that lands makes it ready at once.', reach: 'guard', works: 'front.leapBack' },
   feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
+  chain: { text: '1 = swings of the Flame sword and the maul one after another make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
+});
+
+// ---- Enemy casters ----
+add('casters', {
+  trades: { text: '1 = each caster has one job, priests too. Fire: a burning wall across your way. Cold: a cloud that comes after you. Life: mends the big ones. Shield: a wide glass that walks before the archers. Necromancers call up the dead you beat, and when one falls they drop. 0 = shamans cast as wizards do, and priests and necromancers only shoot.', reach: 'enemy:shaman', works: 'hunt.run.shaman hunt.run.cult-priest hunt.run.necromancer' },
 });
 
 // ---- Running from enemies ----
@@ -725,6 +731,9 @@ add('hunt', {
   'run.brute': { text: 'Top speed (u/s) of brutes when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:brute', works: 'hunt.from hunt.full enemy.brute.speed body.walkSpeed' },
   'run.dead-knight': { text: 'Top speed (u/s) of dead knights when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:dead-knight', works: 'hunt.from hunt.full enemy.dead-knight.speed body.walkSpeed' },
   'run.carrier': { text: 'Top speed (u/s) of brutes with a rider when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:carrier', works: 'hunt.from hunt.full enemy.carrier.speed body.walkSpeed' },
+  'run.shaman': { text: 'Top speed (u/s) of shamans when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:shaman', works: 'enemy.shaman.speed body.walkSpeed casters.trades' },
+  'run.cult-priest': { text: 'Top speed (u/s) of sun priests when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:cult-priest', works: 'enemy.cult-priest.speed body.walkSpeed casters.trades' },
+  'run.necromancer': { text: 'Top speed (u/s) of necromancers when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:necromancer', works: 'enemy.necromancer.speed body.walkSpeed casters.trades' },
   'run.caster': { text: 'Top speed (u/s) of archers when you get away from them. Near you, and to back off, they go at their walk speed. At or under it = they never run.', reach: 'in:hunts enemy:caster', works: 'enemy.caster.speed enemy.caster.reach enemy.caster.bolt.keepAway body.walkSpeed' },
   from: { text: 'How far off (u) enemies break into a run. If you walk away they run sooner.', reach: 'in:hunts enemy', works: 'hunt.full' },
   full: { text: 'How far off (u) they are at top speed.', reach: 'in:hunts enemy', works: 'hunt.from' },

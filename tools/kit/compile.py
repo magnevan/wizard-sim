@@ -1133,7 +1133,7 @@ def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
 
 
 def compile_scene(sc):
-    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop'); own_melt = sc.get('landMelt'); own_slopes = sc.get('slopes'); own_story = sc.get('story')
+    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop'); own_melt = sc.get('landMelt'); own_slopes = sc.get('slopes'); own_story = sc.get('story'); own_whole = sc.get('wholeFloors')
     T = {t['glyph']: t for t in sc['terraces']}
     # an `unlit` paving lights itself by hand: no dressing rule stands a lamp within 10 u of it
     unlit = [(i, j) for j, row in enumerate(rows) for i, g in enumerate(row) if T.get(g, {}).get('unlit')]
@@ -1151,6 +1151,7 @@ def compile_scene(sc):
     def result(**kw):
         errs = [f['msg'] for f in findings if f['severity'] == 'error']; warns = [f['msg'] for f in findings if f['severity'] != 'error']
         base = dict(G=G, size=[(len(rows[0]) - 1) * G, (len(rows) - 1) * G] if rows else [0, 0], floors=[], instances=[], pieces={})
+        if own_whole: base['wholeFloors'] = True   # (whole_floors.py)
         if own_top: base['landTop'] = [round(v * G, 2) for v in own_top]
         if own_melt: base['landMelt'] = [round(v * G, 2) for v in own_melt]
         if own_slopes: base['slopes'] = own_slopes   # the ground's true height over its shelves (slopes.py, client world/slopes.ts)
@@ -2691,7 +2692,7 @@ def main():
     import bake; r['bake'] = bake.bake(r)   # the floors' heights and the water's shore fields, so the game doesn't compute them at load
     json.dump(r, open(out, 'w', encoding='utf-8'), separators=(',', ':'))
     if len(sys.argv) <= 2:   # (the scene's own file: lay its road and paving stone by stone, when they changed)
-        import tess_layout; tess_layout.lay_scene(name, r)
+        import whole_floors; whole_floors.lay_scene(name, r)
     print(f'{name}: {len(r["instances"])} instances of {len(r["pieces"])} pieces, 0 problems, {len(r["warnings"])} warning(s) -> {os.path.relpath(out)}')
     for w in r['warnings']: print('  ! ' + w)
     for p, n in sorted(r['pieces'].items()): print(f'  {n:4d} {p}')

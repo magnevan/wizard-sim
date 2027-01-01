@@ -58,4 +58,6 @@ About the first ratings:
 
 Ratings with `trial` were fought by other rules, picked with the switch above the list of fights (`packages/client/src/trial-rules.ts`: a trial is a name and a set of Tune knobs). They stand in the fight's log and don't count against the guess. Fight by fight they are to be set beside ratings by today's rules, given close together.
 
+Ratings with `made` are of fights the [game master](../../../.claude/skills/game-master/fights.md) made while somebody played. They are in no round, so the rating carries the whole fight, and `npm run fight-ratings` lists them apart. One worth keeping is copied into a round with an id of its own.
+
 The ratings of a player who knew the guess already (`knew`) count only where there is no other. Those made with a cheat on don't count, and `tuned` says how many knobs of the Tune panel were changed: the recording holds which.

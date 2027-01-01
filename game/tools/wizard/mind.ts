@@ -89,7 +89,7 @@ export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
   kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'shoot C', 'blows', 'charge'] },
   /** Among them, and stays: rings, blows, wards, walls and heals. */
   front: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'] },
-  /** In with a Blink with elements, then as `front` until the next. They go off where it lands only with CASTING.blinkCharge on (`--combat`), otherwise on the spot it left. */
+  /** In with a Blink with elements, then as `front` until the next. They go off where it lands only with CASTING.blinkCharge on (`--trial new-combat`), otherwise on the spot it left. */
   charge: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink'], charge: true },
 };
 /** The skill of `master`, or of `master+front`; undefined if there is none of that name. */
@@ -136,7 +136,7 @@ export class Mind {
   /** Ticks of the copy it has run, to see what a thought costs. */
   ticks = 0; used: Record<string, number> = {};
   /** `fresh` makes a world of the same layout, to think in. */
-  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }, private ground?: Ground) {
+  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: w.mode.reached?.(w) }), private learned: Learned = { who: seed, tried: new Map() }, private ground?: Ground) {
     for (let e = 0; e <= N_EL; e++) this.top[e] = e ? w.seats.runes[me * N_EL + e - 1] : 0;
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }

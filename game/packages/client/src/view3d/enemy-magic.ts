@@ -8,7 +8,7 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { AI, ARCH, EV, HEX, KIND, MAX_BODIES, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, isVidar, plies, riftHeldBy, type World } from '@wizard-sim/sim';
+import { AI, ARCH, EV, HEX, KIND, MAX_BODIES, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, hasTrade, isEnemyGlass, isVidar, plies, riftHeldBy, type World } from '@wizard-sim/sim';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
@@ -141,7 +141,7 @@ interface End { tick: number; x1: number; y1: number; x2: number; y2: number; si
 /** On which side of pane k its caster carries it, 1 along its own z or -1; 0 for one that stands. */
 function sideOf(w: World, k: number): number {
   const wl = w.walls, b = w.bodies, i = wl.owner[k], dx = wl.x2[k] - wl.x1[k], dy = wl.y2[k] - wl.y1[k];
-  return plies(w, i) ? Math.sign(dx * (b.y[i] - (wl.y1[k] + wl.y2[k]) / 2) - dy * (b.x[i] - (wl.x1[k] + wl.x2[k]) / 2)) || 1 : 0;
+  return hasTrade(w, i) ? Math.sign(dx * (b.y[i] - (wl.y1[k] + wl.y2[k]) / 2) - dy * (b.x[i] - (wl.x1[k] + wl.x2[k]) / 2)) || 1 : 0;
 }
 
 class Pane {

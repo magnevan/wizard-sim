@@ -75,7 +75,9 @@ const ownRules = (w: World, i: number): boolean => !!w.mode.enemies?.casts?.(w, 
 export const isBig = (arch: number): boolean => ARCHETYPES[arch].hp >= TRADE.life.big && ARCHETYPES[arch].attack !== ATTACK.bolt && !ARCHETYPES[arch].passive;
 
 /** Does enemy i cast his element by his trade? */
-export const plies = (w: World, i: number): boolean => CASTERS.trades > 0 && !!w.trades && i >= MAX_SEATS && foe(w, i) && !!casts[w.magic!.el[i]] && w.bodies.arch[i] !== ARCH.necromancer && !ownRules(w, i);
+export const plies = (w: World, i: number): boolean => foe(w, i) && hasTrade(w, i);
+/** The same of one who may have fallen just now, while what he cast still stands. */
+export const hasTrade = (w: World, i: number): boolean => CASTERS.trades > 0 && !!w.trades && i >= MAX_SEATS && !!casts[w.magic!.el[i]] && w.bodies.arch[i] !== ARCH.necromancer && !ownRules(w, i);
 /** Is calling up the dead enemy i's trade? */
 export const raises = (w: World, i: number): boolean => CASTERS.trades > 0 && !!w.trades && i >= MAX_SEATS && foe(w, i) && w.bodies.arch[i] === ARCH.necromancer && !ownRules(w, i) && !hasTwist(w, 'bones');
 /** Where the bones lie that i is calling up now, or null. */

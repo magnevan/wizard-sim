@@ -106,9 +106,8 @@ const here = (l: Look): Look => (l.mood === gold ? LAND_DAY[landName()] ?? l : l
 export function moodAt(hour: number): Mood { const { a, b, k } = either(hour); return between(here(a).mood, here(b).mood, k); }
 
 const GRADES = ['gA', 'gWarm', 'gCool', 'gLift', 'gStoneCool', 'gStoneLift', 'gSplit'] as const;
-/** The grade at `hour`, over the golden preset. */
-function gradeAt(hour: number): void {
-  const { a: a0, b: b0, k } = either(hour), a = here(a0), b = here(b0);
+/** The grade `k` of the way from look `a` to `b`, over the golden preset. */
+function gradeOf(a: Look, b: Look, k: number): void {
   setGrade(gold.grade!);
   if (a.mood === gold && !(k > 0)) return;
   for (const g of GRADES) {
@@ -122,7 +121,18 @@ function gradeAt(hour: number): void {
  * to stand the sun by.
  */
 export function setHour(hour: number, st: MoodStage, grade: boolean): Mood {
-  const m = moodAt(hour), lv = MOOD.level, hemi = skyOf(st.scene);
+  const { a, b, k } = either(hour);
+  if (grade) gradeOf(here(a), here(b), k);
+  return shine(moodAt(hour), st, isDawn(hour) ? DAWN_SUN : gold.sunAt);
+}
+/** Under a roof on a land of the golden mood, as the rooms of a made fight are (view3d/set-piece.ts): lamplight from well above, grey stone, no weather and no leaves. */
+const UNDER: Look = { at: HOUR.gold, mood: { ...gold, sun: 2.5, sunCol: 0xffe2c4, sunAt: [-14, 40, 20], sky: 0x8f9ccc, ground: 0x4a4048, hemi: 1.15, exposure: 1.1, env: 0, dapple: noLeaves, glitter: 0, softShadow: 1.4, shadowLift: 0.2, clouds: 0, sheen: 0 }, grade: { gA: [0, 1, 0.15, 1] } };
+/** As setHour, under that roof. */
+export function setUnder(st: MoodStage, grade: boolean): Mood { if (grade) gradeOf(UNDER, UNDER, 0); return shine(UNDER.mood, st, UNDER.mood.sunAt); }
+
+/** Put a mood's light on the stage, with the sun setting at `sets`. */
+function shine(m: Mood, st: MoodStage, sets: Mood['sunAt']): Mood {
+  const lv = MOOD.level, hemi = skyOf(st.scene);
   st.sun.intensity = m.sun * lv; st.sun.color.setHex(m.sunCol);
   if (hemi) { hemi.color.setHex(m.sky); hemi.groundColor.setHex(m.ground); hemi.intensity = m.hemi * lv; }
   st.scene.environmentIntensity = m.env;
@@ -131,7 +141,7 @@ export function setHour(hour: number, st: MoodStage, grade: boolean): Mood {
   const box = st.sun.shadow.camera, dp = m.dapple!;
   MOOD_U.mdSoft.value.x = m.softShadow! / (box.right - box.left);
   MOOD_U.mdSun.value.w = m.glitter!;
-  MOOD_U.mdSunSet.value.fromArray(isDawn(hour) ? DAWN_SUN : gold.sunAt).normalize();
+  MOOD_U.mdSunSet.value.fromArray(sets).normalize();
   MOOD_U.mdSunK.value = Math.min(1, m.sun / LEAST_SUN);
   MOOD_U.mdShade.value.x = dp.k; MOOD_U.mdShade.value.w = dp.core!;
   MOOD_U.mdDapple.value.set(dp.streak!, dp.pools!, dp.cover!, dp.width!);
@@ -139,6 +149,5 @@ export function setHour(hour: number, st: MoodStage, grade: boolean): Mood {
   WEATHER.dark.value = WEATHER_DEFAULTS.dark * m.clouds; WEATHER.sheen.value = WEATHER_DEFAULTS.sheen * m.sheen;
   plantLight(m, lv, MOOD_U.mdPlant.value);
   setWaterColours(m.water);
-  if (grade) gradeAt(hour);
   return m;
 }

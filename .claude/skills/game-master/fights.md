@@ -32,12 +32,39 @@ Stop when they say so, or when three waits in a row bring nothing and nobody is 
 }
 ```
 
-- Every field, place and enemy: `game/packages/sim/src/challenges/challenge.ts`. Layouts: `layouts.ts` beside it. What `twist` can be: `packages/sim/src/twists.ts`. A step, a push or the closing hedge can't be made here.
+- Every field, place and enemy: `game/packages/sim/src/challenges/challenge.ts`. Layouts: `layouts.ts` beside it. What `twist` can be: `packages/sim/src/twists.ts`. Rooms, things to take and events: below. A step, a push or the closing hedge can't be made here.
 - x runs right and y **down** the screen, from the middle of the place. They see about 21 u to the sides, 19 up and 10 down. The first group is in view and 8 u or more away; who comes later begins 23 u or more to a side, or farther than 20 up, and walks in.
 - `layout` brings rocks, walls and the start; `shift` moves all of it. At `verge` a room has to sit low (`[0, 6]`), or later groups start in view.
 - Give an element to shamans only. A cult priest or necromancer with one doesn't cast it, and a priest with one may only stand there (#1265).
 - `sees`, `sudden` or `ready` decide how it begins: they wait for you, they are on you, or you have so many seconds.
 - A new `id` for every fight, also for one you changed after they played it. The name and the rule say what can be seen, never how hard it is.
+
+## Rooms, things and what happens
+
+A fight can bring its own rooms, things made of plain shapes, and acts: what happens, and when. All of it is data in the same JSON, so **nothing in the code has to change** for an idea. Every field with its meaning: `game/packages/sim/src/challenges/set-piece.ts`. Read it once before your first.
+
+```json
+"dark": true, "start": [-10, 0], "sees": 5,
+"rooms": [{ "from": [-14, -5], "to": [-4, 5], "floor": "stone" }, { "from": [-4, -8], "to": [12, 6], "floor": "tiles" }],
+"doors": [{ "at": [-4, 0] }],
+"things": [
+  { "id": "heart", "label": "35 health", "lies": 12, "moves": "floats", "parts": [{ "shape": "gem", "size": [0.6, 0.8, 0.6], "at": [0, 0.5, 0], "color": "#ff4a6a", "glows": true }] },
+  { "id": "moss", "at": [[0, 4]], "label": "Runes", "again": 20, "parts": [{ "shape": "disc", "size": [1.2, 0.15, 1.2], "color": "#4fb8a8", "glows": true }] }],
+"acts": [
+  { "when": { "falls": "any", "nth": 4 }, "does": [{ "do": "put", "thing": "heart" }] },
+  { "when": { "take": "heart" }, "does": [{ "do": "heal", "health": 35 }] },
+  { "when": { "take": "moss" }, "does": [{ "do": "boon", "kind": "runes", "by": 2, "secs": 8 }] },
+  { "when": { "at": 40 }, "does": [{ "do": "say", "text": "A drum, far below. Everybody quickens." }, { "do": "boon", "kind": "pace", "by": 1.3, "secs": 15, "to": "all" }] }]
+```
+
+- **Rooms** (at most 12) make a fight indoors: spells and Blinks stop at the walls. Each needs a door, and only what stands in a room can be walked to. `dark` paints everything outside the rooms black and lights them as under ground; without it they stand in the daylight of the place. About 31 u to the sides, 21 up and 16 down of the middle of `verge` can be used. From inside one room they see into the next, so rooms hide nobody: `sees` decides who wakes when.
+- **Doors** are open gaps unless `shut`. One with an `id` is an iron gate that only an act moves; one with a `bar` is wooden, the wizard bars it by standing there, and brutes break it.
+- **Things** are 1 to 8 plain shapes. A wizard is 1.8 u tall. A label is for what the player has to know before they choose ("35 health"), never for decoration. Glow is for what can be taken. `solid` ones are cover.
+- **Acts.** A pickup is a thing and an act `take`; something they have to stay by is `stand`; a clock is `at`, with `every` to repeat. `boon` goes to whoever did it unless you give `to`: `wizards`, `foes` or `all`. What bursts or brings enemies shows a ring first.
+- With an act that does `win`, beating everybody doesn't win: say in the rule what does.
+- **What an act can't do yet:** move a thing or a wall, carry something, follow a wizard, give a new spell, count, or ask for two things at once (chain with `after`, or a gate that the first opens). If an idea needs one of these, make the nearest that works, tell them afterwards, and file it.
+- One set piece that changes what they do beats five that decorate. Give it a price: the heart lies where the archers shoot, the well heals and draws a blast.
+- `try` plays it with a scripted wizard who goes for pickups, bells and gates. If it never wins, a gate may not open or a thing can't be reached.
 
 ## Judgment
 

@@ -125,3 +125,11 @@ export function postWants(w: World, s: number): { x: number; y: number; near: nu
   const q = d * 6, flees = d > 0 && p.is[d] === DOOR.open;
   return flees ? { x: p.at[q + 4], y: p.at[q + 5], near: 0.8 } : { x: p.at[q] + 4, y: (p.at[q + 1] + p.at[q + 3]) / 2, near: 2 };
 }
+/** Shuts door d or opens it, as if somebody had been at its bar; false while somebody is in the way. A broken one stays as it is. */
+export function setDoor(w: World, d: number, close: boolean): boolean {
+  const p = w.post!;
+  if (p.is[d] === DOOR.broken || (p.is[d] === DOOR.shut) === close) return true;
+  if (close) return shut(w, d);
+  p.is[d] = DOOR.open; w.walls.type[p.slot[d]] = WALL.none;
+  return true;
+}

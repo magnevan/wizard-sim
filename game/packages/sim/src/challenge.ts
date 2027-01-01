@@ -13,13 +13,14 @@ import { giveElement } from './casters';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { CHALLENGES, PLACES, type Challenge, type Foes } from './challenges';
 import { WALL } from './compile';
-import { T } from './config';
+import { RUNES, T } from './config';
 import { EL, elementName, N_EL } from './elements';
 import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
 import { MADE, checkpointOf, madeFight } from './made';
 import { clearWay } from './nav';
+import { PIECE, beginPiece, boon, hasPiece, newPiece, piecePending, pieceShare, tickPiece, wonByAct } from './set-piece';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -75,14 +76,15 @@ function waysIn(w: World, who: readonly Foes[], sx: number, sy: number): [x: num
   return best;
 }
 
-/** These come, each looking at the wizards. `comes`: later than the fight began. */
-function bring(w: World, they: readonly Foes[], comes = true): void {
+/** These come, each looking at the wizards. `comes`: later than the fight began, from out of sight. `climbs`: s it takes each to get up out of the ground. */
+function bring(w: World, they: readonly Foes[], comes = true, climbs = 0): void {
   const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place], ways = comes && f.roams ? waysIn(w, they, sx, sy) : null;
   for (const [k, [who, x, y, el]] of they.entries()) {
     const [X, Y] = comes && f.outside ? outOfThorns(w, k, they.length) : ways?.[k] ?? [px + x, py + y];
     const i = spawnEnemy(w, FOE_ARCH[who], X, Y, { face: atan2Turns(sy - y, px + sx - X) });
     if (i < 0) continue;
     if (comes && f.outside) w.bodies.down[i] = T(TWIST.hedge.crawls);
+    if (climbs) w.bodies.down[i] = T(climbs);
     if (el) giveElement(w, i, EL[el]);
     if (w.twist && who === 'powder goblin') w.twist.has[i] = 1;
     if (f.tough) w.bodies.hp[i] = w.bodies.maxHp[i] = w.bodies.maxHp[i] * f.tough;
@@ -112,6 +114,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
+  if (w.piece) beginPiece(w, f, px, py);
   if (f.twist) beginTwist(w, [f.twist].flat(), px + (f.push?.stone[0] ?? 0), py + (f.push?.stone[1] ?? 0), slot, f.stone);
   if (f.might) beginMight(w, f.might.at.map(([x, y]) => [px + x, py + y]), f.might.stays ?? 0);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
@@ -162,16 +165,17 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
+  if (w.piece) { const [px, py] = PLACES[f.place]; if (tickPiece(w, f, st[2] > 0, px, py, cameOf(w) === (1 << f.groups.length) - 1, () => left(w), (who) => bring(w, who, false, PIECE.climbs))) { st[3] = 1; return; } }
   if (w.twist && tickTwist(w, st[2] > 0, strike, f.might?.stays)) { st[3] = 1; return; }
   if (w.post && tickPost(w, st[2] > 0, (group, n, x, y) => climb(w, group, n, x, y))) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || (f.ready !== undefined && w.clock[0] >= T(f.ready)) || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
-  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0);
+  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w);
   if (k < 0) {
     if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }
-    else if (!still) st[3] = 1;
+    else if (!still) { if (!wonByAct(f)) st[3] = 1; }
     else if (f.again) {
       const more = callersSend(w, f.again.every), [sx] = f.start ?? [0, 0];
       if (more) bring(w, f.again.who.slice(0, more.callers).map(([who, x, y, el]): Foes => [who, more.nth % 2 ? 2 * sx - x : x, y, el]));
@@ -197,17 +201,17 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
-  indoors: (w) => !!fightOf(w)?.indoors,
-  state: (w, opts) => { w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post) w.post = newPost(); },
+  indoors: (w) => { const f = fightOf(w); return !!(f?.indoors || f?.rooms); },
+  state: (w, opts) => { w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f && hasPiece(f)) w.piece = newPiece(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = w.made ? MADE : CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : [])],
+  pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.piece ? [w.piece] : [])],
   passes: aloft,
   onSpawn: (w, i) => { forgetHurl(w, i); forgetTwist(w, i); },
-  share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1),
-  regen: (w, i) => (w.enc.state[2] ? twistRegen(w, i) : undefined),
+  share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),
+  regen: (w, i) => { const own = w.enc.state[2] ? twistRegen(w, i) : undefined, k = boon(w, i, 'runes'); return k === 1 ? own : (own ?? RUNES.regen) * k; },
   enemies: { restAt: waits },
   reached: (w) => { const f = fightOf(w); return f && checkpointOf(f); },
 });

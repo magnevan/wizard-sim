@@ -6,8 +6,10 @@
  */
 import { standsBy } from './archetypes';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
-import { CHALLENGES, FEELINGS, LAYOUTS, PLACES, type Challenge, type Foe, type Foes, type Group, type Guess } from './challenges';
+import { BOONS, CHALLENGES, FEELINGS, FLOORS, LAYOUTS, PLACES, SHAPES, WHOM, type Act, type Challenge, type Door, type Effect, type Foe, type Foes, type Group, type Guess, type Hall, type Part, type Spot, type Thing, type When } from './challenges';
 import { len } from './geom';
+import { PIECE, inRooms, layRooms, pieceWalls } from './set-piece';
+import { POST_DOORS } from './post';
 import { THORNS } from './thorns';
 import { cosTurns, sinTurns } from './trig';
 import { TWISTS } from './twists';
@@ -61,20 +63,112 @@ function guess(v: unknown): Guess {
   return { looks: five('looks'), hard: five('hard'), fun: five('fun'), choice: text(g.choice, 'guess.choice', 400), why: text(g.why, 'guess.why', 800) };
 }
 
+const spot = (v: unknown, at: string): Spot => { const [x, y] = list(v, at, 2, 2); return [num(x, `${at}: x`, -FIELD.x, FIELD.x), num(y, `${at}: y`, -FIELD.y, FIELD.y)]; };
+const three = (v: unknown, at: string, lo: number, hi: number): readonly [number, number, number] => { const q = list(v, at, 3, 3).map((n) => num(n, at, lo, hi)); return [q[0], q[1], q[2]]; };
+/** A field where it is given. */
+const maybe = <K extends string, V>(o: Obj, k: K, read: (v: unknown) => V): { [Q in K]?: V } => (o[k] === undefined ? {} : { [k]: read(o[k]) } as { [Q in K]?: V });
+const yes = <K extends string>(o: Obj, k: K, at: string): { [Q in K]?: true } => (o[k] === undefined || o[k] === false ? {} : o[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${at}.${k} is true or left out`));
+const name = (v: unknown, at: string): string => { const t = text(v, at, 30); return /^[a-z0-9]+(-[a-z0-9]+)*$/.test(t) ? t : no(`${at} should be lower-case words with dashes`); };
+const twice = (ids: readonly (string | undefined)[], at: string): void => { const q = ids.find((d, k) => d !== undefined && ids.indexOf(d) !== k); if (q) no(`${at} has two with the id ${q}`); };
+
+function part(v: unknown, at: string): Part {
+  const p = obj(v, at); only(p, at, ['shape', 'size', 'at', 'color', 'turn', 'glows']);
+  return { shape: one(p.shape, `${at}.shape`, SHAPES), size: three(p.size, `${at}.size`, 0.02, 12), ...maybe(p, 'at', (q) => three(q, `${at}.at`, -8, 8)), color: typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : no(`${at}.color should be as #d84a2e`), ...maybe(p, 'turn', (q) => three(q, `${at}.turn`, -360, 360)), ...yes(p, 'glows', at) };
+}
+function thing(v: unknown, k: number): Thing {
+  const at = `things[${k}]`, t = obj(v, at); only(t, at, ['id', 'parts', 'at', 'label', 'near', 'lies', 'again', 'solid', 'moves']);
+  if (t.solid !== undefined && t.at === undefined) no(`${at} is solid, so it needs at`);
+  return {
+    id: name(t.id, `${at}.id`), parts: list(t.parts, `${at}.parts`, 1, 12).map((p, q) => part(p, `${at}.parts[${q}]`)), ...maybe(t, 'at', (q) => list(q, `${at}.at, a list of places`, 1, 24).map((s, n) => spot(s, `${at}.at[${n}]`))), ...maybe(t, 'label', (q) => text(q, `${at}.label`, 40)),
+    ...maybe(t, 'near', (q) => num(q, `${at}.near`, 0.5, 8)), ...maybe(t, 'lies', (q) => num(q, `${at}.lies`, 1, PIECE.longest)), ...maybe(t, 'again', (q) => num(q, `${at}.again`, 1, PIECE.longest)), ...maybe(t, 'solid', (q) => num(q, `${at}.solid`, 0.8, 4)), ...maybe(t, 'moves', (q) => one(q, `${at}.moves`, ['spins', 'bobs', 'floats'] as const)),
+  };
+}
+function when(v: unknown, at: string): When {
+  const q = obj(v, at), keys = ['at', 'take', 'stand', 'falls', 'left', 'hurt', 'after'] as const, by = keys.filter((k) => q[k] !== undefined), secs = (lo: number): number => num(q.secs, `${at}.secs`, lo, PIECE.longest);
+  if (by.length !== 1) no(`${at} should have one of ${keys.join(', ')}`);
+  only(q, at, [by[0], ...({ at: ['every'], stand: ['secs'], falls: ['nth'], after: ['secs'] } as Record<string, string[]>)[by[0]] ?? []]);
+  switch (by[0]) {
+    case 'at': return { at: num(q.at, `${at}.at`, 0, PIECE.longest), ...maybe(q, 'every', (n) => num(n, `${at}.every`, 1, PIECE.longest)) };
+    case 'take': return { take: name(q.take, `${at}.take`) };
+    case 'stand': return { stand: name(q.stand, `${at}.stand`), secs: secs(0) };
+    case 'falls': return { falls: one(q.falls, `${at}.falls`, ['any', ...FOES]), ...maybe(q, 'nth', (n) => num(n, `${at}.nth`, 1, 60, true)) };
+    case 'left': return { left: num(q.left, `${at}.left`, 0, 60, true) };
+    case 'hurt': return { hurt: num(q.hurt, `${at}.hurt`, 0.05, 1) };
+    default: return { after: name(q.after, `${at}.after`), secs: secs(0) };
+  }
+}
+function effect(v: unknown, at: string): Effect {
+  const e = obj(v, at), to = (): { to?: (typeof WHOM)[number] } => maybe(e, 'to', (q) => one(q, `${at}.to`, WHOM)), known = (...k: string[]): void => only(e, at, ['do', ...k]), here = (): { at?: Spot } => maybe(e, 'at', (q) => spot(q, `${at}.at`)), warn = (): { warn?: number } => maybe(e, 'warn', (n) => num(n, `${at}.warn`, 0.5, 30));
+  const does = one(e.do, `${at}.do`, ['heal', 'refill', 'boon', 'bring', 'blast', 'put', 'clear', 'open', 'shut', 'say', 'win']);
+  switch (does) {
+    case 'heal': known('health', 'to'); return { do: does, health: num(e.health, `${at}.health`, 1, 1000), ...to() };
+    case 'refill': known('runes', 'to'); return { do: does, ...maybe(e, 'runes', (r) => list(r, `${at}.runes`, 1, RUNES.length).map((q) => one(q, `${at}.runes`, RUNES))), ...to() };
+    case 'boon': { known('kind', 'by', 'secs', 'to'); const kind = one(e.kind, `${at}.kind`, BOONS); return { do: does, kind, by: kind === 'mend' ? num(e.by, `${at}.by (health a second)`, -30, 100) : kind === 'pace' ? num(e.by, `${at}.by (a factor)`, 0.4, 2) : num(e.by, `${at}.by (a factor)`, 0, PIECE.most), secs: num(e.secs, `${at}.secs`, 1, PIECE.longest), ...to() }; }
+    case 'bring': known('who', 'warn', 'here'); return { do: does, who: foes(e.who, `${at}.who`), ...warn(), ...yes(e, 'here', at) };
+    case 'blast': known('harm', 'wide', 'at', 'warn'); return { do: does, harm: num(e.harm, `${at}.harm`, 1, 500), wide: num(e.wide, `${at}.wide`, 0.5, 10), ...here(), ...warn() };
+    case 'put': known('thing', 'at'); return { do: does, thing: name(e.thing, `${at}.thing`), ...here() };
+    case 'clear': known('thing'); return { do: does, thing: name(e.thing, `${at}.thing`) };
+    case 'open': case 'shut': known('door'); return { do: does, door: name(e.door, `${at}.door`) };
+    case 'say': known('text'); return { do: does, text: text(e.text, `${at}.text`, 120) };
+    case 'win': known(); return { do: does };
+  }
+}
+function act(v: unknown, k: number): Act {
+  const at = `acts[${k}]`, a = obj(v, at); only(a, at, ['id', 'when', 'times', 'does']);
+  return { ...maybe(a, 'id', (q) => name(q, `${at}.id`)), when: when(a.when, `${at}.when`), ...maybe(a, 'times', (n) => num(n, `${at}.times`, 1, 999, true)), does: list(a.does, `${at}.does`, 1, 8).map((e, q) => effect(e, `${at}.does[${q}]`)) };
+}
+function hall(v: unknown, k: number): Hall {
+  const at = `rooms[${k}]`, r = obj(v, at); only(r, at, ['from', 'to', 'floor']);
+  const from = spot(r.from, `${at}.from`), to = spot(r.to, `${at}.to`);
+  if (to[0] - from[0] < 3 || to[1] - from[1] < 3) no(`${at} goes from its upper left corner to its lower right one, 3 u or more each way`);
+  return { from, to, ...maybe(r, 'floor', (q) => one(q, `${at}.floor`, FLOORS)) };
+}
+function door(v: unknown, k: number): Door {
+  const at = `doors[${k}]`, d = obj(v, at); only(d, at, ['at', 'wide', 'id', 'shut', 'bar']);
+  const q = { at: spot(d.at, `${at}.at`), ...maybe(d, 'wide', (n) => num(n, `${at}.wide`, 1.6, 12)), ...maybe(d, 'id', (i) => name(i, `${at}.id`)), ...yes(d, 'shut', at), ...maybe(d, 'bar', (b) => spot(b, `${at}.bar`)) };
+  if (q.bar) { const far = len(q.bar[0] - q.at[0], q.bar[1] - q.at[1]); if (far < 1 || far > (q.wide ?? 3) / 2 + 2.5) no(`${at}.bar should be a step or two from the door, on the side it is barred from`); }
+  return q;
+}
+/** Its rooms, things and acts, and that each names what there is. */
+function setPiece(f: Obj, has: (k: string) => boolean): Pick<Challenge, 'rooms' | 'doors' | 'dark' | 'things' | 'acts'> {
+  const rooms = has('rooms') ? list(f.rooms, 'rooms', 1, 12).map(hall) : undefined, doors = has('doors') ? list(f.doors, 'doors', 1, PIECE.doors).map(door) : undefined, things = has('things') ? list(f.things, 'things', 1, PIECE.kinds).map(thing) : undefined, acts = has('acts') ? list(f.acts, 'acts', 1, PIECE.acts).map(act) : undefined;
+  twice(things?.map((t) => t.id) ?? [], 'things'); twice(acts?.map((a) => a.id) ?? [], 'acts'); twice(doors?.map((d) => d.id) ?? [], 'doors');
+  const a = things?.reduce((n, t) => n + (t.at?.length ?? 0), 0) ?? 0;
+  if (a > PIECE.things - 16) no(`${a} things on the ground at once are too many: ${PIECE.things - 16} at most`);
+  if ((doors ?? []).filter((d) => d.bar).length > POST_DOORS) no(`only ${POST_DOORS} doors can have a bar`);
+  if (rooms && doors) layRooms(rooms, doors).doors.forEach((l, k) => { if (!l) no(`doors[${k}] at ${doors[k].at.join(', ')} is in no wall, or is too wide for it: its middle has to be on a side of a room`); });
+  const thingOf = (id: string, at: string): Thing => things?.find((t) => t.id === id) ?? no(`${at}: there is no thing ${id}`);
+  (acts ?? []).forEach((q, k) => {
+    const at = `acts[${k}]`, w = q.when;
+    if ('take' in w && thingOf(w.take, at).solid) no(`${at}: ${w.take} is solid, so nobody can walk onto it: stand by it instead`);
+    if ('stand' in w) { const t = thingOf(w.stand, at); if (t.solid && (t.near ?? PIECE.near) < t.solid / 2 + 0.8) no(`${at}: ${w.stand} is solid and ${t.solid} wide, so its near has to be ${t.solid / 2 + 0.8} or more`); }
+    if ('after' in w && !acts!.some((a) => a.id === w.after)) no(`${at}: there is no act ${w.after}`);
+    q.does.forEach((e, n) => {
+      const here = `${at}.does[${n}]`;
+      if (e.do === 'put' || e.do === 'clear') { if (thingOf(e.thing, here).solid) no(`${here}: ${e.thing} is solid, so it stays where it is`); }
+      if ((e.do === 'open' || e.do === 'shut') && !doors?.some((d) => d.id === e.door)) no(`${here}: there is no door with the id ${e.door}`);
+    });
+  });
+  return { ...(rooms ? { rooms } : {}), ...(doors ? { doors } : {}), ...(has('dark') ? yes(f, 'dark', 'the fight') : {}), ...(things ? { things } : {}), ...(acts ? { acts } : {}) };
+}
+
 /** `layout` (one of LAYOUTS, moved by `shift`) may stand for `rocks` and `indoors`. */
 function build(v: unknown): Challenge {
   const f = obj(v, 'the fight'), has = (k: string): boolean => f[k] !== undefined && f[k] !== false, flag = <K extends string>(k: K): { [Q in K]?: true } => (has(k) ? (f[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${k} is true or left out`)) : {});
-  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'groups', 'aim', 'guess']);
+  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
   if (ground && (has('rocks') || has('indoors'))) no('layout brings its own rocks: leave out rocks and indoors');
+  if (has('rooms') && (ground || has('indoors'))) no('rooms have walls of their own, which stop spells: leave out layout and indoors');
+  if (!has('rooms') && (has('doors') || has('dark'))) no('doors and dark belong to rooms');
+  const set = setPiece(f, has);
   const [dx, dy] = has('shift') ? list(f.shift, 'shift', 2, 2).map((n) => num(n, 'shift', -20, 20)) : [0, 0];
   const rocks = ground?.rocks?.map(([a, b, c, d]): [number, number, number, number] => [a + dx, b + dy, c + dx, d + dy]) ?? (has('rocks') ? lines(f.rocks, 'rocks') : undefined);
   const start = has('start') ? list(f.start, 'start', 2, 2).map((n, k) => num(n, 'start', k ? -FIELD.y : -FIELD.x, k ? FIELD.y : FIELD.x)) : ground ? [dx, 4 + dy] : undefined;
   const twist = has('twist') ? list([f.twist].flat(), 'twist', 1, 3).map((t) => one(t, 'twist', TWISTS.filter((k) => !BY_HAND.includes(k)))) : undefined;
   if (has('sudden') && f.ready !== undefined) no('sudden sends them at once and ready gives time first: only one of them');
-  if ((twist || ground?.indoors || has('indoors') || f.ready !== undefined) && !has('rule')) no('rule is missing: the player has to be told of a twist, of walls that stop spells, and of time to make ready');
+  if ((twist || ground?.indoors || has('indoors') || set.rooms || set.acts || f.ready !== undefined) && !has('rule')) no('rule is missing: the player has to be told of a twist, of walls that stop spells, of what things and acts do, and of time to make ready');
   const groups = list(f.groups, 'groups', 1, 20).map(group);
   let stone: Challenge['stone'];
   if (has('stone')) {
@@ -98,7 +192,7 @@ function build(v: unknown): Challenge {
     id: id.startsWith('gm-') ? id : `gm-${id}`, name: text(f.name, 'name', 40), ...(has('made') ? { made: /^\d{4}-\d\d-\d\d$/.test(String(f.made)) ? String(f.made) : no('made is a day, as 2027-01-31') } : {}), place: one(f.place, 'place', Object.keys(PLACES) as (keyof typeof PLACES)[]),
     ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
     ...(f.sees === undefined ? {} : { sees: num(f.sees, 'sees', 1, 30) }), ...flag('sudden'), ...(f.ready === undefined ? {} : { ready: num(f.ready, 'ready', 1, 120) }), ...(spent ? { spent } : {}), ...flag('hurls'), ...(twist ? { twist } : {}), ...(has('rule') ? { rule: text(f.rule, 'rule', 400) } : {}),
-    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), guess: guess(f.guess),
+    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), guess: guess(f.guess),
   };
 }
 
@@ -146,19 +240,37 @@ function offLine(x: number, y: number, [x1, y1, x2, y2]: readonly [number, numbe
   const dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
   return len(x - x1 - k * dx, y - y1 - k * dy);
 }
+/** What is wrong with where a fight's rooms are: something of the place stands in one, or a part of them has no way in. */
+function pieceGround(f: Challenge, w: World, out: string[]): void {
+  const [px, py] = PLACES[f.place], rooms = f.rooms!, [sx, sy] = f.start ?? [0, 0], walls = pieceWalls(f), W = FIELD.x * 2 + 5, H = FIELD.y * 2 + 5, X = (k: number): number => k - FIELD.x - 2, Y = (k: number): number => k - FIELD.y - 2;
+  rooms.forEach((r, n) => {
+    for (let y = r.from[1] + 1; y < r.to[1]; y++) for (let x = r.from[0] + 1; x < r.to[0]; x++) if (wallAt(w, px + x, py + y, 0.5, -1, true) >= 0) { out.push(`something of the ${f.place} stands in rooms[${n}], at ${Math.round(x)}, ${Math.round(y)}: move or shrink the room`); return; }
+  });
+  // a step at a time from the start, by every door, shut or not
+  const seen = new Uint8Array(W * H), at = (x: number, y: number): number => Math.round(x + FIELD.x + 2) + W * Math.round(y + FIELD.y + 2), crosses = (ax: number, ay: number, bx: number, by: number): boolean => walls.some(([x1, y1, x2, y2]) => (ax === bx ? y1 === y2 && ax >= Math.min(x1, x2) && ax <= Math.max(x1, x2) && (y1 - ay) * (y1 - by) <= 0 : x1 === x2 && ay >= Math.min(y1, y2) && ay <= Math.max(y1, y2) && (x1 - ax) * (x1 - bx) <= 0));
+  const next = [at(sx, sy)]; seen[next[0]] = 1;
+  while (next.length) {
+    const k = next.pop()!, cx = k % W, cy = Math.floor(k / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, q = nx + ny * W; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[q] || crosses(X(cx) + 0.01, Y(cy) + 0.01, X(nx) + 0.01, Y(ny) + 0.01)) continue; seen[q] = 1; next.push(q); }
+  }
+  const shut = (who: string, x: number, y: number): void => { if (!seen[at(x, y)]) out.push(`${who} at ${x}, ${y} has no way to the wizards: a door is missing`); };
+  for (const [who, x, y] of f.groups.flatMap((g) => g.who)) shut(who, x, y);
+  for (const t of f.things ?? []) if (!t.solid && f.acts?.some((a) => ('take' in a.when && a.when.take === t.id) || ('stand' in a.when && a.when.stand === t.id))) for (const [x, y] of t.at ?? []) shut(t.id, x, y);
+}
 /**
  * What is wrong with where a fight has everybody: in rock, in a tree, out of sight at the start, in sight as they come, or too many. `w`: the fights' room with no fight on.
  * The listed fights are held to the same (made.test.ts).
  */
 export function fightFlaws(f: Challenge, w: World): string[] {
-  const out: string[] = [], [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0], all = f.groups.flatMap((g) => g.who), { rows } = w.def.height!, sees = CHALLENGE.sees;
+  const out: string[] = [], [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0], brought = (f.acts ?? []).flatMap((a) => a.does.flatMap((e) => (e.do === 'bring' ? [e] : []))), all = [...f.groups.flatMap((g) => g.who), ...brought.flatMap((e) => e.who)], { rows } = w.def.height!, sees = CHALLENGE.sees;
   const level = (x: number, y: number): string | undefined => rows[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)];
-  const walls = [...f.rocks ?? [], ...f.thorns ?? []], pieces = (f.rocks?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), 0);
+  const own = pieceWalls(f), walls = [...f.rocks ?? [], ...own, ...f.thorns ?? []], pieces = (f.rocks?.length ?? 0) + own.length + (f.doors?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), 0);
   if (pieces > MAX_WALLS / 4) out.push(`${pieces} pieces of wall leave too little room for the wizards' own: ${MAX_WALLS / 4} at most (a thorn is a piece every ${THORNS.piece} u)`);
   if (all.length > ((MAX_BODIES - MAX_SEATS) * 2) / 3) out.push(`${all.length} enemies are too many: ${Math.floor(((MAX_BODIES - MAX_SEATS) * 2) / 3)} at most`);
   if (!f.groups[0].who.some(([who]) => !standsBy(FOE_ARCH[who]))) out.push('the first group has nobody to beat');
   const wrong = (who: string, x: number, y: number): string | undefined =>
-    walls.some((l) => offLine(x, y, l) < 0.9) ? 'stands in a wall of the fight' : wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 ? `stands in something at the ${f.place}` : level(px + x, py + y) !== level(px, py) ? `is on other ground than the ${f.place}` : undefined;
+    walls.some((l) => offLine(x, y, l) < 0.9) || f.things?.some((t) => t.solid && t.at?.some(([a, b]) => Math.abs(x - a) < t.solid! / 2 && Math.abs(y - b) < t.solid! / 2)) ? 'stands in a wall of the fight' : f.dark && !inRooms(f.rooms!, x, y) ? 'is outside the rooms, where all is dark' : wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 ? `stands in something at the ${f.place}` : level(px + x, py + y) !== level(px, py) ? `is on other ground than the ${f.place}` : undefined;
+  if (f.rooms) pieceGround(f, w, out);
   const taken = all.map(([, x, y]) => [x, y] as const);
   /** The nearest free spot, for whoever can't see the place; who comes later isn't moved nearer the wizards. */
   const free = (who: string, x: number, y: number, later: boolean): string => {
@@ -172,14 +284,18 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   };
   for (const [x, y] of CHALLENGE.seats) { const what = wrong('a wizard', sx + x, sy + y); if (what) out.push(`a wizard at ${sx + x}, ${sy + y} ${what}: move the start`); }
   f.groups.forEach((g, n) => { for (const [who, x, y] of g.who) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} ${what}${free(who, x, y, n > 0)}`); } });
+  for (const e of brought) if (!e.here) for (const [who, x, y] of e.who) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of an act ${what}${free(who, x, y, false)}`); }
+  for (const t of f.things ?? []) if (!t.solid) for (const [x, y] of t.at ?? []) { const what = wrong(t.id, x, y); if (what) out.push(`${t.id} at ${x}, ${y} ${what}`); }
+  for (const a of f.acts ?? []) for (const e of a.does) if (e.do === 'put' && e.at) { const what = wrong(e.thing, ...e.at); if (what) out.push(`${e.thing} at ${e.at.join(', ')} of an act ${what}`); }
+  for (const a of f.acts ?? []) if (a.does.some((e) => e.do === 'win') && 'falls' in a.when) { const q = a.when; if (all.filter(([who]) => q.falls === 'any' || FOE_ARCH[who] === FOE_ARCH[q.falls]).length < (q.nth ?? 1)) out.push(`nobody can win it: an act wins when ${q.nth ?? 1} of ${q.falls} have fallen, and there aren't as many`); }
   for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
   const again = (f.again?.who ?? []).flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
   for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
-    if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
+    if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && len(x - sx, y - sy) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start, or sudden`);
   }
-  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams`);
+  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams, or an act that brings them up out of the ground`);
   return out;
 }

@@ -23,6 +23,7 @@ import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, 
 import { jarOpen } from './worn';
 import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
+import { boon } from './set-piece';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { breakWindup, heldBlow } from './blows';
@@ -881,7 +882,7 @@ export const hasteOf = (w: World, i: number): number => {
   if (i < 0) return 1;
   const aura = hasted(w, i) ? STRUCT.hasteMult : 1;
   const q = stackOf(w, i, PU.quickstep);
-  return q ? aura * (1 + PERKS.quickstep * q) : aura;
+  return (q ? aura * (1 + PERKS.quickstep * q) : aura) * boon(w, i, 'pace');
 };
 
 /** A glyph's trigger radius: STRUCT.glyphRadius, wider with Lingering. */

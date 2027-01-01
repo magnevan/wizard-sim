@@ -14,7 +14,7 @@ export function field(seed: number, n: number, round: boolean): World {
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
   b.x[0] = b.y[0] = 0;
   for (let k = 0; k < n; k++) {
-    const a = round ? k / n * 2 * Math.PI : Math.PI + (k * 0.618034 % 1 - 0.5) * 1.1, r = round ? 11 : 9 + (k * 0.41421 % 1) * 6;
+    const u = (k + seed * 7) * 0.618034 % 1, v = (k + seed * 3) * 0.41421 % 1, a = round ? (k + u * 0.6 + seed * 0.3) / n * 2 * Math.PI : Math.PI + (u - 0.5) * 1.1, r = round ? 10 + 2 * v : 9 + v * 6; // (every seed its own places)
     spawnEnemy(w, ARCH.swarmer, Math.cos(a) * r, Math.sin(a) * r);
   }
   return w;

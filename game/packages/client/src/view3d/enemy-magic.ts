@@ -128,7 +128,13 @@ const shader = (vertexShader: string, fragmentShader: string, uniforms: Record<s
   new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...more });
 
 interface Blow { tick: number; owner: number; x: number; y: number; hard: number }
-interface End { tick: number; x1: number; y1: number; x2: number; y2: number; broke: boolean; fromX: number; fromY: number }
+interface End { tick: number; x1: number; y1: number; x2: number; y2: number; side: number; broke: boolean; fromX: number; fromY: number }
+
+/** On which side of pane k its caster carries it, 1 along its own z or -1; 0 for one that stands. */
+function sideOf(w: World, k: number): number {
+  const wl = w.walls, b = w.bodies, i = wl.owner[k], dx = wl.x2[k] - wl.x1[k], dy = wl.y2[k] - wl.y1[k];
+  return plies(w, i) ? Math.sign(dx * (b.y[i] - (wl.y1[k] + wl.y2[k]) / 2) - dy * (b.x[i] - (wl.x1[k] + wl.x2[k]) / 2)) || 1 : 0;
+}
 
 class Pane {
   readonly group = new THREE.Group();
@@ -156,17 +162,18 @@ class Pane {
     const wl = w.walls, age = t - wl.born[k] / 60, q = Math.min(1, age / PANE.rises);
     this.stand(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], q * (2 - q), ground);
     this.glass.visible = true; this.shards.visible = false;
-    const i = wl.owner[k], held = tip && plies(w, i); this.u.uBend.value = 0; this.threads.visible = !!held;
-    if (held) this.carried(w, i, t, tip, ground);
+    const side = sideOf(w, k); this.u.uBend.value = 0; this.threads.visible = !!tip && side !== 0;
+    if (side) this.carried(w, wl.owner[k], side, t, tip);
     this.u.uT.value = t; this.u.uHp.value = wl.hp[k] / wl.maxHp[k]; this.u.uSeed.value = (wl.owner[k] * 1.7) % 5; this.u.uLive.value = 1;
     if (hit) this.u.uHit.value.set(along(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], hit.x, hit.y), 1.35 - this.size.y / 2, t - hit.tick / 60, hit.hard); else this.u.uHit.value.set(0, 0, 9, 0);
   }
   /** Off the ground, leaned back to whoever carries it, and bobbing with his steps; threads of light run to it from `tip`. */
-  private carried(w: World, i: number, t: number, tip: THREE.Vector3, ground: Ground): void {
-    const b = w.bodies, g = this.group, him = ground(b.x[i], b.y[i]), a = g.rotation.y, side = Math.sign((him.x - g.position.x) * Math.sin(a) + (him.z - g.position.z) * Math.cos(a)) || 1, pace = Math.min(1, Math.hypot(b.vx[i], b.vy[i]) / 2);
+  private carried(w: World, i: number, side: number, t: number, tip?: THREE.Vector3): void {
+    const b = w.bodies, g = this.group, pace = Math.min(1, Math.hypot(b.vx[i], b.vy[i]) / 2);
     g.position.y += CARRY.up + 0.05 * Math.sin(t * 1.9) + CARRY.bobs * pace * Math.abs(Math.sin(t * 5.5));
     g.rotation.x = side * (CARRY.leans + 0.03 * pace * Math.sin(t * 5.5)); g.rotation.z = 0.02 * pace * Math.sin(t * 5.5 + 1);
     this.u.uBend.value = side * CARRY.bends;
+    if (!tip) return;
     g.updateMatrixWorld(); const at = g.worldToLocal(tip.clone()), p = this.threads.geometry.attributes.position as THREE.BufferAttribute;
     for (let n = 0; n < THREADS; n++) {
       const x = (n / (THREADS - 1) - 0.5) * 3.4, y = 0.35 * Math.sin(n * 2.4 + t * 1.3), z = side * CARRY.bends * 4 * (x / this.size.x) ** 2, wide = 0.05;
@@ -183,7 +190,8 @@ class Pane {
       this.s.uAge.value = age; this.s.uFrom.value.set(along(e.x1, e.y1, e.x2, e.y2, e.fromX, e.fromY), 1.35 - this.size.y / 2);
       return;
     }
-    this.stand(e.x1, e.y1, e.x2, e.y2, 1 - age / PANE.sinks, ground);
+    this.stand(e.x1, e.y1, e.x2, e.y2, e.side ? 1 : 1 - age / PANE.sinks, ground);
+    if (e.side) { this.group.position.y += CARRY.up; this.group.rotation.x = e.side * CARRY.leans; this.u.uBend.value = e.side * CARRY.bends; } // (one that was carried fades in the air)
     this.glass.visible = true; this.shards.visible = false;
     this.u.uLive.value = 1 - age / PANE.sinks; this.u.uHit.value.set(0, 0, 9, 0);
   }
@@ -261,7 +269,7 @@ export class EnemyMagicView {
   /** The tick of every coming out, by portal. */
   private readonly exits = Array.from({ length: MAX_RIFTS }, () => new TickList<{ tick: number }>((r) => r, () => Infinity));
   /** Every pane as the last step left it, to know where one that went had stood. */
-  private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number }>();
+  private stood = new Map<number, { born: number; x1: number; y1: number; x2: number; y2: number; side: number }>();
   private spare: typeof this.stood = new Map();
   private last = 0;
 
@@ -296,13 +304,13 @@ export class EnemyMagicView {
     }
     const now = this.spare;
     now.clear();
-    for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) now.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
+    for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) now.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k], side: sideOf(w, k) });
     for (const [k, p] of this.stood) {
       if (now.get(k)?.born === p.born) continue;
       const mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2, gone = w.events.find((e) => e.kind === 'burst' && (e.ev === EV.wallBreak || e.ev === EV.dismiss) && Math.hypot((e.x ?? 0) - mx, (e.y ?? 0) - my) < 1e-3);
       if (!gone) continue;
       const hit = this.blowOn(k, p.born);
-      this.ends.push({ tick, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, broke: gone.ev === EV.wallBreak, fromX: hit?.x ?? mx, fromY: hit?.y ?? my });
+      this.ends.push({ tick, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, side: p.side, broke: gone.ev === EV.wallBreak, fromX: hit?.x ?? mx, fromY: hit?.y ?? my });
     }
     this.spare = this.stood; this.stood = now;
     this.blows.prune(tick); this.ends.prune(tick); this.outs.prune(tick);
@@ -312,7 +320,7 @@ export class EnemyMagicView {
     const tick = w.clock[0], wl = w.walls;
     this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick); this.casters.rewind(tick);
     this.stood = new Map();
-    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
+    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k], side: sideOf(w, k) });
   }
 
   private blowOn(k: number, born: number): Blow | undefined {

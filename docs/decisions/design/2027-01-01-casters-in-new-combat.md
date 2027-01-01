@@ -24,7 +24,7 @@ A hit of 12 breaks off a cast or a call but leaves what is already there. Arcane
 | Fight | As they were | One job each |
 |---|---|---|
 | Walls of fire | 0.17 | 0.21 |
-| Frost and glass | 0.40 | 0.32 |
+| Frost and glass | 0.40 | 0.30 |
 | Two bruisers and a healer | 0.13 | 0.48 |
 | The gravedigger | 0.81 | 0.72 |
 | Won | 32 of 32 | 32 of 32 |

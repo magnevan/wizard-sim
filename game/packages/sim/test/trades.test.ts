@@ -49,6 +49,7 @@ describe('what a caster does by his trade', () => {
     run(w, 4, { done: () => w.magic!.laid[c] > 0 });
     for (const [i, x, y] of [[g, w.magic!.lx[c], w.magic!.ly[c]], [p, w.magic!.lx[c] - 3, w.magic!.ly[c]]]) { b.x[i] = x; b.y[i] = y; }
     b.stun[g] = T(1); run(w, 0.5); expect(b.burn[g]).toBe(0); expect(b.hp[g]).toBe(b.maxHp[g]);
+    b.hp[c] = 0; b.stun[g] = T(2); b.x[g] = w.magic!.lx[c]; b.y[g] = w.magic!.ly[c]; run(w, 0.5); expect(surfAt(w, b.x[g], b.y[g])).toBe(SURF.fire); expect(b.burn[g]).toBe(0);
     for (let t = 0; t < 120; t++) { run(w, 0.02); expect(surfAt(w, b.x[p], b.y[p])).not.toBe(SURF.fire); }
   });
 
@@ -83,6 +84,14 @@ describe('what a caster does by his trade', () => {
     expect(wide()).toBeCloseTo(TRADE.shield.wide); expect(wl.hp[k]).toBe(TRADE.shield.pool);
     run(w, 4);
     expect(mid()).toBeLessThan(from - 1); expect(mid()).toBeGreaterThan(b.x[0] + 0.9); expect(wl.type[k]).toBeGreaterThan(0);
+  });
+
+  it('Glass: its caster comes on with it from afar, and stays by it when a wizard holds it up', () => {
+    const w = field(), b = w.bodies, c = put(w, ARCH.cultPriest, 10, 0, EL.shield), f = put(w, ARCH.caster, 12, 2); b.stun[f] = T(60);
+    expect(run(w, 4, { done: () => paneOf(w, c) >= 0 })).toBe(true);
+    b.x[c] = b.x[0] + 22; b.x[f] = b.x[0] + 24; run(w, 2); expect(b.x[c] - b.x[0]).toBeLessThan(19);
+    const wl = w.walls, k = paneOf(w, c), off = (): number => Math.hypot((wl.x1[k] + wl.x2[k]) / 2 - b.x[c], (wl.y1[k] + wl.y2[k]) / 2 - b.y[c]);
+    run(w, 8, { at: () => [(wl.x1[k] + wl.x2[k]) / 2 - 0.9, (wl.y1[k] + wl.y2[k]) / 2] }); expect(off()).toBeLessThan(3.5);
   });
 
   it('Bones: a necromancer calls the fallen up, and with him they all drop', () => {

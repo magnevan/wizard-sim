@@ -116,11 +116,11 @@ export function layWall(w: World, i: number): void {
   q.lit[i] = q.way[i];
   for (const [x, y] of wallAtPoints(m.cx[i], m.cy[i], q.way[i])) floorDisc(w, x, y, f.wide, EL.fire, f.burns / SURFACE.fire, 1, i);
 }
-/** Does enemy i stand in a wall that one of his own laid? It doesn't burn them. */
+/** Does enemy i stand in a wall that one of his own laid? It doesn't burn them, also once he has fallen. (By where it was laid: a wizard's fire on the same spot spares them as long.) */
 export function inOwnWall(w: World, i: number): boolean {
   if (CASTERS.trades <= 0 || !w.trades || !w.magic || i < MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return false;
   const b = w.bodies, m = w.magic;
-  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (m.laid[j] > 0 && plies(w, j) && wallAtPoints(m.lx[j], m.ly[j], w.trades.lit[j]).some(([x, y]) => len(b.x[i] - x, b.y[i] - y) < TRADE.fire.wide + 0.5)) return true;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (m.laid[j] > 0 && m.el[j] === EL.fire && !ownRules(w, j) && wallAtPoints(m.lx[j], m.ly[j], w.trades.lit[j]).some(([x, y]) => len(b.x[i] - x, b.y[i] - y) < TRADE.fire.wide + 0.5)) return true;
   return false;
 }
 /** Would one with a trade walk into fire, going along (ux, uy)? He waits before it, or steps out of it. */
@@ -201,10 +201,12 @@ export function widenGlass(w: World, i: number): void {
   wl.hp[k] = wl.maxHp[k] = TRADE.shield.pool;
   setGlass(w, k, x, y, atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]));
 }
-/** Where caster i walks to with his pane, so that it stands where it belongs (glassSpot); where he is with nobody near to cover them from. */
-export function carryTo(w: World, i: number): [number, number] {
-  const b = w.bodies, to = glassSpot(w, i), g = TRADE.shield;
-  return to ? [to[0] - cosTurns(to[2]) * g.held, to[1] - sinTurns(to[2]) * g.held] : [b.x[i], b.y[i]];
+/** Where caster i walks to with his pane, so that it stands where it belongs (glassSpot); back to it where a wizard holds it up; undefined with nobody near to cover them from. */
+export function carryTo(w: World, i: number): [number, number] | undefined {
+  const b = w.bodies, wl = w.walls, g = TRADE.shield, k = paneOf(w, i), x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
+  if (len(x - b.x[i], y - b.y[i]) > g.held + 0.6) { const f = atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]); return [x - cosTurns(f) * g.held, y - sinTurns(f) * g.held]; }
+  const to = glassSpot(w, i);
+  return to ? [to[0] - cosTurns(to[2]) * g.held, to[1] - sinTurns(to[2]) * g.held] : undefined;
 }
 /** Caster i carries his pane before him, towards the nearest wizard: it goes where he walks, turns slowly, and never comes nearer than 1 u to a wizard. */
 export function carryGlass(w: World, i: number): void {
@@ -245,6 +247,7 @@ export function tickTrades(w: World): void {
   const q = w.trades!, b = w.bodies, on = CASTERS.trades > 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     const here = foe(w, i);
+    if (!here && w.magic!.laid[i] > 0) w.magic!.laid[i]--; // (his wall burns on without him)
     if (q.was[i] && !here) fell(w, i);
     q.was[i] = on && here && (isDead(b.arch[i]) || raises(w, i)) ? b.arch[i] : 0; q.px[i] = b.x[i]; q.py[i] = b.y[i];
     if (!q.cloud[i]) continue;

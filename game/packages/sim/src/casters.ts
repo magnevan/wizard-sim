@@ -228,7 +228,8 @@ export function castStand(w: World, i: number, t: number): [number, number] | un
   const m = w.magic!, b = w.bodies, r = (plies(w, i) ? TRADE.casts[m.el[i]] : undefined) ?? ruleOf(m.el[i]);
   if (!r) return undefined;
   if (m.cast[i]) return [b.x[i], b.y[i]];
-  if (m.el[i] === EL.shield && plies(w, i) && paneOf(w, i) >= 0) return carryTo(w, i);
+  const carry = m.el[i] === EL.shield && plies(w, i) && paneOf(w, i) >= 0 ? carryTo(w, i) : undefined;
+  if (carry) return carry;
   const a = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (plies(w, i) ? 0 : m.side[i] ? CASTER.steps : -CASTER.steps);
   return [b.x[t] + cosTurns(a) * r.stands, b.y[t] + sinTurns(a) * r.stands];
 }

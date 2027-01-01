@@ -36,7 +36,7 @@ import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, GUARD_STOPS, STATUS, T } from './config';
+import { ARMS, FRIENDLY, FRONT, GUARD_STOPS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -45,11 +45,11 @@ import { jumpTarget, zap } from './effects';
 import { kindle } from './blazes';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite, thawsSoon } from './hit';
-import { friendShare } from './friendly';
+import { friendShare, spared } from './friendly';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialSword, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -76,10 +76,12 @@ const LENDS: Readonly<Record<number, readonly number[]>> = {
 /** The guard an element leads to, and the resistance column that is "its own" (-1: Water and Life deal no damage). */
 const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]: GUARD.ember, [EL.cold]: GUARD.rime, [EL.ice]: GUARD.spike, [EL.lightning]: GUARD.spark, [EL.water]: GUARD.tide, [EL.arcane]: GUARD.prism, [EL.life]: GUARD.leaf };
 const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
+/** Is seat i's guard beaten down, and on its way back (FRONT.back)? Meanwhile it does nothing for its bearer, and nothing to anybody (guardOf). */
+export const guardDown = (w: World, i: number): boolean => w.seats.guard[i] > 0 && w.seats.guardHp[i] <= 0;
 /** A guard's colour element (the view, events). */
 export const GUARD_EL: readonly number[] = [0, EL.earth, EL.shield, EL.fire, EL.cold, EL.lightning, EL.water, EL.arcane, EL.life, EL.ice];
 
-export const guardOf = (w: World, i: number): number => (i >= 0 && i < MAX_SEATS ? w.seats.guard[i] : 0);
+export const guardOf = (w: World, i: number): number => (i >= 0 && i < MAX_SEATS && !guardDown(w, i) ? w.seats.guard[i] : 0);
 /**
  * The guard's lead element, as in spells: formOf on guardEls, which hold no Shield or Sigil, so the
  * strongest element present leads (Life, then Earth, Ice, Arcane, Lightning); without one, the
@@ -255,7 +257,7 @@ export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 &&
  */
 export function walkMult(w: World, i: number): number {
   const s = w.seats;
-  let k = !trialSword(w, i) && s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
+  let k = !trialArm(w, i) && s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
   if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane && siphonTarget(w, i) < 0 ? 0 : ARMS.auraWalk; // Siphon on nothing roots you, on a target slows you; Mend slows you
   const g = guardOf(w, i);
   if (!g) return k;
@@ -275,12 +277,27 @@ export function fromFront(w: World, i: number, dx: number, dy: number): boolean 
   if (d < 1e-9) return false;
   return (-dx * cosTurns(w.bodies.face[i]) - dy * sinTurns(w.bodies.face[i])) / d >= cosTurns(blockHalf(guardOf(w, i)));
 }
+/**
+ * Does a shot, beam or dash of `src`'s with elements `els`, going along (dx, dy), pass through body t? One of the party does
+ * that for another (FRIENDLY.through), but not one it would help, by thawing them or putting them out, nor one who holds a guard up to it.
+ * why: design/2027-01-01-shots-go-through-friends
+ */
+export function throughFriend(w: World, src: number, t: number, els: Uint8Array, at: number, dx: number, dy: number): boolean {
+  if (!FRIENDLY.through || !spared(w, src, t)) return false;
+  const b = w.bodies, has = (e: number): number => els[at * N_EL + e - 1];
+  if (has(EL.fire) ? b.frozen[t] || b.chill[t] > 0 : b.burn[t] > 0 && (has(EL.cold) || has(EL.ice) || (has(EL.water) && !b.scald[t]))) return false;
+  return !(t < MAX_SEATS && blocking(w, t) && fromFront(w, t, dx, dy));
+}
 /** Blocking, and the press was recent enough to be a parry. */
 export const parrying = (w: World, i: number): boolean => blocking(w, i) && w.seats.guardT[i] <= parryTicks(guardOf(w, i));
 
-const move = (w: World, i: number, text: string, x2?: number, y2?: number, look = GUARD_EL[guardOf(w, i)]) =>
+const move = (w: World, i: number, text: string, x2?: number, y2?: number, look = GUARD_EL[w.seats.guard[i]]) =>
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[i], y: w.bodies.y[i], x2, y2, text, look });
 
+/** A guard's full health. */
+export const guardFull = (w: World, i: number): number => (ARMS.hp as Record<string, number>)[GUARD_NAME[w.seats.guard[i]]] * guardSize(w, i);
+/** What a blow of its bearer's gives a guard that is up back. */
+export const mendGuard = (w: World, i: number, n: number): void => { const s = w.seats; if (s.guard[i] && s.guardHp[i] > 0) s.guardHp[i] = Math.min(guardFull(w, i), s.guardHp[i] + n); };
 /** The guard soaks `amount`; at 0 it breaks. */
 export function damageGuard(w: World, i: number, amount: number, wear = 1): void {
   const s = w.seats, g = s.guard[i];
@@ -290,6 +307,7 @@ export function damageGuard(w: World, i: number, amount: number, wear = 1): void
   if (s.guardHp[i] <= 0) {
     move(w, i, 'guardbreak');
     s.guardCharge[i] = 0;
+    if (FRONT.back) { s.guardHp[i] = 0; s.guardCd[i] = T(FRONT.back); s.guardT[i] = 0; return; } // beaten down: it comes back (tickGuards)
     s.guard[i] = GUARD.none; s.guardT[i] = 0; s.guardEls.fill(0, i * N_EL, (i + 1) * N_EL);
   }
 }
@@ -442,17 +460,17 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (!g) return 1;
   const b = w.bodies, land = taken(w, t, RES.physical);
   const foe = src >= 0 && alive(w, src);
-  const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || g === GUARD.bulwark || g === GUARD.spike);
+  const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || !!FRONT.swing || g === GUARD.bulwark || g === GUARD.spike);
   if (whole || land < 1) w.tally?.held(w, t, t, whole ? dmg : dmg * (1 - land), front && parry ? 'parry' : 'guard', src);
   if (!front) { passiveBite(w, t, src, foe, dx, dy); return land; }
   if (parry) { parryEffect(w, t, src, true); biteBack(w, t, src, -dx, -dy); return 0; }
   if (foe) biteBack(w, t, src, -dx, -dy); // the coat bites back
-  if (g === GUARD.prism) store(w, t, dmg); // the blow still lands, and the Prism keeps its force
+  if (g === GUARD.prism && !FRONT.swing) store(w, t, dmg); // the blow still lands, and the Prism keeps its force (damageGuard keeps that of one it stops)
   passiveBite(w, t, src, foe, dx, dy);
   if (foe && g === GUARD.spike) { const p = one(EL.ice); hit(w, src, p, hitOpts(p, t, ARMS.spikeStab, -dx, -dy)); } // the block's spikes
   if (foe && g === GUARD.rime) { addChill(w, src, ARMS.rimeChill * tideMore(w, t, src)); w.events.push({ tick: w.clock[0], kind: 'move', who: t, x: b.x[src], y: b.y[src], text: 'chill', look: EL.cold }); } // frost bites back
   if (foe && g === GUARD.tide) { applyHit(w, src, one(EL.water).counts, 0, { scale: 1, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 }); const shove = ARMS.tideShove * tideMore(w, t, src); b.kx[src] -= dx * shove; b.ky[src] -= dy * shove; }
-  if (g === GUARD.bulwark || g === GUARD.spike) { damageGuard(w, t, dmg); move(w, t, 'block'); return 0; }
+  if (FRONT.swing || g === GUARD.bulwark || g === GUARD.spike) { damageGuard(w, t, dmg); move(w, t, 'block'); return 0; }
   return land;
 }
 
@@ -596,6 +614,7 @@ export function tickGuards(w: World): void {
     if (s.retreatT[i] > 0) s.retreatT[i]--;
     if (s.dashT[i] > 0) s.dashT[i]--;
     const g = s.guard[i];
+    if (guardDown(w, i)) { if (!s.guardCd[i]) { s.guardHp[i] = guardFull(w, i) / 2; move(w, i, 'guardback'); } else continue; }
     if (!g || !s.active[i] || b.kind[i] !== KIND.wizard || b.downed[i]) continue;
     // Passives, the lead's or mixed in from a second element.
     if (hasPassive(w, i, GUARD.ember)) { b.wet[i] = 0; b.chill[i] = 0; b.frozen[i] = 0; b.burn[i] = 0; } // Warm: dry at once; fire can't hurt it

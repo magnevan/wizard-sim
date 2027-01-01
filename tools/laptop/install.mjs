@@ -2,7 +2,7 @@
 // Sets the queue up on the user's Windows laptop, from a checkout there. No administrator rights needed.
 //   node tools/laptop/install.mjs             make the folder beside the main checkout, and a scheduled task that starts the runner every 5 minutes
 //   node tools/laptop/install.mjs --no-task   the folder only; start `node <folder>/runner/runner.mjs <folder>` by hand
-//   node tools/laptop/install.mjs status | pause | resume     (pause stops all that runs, also a runner that hangs)
+//   node tools/laptop/install.mjs status | pause | finish | resume     (pause stops all that runs, also a runner that hangs; finish lets the run that goes end first)
 //   node tools/laptop/install.mjs away | along     tests run when nobody is at the laptop, or also beside the user's work (the window's buttons)
 //   node tools/laptop/install.mjs hold-screensaver | leave-screensaver     while a run goes: keep it off and the screen black, or let it come
 //   node tools/laptop/install.mjs remove      take the task and the shortcut away; says how to delete the folder
@@ -35,7 +35,8 @@ if (what === 'install' || what === '--no-task') {
 } else if (what === 'hold-screensaver' || what === 'leave-screensaver') { const f = join(home, 'queue.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), hold: what === 'hold-screensaver' })); console.log('from the next start of the runner'); }
 else if (what === 'pause') console.log(`${powershell(`& ${quoted(join(runner, 'panel.ps1'))} -Folder ${quoted(home)} -Stop`)}. Nothing starts until resume`);
 else if (what === 'away' || what === 'along') { writeFileSync(join(home, 'mode'), what); console.log(what === 'away' ? 'when nobody is at the laptop' : 'also while somebody works at it'); }
-else if (what === 'resume') { rmSync(join(home, 'paused'), { force: true }); console.log('it goes on'); }
+else if (what === 'finish') { writeFileSync(join(home, existsSync(join(home, 'running')) ? 'finish' : 'paused'), ''); console.log('off after the run that goes now. Nothing starts until resume'); }
+else if (what === 'resume') { for (const f of ['finish', 'paused']) rmSync(join(home, f), { force: true }); console.log('it goes on'); }
 else if (what === 'remove') {
   powershell(`Unregister-ScheduledTask -TaskName ${quoted(TASK)} -Confirm:$false -ErrorAction SilentlyContinue; Remove-Item -LiteralPath ${LINK} -Force -ErrorAction SilentlyContinue`);
   console.log(`the task is gone. To delete the folder too: git -C "${repo}" worktree unlock "${join(home, 'tree')}", then git worktree remove --force on it, then delete ${home}`);
@@ -43,4 +44,4 @@ else if (what === 'remove') {
   console.log(existsSync(home) ? `folder ${home}${existsSync(join(home, 'paused')) ? ', paused' : ''}${existsSync(join(home, 'running')) ? ', a runner is at work' : ''}` : 'not set up');
   try { console.log(powershell(`Get-ScheduledTask -TaskName ${quoted(TASK)} | Get-ScheduledTaskInfo | Select-Object LastRunTime, LastTaskResult, NextRunTime | Format-List`)); } catch { console.log('no scheduled task'); }
   const log = join(home, 'runner.log'); if (existsSync(log)) console.log(readFileSync(log, 'utf8').trimEnd().split('\n').slice(-15).join('\n'));
-} else { console.error('node tools/laptop/install.mjs [--no-task | status | pause | resume | away | along | remove]'); process.exit(1); }
+} else { console.error('node tools/laptop/install.mjs [--no-task | status | pause | finish | resume | away | along | remove]'); process.exit(1); }

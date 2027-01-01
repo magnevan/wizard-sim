@@ -1,8 +1,9 @@
 /**
  * The drift shade: the cast shadows of trees out of view (clDrift), worked out once for a scene and mood into rows below
  * the contact map (lamp-bake.ts bakeContact), because working it out on every lit pixel is dear and it never moves. The
- * two share one picture as the laid stones' shader has no texture unit left. why: code/2026-12-19-bake-drift-shade
+ * two, and the noise's table below, share one picture as the laid stones' shader has no texture unit left. why: code/2026-12-19-bake-drift-shade
  */
+import * as THREE from 'three';
 
 /**
  * GLSL: the value noise (clH, clN) the clouds, leaf clusters and drift shade are made of. The hash is whole-number
@@ -26,6 +27,56 @@ float clN(vec2 x) {
   return mix(m.x, m.y, f.y);
 }
 `;
+
+/** Cells along a side of the leaf clusters' and clouds' noise table (a power of two): their noise repeats after so many. */
+export const NOISE_CELLS = 256;
+const M = NOISE_CELLS - 1;
+/** GLSL: a texel of the table, clH at the four corners of a cell. */
+export const TABLE_TEXEL = `
+vec4 clCorners(ivec2 c) {
+  ivec2 a = c & ${M}, b = (c + 1) & ${M};
+  uvec4 h = (uvec4(a.x, b.x, a.x, b.x) * 3088444882u ^ uvec4(a.yy, b.yy) * 3760419642u) * 1597334677u;
+  h = (h ^ (h >> 16)) * 2246822519u;
+  return vec4((h ^ (h >> 13)) >> 8) / 16777216.0;
+}
+`;
+/**
+ * GLSL (after TABLE_TEXEL and the contact map's uniforms): clNt, which is clN over the same corners out of the
+ * table that lies in the last rows of the contact map's picture, so it takes no sampler: one read in place of four hashes.
+ * See-through water (CL_CLEAR) has no sampler to give, so it works the same corners out. why: code/2027-01-01-leaf-shade-reads-its-noise
+ */
+export const TABLE_NOISE_GLSL = `
+float clNt(vec2 x) {
+  vec2 i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f);
+  #ifdef CL_CLEAR
+  vec4 c = clCorners(ivec2(i));
+  #else
+  vec4 c = texelFetch(clHt, (ivec2(i) & ${M}) + ivec2(0, int(clHtK.w)), 0);
+  #endif
+  vec2 m = mix(c.xz, c.yw, f.x);
+  return mix(m.x, m.y, f.y);
+}
+`;
+/** clH at a whole-number corner, as the shader works it out. */
+function corner(x: number, y: number): number {
+  const v = Math.imul(Math.imul(x, 10), 1597334677) ^ Math.imul(Math.imul(y, 10), 3812015801);
+  let h = Math.imul(v, 1597334677) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 2246822519) >>> 0;
+  return ((h ^ (h >>> 13)) >>> 8) / 16777216;
+}
+let alone: THREE.DataTexture | null = null;
+/** The table by itself, for a scene that has no contact map. */
+export function noiseTable(): THREE.DataTexture {
+  if (alone) return alone;
+  const h = new Uint8Array(NOISE_CELLS * NOISE_CELLS), px = new Uint8Array(h.length * 4);
+  for (let y = 0; y < NOISE_CELLS; y++) for (let x = 0; x < NOISE_CELLS; x++) h[y * NOISE_CELLS + x] = Math.round(corner(x, y) * 255);
+  for (let y = 0; y < NOISE_CELLS; y++) for (let x = 0; x < NOISE_CELLS; x++) {
+    const a = y * NOISE_CELLS, b = ((y + 1) & M) * NOISE_CELLS, e = (x + 1) & M;
+    px.set([h[a + x], h[a + e], h[b + x], h[b + e]], (a + x) * 4);
+  }
+  alone = new THREE.DataTexture(px, NOISE_CELLS, NOISE_CELLS); alone.needsUpdate = true;
+  return alone;
+}
 
 /** GLSL (after NOISE_GLSL): clDrift. */
 export const DRIFT_GLSL = `

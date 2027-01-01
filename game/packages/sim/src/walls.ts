@@ -24,7 +24,7 @@ import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialSword, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -426,7 +426,7 @@ export function heldBindings(w: World, seat: number): number {
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k)) { if (dv.type[k] === DEVICE.orbital) orbit = 1; else n++; } // Clockwork's turrets are free
   n += orbit; // your whole ring of orbitals is one device: it binds one rune
   if (s.motes[seat] > 0) n++;
-  if ((s.weapon[seat] || s.wand[seat]) && !trialSword(w, seat)) n++;
+  if ((s.weapon[seat] || s.wand[seat]) && !trialArm(w, seat)) n++;
   // an aura and stone armour are held by whoever cast them, on themselves or on an ally
   for (const j of wearers(w)) {
     for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) n++;

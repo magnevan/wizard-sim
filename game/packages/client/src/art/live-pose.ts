@@ -313,9 +313,11 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   // the wizard's changes of move blend from the pose on screen (model-pose blendPose); `settle` (a moveset's ready pose let go) eases slower
   let settle = 0, lift: number | undefined;
   if (s.kind === 'wizard') {
-    const p = wizardPose();
+    const p = wizardPose(), raised = s.block > 0 && s.guard && p.guardUp === undefined;
     // a two-handed weapon (the bow, the maul) carries the guard on its back
-    return { ...p, drawBow: s.charge || bowFlex(p), ...inlays, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}) };
+    return { ...p, drawBow: s.charge || bowFlex(p), ...inlays, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}),
+      // a blow from behind a raised guard (sim FRONT.swing): the guard stays where it stops blows
+      ...(raised ? { guardUp: smooth01(Math.min(1, s.block / 60 / BLOCK_IN)), guardSquare: true } : {}) };
   }
   /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
   function knockPose(): LivePose | null {

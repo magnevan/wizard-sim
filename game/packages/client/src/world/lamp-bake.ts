@@ -10,7 +10,7 @@
  */
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
+import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_CELLS, NOISE_GLSL, noiseTable, TABLE_TEXEL } from './drift-shade';
 import { MOOD_U } from './mood';
 
 /** A lamp: its head (world, u), the reach of its light (u), how far out its own post and lantern stand (u), colour, candela. */
@@ -217,11 +217,11 @@ export function bakeContact(renderer: THREE.WebGLRenderer, scene: THREE.Scene, r
   bu.uSrc.value = out.texture; bu.uStep.value.set(OPEN_BLUR_STEP / w, 0); renderer.setRenderTarget(tmp); bq.render(renderer);
   bu.uSrc.value = tmp.texture; bu.uStep.value.set(0, OPEN_BLUR_STEP / d); renderer.setRenderTarget(out); bq.render(renderer);
   bq.dispose(); tmp.dispose(); bu.uSrc.value = null;
-  // the contact map and, in half as many rows again below it, the drift shade (drift-shade.ts)
-  const both = new THREE.WebGLRenderTarget(out.width, withDrift(out.height), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
+  // the contact map, in half as many rows again below it the drift shade, and the noise's table in the last (drift-shade.ts)
+  const both = new THREE.WebGLRenderTarget(Math.max(NOISE_CELLS, out.width), withDrift(out.height), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false });
   both.texture.wrapS = both.texture.wrapT = THREE.ClampToEdgeWrapping;
   const pu = packMat.uniforms, pq = new FullScreenQuad(packMat);
-  pu.uSrc.value = out.texture; pu.uRows.value = out.height; pu.uAll.value = both.height; pu.uBox.value.set(x0, z0, w, d); pu.uSun.value.copy(driftSun); pu.uSize.value = MOOD_U.mdShade.value.z; pu.uLamps.value = lamps; pu.uLit.value = lamps ? 1 : 0;
+  pu.uSrc.value = out.texture; pu.uRows.value = out.height; pu.uAll.value = both.height - NOISE_CELLS; pu.uBox.value.set(x0, z0, w, d); pu.uSun.value.copy(driftSun); pu.uSize.value = MOOD_U.mdShade.value.z; pu.uLamps.value = lamps; pu.uLit.value = lamps ? 1 : 0;
   renderer.setRenderTarget(both); pq.render(renderer);
   pq.dispose(); pu.uSrc.value = pu.uLamps.value = null;
   renderer.setRenderTarget(keep);
@@ -251,21 +251,25 @@ export function primeBakes(renderer: THREE.WebGLRenderer, scene: THREE.Scene, la
 /** Give the ground and walls a baked contact map (bakeContact's, over the same box). */
 export function useContact(map: THREE.WebGLRenderTarget, [x0, z0, w, d]: [number, number, number, number]): void {
   MOOD_U.mdHeight.value = map.texture; MOOD_U.mdHBox.value.set(x0, z0, 1 / w, 1 / d);
-  MOOD_U.mdHtK.value.set(contactRows(map.height) / map.height, 0.5 / map.height);
+  const table = map.height - NOISE_CELLS;
+  MOOD_U.mdHtK.value.set(contactRows(map.height) / map.height, 0.5 / map.height, table / map.height, table);
 }
-/** The rows of the whole picture for a contact map of h: the drift shade takes half as many again. */
-export const withDrift = (h: number): number => h + (h >> 1);
+/** Back to a scene without one: the noise's table alone. */
+export function noContact(): void { MOOD_U.mdHeight.value = noiseTable(); MOOD_U.mdHtK.value.set(1, 0, 1, 0); }
+/** The rows of the whole picture for a contact map of h: the drift shade takes half as many again, the noise's table the rest. */
+export const withDrift = (h: number): number => h + (h >> 1) + NOISE_CELLS;
 /** The contact map's rows in a picture this tall (withDrift's inverse). */
-export const contactRows = (tall: number): number => Math.ceil((tall * 2) / 3);
+export const contactRows = (tall: number): number => Math.ceil(((tall - NOISE_CELLS) * 2) / 3);
 
 const packMat = new THREE.ShaderMaterial({
   uniforms: { uSrc: { value: null as THREE.Texture | null }, uRows: { value: 1 }, uAll: { value: 1 }, uBox: { value: new THREE.Vector4() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSize: { value: 1 }, uLamps: { value: null as THREE.Texture | null }, uLit: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D uSrc, uLamps; uniform float uRows, uAll, uSize, uLit; uniform vec4 uBox; uniform vec3 uSun; varying vec2 vUv;
-    ${NOISE_GLSL}${DRIFT_GLSL}
+    ${NOISE_GLSL}${TABLE_TEXEL}${DRIFT_GLSL}
     void main() {
-      if (gl_FragCoord.y < uRows) { gl_FragColor = texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0); return; }
+      if (gl_FragCoord.y < uRows) { gl_FragColor = textureLod(uSrc, vec2(vUv.x, gl_FragCoord.y / uRows), 0.0); return; }   // (a narrow map is stretched to the table's width)
+      if (gl_FragCoord.y > uAll) { gl_FragColor = gl_FragCoord.x < ${NOISE_CELLS}.0 ? clCorners(ivec2(gl_FragCoord.xy - vec2(0.0, uAll))) : vec4(0.0); return; }
       vec2 q = uBox.xy - ${DRIFT_MARGIN.toFixed(1)} + vec2(vUv.x, (gl_FragCoord.y - uRows) / (uAll - uRows)) * (uBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
       vec2 l = (q - uBox.xy) / uBox.zw, in_ = step(vec2(0.0), l) * step(l, vec2(1.0));
       gl_FragColor = vec4(clDrift(q, uSize, normalize(uSun.xz + vec2(1e-4, 0.0))), uLit > 0.0 ? textureLod(uLamps, l, 0.0).rgb * in_.x * in_.y : vec3(0.0));

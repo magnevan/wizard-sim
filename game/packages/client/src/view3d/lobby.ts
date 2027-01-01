@@ -224,6 +224,7 @@ export class LobbyView {
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
   dispose(): void {
     this.hide(); this.burn.mesh.removeFromParent(); this.light.dispose(); for (const t of this.places.values()) t.dispose(); for (const q of this.doors) q.sign.dispose();
-    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    // (the pictures painted for it go too; the stone's own are shared)
+    this.group.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) { if (m.map instanceof THREE.CanvasTexture) m.map.dispose(); m.dispose(); } });
   }
 }

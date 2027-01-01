@@ -208,17 +208,17 @@ const onWheel = (w: World, i: number): boolean => {
 const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble, ARCH.rootwalker, ARCH.pod, ARCH.rootling]);
 
 /** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell; `held`, a beam's or spray's steady touch, is no blow; `zapped`, the zap is its sound. Asked in the step it happened. */
-/** A weapon's blow that is heard heavier (hitstop.ts hefty): its place in the chain, and whether it killed anybody. */
-interface HeavyBlow { weapon: BlowWeapon; at: number; kills: boolean }
+/** A weapon's blow that is heard heavier (hitstop.ts hefty): its place in the chain, what it carries, and whether it killed anybody. */
+interface HeavyBlow { weapon: BlowWeapon; at: number; el: ElementName | null; kills: boolean }
 /** `World.seats.blowK` of a Heavy. */
 const HEAVY_WOUND = 2;
 /** The blow that met somebody and that `e` belongs to, as its swing or as a hit of it. A Heavy (`wound`: what each seat was winding up a step ago) is as big as a chain's last. */
 const blowIn = (w: World, e: SimEvent, wound: Uint8Array): HeavyBlow | null => {
-  const who = e.kind === 'move' ? e.who : e.kind === 'hit' ? e.src ?? -1 : -1;
+  const who = e.kind === 'move' && e.text === 'strike' ? e.who : e.kind === 'hit' ? e.src ?? -1 : -1;
   if (!hefty(w, who)) return null;
   const swing = w.events.find((m) => m.kind === 'move' && m.who === who && m.text === 'strike' && m.met !== 0);
   // the maul is the one led by Earth
-  return swing ? { weapon: swing.look === EL.earth ? 'maul' : 'sword', at: wound[who] === HEAVY_WOUND ? 2 : chainAt(w, who), kills: harmedBy(w, who).some((j) => felled(w, j)) } : null;
+  return swing ? { weapon: swing.look === EL.earth ? 'maul' : 'sword', at: wound[who] === HEAVY_WOUND ? 2 : chainAt(w, who), el: elOf(swing.el === undefined ? e.look : swing.el || EL.sigil), kills: harmedBy(w, who).some((j) => felled(w, j)) } : null;
 };
 
 type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | 'held' | 'zapped' | null;
@@ -470,7 +470,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
-        if (amount > 0 && blow) { this.ask('hit', x, y, () => composeBlow(blow.weapon, blow.at, el, amount, blow.kills, r)); return; }
+        if (amount > 0 && blow) { this.ask('hit', x, y, () => composeBlow(blow.weapon, blow.at, blow.el, amount, blow.kills, r)); return; }
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);

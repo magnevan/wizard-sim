@@ -21,10 +21,10 @@ const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE 
 
 /** A barrel lying across, with iron round it. */
 function kegShape(): THREE.BufferGeometry {
-  const at: [number, number][] = [[0, -0.34], [0.2, -0.34], [0.25, -0.17], [0.27, 0], [0.25, 0.17], [0.2, 0.34], [0, 0.34]];
-  const g = new THREE.LatheGeometry(at.reverse().map(([x, y]) => new THREE.Vector2(x, y)), 14).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  const half: [number, number][] = [[0, 0.34], [0.2, 0.34], [0.225, 0.27], [0.245, 0.18], [0.27, 0.05]], at = [...half, ...half.map(([x, y]): [number, number] => [x, -y]).reverse()];
+  const g = new THREE.LatheGeometry(at.map(([x, y]) => new THREE.Vector2(x, y)), 14).toNonIndexed(), p = g.attributes.position, col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i += 3) {
-    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, iron = Math.abs(Math.abs(y) - 0.08) < 0.04 || Math.abs(Math.abs(y) - 0.25) < 0.05, c = new THREE.Color(iron ? '#3b3a40' : '#9a5a2c');
+    const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, c = new THREE.Color(Math.abs(y) > 0.18 && Math.abs(y) < 0.27 ? '#2c2b31' : '#d08a45');
     for (let k = 0; k < 3; k++) c.toArray(col, (i + k) * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();

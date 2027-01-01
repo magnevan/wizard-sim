@@ -38,6 +38,7 @@ So the mender now clearly costs something, and no fight became hopeless. Fire co
 
 **Rejected.**
 - *A glass that comes on by itself, 4 u/s*: on the first recordings it looked to the user like "a static wall but its sliding around".
+- *Green glass that fades out at the foot*: from above it could pass for a pool on the grass. It is clear with golden lines now, as Shield is, and hangs over its own shadow.
 - *Fire that burns friend and foe alike*: the user saw the walls "backfire a little as the priests walk into them".
 - *The dead get up as fast as in the fights with that rule* (1.1 s a call, 1.6 s between, 0.7 of their health): won 1 of 8. With 1.6 s a call and 3 s between: 8 of 12.
 - *A glass before the middle of all the archers*: in New combat they stand all round you, so the middle is you, and it covered nobody.

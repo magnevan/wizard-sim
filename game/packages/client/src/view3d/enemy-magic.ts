@@ -27,8 +27,10 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** The pane, u: how tall and how thick, and s it takes to rise, to sink again when it is let go, and its shards to be gone. */
 const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as const;
 /** One that is carried (sim trades.ts): u off the ground, rad it leans back to him, u its ends bend round him, u it bobs; and threads of light he holds it by. */
-const CARRY = { up: 0.28, leans: 0.17, bends: 0.8, bobs: 0.07 } as const, THREADS = 5;
-const SHAMANS = 16, UP = new THREE.Vector3(0, 1, 0);
+const CARRY = { up: 0.5, leans: 0.17, bends: 1.1, bobs: 0.07 } as const;
+/** Where the threads end: on the boss in its middle, and on its rim (shares of its half width and half height). */
+const HOLDS: readonly (readonly [number, number])[] = [[0, 0], [-0.66, 0.72], [0.66, 0.72], [-0.6, -0.76], [0.6, -0.76]];
+const SHAMANS = 16, UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion();
 const TAU = Math.PI * 2;
 
 const PANE_VERT = /* glsl */ `
@@ -45,13 +47,13 @@ float cellEdge(vec2 p) {
   return sqrt(b) - sqrt(a);
 }
 void main() {
-  vec3 deep = vec3(.07, .42, .27), pale = vec3(.42, .90, .66), white = vec3(.93, 1., .96);
+  vec3 deep = vec3(.07, .42, .27), pale = vec3(.42, .90, .66), white = vec3(.93, 1., .96), gold = vec3(1., .5, .07);
   vec2 q = vAt.xy, h = uSize.xy * .5; float up = vAt.y, held = step(.001, abs(uBend));
   // its cut edges, solid and green as thick glass is seen from the side
   if (abs(vN.z) < .5) { if (held > .5) discard; gl_FragColor = vec4(mix(deep, pale, .35 + .5 * smoothstep(-h.y, h.y, up)), .92 * uLive); }
   else {
     float d = min(h.x - abs(q.x), h.y - abs(q.y));
-    if (held > .5) { vec2 o = abs(q) / h; d = (1. - pow(pow(o.x, 3.2) + pow(o.y, 2.6), .345)) * h.y; if (d <= 0.) discard; }   // the shape of a shield, not of a window
+    if (held > .5) { vec2 o = abs(q) / h; d = (1. - pow(pow(o.x, 2.5) + pow(o.y, 2.3), .42)) * h.y; if (d <= 0.) discard; }   // the shape of a shield, not of a window
     float rim = 1. - smoothstep(0., .07, d), lip = exp(-d * 5.5);
     // broad slanting shines that slide as you walk past
     float s = q.x * .8 + q.y * .55 + uSeed + dot(cameraPosition.xz - vWorld.xz, vec2(.05, .03));
@@ -59,6 +61,12 @@ void main() {
     vec3 col = mix(deep, pale, .45 + .3 * lip); float a = .24 + .26 * lip;
     shine *= mix(1., .35, held); col = mix(col, white, shine * .65); a += shine * .2;
     col = mix(col, white, rim * .55); a = mix(a, .9, rim);
+    if (held > .5) {   // one that is carried is clear, with golden lines: its rim, one within it, a boss where he holds it, and light that runs out from there
+      float w = fwidth(d), m = length(q * vec2(.9, 1.)), run = pow(.5 + .5 * sin(d * 7. + uT * 4.), 8.);
+      float line = smoothstep(0., w * 1.5, d) * (1. - smoothstep(.075, .075 + w * 1.5, d)), inner = 1. - smoothstep(.02, .02 + w * 1.5, abs(d - .3)), boss = 1. - smoothstep(.035, .035 + w * 1.5, abs(m - .2));
+      col = mix(vec3(.74, .84, .82), white, shine * .8); a = .1 + .14 * lip + shine * .3;
+      col = mix(col, gold, clamp(line + inner * .8 + boss + lip * .3 + run * .25, 0., 1.)); a = max(a + run * .05, max(line * .95, max(inner * (.4 + .4 * run), boss * .85)));
+    }
     float hurt = 1. - uHp, r = distance(q, uHit.xy);
     if (hurt > .02) {
       float reach = .35 + 3.4 * hurt, e = min(cellEdge(q * 1.7 + uSeed), cellEdge(q * 3.3 + uSeed) * 1.5);
@@ -69,12 +77,12 @@ void main() {
     col = mix(col, white, clamp(hit * exp(-r * 1.6) + ring, 0., 1.)); a = min(1., a + hit * exp(-r * 1.6) * .8 + ring * .5);
     gl_FragColor = vec4(col, a * uLive);
   }
-  // one that is carried thins out downwards, and light runs out over it from where he holds it
-  float from = length((q - vec2(0., -.1)) * vec2(.8, 1.2)), run = pow(.5 + .5 * sin(from * 5. - uT * 5.), 6.) * exp(-from * .75);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, white, held * run * .6); gl_FragColor.a = min(1., gl_FragColor.a + held * run * .35) * mix(1., smoothstep(-h.y, -h.y + .5, up), held);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+const SHADE_VERT = 'varying vec2 vUv; void main() { vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const SHADE_FRAG = 'varying vec2 vUv; void main() { gl_FragColor = vec4(.05, .04, .08, .66 * (1. - smoothstep(.3, 1., length(vUv)))); }';
 
 /** The pane in pieces: every corner of a shard carries its middle, so it can be thrown and turned whole. */
 const SHARD_VERT = /* glsl */ `
@@ -95,10 +103,10 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
 const SHARD_FRAG = /* glsl */ `
-varying float vA, vShade; varying vec2 vUv;
+varying float vA, vShade; varying vec2 vUv; uniform float uGold;
 void main() {
   float e = min(min(vUv.x, vUv.y), 1. - vUv.x - vUv.y), rim = 1. - smoothstep(.0, .07, e);
-  vec3 col = mix(vec3(.30, .66, .50), vec3(.93, 1., .96), clamp(vShade * .8 + rim, 0., 1.));
+  vec3 col = mix(mix(vec3(.30, .66, .50), vec3(1., .74, .32), uGold), vec3(.93, 1., .96), clamp(vShade * .8 + rim * (1. - .6 * uGold), 0., 1.));
   gl_FragColor = vec4(col, vA * (.42 + .5 * rim + .25 * vShade));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -137,17 +145,19 @@ function sideOf(w: World, k: number): number {
 }
 
 class Pane {
-  readonly group = new THREE.Group();
+  readonly group = new THREE.Group(); /** On the ground below its middle. */ private readonly low = new THREE.Vector3();
   private readonly size = new THREE.Vector3(HEX.wide, PANE.high, PANE.thick);
   private readonly u = { uSize: { value: this.size }, uT: { value: 0 }, uHp: { value: 1 }, uSeed: { value: 0 }, uLive: { value: 1 }, uBend: { value: 0 }, uHit: { value: new THREE.Vector4(0, 0, 9, 0) } };
-  private readonly s = { uSize: { value: this.size }, uAge: { value: 0 }, uFrom: { value: new THREE.Vector2() } };
+  private readonly s = { uSize: { value: this.size }, uAge: { value: 0 }, uFrom: { value: new THREE.Vector2() }, uGold: { value: 0 } };
   private readonly glass: THREE.Mesh;
   private readonly shards: THREE.Mesh;
-  private readonly threads = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(THREADS * 9), 3)), new THREE.MeshBasicMaterial({ color: '#8ff0bd', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  private readonly threads = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(HOLDS.length * 9), 3)), new THREE.MeshBasicMaterial({ color: '#ffb43c', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  /** Under one that is carried, so that it is seen to hang over the ground. */
+  private readonly shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shader(SHADE_VERT, SHADE_FRAG, {}, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }));
   constructor(box: THREE.BufferGeometry, bits: THREE.BufferGeometry) {
     this.glass = new THREE.Mesh(box, shader(PANE_VERT, PANE_FRAG, this.u, { side: THREE.FrontSide }));
     this.shards = new THREE.Mesh(bits, shader(SHARD_VERT, SHARD_FRAG, this.s));
-    for (const m of [this.glass, this.shards, this.threads]) { m.frustumCulled = false; m.renderOrder = 3; this.group.add(m); }
+    for (const m of [this.shade, this.glass, this.shards, this.threads]) { m.frustumCulled = false; m.renderOrder = 3; this.group.add(m); }
   }
   /** Stands between two sim points, `up` of its height out of the ground. */
   private stand(x1: number, y1: number, x2: number, y2: number, up: number, ground: Ground): void {
@@ -155,6 +165,7 @@ class Pane {
     this.group.visible = true;
     this.size.set(Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z)), PANE.high * Math.max(0.01, up), PANE.thick);
     this.group.position.set((a.x + b.x) / 2, Math.min(a.y, b.y) + this.size.y / 2, (a.z + b.z) / 2);
+    this.low.copy(this.group.position).setY(Math.min(a.y, b.y) + 0.2);
     this.group.rotation.set(0, -Math.atan2(b.z - a.z, b.x - a.x), 0, 'YXZ');
   }
   /** `tip`: where his hands or his staff hold it from, for one that is carried. */
@@ -163,7 +174,7 @@ class Pane {
     this.stand(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], q * (2 - q), ground);
     this.glass.visible = true; this.shards.visible = false;
     const side = sideOf(w, k); this.u.uBend.value = 0; this.threads.visible = !!tip && side !== 0;
-    if (side) this.carried(w, wl.owner[k], side, t, tip);
+    this.shade.visible = side !== 0; if (side) this.carried(w, wl.owner[k], side, t, tip);
     this.u.uT.value = t; this.u.uHp.value = wl.hp[k] / wl.maxHp[k]; this.u.uSeed.value = (wl.owner[k] * 1.7) % 5; this.u.uLive.value = 1;
     if (hit) this.u.uHit.value.set(along(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], hit.x, hit.y), 1.35 - this.size.y / 2, t - hit.tick / 60, hit.hard); else this.u.uHit.value.set(0, 0, 9, 0);
   }
@@ -173,16 +184,20 @@ class Pane {
     g.position.y += CARRY.up + 0.05 * Math.sin(t * 1.9) + CARRY.bobs * pace * Math.abs(Math.sin(t * 5.5));
     g.rotation.x = side * (CARRY.leans + 0.03 * pace * Math.sin(t * 5.5)); g.rotation.z = 0.02 * pace * Math.sin(t * 5.5 + 1);
     this.u.uBend.value = side * CARRY.bends;
+    this.shade.scale.set(this.size.x * 0.95, 1, 2.1); g.updateMatrixWorld();
+    this.shade.position.copy(g.worldToLocal(this.low.clone())); this.shade.quaternion.copy(g.quaternion).invert().multiply(FLAT.setFromAxisAngle(UP, g.rotation.y));
     if (!tip) return;
-    g.updateMatrixWorld(); const at = g.worldToLocal(tip.clone()), p = this.threads.geometry.attributes.position as THREE.BufferAttribute;
-    for (let n = 0; n < THREADS; n++) {
-      const x = (n / (THREADS - 1) - 0.5) * 3.4, y = 0.35 * Math.sin(n * 2.4 + t * 1.3), z = side * CARRY.bends * 4 * (x / this.size.x) ** 2, wide = 0.05;
-      p.setXYZ(n * 3, at.x, at.y, at.z); p.setXYZ(n * 3 + 1, x - wide, y + wide, z); p.setXYZ(n * 3 + 2, x + wide, y - wide, z);
-    }
+    const at = g.worldToLocal(tip.clone()), p = this.threads.geometry.attributes.position as THREE.BufferAttribute;
+    const see = new THREE.Vector3(0, 0.77, 0.64).applyQuaternion(g.quaternion.clone().invert()), to = new THREE.Vector3(), wide = new THREE.Vector3(); // (as wide as they are, to the game's camera)
+    HOLDS.forEach(([u, v], n) => {
+      const thick = n ? 0.045 : 0.09; to.set(u * this.size.x / 2, v * this.size.y / 2, side * CARRY.bends * u * u);
+      wide.subVectors(to, at).cross(see).setLength(thick);
+      p.setXYZ(n * 3, at.x, at.y, at.z); p.setXYZ(n * 3 + 1, to.x - wide.x, to.y - wide.y, to.z - wide.z); p.setXYZ(n * 3 + 2, to.x + wide.x, to.y + wide.y, to.z + wide.z);
+    });
     p.needsUpdate = true; (this.threads.material as THREE.MeshBasicMaterial).opacity = 0.4 + 0.12 * Math.sin(t * 7);
   }
   ended(e: End, t: number, ground: Ground): void {
-    this.threads.visible = false; this.u.uBend.value = 0;
+    this.threads.visible = this.shade.visible = false; this.u.uBend.value = 0; this.s.uGold.value = Math.abs(e.side);
     const age = t - e.tick / 60;
     if (e.broke) {
       this.stand(e.x1, e.y1, e.x2, e.y2, 1, ground);

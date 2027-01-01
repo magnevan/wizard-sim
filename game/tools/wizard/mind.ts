@@ -9,6 +9,7 @@ import type { Cast, Element } from '@wizard-sim/rules';
 import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
+import { twistWants } from '../../packages/sim/src/twists';
 import { clearWay } from '../../packages/sim/src/nav';
 import habits from './habits.json';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -155,6 +156,7 @@ export class Mind {
     for (const i of foesOf(w)) { v -= 0.35 * b.hp[i] / 100 + 0.15; near = Math.min(near, Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me])); }
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
+    const goal = twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }

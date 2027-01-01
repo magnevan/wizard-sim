@@ -358,13 +358,15 @@ export class ChallengePanel {
   private looks(): Node[] {
     const past = h('div', 'row');
     past.append(this.button('Skip (0)', () => this.looked(0)));
-    return [h('h2', '', this.run.fight!.name), ...this.made(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+    return [h('h2', '', this.run.fight!.name), ...this.made(), ...this.ruled(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
   }
   /** Said where a fight is made for another number than play. */
   private made(): Node[] {
     const n = madeFor(this.run.fight!), { players } = this.host.who();
     return n === players ? [] : [h('p', 'dim', `Made for ${n === 1 ? 'one wizard' : 'two wizards'}`)];
   }
+  /** A fight's own rule, told before it begins. */
+  private ruled(): Node[] { const { rule } = this.run.fight!; return rule ? [h('p', 'rule', rule)] : []; }
   private looked(n: number): void { this.run.looked(n); this.letGo(); }
 
   private rate(): Node[] {

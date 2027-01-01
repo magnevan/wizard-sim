@@ -351,7 +351,7 @@ export const STATUS = {
    */
   burnFloorTouch: 6, burnFloorRate: 4, burnContact: 30,
   /**
-   * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
+   * Chill is how full a body's frost pool is, 0..1 (an enemy's up to chillMax). The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
    * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow, and the first of it slows most
    * (hit.ts chillSlowOf). Fire takes thawPerRune off a rune, times the hit's scale, and burns with what is left of it. why: design/2026-12-23-chill-is-worth-the-damage
@@ -359,6 +359,8 @@ export const STATUS = {
    * in a hit adds chillPerRune frost, times the hit's scale (a channel's per-tick share, a shard's 0.75).
    */
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
+  /** How full an enemy's pool gets, 1 being full: what is over that slows and freezes no more, it only takes longer to drain. Wizards and allies stop at 1. why: design/2027-01-01-extra-cold-lasts-longer */
+  chillMax: 1,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full, less up to freezeDry of it the drier it is. why: design/2026-12-24-a-one-rune-freeze-pays-off */
@@ -1089,7 +1091,13 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * (hands.ts armBlow), cost no Binding and no walking speed, and last. `floors`: s that whoever was about to strike lies on the ground when Earth through
  * the maul breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
  * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
- * or carried guard gets back for each enemy a blow of yours lands on.
- * why: design/2027-01-01-runes-through-the-weapon
+ * or carried guard gets back for each enemy a blow of yours lands on. `any`: with `arms`, 1 = any runes but Life, Shield and Sigil go through these
+ * weapons, in place of the aimed cast they would be; 2 = and the lead element shapes the tapped blow (hands.ts SHAPED).
+ * `infuse`: with `arms`, such a weapon keeps every rune it was made with, and a blow that lands spends this share of each and carries it; an element
+ * you can't pay for stays out of that blow, and steel alone costs nothing (hands.ts infused). Queued runes are then cast from the hand as ever.
+ * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
+ * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
+ * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits
  */
-export const FRONT = { arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0 };

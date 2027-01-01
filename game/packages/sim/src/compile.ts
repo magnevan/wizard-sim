@@ -8,7 +8,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { EL, elementName, payloadCounts } from './elements';
-import { SHAPES, grown } from './config';
+import { FRONT, SHAPES, grown } from './config';
 
 /** Is this imbued burst a line? Earth makes it one, leading it or lending it its shape (a Life burst with Earth). */
 export const imbueLine = (spec: SpellSpec): boolean => spec.form === EL.earth || (spec.form === EL.life && spec.counts[EL.earth - 1] > 0);
@@ -92,6 +92,9 @@ function lendOf(counts: Uint8Array): Element | null {
   return best;
 }
 
+/** The weapon that runes make. While weapons spend the runes they are made with (FRONT.infuse), the runes say what a hit does and not which weapon it is: Earth without Fire makes the maul, Life its hands, anything else the sword. */
+const madeInto = (has: (e: Element) => boolean, sub: number): number => (!FRONT.arms || !FRONT.infuse || has('life') ? sub : has('earth') && !has('fire') ? EL.earth : EL.fire);
+
 export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: boolean } = {}): SpellSpec {
   const d = rules.resolve(queue, cast, opts);
   // A Steam rune is a Water and a Fire in the payload: its spells are the scald spells (the spray, burst, cloud, coats).
@@ -160,7 +163,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
-      else { spec.shape = 'weapon'; if (!d.sub) spec.sub = EL.sigil; } // Sigil alone: the plain blade
+      else { spec.shape = 'weapon'; spec.sub = d.sub ? madeInto(has, spec.sub) : EL.sigil; if (FRONT.arms && FRONT.infuse && (spec.sub === EL.fire || spec.sub === EL.earth)) spec.title = spec.sub === EL.fire ? 'Runed sword' : 'Runed maul'; } // Sigil alone: the plain blade
       return spec;
     case 'shield':
       // Shield on Force is Blink (it's defensive, and every Sigil spell binds a rune); with elements

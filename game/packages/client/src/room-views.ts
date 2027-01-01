@@ -23,6 +23,7 @@ import { sunPrompt } from './sun-text';
 import { antlersPrompt, stagPrompt } from './stag-text';
 import { oathPrompt } from './oath-text';
 import { bellPrompt } from './bell-text';
+import { lobbyPrompt } from './lobby-text';
 import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -76,6 +77,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // you see it as you walk; only a camp and a merchant ask something of you
   trip: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
+  lobby: { banner: (k, w, t) => k.prompt(lobbyPrompt(w, k.seat()), t) },
   barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   furrow: { banner: (k, w, t) => k.prompt(furrowPrompt(w, k.seat()), t) },
   lake: { banner: (k, w, t) => k.prompt(lakePrompt(w, k.seat()), t) },

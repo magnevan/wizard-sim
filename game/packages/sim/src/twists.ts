@@ -8,6 +8,7 @@
  *   hedge    a ring of thorns that closes in on everybody until the shaman who sings to it is beaten.
  *   motes    runes hardly come back by themselves: whoever falls leaves some on the ground for a while, to be fetched.
  *   volleys  the archers shoot together, high, at marked places: where you are, where you are going, or all round you.
+ *   might    the spells and blows of a wizard within a ring on the ground hit harder. In some fights the ring goes on to the next of its places every so often.
  *
  * All of its state is in w.twist. The drawing of it is view3d/twists.ts. why: design/2027-01-01-six-fights-with-a-rule-of-their-own
  */
@@ -18,21 +19,23 @@ import { BODY, RUNES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { burstPot } from './jobs';
+import { postWants } from './post';
 import { spawnEnemy } from './spawn';
 import { THORNS, putThorns } from './thorns';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { walkOf } from './walls';
 import { KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from './world';
 
-const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push'] as const;
+const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push', 'might'] as const;
 export type TwistKind = (typeof KINDS)[number];
 /** Has this fight that rule? */
 export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << KINDS.indexOf(kind))) !== 0;
 /**
  * What `n` holds: which of KINDS, a bit each. The stone's ticks of charge, ticks since the last group once all its own have come, and groups sent. The ring's radius in hundredths of a u, ticks since
  * its last step, and the wall slot of its first piece (the others are below it). Ticks until the next volley, and how many there were. The ticks that charge the stone, and hundredths of your regen there. Whether the hedge has nobody left to hold in (1).
+ * Ticks until the ring of might goes on (0: it stays), and which of its places it is at.
  */
-export const N = { rules: 0, charge: 1, waited: 2, sent: 3, ring: 4, still: 5, slot: 6, volley: 7, shot: 8, needs: 9, runes: 10, open: 11 } as const;
+export const N = { rules: 0, charge: 1, waited: 2, sent: 3, ring: 4, still: 5, slot: 6, volley: 7, shot: 8, needs: 9, runes: 10, open: 11, goes: 12, place: 13 } as const;
 
 export const TWIST = {
   /** u/s a keg runs at; u from a wizard at which its fuse is short, and s it then has; how far it reaches, u, and how hard, times one Fire rune. */
@@ -47,12 +50,14 @@ export const TWIST = {
   motes: { regen: 0.15, lies: 12, near: 1.9, per: 70, most: 4 },
   /** × RUNES.regen of a push without a light; u from which a light is taken; by its size, × RUNES.regen with it, and s it lasts; and u from which who keeps a place at one notices a wizard, and who near him does then. */
   push: { runes: 0.7, near: 1.9, light: { small: [2, 10], great: [4, 15] }, sees: 9, with: 8 },
+  /** u from the middle of a ring of might that are within it; × the harm an enemy takes from a wizard there; and s before it goes on that its next place shows. */
+  might: { near: 3, harm: 2.5, shows: 4 },
   /** s to the first volley, between two, and from the marks to the arrows; how wide a mark is, u; what one does and how hard it shoves. */
   volleys: { first: 2.5, every: 3.6, falls: 1.8, wide: 1.6, damage: 20, knock: 3 },
 } as const;
 
 /** What lies at a place for a while. */
-export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3, light: 4 } as const;
+export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3, light: 4, ring: 5 } as const;
 export const SPOTS = 64;
 
 /**
@@ -67,7 +72,7 @@ export interface Twist {
   lit: Int32Array; glow: Uint8Array;
 }
 export const newTwist = (): Twist => ({
-  n: new Int32Array(12), mid: new Float64Array(2), gap: new Int32Array(PIECES),
+  n: new Int32Array(14), mid: new Float64Array(2), gap: new Int32Array(PIECES),
   has: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), of: new Uint8Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), px: new Float64Array(MAX_BODIES), py: new Float64Array(MAX_BODIES),
   kind: new Uint8Array(SPOTS), st: new Int32Array(SPOTS), what: new Uint8Array(SPOTS), x: new Float64Array(SPOTS), y: new Float64Array(SPOTS),
   lit: new Int32Array(MAX_SEATS), glow: new Uint8Array(MAX_SEATS),
@@ -209,6 +214,39 @@ export function pushSends(w: World, about: number, every: number, most: number):
   return q.n[N.sent]++;
 }
 
+// ---- a ring of might -----------------------------------------------------------------------------------------------------
+
+/** The ring is at the first of these places, and goes on to the next every so many s (0: never). */
+export function beginMight(w: World, at: readonly (readonly [x: number, y: number])[], stays: number): void {
+  const q = w.twist!;
+  for (const [k, [x, y]] of at.entries()) lay(w, SPOT.ring, x, y, k);
+  [q.mid[0], q.mid[1]] = at[0]; q.n[N.goes] = T(stays);
+}
+/** The spot of the ring's k-th place, round again after the last. */
+function mightAt(w: World, k: number): number {
+  const q = w.twist!; let n = 0;
+  for (let j = 0; j < SPOTS; j++) if (q.kind[j] === SPOT.ring) n++;
+  for (let j = 0; j < SPOTS; j++) if (q.kind[j] === SPOT.ring && q.what[j] === k % n) return j;
+  return -1;
+}
+function tickMight(w: World, stays: number): void {
+  const q = w.twist!;
+  if (!q.n[N.goes] || --q.n[N.goes]) return;
+  const k = mightAt(w, q.n[N.place] + 1);
+  q.n[N.place] = q.what[k]; q.mid[0] = q.x[k]; q.mid[1] = q.y[k]; q.n[N.goes] = T(stays);
+}
+/** Is (x, y) within the ring? */
+export const inMight = (w: World, x: number, y: number): boolean => hasTwist(w, 'might') && len(x - w.twist!.mid[0], y - w.twist!.mid[1]) <= TWIST.might.near;
+/** × the harm that body t takes from `src`, by where that wizard is as it lands. */
+export const mightShare = (w: World, t: number, src: number): number => (src >= 0 && src < MAX_SEATS && w.bodies.kind[t] === KIND.enemy && !w.bodies.downed[src] && inMight(w, w.bodies.x[src], w.bodies.y[src]) ? TWIST.might.harm : 1);
+/** Where the ring goes next, and s until then; null while that doesn't show. */
+export function mightNext(w: World): { x: number; y: number; secs: number } | null {
+  const q = w.twist!, secs = q.n[N.goes] / T(1);
+  if (!hasTwist(w, 'might') || !q.n[N.goes] || secs > TWIST.might.shows) return null;
+  const k = mightAt(w, q.n[N.place] + 1);
+  return { x: q.x[k], y: q.y[k], secs };
+}
+
 // ---- who has fallen ------------------------------------------------------------------------------------------------------
 
 /** The element seat s is shortest of, by what it has of each and what lies there already. */
@@ -239,8 +277,8 @@ function fell(w: World, i: number, arch: number, x: number, y: number): void {
 /** Blows as an enemy's (enemies.ts strike). */
 type Strike = (w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number) => void;
 
-/** Once a tick, before anybody else acts; before the fight is `on` it only sees who falls. True: the fight is won, whoever still stands. */
-export function tickTwist(w: World, on: boolean, strike: Strike): boolean {
+/** Once a tick, before anybody else acts; before the fight is `on` it only sees who falls. `stays`: s a ring of might stays at a place. True: the fight is won, whoever still stands. */
+export function tickTwist(w: World, on: boolean, strike: Strike, stays = 0): boolean {
   const q = w.twist!, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     const here = b.kind[i] === KIND.enemy && b.hp[i] > 0;
@@ -254,6 +292,7 @@ export function tickTwist(w: World, on: boolean, strike: Strike): boolean {
   if (hasTwist(w, 'motes')) tickMotes(w);
   if (hasTwist(w, 'volleys')) tickVolleys(w, strike);
   if (hasTwist(w, 'push')) tickPush(w);
+  if (hasTwist(w, 'might')) tickMight(w, stays);
   return hasTwist(w, 'stone') && tickStone(w);
 }
 
@@ -387,6 +426,7 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 /** Where a script that can't read the rule had better be: a place, and how near it is near enough. null: anywhere. */
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
+  if (w.post) return postWants(w, s);
   if (!q) return null;
   if (hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
@@ -398,6 +438,7 @@ export function twistWants(w: World, s: number): { x: number; y: number; near: n
     }
     return best < 0 ? { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 } : { x: q.x[best], y: q.y[best], near: 1 };
   }
+  if (hasTwist(w, 'might')) return { x: q.mid[0], y: q.mid[1], near: TWIST.might.near - 1 };
   if (hasTwist(w, 'stone')) return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
   if (hasTwist(w, 'motes')) { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
   if (hasTwist(w, 'bones')) { let best = -1, bd = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } } return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 }; }

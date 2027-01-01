@@ -32,12 +32,14 @@ import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
+import { walledOff } from './indoors';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
 import { awaits, blockSpot, cutsOff } from './roles';
 import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
+import { doorAt } from './post';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -47,7 +49,7 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
@@ -608,7 +610,7 @@ function wallInReach(w: World, i: number, reach: number): number {
     if (d < bd) { bd = d; best = TERRAIN_HIT; wallSpot[0] = tr.x1[k] + (tr.x2[k] - tr.x1[k]) * t; wallSpot[1] = tr.y1[k] + (tr.y2[k] - tr.y1[k]) * t; }
   }
   for (let k = 0; k < wl.type.length; k++) {
-    if (!enemyWall(w, k)) continue; // a barrier in the way is battered like rock (its blows drain its caster's Shield pool)
+    if (!enemyWall(w, k) || (w.post && w.walls.owner[k] === TERRAIN && doorAt(w, k) < 0)) continue; // (beside a door it is the door they strike, not the wall) a barrier in the way is battered like rock (its blows drain its caster's Shield pool)
     const [d, t] = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
     if (d < bd) { bd = d; best = k; wallSpot[0] = wl.x1[k] + (wl.x2[k] - wl.x1[k]) * t; wallSpot[1] = wl.y1[k] + (wl.y2[k] - wl.y1[k]) * t; }
   }
@@ -687,7 +689,7 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] === b.team[i] || !alive(w, s) || b.downed[s]) continue;
-    if (sweptBy(w, s, i, at)) continue;
+    if (sweptBy(w, s, i, at) || (w.post && walledOff(w, ox, oy, b.x[s], b.y[s]))) continue; // (who bars a door of a guard post is safe behind it)
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
     sweep(w, s, i, at);

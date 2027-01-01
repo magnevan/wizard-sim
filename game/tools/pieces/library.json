@@ -39,8 +39,10 @@
     {"name": "Lights that bring runes back", "kind": "Pays you to go somewhere", "does": "A safer way with little power, or a detour with more. Sets when you move and where.", "sure": "measured", "from": "Built from your idea as From light to light, and waits for you"},
     {"name": "Runes on the ground", "kind": "Pays you to go somewhere", "does": "Was meant to pull you forward. Felt like a chore.", "sure": "played", "from": "\"Very annoying more than fun\". Dropped in this form"},
     {"name": "The war drum", "kind": "Puts a clock on it", "does": "Calls more of them from behind their line for as long as it stands: go in for it, or stay back and face whoever it calls.", "sure": "played", "from": "The far drum: hard 2, fun 3"},
-    {"name": "A place that makes you stronger", "kind": "Ties you to a place", "does": "Stand in it for power, step out to live. The stone's choice, but one you can leave.", "sure": "idea"},
+    {"name": "A place that makes you stronger", "kind": "Ties you to a place", "does": "Stand in it for power, step out to live. The stone's choice, but one you can leave. At two and a half times the harm a script loses about as much health with it as without, and is done a third sooner. At twice, going after one that moves wasn't worth it.", "sure": "measured", "from": "Built as The bright ring and The ring moves on, and waits for you"},
     {"name": "A way you can open", "kind": "Costs you to use", "does": "A barred gate or a blocked tunnel: time and runes now, for a flank, an exit or help later.", "sure": "idea"},
+    {"name": "A door you can bar", "kind": "Buys you time", "does": "Small enemies hardly mark it and a brute breaks it in some 15 seconds, so it is worth a breath and not a win. You have to clear the doorway first.", "sure": "measured", "from": "Built into The guard post. Hiding behind two of them was lost after 75 seconds"},
+    {"name": "A hatch behind you", "kind": "Puts a clock on it", "does": "They come up in the room you hold, after it has rattled for four seconds. Ends the safety of a door held too long.", "sure": "measured", "from": "Built into The guard post, and waits for you"},
     {"name": "A room that changes", "kind": "Takes room away", "does": "Walls that fall, a floor that floods, a door that bursts. The same room asks two questions.", "sure": "idea"},
     {"name": "Something you can set off", "kind": "Pays you to go somewhere", "does": "Powder kegs, a hanging load, a brazier. Rewards bringing them to it.", "sure": "idea"}
   ],
@@ -52,7 +54,7 @@
   ],
   "next": [
     "Three indoor fights are built to be played: One door (20 seconds to make ready), Two doors (straight in) and Between the pillars (you walk up to it). A script at your level wins 12, 11 and 9 of 12 today, and 8, 10 and 5 of 12 by New combat. Your ratings decide whether the three cards above are right.",
-    "After those, a place that makes you stronger: the same choice as the stone, but you can leave it.",
+    "Two fights with a place that makes you stronger are built too: in one it lies open to bows before two walls, in the other it moves on every 12 seconds.",
     "Then a way you can open at a cost, in the room with one door, so giving up the door is a plan and not a loss."
   ]
 }

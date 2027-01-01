@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
+import { hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -78,6 +78,7 @@ import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
 import { castsNow } from './lamp-shade';
 import { TownLamps, townLamps } from './town-lamps';
+import { PostView } from './post';
 import { TwistView } from './twists';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
@@ -90,6 +91,7 @@ import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
+import { LobbyView } from './lobby';
 import { onBed } from './den';
 import { lordAt } from './lord-moves';
 import { Stories } from './stories';
@@ -269,6 +271,7 @@ export class View3D implements GameView {
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private twists: TwistView | null = null;
+  private post: PostView | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
@@ -280,6 +283,7 @@ export class View3D implements GameView {
   private foesAsked = -1e6;
   private oldGate: OldGateView | null = null;
   private barrow: BarrowView | null = null;
+  private lobby: LobbyView | null = null;
   /** The land stories, each with what it draws (view3d/stories/). */
   private readonly stories: Stories;
   private carterCart: CarterCart | null = null;
@@ -413,9 +417,10 @@ export class View3D implements GameView {
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
-      if (s.at <= kicked || !s.heavy) return;
+      const size = s.heavy ? 0.22 : this.isLocal(s.who) ? s.kick ?? 0 : 0;
+      if (s.at <= kicked || !size) return;
       kicked = s.at;
-      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
+      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), size);
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
@@ -702,6 +707,7 @@ export class View3D implements GameView {
     this.shades?.dispose();
     this.oldGate?.dispose();
     this.barrow?.dispose();
+    this.lobby?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -1068,7 +1074,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
-      if (onKeepersStone(w, b.x[i], b.y[i])) continue;   // (no grass on it for feet to stand in)
+      if (onKeepersStone(w, b.x[i], b.y[i]) || this.post?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
       tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
@@ -1170,6 +1176,7 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
+      if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt); else this.post?.hide();
       if (w.twist) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)
@@ -1179,6 +1186,7 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
+      if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });
       if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);
       // (after the stag's lamps, which say how many lights there are)

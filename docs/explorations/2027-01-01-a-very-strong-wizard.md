@@ -6,66 +6,78 @@ It is the level `master` in `game/tools/wizard` (README there). Its mouse travel
 
 ## In short
 
-- **No fight we have is close to unbeatable.** It won 40 of 40 tries at the ten hardest fights it wasn't tuned on.
-- **Haste is what it needs most, Blink least** of the big tools.
-- **Speed and variety aren't what makes it strong.** At the user's pace it wins as often and loses no more, and one attack does nearly as well as any mix.
-- **"New combat" closes the gap between kiting and the front for a wizard at the user's level,** by making kiting harder, not the front easier. The very strong one plays every style about as well by both sets of rules.
+- **No fight we have is close to unbeatable.** It won 37 of 40 tries at the ten hardest fights it wasn't tuned on, and lost one.
+- **Haste is what it needs most.** Without Blink it does as well.
+- **Neither speed nor variety makes it strong.** At the user's pace, or with one attack, it wins as often and loses no more.
+- **Cold isn't weaker than Fire in fights,** though it deals less damage.
+- **"New combat" closes the gap between kiting and the front for a wizard at the user's level,** by making kiting harder, not the front easier. The very strong one wins with every style by both sets of rules, and kiting costs it least.
 
 ## What it can't say
 
 It plans in an exact copy of the fight and weighs dozens of ideas each time. So a win means human hands can do it, not that a person would. It plays alone: nothing here is about co-op. Small samples: two wins more or less of 24 is luck.
 
+All numbers of `master` are from after its mixes were put right (at first it sometimes pressed runes that cancel each other), with `--secs 420`.
+
 ## Can it be won?
 
-The bare stone, the long stone, kegs while they call, sung from outside, light to light, the closing hedge, and step 6 of the crowd, the bows, the dead knights and the waves: 40 of 40, harm 0.67 (four tries each, 32 spells a minute).
+The bare stone, the long stone, kegs while they call, sung from outside, light to light, the closing hedge, and step 6 of the crowd, the bows, the dead knights and the waves, four tries each: 37 of 40 won, one lost (the waves), two not over in seven minutes.
 
 ## What does it need?
 
-Six of those fights, four tries each, one thing taken away:
+Six hard fights, four tries each. The last column is the difference from "everything", try by try, with its standard error:
 
-| | Won of 24 | Harm |
-| --- | --- | --- |
-| Everything | 24 | 0.63 |
-| No Blink | 22 | 0.88 |
-| Only from afar | 22 | 0.92 |
-| No ward | 22 | 1.14 |
-| Only close up (rings, blows, no Blink) | 23 | 1.16 |
-| One attack (burst of Lightning, Arcane, Fire) | 22 | 1.53 |
-| A Lightning turret in place of Haste | 19 | 1.45 |
-| No Haste | 19 | 1.79 |
-| A Fire and Earth weapon in place of Haste, close up | 13 | 2.21 |
-
-The Sigil has one binding, so a weapon or a turret costs Haste. With everybody's health times 1.5 it won 17 of 18 (1.00), times 2 15 of 18 (1.65).
-
-These two tables are from before friendly fire went and with 60 ticks between spells; the ones below have today's rules.
-
-## Is its speed what makes it strong?
-
-The user saw that it plays far faster than they do, spends its runes at once and uses many spells, and asked whether that is best or how the program happens to play. Six hard fights, four tries each:
-
-| | Attacks a minute | Runes in each | Won of 24 | Harm | A win takes |
+| | Attacks a minute | Runes in each | Won of 24 | Harm | Difference |
 | --- | --- | --- | --- | --- | --- |
-| As it was | 22 | 1.7 | 23 | 0.88 | 90 s |
-| The hands, pace and aim of `player` | 12 | 2.5 | 22 | 0.48 | 144 s |
-| Two attacks (Lightning, Arcane, Fire, thrown or as a burst), given up at 180 s | 17 | 3.0 | 21 | 1.07 | 67 s |
+| Everything | 17 | 2.0 | 23 | 0.61 | |
+| Half the wait between spells (60 ticks) | 22 | 1.7 | 24 | 0.58 | -0.03 (0.18) |
+| The hands, pace and aim of `player` | 12 | 2.2 | 22 | 0.46 | -0.15 (0.18) |
+| Two attacks: Lightning, Arcane, Fire, thrown or as a burst | 15 | 3.0 | 24 | 0.59 | -0.02 (0.16) |
+| No Blink | 17 | 2.1 | 24 | 0.50 | -0.11 (0.18) |
+| No ward | 17 | 2.2 | 23 | 0.72 | 0.12 (0.17) |
+| No Haste | 14 | 2.2 | 20 | 1.12 | **0.52 (0.28)** |
 
-- Fast, it spends its runes on small spells; slow, it waits and casts bigger ones. Most of the difference in harm is the fight with bows (1.9 against 0.4).
-- On six other fights, 60 ticks between spells lose 0.66 (24 of 24 won), 120 ticks 0.26 (23), 200 ticks 0.42 (21). So the level now waits 120.
-- **A trap:** given up after three minutes, slow wizards look weak, since an unfinished fight isn't a won one. `--secs 420` for these.
+- Only Haste stands out, and mostly in two fights (kegs and bones, light to light).
+- The user saw it play far faster than they do and use many spells, and asked whether that is best or how the program happens to play. It is how it plays: slower, it casts bigger spells and does as well. What is left to make it strong is that it tries each move in a copy of the fight first; that is a guess, not measured.
+- **A trap:** given up after three minutes, slow wizards look weak, since an unfinished fight isn't a won one.
+
+## Is Cold underpowered?
+
+The user's question, since they use Fire, Lightning, Earth and Arcane for damage and saw the wizard use Cold mostly for Ice. Five dummies packed together, the best ring of any mix of up to five runes:
+
+| Runes of each | With Fire | With Cold and Water (Ice) | With Cold, no Water | With neither |
+| --- | --- | --- | --- | --- |
+| 1 | 390 | 430 | 240 | 230 |
+| 2 | 640 | 628 | 450 | 440 |
+| 4 | 775 | 628 | 510 | 550 |
+
+Six fights, harm with everything, without Cold and without Fire:
+
+| | Everything | No Cold | No Fire |
+| --- | --- | --- | --- |
+| `player` with any mix (48 tries) | 1.48 | 1.58 | 1.21 |
+| `master` (24 tries) | 0.39 | 0.43 | 0.22 |
+| `master`, four runes of each, enemies 1.5 times as tough (24 tries) | 0.18 | 0.29 | 0.18 |
+
+- Without Water, Cold adds next to no damage, but its slowing makes up for it in fights: both wizards do without Fire more easily than without Cold (0.37, standard error 0.14, and 0.21, 0.16).
+- Deeper pools favour Fire for damage, since nothing has to be mixed any more. On small enemies the first Cold rune does nearly all the slowing.
+- `master` has Cold in a third of its attacks, and in almost half when it can't use Fire.
 
 ## Styles
 
-`--skills master+front` and so on: `kite` stays away, `front` stays among them (rings, blows, wards, walls, heals, no Blink), `charge` is `front` with a Blink that hits whoever it lands among. They only say what it may cast and how near it likes to be; nobody tuned one against another. The six fights of [New combat](../decisions/design/2027-01-01-new-combat-as-one-switch.md), today's rules and then the new ones:
+`--skills master+front` and so on: `kite` stays away, `front` stays among them (rings, blows, wards, walls, heals, no Blink), `charge` is `front` with a Blink that carries elements. They go off where it lands by the new rules only; by today's they go off on the spot it left, so its first two columns aren't a real charge. They only say what it may cast and how near it likes to be; nobody tuned one against another. The six fights of [New combat](../decisions/design/2027-01-01-new-combat-as-one-switch.md), today's rules and then the new ones:
 
 | | Won | Harm | Won, new rules | Harm, new rules |
 | --- | --- | --- | --- | --- |
 | `player+kite` (48 tries) | 30 | 1.76 | 23 | 2.40 |
 | `player+front` | 25 | 2.52 | 27 | 2.57 |
 | `player+charge` | 25 | 2.46 | 23 | 2.55 |
-| `master+kite` (24 tries) | 23 | 0.38 | 23 | 0.53 |
-| `master+front` | 23 | 0.52 | 24 | 0.66 |
-| `master+charge` | 24 | 0.54 | 23 | 0.65 |
+| `master+kite` (24 tries, 22) | 24 | 0.23 | 22 | 0.30 |
+| `master+front` (24, 23) | 23 | 0.65 | 23 | 0.65 |
+| `master+charge` (24, 23) | 23 | 0.63 | 22 | 0.59 |
+
+The run of `master` by the new rules was stopped with 4 of its 72 tries missing. The rows of `player` are from before `kite` was forbidden the frost spray.
 
 - At the user's level the front costs 0.76 more than kiting by today's rules (95 %: 0.46 to 1.06) and 0.17 by the new ones (-0.17 to 0.52).
+- For the very strong one it costs 0.41 more by today's rules (standard error 0.16) and 0.32 by the new ones (0.15): no clear change.
 - The fights differ: where a stone has to be held, the front and the charge win 8 of 8 and kiting 1.
 - What would help those who stand close is something that makes standing there cheaper, rather than one more limit on getting away.

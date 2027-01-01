@@ -48,6 +48,8 @@ export interface Skill {
   leap?: number; room?: number; big?: number;
   /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. (What enemies can't walk through counts as shut, so its own barrier too.) */
   pinned?: number;
+  /** It wasn't told of a fight's own rule (twistWants), to see what heeding it is worth. */
+  deaf?: number;
   /** How much it minds each enemy round it beyond the first (all of it within 2 u, none from 7 u), and what a ward still up is worth: same terms as `worth`. */
   mob?: number; guard?: number;
   /** Share of the enemies' shots in the air it never notices, of every kind alike: most are arrows, which are small, and there is much else to look at. */
@@ -191,7 +193,7 @@ export class Mind {
     if (near < 99) v += k.guard && w.seats.ward[me] ? k.guard : 0;
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
-    const goal = twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
+    const goal = this.k.deaf ? null : twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }

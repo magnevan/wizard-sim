@@ -4,41 +4,14 @@
  * has been in is black until somebody comes in. It lies in the group in sim u, y up. why: code/2026-12-28-walls-cut-for-the-camera
  */
 import * as THREE from 'three';
-import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type RoomDef, type World } from '@wizard-sim/sim';
+import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 
-/** u: a wall's full height and its least; how much of its height a wall may have for each u it stands south of a floor; a pillar's height. */
-const TALL = 3.6, LOW = 1, RISE = 0.95, PILLAR = 2.4;
-/** Cells of a wall's top that show as stone, from the floor outward. */
-const RIM = 2;
-/** Share of its own colour that stone gives off, so that no side of it is black in a lit room. */
-const GLOW = 0.12;
-/** Cells to each side that a wall's height is evened out over. */
-const EVEN = 2;
-/** The blocks a wall is laid of, u long and high, and the cut top of the rock. */
-const BLOCK = { long: 2, high: 0.9 }, CUT = 0x141218, STONE = 0x8d8478, SLAB = 0xb0a48f;
 /** s a room takes to come out of the dark, a door to fall and to sink, a slab to fall over. */
 const LIGHTS = 0.6, FALLS = 0.28, SINKS = 1.1, TOPPLES = 0.45;
 const ROOMS = Object.keys(BARROW_ROOMS) as BarrowRoom[];
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
-
-/** The rock's height at every cell, 0 on floor. */
-export function wallHeights(def: RoomDef): Float32Array {
-  const rows = def.terrain, gw = rows[0].length, out = new Float32Array(rows.length * gw), pillars = def.markers.filter((m) => m.id.startsWith('pillar-'));
-  for (let cx = 0; cx < gw; cx++) {
-    let off = Infinity;   // u of rock north of here before the next floor
-    for (let cy = 0; cy < rows.length; cy++) {
-      if (rows[cy][cx] !== '#') { off = 0; continue; }
-      const x = (cx + 0.5) * CELL - def.w / 2, y = (cy + 0.5) * CELL - def.h / 2;
-      out[cy * gw + cx] = pillars.some((m) => Math.abs(m.x - x) < 2 && Math.abs(m.y - y) < 2) ? PILLAR : off < 1.5 ? LOW : Math.min(TALL, Math.max(LOW, off * RISE));
-      off += CELL;
-    }
-  }
-  // each as low as the lowest of its neighbours to the east and west, so that a cut corner steps down evenly and never hides more
-  const low = out.slice();
-  for (let cy = 0; cy < rows.length; cy++) for (let cx = 0; cx < gw; cx++) for (let d = -EVEN; d <= EVEN; d++) { const q = out[cy * gw + cx + d], at = cy * gw + cx; if (cx + d >= 0 && cx + d < gw && q > 0 && q !== PILLAR && low[at] !== PILLAR) low[at] = low[at] && Math.min(low[at], q); }
-  return low;
-}
 
 /** The room a point is in, or nearest to. */
 function roomAt(x: number, y: number): BarrowRoom {
@@ -46,28 +19,6 @@ function roomAt(x: number, y: number): BarrowRoom {
   for (const r of ROOMS) { const [x0, y0, x1, y1] = BARROW_ROOMS[r], e = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)); if (e < d) { d = e; best = r; } }
   return best;
 }
-
-/** Quads with a normal and a colour each, gathered into one geometry. */
-class Quads {
-  readonly pos: number[] = []; readonly nor: number[] = []; readonly col: number[] = []; readonly index: number[] = [];
-  add(p: readonly (readonly [number, number, number])[], n: readonly [number, number, number], shade: number): void {
-    const at = this.pos.length / 3;
-    for (const v of p) { this.pos.push(...v); this.nor.push(...n); this.col.push(shade, shade, shade); }
-    this.index.push(at, at + 1, at + 2, at, at + 2, at + 3);
-  }
-  build(): THREE.BufferGeometry {
-    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3))
-      .setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)).setIndex(this.index);
-  }
-}
-const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-
-const flame = (): THREE.CanvasTexture => {
-  const c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = c.height = 64;
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.42)'); r.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-};
 
 interface Lit { of: BarrowRoom; stone: THREE.MeshStandardMaterial; slab: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial; dark: THREE.MeshBasicMaterial; cover: THREE.Mesh; k: number }
 
@@ -97,43 +48,9 @@ export class BarrowView {
   }
 
   private build(w: World): void {
-    const def = w.def, rows = def.terrain, gw = rows[0].length, gh = rows.length, h = wallHeights(def), high = (cx: number, cy: number): number => (cx < 0 || cy < 0 || cx >= gw || cy >= gh ? TALL : h[cy * gw + cx]);
+    const def = w.def;
     const faces = new Map(ROOMS.map((r) => [r, new Quads()])), covers = new Map(ROOMS.map((r) => [r, new Quads()])), tops = new Quads();
-    const X = (cx: number): number => cx * CELL - def.w / 2, Y = (cy: number): number => cy * CELL - def.h / 2;
-    /** One upright strip of wall from `lo` to `hi`, in courses of blocks: `u` is how far along the wall it is. */
-    const strip = (q: Quads, a: [number, number], b: [number, number], n: [number, number, number], lo: number, hi: number, u: number): void => {
-      for (let c = Math.floor(lo / BLOCK.high); c * BLOCK.high < hi - 1e-3; c++) {
-        const y0 = Math.max(lo, c * BLOCK.high), y1 = Math.min(hi, (c + 1) * BLOCK.high), along = (u + (c % 2 ? BLOCK.long / 2 : 0)) / BLOCK.long, block = Math.floor(along), shade = 0.72 + 0.4 * hash(block + a[1] * 0.01, c);
-        // a dark joint under each course, and one at a block's end
-        const joint = along - block < CELL / BLOCK.long - 1e-3;
-        q.add([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y0 + 0.07, b[1]], [a[0], y0 + 0.07, a[1]]], n, 0.3);
-        q.add([[a[0], y0 + 0.07, a[1]], [b[0], y0 + 0.07, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], n, shade);
-        if (joint) { const e = 0.14, m: [number, number] = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e], o = 0.004; q.add([[a[0] + n[0] * o, y0, a[1] + n[2] * o], [m[0] + n[0] * o, y0, m[1] + n[2] * o], [m[0] + n[0] * o, y1, m[1] + n[2] * o], [a[0] + n[0] * o, y1, a[1] + n[2] * o]], n, 0.3); }
-      }
-    };
-    const floorNear = (cx: number, cy: number): boolean => { for (let dy = -RIM; dy <= RIM; dy++) for (let dx = -RIM; dx <= RIM; dx++) if (!high(cx + dx, cy + dy)) return true; return false; };
-    for (let cy = 0; cy < gh; cy++) for (let cx = 0; cx < gw; cx++) {
-      const own = high(cx, cy), x0 = X(cx), x1 = X(cx + 1), y0 = Y(cy), y1 = Y(cy + 1);
-      if (!own) {
-        const q = covers.get(roomAt((x0 + x1) / 2, (y0 + y1) / 2))!;
-        q.add([[x0, 0.06, y1], [x1, 0.06, y1], [x1, 0.06, y0], [x0, 0.06, y0]], [0, 1, 0], 1);
-        continue;
-      }
-      // (the top of a wall is stone as far as a wall is thick, and the rock behind it black)
-      const mid = [(x0 + x1) / 2, (y0 + y1) / 2] as const, rim = own === PILLAR || floorNear(cx, cy);
-      (rim ? faces.get(roomAt(...mid))! : tops).add([[x0, own, y1], [x1, own, y1], [x1, own, y0], [x0, own, y0]], [0, 1, 0], rim ? 0.62 : 1);
-      // the sides that stand over what is beside them; those over other rock are cut too, and black
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
-        const by = high(cx + dx, cy + dy);
-        if (by >= own) continue;
-        const a: [number, number] = dy > 0 ? [x0, y1] : dy < 0 ? [x1, y0] : dx > 0 ? [x1, y1] : [x0, y0], b: [number, number] = dy > 0 ? [x1, y1] : dy < 0 ? [x0, y0] : dx > 0 ? [x1, y0] : [x0, y1];
-        if (by > 0) { (rim ? faces.get(roomAt(...mid))! : tops).add([[a[0], by, a[1]], [b[0], by, b[1]], [b[0], own, b[1]], [a[0], own, a[1]]], [dx, 0, dy], rim ? 0.5 : 1); continue; }
-        strip(faces.get(roomAt((x0 + x1) / 2 + dx * CELL, (y0 + y1) / 2 + dy * CELL))!, a, b, [dx, 0, dy], 0, own, dy ? x0 : y0);
-      }
-    }
-    // the rock goes on past the map's edge
-    const e = 60, w2 = def.w / 2, h2 = def.h / 2;
-    for (const [x0, y0, x1, y1] of [[-w2 - e, -h2 - e, w2 + e, -h2], [-w2 - e, h2, w2 + e, h2 + e], [-w2 - e, -h2, -w2, h2], [w2, -h2, w2 + e, h2]]) tops.add([[x0, TALL, y1], [x1, TALL, y1], [x1, TALL, y0], [x0, TALL, y0]], [0, 1, 0], 1);
+    const high = layWalls(def, (x, y) => faces.get(roomAt(x, y))!, tops, (x, y) => covers.get(roomAt(x, y))!);
     this.still(new THREE.Mesh(tops.build(), new THREE.MeshBasicMaterial({ color: CUT }))).receiveShadow = false;
 
     for (const of of ROOMS) {

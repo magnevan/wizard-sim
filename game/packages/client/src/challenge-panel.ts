@@ -1,9 +1,11 @@
 /**
+ * In the lobby (sim lobby.ts) the list is the book: a pick there turns the great door to that fight.
+ *
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
-import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
+import { DOOR, FEELINGS, ROUNDS, challengeNow, postNow, T, doorOpening, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { climb, climbText, kindsOf, nextStep, offered, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
@@ -24,6 +26,13 @@ const FELT: Readonly<Record<Feeling, string>> = {
 /** s a replay goes back or on by with a key or the button. */
 const SKIP = 5;
 const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** What a guard post tells while it is held: how long until they come, or until help does, and the hatch. */
+function postText(w: World, ready: number): string {
+  const p = postNow(w)!, { secs } = challengeNow(w)!;
+  if (!secs) return `They come in ${clockText(Math.max(0, Math.ceil(ready - w.clock[0] / T(1))))}. ${w.post!.is.includes(DOOR.open) ? 'Stand by the bar behind a door to shut it.' : 'The doors are barred.'}`;
+  return `Help comes in ${clockText(Math.ceil(p.help))}.${p.rattles && !p.open ? ' Something is under the cellar hatch!' : ''}`;
+}
 
 const CSS = `
 .cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
@@ -95,6 +104,10 @@ export interface FightsHost {
   release(): void;
   /** Begins this fight from its beginning, in a world like every other of it; online, for everybody. */
   play(id: string): void;
+  /** In the lobby: the book is turned to this fight, for everybody. */
+  turn(f: Challenge): void;
+  /** Everybody goes to the lobby. */
+  toLobby(): void;
   /** Knobs of the Tune panel were turned from here. */
   tuned(): void;
   about(): About;
@@ -127,6 +140,8 @@ export class ChallengePanel {
   private words = new Map<string, string>();
   /** The rules picked for the next go. They wait for that go: the one that is on, or is watched back, keeps those it began with. */
   private rules: Trial | null = null;
+  /** The lobby's book lies open before this player. */
+  private book = false;
   private picture: string | null = null;
   /** The fight whose log is open, over the list or the guess's card. */
   private logOf: Challenge | null = null;
@@ -155,8 +170,25 @@ export class ChallengePanel {
     void this.post.rest();
   }
 
+  /** What is on the screen now: in the lobby the open book, else what the fights ask. */
+  private get now(): Ask | null { return inLobby(this.host.world) ? (this.book ? 'list' : null) : this.run.ask; }
+  /** In the lobby anybody may turn the book; a fight that is on is changed by whoever hosts. */
+  private get picks(): boolean { return inLobby(this.host.world) || this.host.who().leads; }
+
+  openBook(): void { this.book = true; }
+  /** False if it lay shut already. */
+  shutBook(): boolean { if (!this.book) return false; this.book = false; this.logOf = null; this.letGo(); return true; }
+  /** Everybody goes in by a door of the lobby. Behind a small one, alone, waits a fight of the next sitting, by its rules; behind the great one a fight by the rules picked in the book. */
+  goIn(): void {
+    const by = inLobby(this.host.world) && doorOpening(this.host.world), alone = this.host.who().players === 1;
+    this.book = false;
+    const rules = !by || !alone ? null : by.door ? trialNamed(SESSION.rules)! : this.rules;
+    if (rules) { playBy(rules); this.host.tuned(); } else if (by && !alone && dropTrial()) this.host.tuned();
+    this.rules = null;
+  }
+
   /** The world waits for an answer. */
-  get holds(): boolean { const who = this.host.who(); this.run.check(this.host.world, who); return who.players === 1 && this.run.ask !== null; }
+  get holds(): boolean { const who = this.host.who(); this.run.check(this.host.world, who); return who.players === 1 && this.now !== null; }
 
   /** Seat 0's moves while the last go is shown again. */
   input(): PlayerInput | null { return this.run.input(this.host.world); }
@@ -175,8 +207,9 @@ export class ChallengePanel {
     const { run, host } = this;
     const who = host.who();
     run.check(host.world, who);
-    const live = host.world.mode.id === 'challenge' && !host.covered(), ask = live ? run.ask : null;
-    this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
+    const lobby = inLobby(host.world), live = (lobby || host.world.mode.id === 'challenge') && !host.covered(), ask = live ? this.now : null;
+    if (!lobby) this.book = false;
+    this.sign.hidden = !live || lobby || ask === 'list' || (ask !== null && who.players === 1);
     if (!this.sign.hidden) {
       const now = challengeNow(host.world), trial = rulesOn();
       const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
@@ -191,12 +224,12 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
-      const rule = run.watching ? '' : run.fight?.rule ?? '';
+      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
     // (a panel over the card only hides it)
-    if (host.world.mode.id !== 'challenge' || (run.ask !== 'list' && run.ask !== 'guess')) this.logOf = null;
+    if (this.now !== 'list' && this.now !== 'guess') this.logOf = null;
     const show = ask ? `${this.logOf?.id ?? ''} ${ask} ${run.fight?.id} ${who.players} ${who.leads}` : '';
     if (show === this.shown) return;
     this.shown = show;
@@ -205,7 +238,7 @@ export class ChallengePanel {
   }
 
   private draw(): void {
-    const ask = this.run.ask!;
+    const ask = this.now!;
     if (this.logOf) { this.card.className = 'cf list'; this.card.replaceChildren(...this.log(this.logOf)); return; }
     this.card.className = ask === 'list' ? 'cf list' : 'cf card';
     this.card.replaceChildren(...(ask === 'list' ? this.list() : ask === 'looks' ? this.looks() : ask === 'rate' ? this.rate() : this.guess()));
@@ -230,6 +263,7 @@ export class ChallengePanel {
     this.leave();
     if (this.host.who().players > 1) { if (dropTrial()) this.host.tuned(); } else if (this.rules) { playBy(this.rules); this.host.tuned(); }
     this.rules = null;
+    if (inLobby(this.host.world)) { this.shutBook(); this.host.turn(f); return; }
     this.begin(f);
   }
   private watch(): void { this.run.watch(); this.letGo(); this.begin(this.run.fight!); }
@@ -239,6 +273,7 @@ export class ChallengePanel {
   private letGo(): void { if (this.host.who().players === 1) this.host.release(); }
   private seek(secs: number): void { if (this.run.watching && this.run.seek(secs)) this.begin(this.run.fight!); }
   private watchEnd(): void { this.run.stopWatching(); this.letGo(); }
+  private toLobby(): void { this.leave(); this.host.toLobby(); }
   private toList(): void { this.leave(); this.run.ask = 'list'; }
 
   /** The rounds in the order they are listed: first those made for as many as play, and of the others alone those for one. */
@@ -267,16 +302,18 @@ export class ChallengePanel {
   private list(): Node[] {
     const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next(), on = this.run.on && !!this.run.fight;
     const planned = !on && who.players === 1 ? sessionNext(all, this.run.fight) : undefined; // (one button stands out at a time)
-    const top = h('div', 'row'), scroll = h('div', 'scroll');
+    const top = h('div', 'row'), scroll = h('div', 'scroll'), lobby = inLobby(this.host.world);
     if (on) {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
-    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
+    } else if (next && this.picks) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
+    if (lobby) top.append(this.button('Close (Esc)', () => this.shutBook()));
+    else if (who.leads) top.append(this.button('To the hall of doors', () => this.toLobby()));
     for (const r of [...fit, ...other]) {
       scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more or stronger enemies in each' : ''}`));
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
       for (const f of r.fights.filter((q) => !q.step)) {
         const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), other = byTrial(all, f, who.players), g = f.guess;
-        b.disabled = !who.leads;
+        b.disabled = !this.picks;
         b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : other ? `by trial rules: hard ${other.hard}, fun ${other.fun}` : 'not rated'));
         const line = h('div', 'line');
         line.append(b, ...(all.some((r) => r.id === f.id) ? [this.logButton(f)] : []));
@@ -285,8 +322,8 @@ export class ChallengePanel {
     }
     const one = (n: number): string => n.toFixed(1);
     return [
-      h('h2', '', 'Fights to rate'),
-      h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
+      h('h2', '', lobby ? 'The book of fights' : 'Fights to rate'),
+      h('p', 'dim', lobby ? 'Pick a fight and the great door turns to it. It opens once everybody stands on its step.' : `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
       ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
       ...this.session(planned), ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
     ];
@@ -308,7 +345,7 @@ export class ChallengePanel {
     const all = ratings(), who = this.host.who(), trial = this.trial(), { next } = climb(all, k, who.players, trial), line = h('div', 'line steps');
     const buttons = k.steps.map((f) => {
       const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next && offered(k) ? ' next' : ''}`);
-      b.disabled = !who.leads;
+      b.disabled = !this.picks;
       b.title = `${f.name}${went ? `: ${went}` : ''}`; b.setAttribute('aria-label', b.title);
       return b;
     });
@@ -469,7 +506,7 @@ export class ChallengePanel {
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
-    row.append(this.logButton(f), this.button('List', () => this.toList()));
+    row.append(this.logButton(f), this.button('List', () => this.toList()), ...(who.leads ? [this.button('To the hall of doors', () => this.toLobby())] : []));
     return [
       h('h2', '', f.name), ...this.made(), ...(kind ? [h('p', '', `${kind.of}: ${climbText(ratings(), kind, who.players, this.trial())}`)] : []), table,
       // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
@@ -505,8 +542,9 @@ export class ChallengePanel {
   }
 
   private key(e: KeyboardEvent): void {
-    if (this.host.world.mode.id !== 'challenge' || this.host.covered()) return;
-    const ask = this.run.ask, typing = e.target instanceof HTMLTextAreaElement && this.card.contains(e.target);
+    const lobby = inLobby(this.host.world);
+    if ((!lobby && this.host.world.mode.id !== 'challenge') || this.host.covered()) return;
+    const ask = this.now, typing = e.target instanceof HTMLTextAreaElement && this.card.contains(e.target);
     if (ask === 'rate' && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); return; }
     const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if (typing) {
@@ -516,6 +554,8 @@ export class ChallengePanel {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // (the book's own keys, Esc and X, are main3d.ts's: they have to come before the menu; its numbers are no rooms to go to)
+    if (lobby) { if (ask && n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const skip = e.code === 'ArrowRight' ? SKIP : e.code === 'ArrowLeft' ? -SKIP : 0;
     if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.seek(this.run.at + skip); return; }
     // a number, here, never leads to another room
@@ -534,5 +574,5 @@ export class ChallengePanel {
   }
 
   /** What is asked now (scripts/fights-check.mjs). */
-  get asks(): string | null { return this.run.ask; }
+  get asks(): string | null { return this.now; }
 }

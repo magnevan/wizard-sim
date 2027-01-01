@@ -43,6 +43,7 @@ import { withOpenGround } from './open-ground';
 import type { RoadDeer } from './road-deer';
 import type { Watch } from './watch-fires';
 import type { Hurls } from './hurl';
+import type { Post } from './post';
 import type { Twist } from './twists';
 import type { Wolves } from './wolves';
 
@@ -506,7 +507,7 @@ export interface SimEvent {
   dot?: 1;
   /** hit: only what an enemy's guard let through. */
   blunted?: 1;
-  /** Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
+  /** A blow of a weapon with runes of its own (Blow.lead): the lead one in it, 0 for none, and in `half` its cone. Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
   el?: number;
   status?: number;
   /** Deaths: the killing hit's mix (1 scald, 2 freeze, 0 none). */
@@ -1059,6 +1060,8 @@ export interface World {
   hurls: Hurls | null;
   /** What a rated fight with a rule of its own keeps (twists.ts). */
   twist: Twist | null;
+  /** A guard post's doors, hatch and time (post.ts): rated fights that have one only, else null. */
+  post: Post | null;
   /** The toll gate as three fights (lengths.ts). Only that test room has it. */
   lengths: Lengths | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
@@ -1413,7 +1416,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, post: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],
@@ -1502,6 +1505,8 @@ export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 
 /** Is a weapon led by `el` one that takes runes through the blade: the Flame sword and the maul while FRONT.arms is on, the sword alone with ?sword=1? */
 export const takesRunes = (w: World, el: number): boolean => (el === EL.fire && !!w.mode.swordTrial) || (!!FRONT.arms && (el === EL.fire || el === EL.earth));
+/** FRONT.any while its weapons are on (FRONT.arms): do any runes go through them (1), and shape the blow (2)? */
+export const anyRunes = (): number => (FRONT.arms ? FRONT.any : 0);
 /** Does seat i hold one? */
 export const trialArm = (w: World, i: number): boolean => w.seats.weapon[i] > 0 && w.seats.weaponUses[i] > 0 && takesRunes(w, w.seats.weapon[i]);
 

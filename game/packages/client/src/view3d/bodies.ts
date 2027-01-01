@@ -7,7 +7,7 @@
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
  * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground. A shade leaves none (shades.ts).
  *
- * Bodies with no model (the imp, the straw goblin, dummies, brambles, sacks, the yard's soldiers and students) and
+ * Bodies with no model (the imp, the straw goblin, brambles, sacks, the yard's soldiers and students) and
  * bodies whose model is still loading stand as a neutral grey capsule of about their size.
  *
  * Use: `new Bodies3D(parent)`, then each frame `update(world, alpha, now, toScene)`. A loop that steps the sim calls
@@ -33,6 +33,7 @@ import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
 import { isDoor } from './oath';
+import { dropStraw, strawDummy } from './straw-dummy';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -541,7 +542,7 @@ export class Bodies3D {
     }
     if (sh.stand) {
       const mat = sh.stand.material as THREE.MeshStandardMaterial;
-      mat.dispose(); this.standMats.delete(mat);
+      mat.dispose(); this.standMats.delete(mat); dropStraw(sh.stand);
     }
   }
 
@@ -589,6 +590,7 @@ export class Bodies3D {
     const mat = sh.stand!.material as THREE.MeshStandardMaterial;
     mat.color.setHex(0x9a968e).multiply(new THREE.Color(status)).multiply(new THREE.Color(tint));
     mat.emissive.setScalar(flashLevel(s.flash));
+    if (sh.stand!.userData.standIn === 'dummy') strawDummy(sh.stand!, new THREE.Color(status).multiply(new THREE.Color(tint)), flashLevel(s.flash));
     sh.stand!.rotation.z = s.dead ? Math.PI / 2 * Math.min(1, s.dead) : 0;
     sh.stand!.position.y = s.dead ? sh.stand!.scale.x / 2 : sh.stand!.scale.y;
   }

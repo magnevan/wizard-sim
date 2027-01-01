@@ -263,6 +263,8 @@ const SHOTS = [
   // a travelling merchant's wagon, on a road that has one (--only merchant-22,merchant-12)
   { name: 'merchant-22', q: 'shot=merchant&cam=22&local=0' },
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
+  // the hall of doors (--only lobby,lobby-door,...; sim lobby.ts)
+  ...['lobby', 'lobby-door', 'lobby-great', 'lobby-dummies', 'lobby-table'].map((m) => ({ name: m, q: `shot=${m}` })),
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
   // Vidar and his class in the mine (--only class-place,class-water,...; -close zoomed in; sim class.ts)

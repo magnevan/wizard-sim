@@ -138,6 +138,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (w.sledge && hitsIce(w, t, els, at, o)) return 0; // (all of it: his share below is of what goes on through)
   if (w.bell && hitsBell(w, t, els, at, o)) return 0;
+  const given = o; // (what leaks through a guard is hit for again, and takes the mode's share then)
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
@@ -158,7 +159,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (covered || (arch.guard && (o.frontal || b.arch[t] === ARCH.wheeler) && guardMeets(w, t, o.dirX, o.dirY))) {
       if (tick % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked', shape: hitKind, src, by: covered ? by : t, look: deepest(els, at, 0), ...metAt(w, covered ? by : t, t, o.dirX, o.dirY) });
       if (covered || o.heal) return 0;
-      const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...o, scale: o.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
+      const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...given, scale: given.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
       wearGuard(w, t, dealt * (1 / leaks - 1));
       leaked = t;
       return dealt;
@@ -307,7 +308,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (fire) {
     // Fire on ice is spent freeing the body; on a chilled one each rune thaws some, and what is left of the flame burns
     const iced = b.frozen[t] > 0, thaw = fire * STATUS.thawPerRune * o.scale / frostPool(w, t);
-    const lit = b.chill[t] > 0 ? Math.max(0, 1 - b.chill[t] / thaw) : 1;
+    const lit = b.chill[t] > 0 ? Math.max(0, 1 - Math.min(1, b.chill[t]) / thaw) : 1; // (chill past full costs the flame nothing more)
     if (iced) b.frozen[t] = 0;
     else b.chill[t] = Math.max(0, b.chill[t] - thaw);
     if (iced || lit <= 0) { /* all of it went into the ice */ }
@@ -410,13 +411,13 @@ const frostPool = (w: World, t: number): number => STATUS.chillPool * Math.sqrt(
 export function addChill(w: World, t: number, amount: number): void {
   const b = w.bodies;
   if (onlyEarth(w, t)) return;
-  b.chill[t] = Math.min(1, b.chill[t] + amount / frostPool(w, t));
+  b.chill[t] = Math.min(b.kind[t] === KIND.enemy ? Math.max(1, STATUS.chillMax) : 1, b.chill[t] + amount / frostPool(w, t));
 }
 
 /** How much a body this chilled is slowed, 0..STATUS.chillSlow: by chill^(3/8), so the first of it slows most (square roots, as an engine's pow may round differently). */
 export function chillSlowOf(chill: number): number {
   if (chill <= 0) return 0;
-  const quarter = Math.sqrt(Math.sqrt(chill));
+  const quarter = Math.sqrt(Math.sqrt(Math.min(1, chill)));
   return STATUS.chillSlow * quarter * Math.sqrt(quarter);
 }
 

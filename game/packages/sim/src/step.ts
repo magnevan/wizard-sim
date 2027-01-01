@@ -10,7 +10,7 @@ import { noteUsed } from './used';
 import { blinkSlowed, callingSky, canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
 import { BODY, CASTING, KNOCK_DECAY } from './config';
-import { TAP } from './hands';
+import { TAP, steppingIn } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
@@ -62,7 +62,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i) || callingSky(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
-    if (s.hopT[i] > 0) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
+    if (s.hopT[i] > 0 || steppingIn(w, i)) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
     const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;
     b.vy[i] += (my * speed - b.vy[i]) * grip;

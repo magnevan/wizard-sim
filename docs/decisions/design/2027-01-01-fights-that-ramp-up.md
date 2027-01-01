@@ -8,7 +8,7 @@ fights-line: Three new fights that ramp up; newcomers come in out of sight; arro
 # Fights that ramp up, and newcomers who come in out of sight
 
 **Decision.**
-- **Newcomers out of sight.** In a fight that says so (`roams`), a group that comes later begins beside the screen of where the wizards are by then, on open ground with a way to them, not at a spot fixed beforehand. The three new fights do, and three of the earlier ones with later groups, which had no rating yet when this was made (The stone under fire got one meanwhile).
+- **Newcomers out of sight.** In a fight that says so (`roams`), a group that comes later begins beside the screen of where the wizards are by then, on open ground with a way to them, not at a spot fixed beforehand. The three new fights do, and so do Volleys and Runes where they fall, which had no rating yet.
 - **Kegs while they call.** Kegs and bones, but each necromancer who stands sends for a keg every 13 s. Waiting until they run out no longer wins, and bringing one caller down halves them.
 - **The long stone.** 60 s of charge instead of 30. It begins as slowly as Hold the stone and then ramps up: kegs, brutes, a dead knight. Runes come back twice as fast at the stone.
 - **The bare stone.** 45 s, fewer enemies, and no extra runes.
@@ -30,7 +30,7 @@ fights-line: Three new fights that ramp up; newcomers come in out of sight; arro
 (Measured with one brute of The long stone 2 u from where he is now.)
 
 **Rejected.**
-- Changing Powder runners, Hold the stone and Kegs and bones themselves: a rated fight keeps its layout, or its ratings start over.
+- Changing Powder runners, Hold the stone, Kegs and bones and The stone under fire themselves: a rated fight keeps its layout, or its ratings start over.
 - Kegs from a door: these fights are on open ground.
 - A dead knight in both of the long stone's last groups: no script at the player's level got near winning, and the last minute was one fight with him.
 

@@ -7,7 +7,7 @@ const row = (who: Foe, n: number, x: number, y: number, gap: number, up = false)
 export const RULES_2: Round = {
   made: '2027-01-01', by: 'Claude', fights: [
     {
-      id: 'stone-under-fire', name: 'The stone under fire', place: 'crossroads', start: [0, 3], twist: ['stone', 'volleys'], sudden: true, roams: true, rocks: [[-0.3, 0, 0.3, 0]],
+      id: 'stone-under-fire', name: 'The stone under fire', place: 'crossroads', start: [0, 3], twist: ['stone', 'volleys'], sudden: true, rocks: [[-0.3, 0, 0.3, 0]],
       rule: 'Stand near the stone to charge it, 30 seconds in all; then it beats everybody. They keep coming until it does. Your runes come back twice as fast there, and the archers shoot together at the marked ground.',
       groups: [
         { who: [...row('goblin', 5, 0, -10, 1.3), ...row('archer', 5, 0, -13, 3)] },

@@ -29,7 +29,7 @@ const PANE = { high: 2.9, thick: 0.13, rises: 0.22, sinks: 0.3, falls: 1.3 } as 
 /** One that is carried (sim trades.ts): u off the ground, rad it leans back to him, u its ends bend round him, u it bobs; and threads of light he holds it by. */
 const CARRY = { up: 0.5, leans: 0.17, bends: 1.1, bobs: 0.07 } as const;
 /** Where the threads end: on the boss in its middle, and on its rim (shares of its half width and half height). */
-const HOLDS: readonly (readonly [number, number])[] = [[0, 0], [-0.66, 0.72], [0.66, 0.72], [-0.6, -0.76], [0.6, -0.76]];
+const HOLDS: readonly (readonly [number, number])[] = [[0, 0], [-0.66, 0.82], [0.66, 0.82], [-0.6, -0.86], [0.6, -0.86]];
 const SHAMANS = 16, UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion();
 const TAU = Math.PI * 2;
 
@@ -82,7 +82,7 @@ void main() {
 }`;
 
 const SHADE_VERT = 'varying vec2 vUv; void main() { vUv = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
-const SHADE_FRAG = 'varying vec2 vUv; void main() { gl_FragColor = vec4(.05, .04, .08, .66 * (1. - smoothstep(.3, 1., length(vUv)))); }';
+const SHADE_FRAG = 'varying vec2 vUv; void main() { gl_FragColor = vec4(.05, .04, .08, .85 * (1. - smoothstep(.3, 1., length(vUv)))); }';
 
 /** The pane in pieces: every corner of a shard carries its middle, so it can be thrown and turned whole. */
 const SHARD_VERT = /* glsl */ `

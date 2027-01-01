@@ -36,7 +36,7 @@ export const ROOMS_1: Round = {
     },
     {
       id: 'the-pillars', name: 'Between the pillars', place: 'verge', start: [0, 4], rocks: LAYOUTS.pillars.rocks, indoors: true, sees: 9,
-      rule: 'They have not noticed you yet. The room is shut, and nothing goes through its walls. A Blink goes past a pillar.',
+      rule: 'They have not noticed you yet. The room is shut, and nothing goes through its walls.',
       groups: [
         { who: [['dead knight', 0, -9], ...row('skeleton', 5, 0, -12, 3), ['archer', -9, -13.5], ['archer', 9, -13.5], ['necromancer', 0, -14.5]] },
       ],

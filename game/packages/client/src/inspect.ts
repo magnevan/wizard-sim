@@ -5,7 +5,7 @@
  * card is plain DOM text beside the cursor. A start, to grow as the game does.
  */
 import { rules, type Element } from '@wizard-sim/rules';
-import { guardDown, isHaste, aurasOn, bucketHandOf, gardenBody, gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, wardsOn, type World } from '@wizard-sim/sim';
+import { guardDown, isHaste, aurasOn, bucketHandOf, gardenBody, gateWho, ARCHETYPES, CELL, DEVICE, GUARD, GUARD_EL, GUARD_NAME, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, N_EL, STATUS, SURF, TERRAIN, WALL, WARD, terrainNear, elementName, isPropWall, wardsOn, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 
 const HOVER = 0.9;
@@ -111,7 +111,7 @@ export class Inspect {
     const st: string[] = [];
     if (b.wet[i] > 0) st.push('wet (lightning hurts more, cold freezes)');
     if (b.burn[i] > 0) st.push(b.scald[i] ? 'scalded (Cold stops it, Water doesn\'t)' : 'burning');
-    if (b.chill[i] > 0.02) st.push(`chilled ${Math.round(b.chill[i] * 100)} % (slower)`);
+    if (b.chill[i] > 0.02) st.push(`chilled ${Math.round(Math.min(1, b.chill[i]) * 100)} % (slower${b.chill[i] > 1 ? `, ${((b.chill[i] - 1) / STATUS.chillDecay).toFixed(1)} s more of it at full` : ''})`);
     if (b.frozen[i] > 0) st.push('frozen (shatters from a hard hit)');
     if (b.stun[i] > 0) st.push('stunned');
     if (b.downed[i] || b.down[i] > 0) st.push('down');

@@ -33,7 +33,7 @@ import { tickTide, turnTide } from './tide';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, TIDE_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
-import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, armBlow, strike, strikeRecovery, strikeStartup, stepIn, stepOn, steppingIn, sweepEnd, sweepSlice, sweepSpin } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, armBlow, chainEnds, chainOn, chainWanes, strike, strikeRecovery, strikeStartup, stepIn, stepOn, steppingIn, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
@@ -891,6 +891,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
 
   const act = canAct(w, i);
   if (steppingIn(w, i)) stepOn(w, i, !act || b.root[i] > 0 || b.heldBy[i] >= 0);
+  if (FRONT.chain && s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i] && trialArm(w, i)) chainWanes(w, i);
   const hand = s.bufHand[i] && s.bufCast[i];   // a gesture pressed before runes were queued
   // Your hands (hands.ts): with no runes queued, the gestures are weapon moves.
   if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || s.blowT[i] > 0 || hand)) {
@@ -909,6 +910,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
     if (c === CAST_ID.force) {
       if (trialArm(w, i)) s.castLen[i] = 0;
+      chainOn(w, i);
       if (held & BTN.force) s.handT[i] = 1;
       else { strikeFrom(w, i, face, 0); return; } // tapped while busy: a Strike
     } else if (s.handT[i] > 0 && held & BTN.force) { if (++s.handT[i] > TAP) holdTick(w, i); }
@@ -916,12 +918,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const t = s.handT[i];
       s.handT[i] = 0; s.linkTo[i] = -1;
       if (t <= TAP) strikeFrom(w, i, face, t);
-      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = Math.max(FRONT.step && trialArm(w, i) ? stepIn(w, i, face, s.blowQ[i], s.castLen[i] ? specOf(w, i) : null) : 0, snapTicks(w, i, true)); }
+      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { chainEnds(w, i); s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = Math.max(FRONT.step && trialArm(w, i) ? stepIn(w, i, face, s.blowQ[i], s.castLen[i] ? specOf(w, i) : null) : 0, snapTicks(w, i, true)); }
       else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
       return;
     }
     if (c === CAST_ID.area || c === CAST_ID.place) {
-      const ch = s.specT[i] > 0; s.specT[i] = 0;
+      const ch = s.specT[i] > 0; s.specT[i] = 0; chainEnds(w, i);
       // a held Special (Siphon, Mend) ended on release; a Sweep recovers as a Strike does
       const sweeps = !ch && !channelsSpecial(w, i) && w.seats.weapon[i] !== EL.cold, r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
       // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
@@ -968,6 +970,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       }
       if (c === CAST_ID.force && trialArm(w, i) && armMatches(s.weapon[i], runes)) {
         payCast(w, i, c, runes);
+        chainOn(w, i);
         if (held & BTN.force) s.handT[i] = 1;
         else strikeFrom(w, i, aimFace(w, i), 0);
         break;

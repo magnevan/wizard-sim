@@ -1096,6 +1096,12 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
  * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
  * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
- * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits
+ * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0 };
+/**
+ * The three Strikes of such a chain (FRONT.chain: a cut, the cut back, a finisher), as shares of the weapon's own: how long each winds up and how long
+ * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.
+ */
+export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 1, 1.6], knock: [1, 1, 1.8], gap: 0.6 } as const;

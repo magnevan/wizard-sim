@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Sword and shield test field</title>
+<title>Sword, maul and shield test field</title>
 <meta name="claude:search" content="A small test field for fighting up close: drag to steer a wizard, a blue dot with a sword and a shield, and use three buttons to swing, use Fire and raise the shield. Switch between today's rules and new ones, pick goblins, a brute or archers, or watch a script play. Enemies are drawn as circles.">
 <style>
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
@@ -20,29 +20,33 @@ footer{background:#f4f7e6;padding:8px 10px 12px;display:grid;gap:8px}.row{displa
 #what{font-size:14px;min-height:37px}
 button{min-height:44px;border:0;border-radius:8px;background:#d3ddb6;color:#20301a;font:inherit;font-weight:600;padding:4px 6px}
 #pack button{font-size:14px}button[aria-pressed=true]{background:#20301a;color:#f4f7e6}button:focus-visible{outline:3px solid #c2461f}
-button[hidden]{display:none}</style></head><body>
+button[hidden],.row[hidden]{display:none}#rune{gap:4px}#rune button{flex:1 1 auto;font-size:13px;padding:4px 3px;border-bottom:5px solid var(--k)}</style></head><body>
 <div id="top"><span>Health</span><div id="bar"><i></i></div><span id="time">0 s</span></div>
 <main><canvas id="c"></canvas><div id="say">Drag on the field to walk</div>
 <div id="hands"><button id="shield">Shield</button><button id="fire"><span></span><small></small></button><button id="swing">Swing</button></div>
 <div id="end" hidden><b></b><span></span><button id="again">Again</button></div></main>
 <footer>
-<div class="row" id="rule"><button data-v="today">Today</button><button data-v="new">New sword</button><button data-v="maul">New maul</button></div>
+<div class="row" id="rule"><button data-v="today">Today</button><button data-v="same">Same hit</button><button data-v="twist">Twist</button><button data-v="maul">Maul</button></div>
 <div id="what"></div>
+<div class="row" id="rune"><button data-v="fire">Fire</button><button data-v="cold">Cold</button><button data-v="lightning">Lightning</button><button data-v="arcane">Arcane</button><button data-v="water">Water</button><button data-v="earth">Earth</button></div>
 <div class="row" id="pack"><button data-v="goblins">14 goblins</button><button data-v="brute">Brute, 6 goblins</button><button data-v="archers">2 archers, 6 goblins</button></div>
 <div class="row" id="who"><button data-v="you">You fight</button><button data-v="auto">Watch a script</button></div>
 </footer>
 <script type="module">
-import { PACKS, auto, begin, look, ready, tick } from './front.js';
+import { EL, PACKS, RUNES, wide, auto, begin, look, ready, tick } from './front.js';
 const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
-const s = { rule: 'new', pack: 'goblins', who: 'you' }, hands = { mx: 0, my: 0, swing: false, fire: false, shield: false };
-const SAYS = { today: 'Fire sprays from your hand. You can\'t swing while the shield is up, and once it breaks it is gone.', new: 'Fire goes through the blade: tap for a long slash, hold for a wave. You can swing behind the shield, and it comes back 4 s after it breaks.', maul: 'Slow and heavy, two hands, no shield. Earth through it stops anyone about to strike, brutes too: tap up close, hold for a wave. A white ring: it is on the ground.' };
+const s = { rule: 'twist', rune: 'lightning', pack: 'goblins', who: 'you' }, hands = { mx: 0, my: 0, swing: false, fire: false, shield: false };
+const SAYS = { today: 'Fire sprays from your hand. You can\'t swing while the shield is up, and once it breaks it is gone.', same: 'Any rune goes through the sword as the same long slash. Only its effect differs. Hold for a wave.', twist: '', maul: 'Slow and heavy, two hands, no shield. Earth through it stops anyone about to strike, brutes too: tap up close, hold for a wave. A white ring: it is on the ground.' };
+const TWIST = { fire: 'Fire: the slash reaches further, and sets them alight.', cold: 'Cold: the slash goes all the way round you, and slows them.', lightning: 'Lightning: it jumps on to three more enemies.', arcane: 'Arcane: a thin cut, twice as long, through the whole line.', water: 'Water: a wide slash that shoves them away.', earth: 'Earth: it shoves, and knocks goblins off their feet.' };
+const KEYS = ['rule', 'rune', 'pack', 'who'], HUE = { fire: '#ef7a1e', cold: '#5fb4e8', lightning: '#d9b400', arcane: '#a04fd0', water: '#2f78d6', earth: '#8a5a2b' }, hue = (el) => HUE[Object.keys(RUNES).find((k) => RUNES[k] === el)] ?? '#ef7a1e';
+for (const b of $('rune').children) b.style.setProperty('--k', HUE[b.dataset.v]);
 let p, seed = 1, from = null, id = null, fx = [], begun = false;
-const over = () => { p = begin(seed++, s.pack, s.rule); fx = []; begun = false; hands.shield = hands.swing = hands.fire = false; hands.tap = ''; show(); };
+const over = () => { p = begin(seed++, s.pack, s.rule, s.rune); fx = []; begun = false; hands.shield = hands.swing = hands.fire = false; hands.tap = ''; show(); };
 function show() {
-  for (const k of ['rule', 'pack', 'who']) for (const b of $(k).children) b.setAttribute('aria-pressed', String(s[k] === b.dataset.v));
-  $('what').textContent = SAYS[s.rule]; $('hands').hidden = s.who === 'auto'; $('say').hidden = s.who === 'auto' || begun;
+  for (const k of KEYS) for (const b of $(k).children) b.setAttribute('aria-pressed', String(s[k] === b.dataset.v));
+  $('what').textContent = s.rule === 'twist' ? `${TWIST[s.rune]} Hold for a wave.` : SAYS[s.rule]; $('rune').hidden = s.rule !== 'same' && s.rule !== 'twist'; $('hands').hidden = s.who === 'auto'; $('say').hidden = s.who === 'auto' || begun;
 }
-for (const k of ['rule', 'pack', 'who']) for (const b of $(k).children) b.onclick = () => { s[k] = b.dataset.v; over(); };
+for (const k of KEYS) for (const b of $(k).children) b.onclick = () => { s[k] = b.dataset.v; if (k === 'rune') { p.rune = RUNES[s.rune]; show(); } else over(); }; // another rune goes on in the same fight
 $('again').onclick = over;
 let left = 0; const tap = (k) => { hands.tap = k; left = 20; }; // a tap counts for a third of a second, so none is lost in a swing
 for (const k of ['swing', 'fire']) { const e = $(k); e.onpointerdown = (v) => { e.setPointerCapture(v.pointerId); hands[k] = begun = true; tap(k); show(); }; e.onpointerup = e.onpointercancel = () => { hands[k] = false; }; }
@@ -59,19 +63,20 @@ const paint = (m) => (m.maul ? '#8a5a2b' : '#ef7a1e');
 const arc = (x, y, r, a, h) => { g.beginPath(); g.arc(x, y, r, a - h, a + h); };
 function draw() {
   const r = Math.min(3, devicePixelRatio), W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
-  const v = look(p.w), m = v.me, z = Math.max(16, Math.min(W, H) / 17);
+  const v = look(p.w, p.rune), m = v.me, z = Math.max(16, Math.min(W, H) / 17);
   g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - m.x * z, H / 2 - m.y * z); g.scale(z, z); g.lineCap = 'round';
   g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
   g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40);
   for (const d of v.foes) if (d.slam) { g.fillStyle = '#c2361f33'; g.strokeStyle = '#c2361f'; g.lineWidth = 0.08; g.beginPath(); g.arc(...d.slam, 0, 7); g.fill(); g.stroke(); }
   fx = fx.filter((f) => f.t-- > 0);
   for (const f of fx) { const a = f.t / f.of; g.globalAlpha = a;
-    if (f.kind === 'strike') { g.fillStyle = f.fire ? paint(m) : '#ffffff'; g.beginPath(); g.moveTo(f.x, f.y); g.arc(f.x, f.y, f.r, f.face - f.half, f.face + f.half); g.fill(); }
-    if (f.kind === 'wave') { const q = 1 + (1 - a) * (f.r - 1); g.strokeStyle = paint(m); g.lineWidth = 0.5; arc(f.x, f.y, q, f.face, 0.45); g.stroke(); }
+    if (f.kind === 'strike') { g.fillStyle = f.fire ? hue(f.el) : '#ffffff'; g.beginPath(); g.moveTo(f.x, f.y); g.arc(f.x, f.y, f.r, f.face - f.half, f.face + f.half); g.fill(); }
+    if (f.kind === 'wave') { const q = 1 + (1 - a) * (f.r - 1); g.strokeStyle = hue(f.el); g.lineWidth = 0.5; arc(f.x, f.y, q, f.face, 0.45); g.stroke(); }
+    if (f.kind === 'zap') { g.strokeStyle = HUE.lightning; g.lineWidth = 0.16; g.beginPath(); g.moveTo(f.x, f.y); g.lineTo((f.x + f.x2) / 2 + (f.y2 - f.y) * 0.15, (f.y + f.y2) / 2 - (f.x2 - f.x) * 0.15); g.lineTo(f.x2, f.y2); g.stroke(); }
     if (f.kind === 'block') { g.strokeStyle = '#ffffff'; g.lineWidth = 0.3; arc(m.x, m.y, 1.05, m.face, m.half); g.stroke(); }
     if (f.kind === 'break') { g.strokeStyle = '#8a5a2b'; g.lineWidth = 0.15; g.beginPath(); g.arc(m.x, m.y, 1 + (1 - a) * 1.5, 0, 7); g.stroke(); } }
   g.globalAlpha = 1;
-  for (const d of v.foes) { g.fillStyle = d.big ? '#8f3b2a' : d.far ? '#7a4fa0' : '#5f8a2f'; g.globalAlpha = 0.35 + 0.65 * d.hp; g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r), 0, 7); g.fill(); g.globalAlpha = 1; if (d.lies) { g.strokeStyle = '#ffffff'; g.lineWidth = 0.14; g.setLineDash([0.3, 0.3]); g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r) + 0.2, 0, 7); g.stroke(); g.setLineDash([]); } if (d.hits) { g.strokeStyle = '#c2361f'; g.lineWidth = 0.14; g.stroke(); } }
+  for (const d of v.foes) { g.fillStyle = d.big ? '#8f3b2a' : d.far ? '#7a4fa0' : '#5f8a2f'; g.globalAlpha = 0.35 + 0.65 * d.hp; g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r), 0, 7); g.fill(); g.globalAlpha = 1; if (d.on) { g.fillStyle = hue(d.on); g.beginPath(); g.arc(d.x, d.y, 0.2, 0, 7); g.fill(); g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r), 0, 7); } if (d.lies) { g.strokeStyle = '#ffffff'; g.lineWidth = 0.14; g.setLineDash([0.3, 0.3]); g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r) + 0.2, 0, 7); g.stroke(); g.setLineDash([]); } if (d.hits) { g.strokeStyle = '#c2361f'; g.lineWidth = 0.14; g.stroke(); } }
   g.fillStyle = '#20301a'; for (const [x, y] of v.shots) { g.beginPath(); g.arc(x, y, 0.15, 0, 7); g.fill(); }
   g.strokeStyle = paint(m); g.lineWidth = m.maul ? 0.32 : 0.16; g.beginPath(); { const a = m.face + 0.9; g.moveTo(m.x + Math.cos(a) * 0.45, m.y + Math.sin(a) * 0.45); g.lineTo(m.x + Math.cos(a) * 1.15, m.y + Math.sin(a) * 1.15); } g.stroke();
   g.fillStyle = fx.some((f) => f.kind === 'hurt') ? '#ffffff' : '#2b6cff'; g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.beginPath(); g.arc(m.x, m.y, 0.5, 0, 7); g.fill(); g.stroke();
@@ -79,15 +84,15 @@ function draw() {
     const ready = m.back <= 0; g.strokeStyle = ready ? '#8a5a2b' : '#8a5a2b55'; g.lineWidth = 0.1 + 0.28 * (ready ? m.gh : 1 - m.back / 4); if (m.up) arc(m.x, m.y, 0.95, m.face, m.half); else arc(m.x, m.y, 0.75, m.face - 1.5, 0.5); g.stroke(); }
   $('bar').firstChild.style.width = m.hp * 100 + '%'; $('time').textContent = Math.floor(p.tick / 60) + ' s';
   $('fire').lastChild.textContent = '●'.repeat(Math.floor(m.fire)) + '○'.repeat(Math.max(0, 3 - Math.floor(m.fire))); $('fire').disabled = m.fire < 1 && !hands.fire;
-  $('fire').firstChild.textContent = m.maul ? 'Earth' : 'Fire'; $('shield').hidden = m.maul;
+  $('fire').firstChild.textContent = s.rule === 'today' ? 'Fire' : m.maul ? 'Earth' : s.rune[0].toUpperCase() + s.rune.slice(1); $('fire').style.background = hue(p.rune); $('fire').style.color = '#20301a'; $('shield').hidden = m.maul;
   $('shield').textContent = !m.guard ? 'Shield lost' : m.back > 0 ? 'Back in ' + Math.ceil(m.back) : 'Shield'; $('shield').disabled = !m.guard; $('shield').className = hands.shield && m.guard ? 'on' : '';
   const e = $('end'); if (e.hidden === !!p.over && (!p.over || !fx.length)) { e.hidden = !p.over; if (p.over) { const t = Math.round(p.tick / 60); e.children[0].textContent = p.over === 'won' ? 'You beat them' : 'You fell'; e.children[1].textContent = p.over === 'won' ? `${t} seconds, ${Math.round(m.hp * 100)} % health left` : `after ${t} seconds, ${v.foes.length} still standing`; if (s.who === 'auto') e.children[0].textContent = p.over === 'won' ? 'The script won' : 'The script fell'; } }
 }
 function happen(evs) {
   const b = look(p.w).me;
-  for (const e of evs) { if (e.who !== 0) continue;
-    if (e.kind === 'move' && e.text === 'strike') { const fire = p.fired > p.tick; fx.push({ kind: 'strike', fire, x: b.x, y: b.y, face: b.face, half: 1, r: fire ? 3.1 : 2.1, t: 10, of: 10 }); p.fired = 0; }
-    if (e.kind === 'move' && (e.text === 'firewave' || e.text === 'fissure')) fx.push({ kind: 'wave', x: b.x, y: b.y, face: b.face, r: Math.hypot((e.x2 ?? b.x) - b.x, (e.y2 ?? b.y) - b.y) || 6, t: 24, of: 24 });
+  for (const e of evs) { if (e.kind === 'zap') fx.push({ kind: 'zap', x: e.x, y: e.y, x2: e.x2, y2: e.y2, t: 14, of: 14 }); if (e.who !== 0) continue;
+    if (e.kind === 'move' && e.text === 'strike') { const fire = p.fired > p.tick; fx.push({ kind: 'strike', fire, el: p.rune, x: b.x, y: b.y, face: b.face, half: fire ? wide(p.rune) : 1, r: e.amount, t: 14, of: 14 }); p.fired = 0; }
+    if (e.kind === 'move' && (e.text === 'firewave' || e.text === 'fissure')) fx.push({ kind: 'wave', el: p.rune, x: b.x, y: b.y, face: b.face, r: Math.hypot((e.x2 ?? b.x) - b.x, (e.y2 ?? b.y) - b.y) || 6, t: 24, of: 24 });
     if (e.kind === 'move' && e.text === 'block') fx.push({ kind: 'block', t: 8, of: 8 }); if (e.text === 'guardbreak') fx.push({ kind: 'break', t: 24, of: 24 });
     if (e.kind === 'hit' && e.amount) fx.push({ kind: 'hurt', t: 6, of: 6 }); }
 }
@@ -95,10 +100,10 @@ let last = 0, due = 0;
 function frame(now) {
   due += Math.min(100, now - last); last = now;
   while (due >= 1000 / 60) { due -= 1000 / 60; if (p.over || (s.who === 'you' && !begun)) continue;
-    const was = look(p.w).me.fire, h = s.who === 'auto' ? auto(p) : hands, ev = tick(p, h); if (p.want === hands.tap || !left--) hands.tap = ''; if (p.want === 'fire') p.fired = p.tick + 40; 
-    if (s.rule === 'today' && p.want === 'fire' && p.hold > 2) { const b = look(p.w).me; if (p.tick % 3 === 0) fx.push({ kind: 'strike', fire: true, x: b.x, y: b.y, face: b.face, half: 0.3, r: 4.5, t: 5, of: 9 }); }
+    const h = s.who === 'auto' ? auto(p) : hands, ev = tick(p, h); if (p.want === hands.tap || !left--) hands.tap = ''; if (p.want === 'fire') p.fired = p.tick + 40; 
+    if (s.rule === 'today' && p.want === 'fire' && p.hold > 2) { const b = look(p.w).me; if (p.tick % 3 === 0) fx.push({ kind: 'strike', fire: true, el: EL.fire, x: b.x, y: b.y, face: b.face, half: 0.3, r: 4.5, t: 5, of: 9 }); }
     happen(ev); }
   draw(); requestAnimationFrame(frame);
 }
-await ready; over(); window.front = { s, over, get p() { return p; } }; requestAnimationFrame((t) => { last = t; frame(t); });
+await ready; over(); window.front = { s, over, hit: () => fx.some((f) => f.kind === 'strike' && f.fire && f.t > 6), get p() { return p; } }; requestAnimationFrame((t) => { last = t; frame(t); });
 </script></body></html>

@@ -21,11 +21,12 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { ARMS, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, blowKey, weaponKey } from './elements';
+import { ARMS, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
+import { EL, N_EL, blowKey, formOf, weaponKey } from './elements';
+import { ARCH } from './archetypes';
 import type { SpellSpec } from './compile';
 import { blowOf, heldBlow, weaponBlow } from './blows';
-import { hit, hitOpts, spellPayload, weaponPayload } from './payload';
+import { hit, hitOpts, spellPayload, weaponPayload, type Payload } from './payload';
 import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
@@ -77,6 +78,25 @@ const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; re
 };
 
 /**
+ * What the lead element makes of such a weapon's tapped blow (FRONT.any 2): its cone (half, turns), and its reach and shove as shares of the
+ * weapon's own. Lightning also jumps on from the first it meets, Earth knocks goblins down for EARTH_DOWN s.
+ */
+export const SHAPED: Record<number, { half?: number; reach?: number; knock?: number }> = {
+  [EL.fire]: { reach: 1.25 }, [EL.cold]: { half: 0.5 }, [EL.water]: { half: 0.3, knock: 3 }, [EL.arcane]: { half: 0.04, reach: 2 }, [EL.lightning]: {}, [EL.earth]: { knock: 1.5 },
+};
+const EARTH_DOWN = 0.8, JUMPS = 3;
+
+/** The blow's spell leaps on from the first enemy it harmed, past all the others it did. */
+function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload): void {
+  const b = w.bodies, visited = [i, ...harmed, ...sparedBy(w, i)];
+  for (let n = 0, cur = harmed[0]; n < JUMPS; n++) {
+    const next = jumpTarget(w, b.x[cur], b.y[cur], ARMS.lashJump, visited, 0);
+    if (next < 0) return;
+    zap(w, cur, next, p, 1, i); visited.push(next); cur = next;
+  }
+}
+
+/**
  * A Strike (`charge` null) or a Heavy of such a weapon, with the runes that were queued (`spell`) or none. Runes make a Strike longer and a
  * Heavy a travelling wave. Any blow of the sword and the maul breaks a goblin's wind-up; one of the maul's with runes breaks anybody's.
  */
@@ -88,14 +108,17 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
     move(w, i, a.text, el, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
     return;
   }
+  const lead = FRONT.any && spell ? formOf(spell.counts) : el, shape = (spell && FRONT.any === 2 && SHAPED[lead]) || {}, harmed: number[] = [], p = spell ? spellPayload(spell) : weaponPayload(w.seats.weaponEls, i);
   weaponBlow(w, i, face, {
-    move: 'strike', look: el, heavy, dmg: a.dmg, knock: heavy ? a.heavyKnock : a.knock,
-    half: heavy ? 0.22 : blade.half, swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
-    reach: blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0),
+    move: 'strike', look: lead, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock) * (shape.knock ?? 1),
+    half: shape.half ?? (heavy ? 0.22 : blade.half), swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
+    reach: (blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0)) * (shape.reach ?? 1),
     scale: heavy ? 1.4 + charge : 1,
-    p: spell ? spellPayload(spell) : weaponPayload(w.seats.weaponEls, i),
-    breaks: quake && spell ? 'all' : 'goblins',
+    p, breaks: quake && spell ? 'all' : 'goblins', each: (j) => harmed.push(j),
   });
+  if (!spell || FRONT.any !== 2 || !harmed.length) return;
+  if (lead === EL.lightning) jumpOn(w, i, harmed, p);
+  if (lead === EL.earth) for (const j of harmed) if (w.bodies.arch[j] === ARCH.swarmer) w.bodies.down[j] = Math.max(w.bodies.down[j], T(EARTH_DOWN));
 }
 
 export function strike(w: World, i: number, face: number): void {

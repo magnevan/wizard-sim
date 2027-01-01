@@ -41,9 +41,9 @@ import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
 import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
 
-/** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations. Life lends resistance, Shield and Sigil keep their casts. */
+/** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do). Life lends resistance, Shield and Sigil keep their casts. */
 export const armMatches = (arm: number, q: readonly Element[]): boolean =>
-  q.includes(elementName(arm)) && !q.some(el => el === 'life' || el === 'shield' || el === 'sigil');
+  q.length > 0 && (!!FRONT.any || q.includes(elementName(arm))) && !q.some(el => el === 'life' || el === 'shield' || el === 'sigil');
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];

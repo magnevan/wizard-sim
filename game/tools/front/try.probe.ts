@@ -1,3 +1,10 @@
 import { it } from 'vitest';
-import { PACKS, auto, begin, look, ready, tick } from './front';
-it('front page', async () => { await ready; for (const rule of ['today', 'new', 'maul'] as const) for (const k of Object.keys(PACKS)) { const r: string[] = []; for (let s = 1; s < 5; s++) { const p = begin(s, k, rule); const m0 = look(p.w).me; if (!m0.sword || (!m0.guard && rule !== 'maul')) r.push('UNARMED'); while (!p.over && p.tick < 5400) tick(p, auto(p)); const m = look(p.w).me; r.push(`${p.over || 'time'} ${(p.tick / 60).toFixed(0)}s hp${m.hp.toFixed(2)}`); } console.log(rule, k, r.join(' | ')); } }, 100_000);
+import { PACKS, RUNES, auto, begin, look, ready, tick, type Rule } from './front';
+/** Every choice on the page, played by its script: fights won of 6, seconds, health left. */
+it('front page', async () => {
+  await ready; const ways: [Rule, string][] = [['today', 'fire'], ['maul', 'earth'], ...(['same', 'twist'] as const).flatMap((r) => Object.keys(RUNES).map((e): [Rule, string] => [r, e]))];
+  for (const [rule, rune] of ways) {
+    const cells = Object.keys(PACKS).map((k) => { let won = 0, secs = 0, hp = 0; for (let s = 1; s < 7; s++) { const p = begin(s, k, rule, rune); while (!p.over && p.tick < 3600) tick(p, auto(p)); won += +(p.over === 'won'); secs += p.tick / 360; hp += look(p.w).me.hp / 6; } return `${k} ${won}/6 ${secs.toFixed(0)}s ${hp.toFixed(2)}`; });
+    console.log(rule.padEnd(6), rune.padEnd(10), cells.join(' | '));
+  }
+}, 300000);

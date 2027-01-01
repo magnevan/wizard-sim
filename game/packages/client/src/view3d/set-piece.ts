@@ -13,6 +13,8 @@ import { Mown } from './mown';
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u: a wall's height, its least, its thickness, and how much height it may have for each u it stands south of a floor, so that it hides none of it. */
 const TALL = 2.9, LOW = 0.9, THICK = 0.6, RISE = 0.9;
+/** How far one block of a wall goes into the next, u, so that no light comes between, and how far the black hangs off a wall. */
+const LAP = 0.015, OFF = 0.02;
 /** A door's planks, height and thickness, u; s it takes to move; bars in a u of grating. */
 const PLANKS = 6, HIGH = 2.1, LEAF = 0.46, MOVES = 0.3, BARS = 2.2;
 /** u the black goes on round the rooms of a dark fight. */
@@ -25,7 +27,7 @@ export const BOON_LOOK: Readonly<Record<Boon, { color: string; word: string }>> 
 const COLORS = Object.fromEntries(Object.entries(BOON_LOOK).map(([k, v]) => [k, new THREE.Color(v.color)])) as Record<Boon, THREE.Color>;
 export const goodBoon = (kind: Boon, by: number): boolean => (kind === 'mend' ? by > 0 : kind === 'taken' ? by < 1 : by > 1);
 /** Each floor: its colours, and how wide and deep one tile or board is, u. */
-const FLOOR = { stone: [['#75706c', '#6a6561', '#7e7974'], 2, 1], wood: [['#7d5f45', '#735639', '#86684c'], 3, 1], earth: [['#6b5642', '#65513d', '#705b47'], 1, 1], tiles: [['#8d8271', '#6b5d52'], 1, 1], carpet: [['#7a2f34', '#74292f'], 1, 1] } as const;
+const FLOOR = { stone: [['#75706c', '#6a6561', '#7e7974'], 2, 1], wood: [['#7d5f45', '#735639', '#86684c'], 3, 1], earth: [['#6b5642', '#65513d', '#705b47'], 1, 1], tiles: [['#8d8271', '#6b5d52'], 1, 1], carpet: [['#4a5272', '#434b6a'], 1, 1] } as const;
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
@@ -53,7 +55,7 @@ function plate(text: string): THREE.Sprite {
 }
 
 interface Kind { thing: Thing; parts: { mesh: THREE.InstancedMesh; at: THREE.Matrix4 }[]; top: number; color: THREE.Color; signs: THREE.Sprite[]; takes: boolean }
-interface Leaf { group: THREE.Group; planks: THREE.Mesh[]; bar: THREE.Mesh | null; idle: THREE.Mesh | null; grate: boolean; k: number }
+interface Leaf { sign?: THREE.Sprite; group: THREE.Group; planks: THREE.Mesh[]; bar: THREE.Mesh | null; idle: THREE.Mesh | null; grate: boolean; k: number }
 
 export class SetPieceView {
   private readonly group = tag(new THREE.Group(), 'buildings');
@@ -110,7 +112,7 @@ export class SetPieceView {
     // (blocks whose tops lean with the height, so that a side wall slopes down instead of standing in steps)
     const c = new THREE.Color(), stone: number[] = [], shades: number[] = [];
     const block = (x1: number, y1: number, x2: number, y2: number, north: number, south: number): void => {
-      const a = ground(px + x1, py + y1), b = ground(px + x2, py + y2), low = Math.min(a.y, b.y) - 0.1, n = a.y + north, z = b.y + south;
+      const a = ground(px + x1, py + y1), b = ground(px + x2, py + y2), low = Math.min(a.y, b.y) - 0.5, n = a.y + north, z = b.y + south;
       const v = [[a.x, low, a.z], [b.x, low, a.z], [b.x, low, b.z], [a.x, low, b.z], [a.x, n, a.z], [b.x, n, a.z], [b.x, z, b.z], [a.x, z, b.z]];
       for (const q of [4, 7, 6, 4, 6, 5, 3, 2, 6, 3, 6, 7, 1, 0, 4, 1, 4, 5, 2, 1, 5, 2, 5, 6, 0, 3, 7, 0, 7, 4]) stone.push(...v[q]);
       c.set('#8a847d').multiplyScalar(0.84 + 0.24 * hash(x1, y1));
@@ -120,14 +122,14 @@ export class SetPieceView {
     for (const [x1, y1, x2, y2] of laid.walls) {
       const flat = y1 === y2, l = flat ? x2 - x1 : y2 - y1, n = Math.max(1, Math.round(l / 1.1)), d = l / n;
       for (let k = 0; k < n; k++) {
-        if (flat) { const up = high(x1 + (k + 0.5) * d, y1); block(x1 + k * d, y1 - half, x1 + (k + 1) * d, y1 + half, up, up); }
-        else block(x1 - half, y1 + k * d, x1 + half, y1 + (k + 1) * d, high(x1, y1 + k * d + 0.01), high(x1, y1 + (k + 1) * d - 0.01));
+        if (flat) { const up = high(x1 + (k + 0.5) * d, y1); block(x1 + k * d - LAP, y1 - half, x1 + (k + 1) * d + LAP, y1 + half, up, up); }
+        else block(x1 - half, y1 + k * d - LAP, x1 + half, y1 + (k + 1) * d + LAP, high(x1, y1 + k * d + 0.01), high(x1, y1 + (k + 1) * d - 0.01));
       }
       for (const q of [[x1, y1], [x2, y2]] as [number, number][]) if (!ends.some(([x, y]) => x === q[0] && y === q[1])) ends.push(q);
     }
     for (const [x, y] of ends) { const e = half * 1.25, up = Math.min(high(x - 0.45, y), high(x, y), high(x + 0.45, y)) + 0.1; block(x - e, y - e, x + e, y + e, up, up); }
     const made = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(stone, 3)).setAttribute('color', new THREE.Float32BufferAttribute(shades, 3)); made.computeVertexNormals();
-    const walls = new THREE.Mesh(made, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: '#8a847d', emissiveIntensity: GLOW }));
+    const walls = new THREE.Mesh(made, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, emissive: '#8a847d', emissiveIntensity: GLOW, shadowSide: THREE.DoubleSide }));
     walls.castShadow = walls.receiveShadow = true; walls.raycast = () => {}; this.group.add(walls);
 
     const pos: number[] = [], col: number[] = [], index: number[] = [];
@@ -141,7 +143,7 @@ export class SetPieceView {
       for (let y = r.from[1]; y < r.to[1] - 1e-6; y++) for (let x = r.from[0]; x < r.to[0] - 1e-6; x++) {
         const row = Math.floor((y - r.from[1]) / deep), at = Math.floor((x - r.from[0] + (row % 2) * (wide / 2)) / wide);
         c.set(colors[colors.length === 2 ? (row + at) % 2 : Math.floor(hash(at + n * 7, row) * colors.length)]).multiplyScalar(0.92 + 0.14 * hash(at, row + n));
-        tile(x, y, Math.min(x + 1, r.to[0]), Math.min(y + 1, r.to[1]), 0.055 + n * 0.001, c);
+        tile(x, y, Math.min(x + 1, r.to[0]), Math.min(y + 1, r.to[1]), 0.06 + n * 0.001, c);
       }
       this.mown.take(this.parent, ground(px + r.from[0] - 0.4, py + r.from[1] - 0.4), ground(px + r.to[0] + 0.4, py + r.to[1] + 0.4));
     });
@@ -185,6 +187,18 @@ export class SetPieceView {
       // (and what shows between two cells at different heights)
       if (next && (next[0] !== up[0] || next[1] !== up[1])) quad(b.x, up[0], a.z, b.x, up[1], b.z, b.x, next[1], b.z, b.x, next[0], a.z);
     }
+    // (and down to the ground where it meets the rooms, behind their walls: over a low corner the land would show under it)
+    const hung: number[] = [], hang = (x1: number, y1: number, x2: number, y2: number, up1: number, up2: number): void => { const a = ground(px + x1, py + y1), b = ground(px + x2, py + y2), low = level - 1; hung.push(a.x, up1, a.z, a.x, low, a.z, b.x, up2, b.z, b.x, up2, b.z, a.x, low, a.z, b.x, low, b.z); };
+    for (let j = 0; j + 1 < ys.length; j++) for (let i = 0; i + 1 < xs.length; i++) {
+      const up = over(i, j);
+      if (!up) continue;
+      if (i && !over(i - 1, j)) hang(xs[i] + OFF, ys[j], xs[i] + OFF, ys[j + 1], up[0], up[1]);
+      if (i + 2 < xs.length && !over(i + 1, j)) hang(xs[i + 1] - OFF, ys[j], xs[i + 1] - OFF, ys[j + 1], up[0], up[1]);
+      if (j && !over(i, j - 1)) hang(xs[i], ys[j] + OFF, xs[i + 1], ys[j] + OFF, up[0], up[0]);
+      if (j + 2 < ys.length && !over(i, j + 1)) hang(xs[i], ys[j + 1] - OFF, xs[i + 1], ys[j + 1] - OFF, up[1], up[1]);
+    }
+    const skirt = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(hung, 3)), new THREE.MeshBasicMaterial({ color: CUT, fog: false, side: THREE.DoubleSide }));
+    skirt.frustumCulled = false; skirt.raycast = () => {}; this.group.add(skirt);
     const m = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setIndex(index), new THREE.MeshBasicMaterial({ color: CUT, fog: false, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
     m.renderOrder = 50; m.frustumCulled = false; m.raycast = () => {}; this.group.add(m);
   }
@@ -228,7 +242,7 @@ export class SetPieceView {
       const up = thing.moves === 'bobs' || thing.moves === 'floats' ? 0.12 * Math.sin(now * 2.6 + k) + (thing.moves === 'floats' ? 0.5 : 0.12) : 0;
       o.position.set(g.x, g.y + up, g.z); o.rotation.set(0, thing.moves === 'spins' || thing.moves === 'floats' ? now * 1.6 + k : 0, 0); o.scale.setScalar(dim ? 0.55 : Math.max(0.01, fresh)); o.updateMatrix(); this.base.copy(o.matrix);
       for (const q of kind.parts) q.mesh.setMatrixAt(many, this.m.multiplyMatrices(this.base, q.at));
-      if (sign) { sign.visible = true; sign.position.set(g.x, g.y + up + kind.top + 0.55, g.z); }
+      if (sign) { sign.visible = !(stood[d] > 0); /* (the ring tells them, and the words would lie over who stands there) */ sign.position.set(g.x, g.y + up + kind.top + 0.55, g.z); }
       if (kind.takes) this.rings.add(g, Math.max(0.7, (thing.near ?? PIECE.near) * 0.75), kind.color, dim ? 0.3 : 0.95, 1, 0.22, 1, 0.13);
       if (stood[d] >= 0) this.rings.add(g, thing.near ?? PIECE.near, stood[d] > 0 ? GOLD : kind.color, 1, stood[d], 0.35, 1, 0.07);
     }
@@ -251,9 +265,10 @@ export class SetPieceView {
       const gone = q.whole <= 0 ? PLANKS - 1 : Math.floor((1 - whole) * (PLANKS - 1) + 1e-6);
       l.planks.forEach((m, n) => { m.visible = [2, 4, 1, 3, 5, 0].indexOf(n) >= gone; m.position.z = 0.12 * jolt * (n % 2 ? 1 : 0.5); });
       l.bar!.visible = q.shut; l.idle!.visible = !q.shut && q.whole > 0;
+      const [x, y] = f.doors![k].bar!, t = post.bar[q.bar], sign = (l.sign ??= this.sign('Bar the door')), by = ground(this.at[0] + x, this.at[1] + y);
+      sign.visible = !q.shut && q.whole > 0 && !t; sign.position.set(by.x, by.y + 2.9, by.z);
       if (q.whole <= 0) return;
-      const [x, y] = f.doors![k].bar!, t = post.bar[q.bar];
-      this.rings.add(ground(this.at[0] + x, this.at[1] + y), GUARD_POST.near, t ? GOLD : PALE, t ? 1 : 0.75, t > 0 ? t / (GUARD_POST.takes * SIM_HZ) : 0, 0.5, whole, 0.12);
+      this.rings.add(by, GUARD_POST.near, t ? GOLD : PALE, t ? 1 : 0.75, t > 0 ? t / (GUARD_POST.takes * SIM_HZ) : 0, 0.5, whole, 0.12);
     });
   }
 

@@ -19,7 +19,7 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T, FRONT } from './config';
 import { jarOpen } from './worn';
 import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
@@ -42,7 +42,7 @@ import { endSky } from './weather';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
+import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -297,7 +297,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
       s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
-      if (trialArm(w, src)) s.weaponEls[src * N_EL + s.weapon[src] - 1] = 1;
+      if (trialArm(w, src) && !FRONT.infuse) s.weaponEls[src * N_EL + s.weapon[src] - 1] = 1;
       break;
     }
     case 'aura':
@@ -687,7 +687,7 @@ export function tickStructures(w: World): void {
       if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i] || walledOff(w, wx, wy, b.x[i], b.y[i])) continue;
       v.hit[k * MAX_BODIES + i] = 1;
       const paid = v.alive[k] !== FRONT_KIND.ordinary;
-      const p = paid ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, v.alive[k] === FRONT_KIND.fissure ? EL.earth : EL.fire)
+      const p = paid ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, anyRunes() ? formOf(v.els, k) : v.alive[k] === FRONT_KIND.fissure ? EL.earth : EL.fire)
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       const dealt = hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));

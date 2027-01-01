@@ -19,7 +19,7 @@ import { batterWall } from './wallblow';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { breakCall } from './jobs';
 import { NOWHERE } from './enemies';
-import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
+import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, trialArm, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -47,6 +47,12 @@ export interface Blow {
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
   breaks?: 'goblins' | 'all';
+  /** The lead element of the weapon's own runes in this blow (FRONT.infuse), 0 for bare steel: what the view draws it as. */
+  lead?: number;
+  /** What the elements land at, in place of `scale` and the payload's own factor. */
+  power?: number;
+  /** Told of every enemy it harmed. */
+  each?: (i: number) => void;
 }
 
 /** The most a nudged friend is pushed (u/s). */
@@ -59,7 +65,7 @@ const NUDGE = 3;
  * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova). Returns how many bodies it met.
  */
 export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
-  const power = o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
+  const power = o.power ?? o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
@@ -115,6 +121,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
+    if (o.each && dealt > 0 && b.kind[i] === KIND.enemy) o.each(i);
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }
@@ -122,7 +129,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   if (o.p && w.ice) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
   // (a Sweep comes slice by slice, and heats a floe once, with the first)
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);
-  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
+  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.lead !== undefined ? { el: o.lead, half: o.half } : {}), ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
 }
 
@@ -195,10 +202,11 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
  */
 export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): number {
   const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? blowKey(el) : 'staff');
-  const p = el ? weaponPayload(s.weaponEls, i) : null;
+  const steel = !!FRONT.infuse && trialArm(w, i); // such a weapon pays for its runes blow by blow (hands.ts armBlow): a spin is bare steel
+  const p = el && !steel ? weaponPayload(s.weaponEls, i) : null;
   return weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
-    scale: o.scale ?? 1, look: el, p, move, arc: o.arc, heavy: o.heavy,
+    scale: o.scale ?? 1, look: el, p, lead: steel ? 0 : undefined, move, arc: o.arc, heavy: o.heavy,
     swing: el && o.half === undefined ? ARMS.swingHalf[blowKey(el)] : undefined,
   });
 }

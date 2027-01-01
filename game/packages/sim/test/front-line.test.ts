@@ -1,6 +1,9 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
+import { armMatches } from '../src/cast';
+import { compile } from '../src/compile';
+import type { Element } from '../src/elements';
 import { breakWindup } from '../src/blows';
 import { damageGuard, guardFull, guardMelee, guardOf } from '../src/guards';
 
@@ -107,6 +110,66 @@ it('sends no shockwave from a slam broken off, and the fissure spares who can\'t
   const v = armed(EL.earth), j = striker(v, ARCH.brute);
   v.mode = { ...v.mode, unhurt: (_w, k) => k === j };
   run(v, 1, { press0: EL.earth }); run(v, 20, { buttons: BTN.force }); run(v, 20); expect(v.bodies.down[j]).toBe(0);
+});
+
+describe('any runes through the weapon', () => {
+  const cut = (any: number, rune: number, ...at: [number, number][]) => {
+    FRONT.any = any; const w = armed(EL.fire), b = w.bodies;
+    const ids = at.map(([dx, dy]) => { const i = spawnEnemy(w, ARCH.swarmer, b.x[0] + dx, b.y[0] + dy, { face: 0.5 }); b.hp[i] = b.maxHp[i] = 900; return i; });
+    run(w, 1, { press0: rune }); run(w, 2, { buttons: BTN.force }); run(w, 30);
+    return { w, hurt: ids.map((i) => b.hp[i] < 900), ids };
+  };
+  it('takes another element through the blade only when asked to, and gives each lead its own shape', () => {
+    const ahead: [number, number] = [1.4, 0], behind: [number, number] = [-1.4, 0], far: [number, number] = [4.6, 0];
+    expect(cut(1, EL.cold, ahead, behind).hurt).toEqual([true, false]);
+    expect(cut(2, EL.cold, ahead, behind).hurt).toEqual([true, true]);
+    expect(cut(1, EL.arcane, far).hurt).toEqual([false]); expect(cut(2, EL.arcane, far).hurt).toEqual([true]);
+    expect(cut(2, EL.lightning, ahead, far).hurt).toEqual([true, true]); expect(cut(1, EL.lightning, ahead, far).hurt).toEqual([true, false]);
+    expect(cut(2, EL.lightning, [1.2, -0.6], [1.4, 0.6], [3.6, 2.4]).hurt).toEqual([true, true, true]); // on from whoever has somebody near
+    FRONT.any = 0;
+  });
+});
+
+describe('runes built into the weapon', () => {
+  const swing = (made: [number, number][], pools: number, dx = 1.4) => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25 }); const w = armed(EL.fire), b = w.bodies, s = w.seats;
+    s.weaponEls.fill(0, 0, N_EL); for (const [el, n] of made) { s.weaponEls[el - 1] = n; s.runes[el - 1] = pools; }
+    w.mode = { ...w.mode, regen: () => 0 };
+    const i = spawnEnemy(w, ARCH.swarmer, b.x[0] + dx, b.y[0], { face: 0.5 }); b.hp[i] = b.maxHp[i] = 900;
+    run(w, 2, { buttons: BTN.force }); run(w, 30);
+    return { lost: 900 - b.hp[i], left: made.map(([el]) => s.runes[el - 1]), cold: b.chill[i] > 0 };
+  };
+  it('spends a share of each on a blow that lands, and leaves out what you lack', () => {
+    const steel = swing([[EL.cold, 1]], 0), one = swing([[EL.cold, 1]], 2), two = swing([[EL.cold, 2]], 2), miss = swing([[EL.cold, 2]], 2, 9);
+    expect(steel.left).toEqual([0]); expect(steel.cold).toBe(false); expect(steel.lost).toBeGreaterThan(0);
+    expect(one.left).toEqual([1.75]); expect(one.cold).toBe(true); expect(one.lost).toBeGreaterThan(steel.lost);
+    expect(two.left).toEqual([1.5]); expect(two.lost).toBeGreaterThan(one.lost);
+    expect(miss).toEqual({ lost: 0, left: [2], cold: false });
+    Object.assign(FRONT, { any: 0, infuse: 0 });
+  });
+  it('makes the sword of any runes, and the maul of Earth without Fire', () => {
+    const made = (...q: Element[]) => compile(['sigil', ...q], 'conjure').sub;
+    expect(made('lightning')).toBe(EL.lightning);
+    FRONT.infuse = 0.25;
+    expect([made('lightning'), made('fire', 'arcane'), made('cold', 'lightning'), made('earth'), made('earth', 'fire'), made('life'), made()]).toEqual([EL.fire, EL.fire, EL.fire, EL.earth, EL.fire, EL.life, EL.sigil]);
+  });
+  it('spins as bare steel, and keeps its runes', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25 }); const w = armed(EL.fire), i = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 1.4, w.bodies.y[0], { face: 0.5 }); w.bodies.hp[i] = w.bodies.maxHp[i] = 900; w.mode = { ...w.mode, regen: () => 0 };
+    expect(run(w, 3, { buttons: BTN.area }).concat(run(w, 60)).some((e) => e.text === 'sweep' && e.el === 0)).toBe(true);
+    expect(w.bodies.hp[i]).toBeLessThan(900); expect(w.bodies.burn[i]).toBe(0); expect(w.seats.runes[EL.fire - 1]).toBe(3);
+  });
+  it('asks both halves of an Ice rune', () => {
+    const made: [number, number][] = [[EL.ice, 1], [EL.water, 0], [EL.cold, 0]];
+    expect(swing(made, 2).left.slice(1)).toEqual([1.75, 1.75]); expect(swing(made, 0).left.slice(1)).toEqual([0, 0]);
+  });
+  it('changes nothing of a maul without runes while it is off', () => {
+    const down = (any: number) => { Object.assign(FRONT, { any }); const w = armed(EL.earth), i = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 1.4, w.bodies.y[0], { face: 0.5 }); w.bodies.hp[i] = w.bodies.maxHp[i] = 900; run(w, 2, { buttons: BTN.force }); let most = 0; for (let t = 0; t < 60; t++) { run(w, 1); most = Math.max(most, w.bodies.down[i]); } expect(w.bodies.hp[i]).toBeLessThan(900); return most; };
+    expect(down(2)).toBe(down(0));
+  });
+  it('keeps the runes it was made with, and leaves your casts to your hand', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25 }); expect(armMatches(EL.fire, ['fire'])).toBe(false);
+    FRONT.infuse = 0; expect(armMatches(EL.fire, ['fire'])).toBe(true); FRONT.any = 0;
+  });
 });
 
 it('is today\'s game while it is off', () => {

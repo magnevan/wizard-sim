@@ -506,7 +506,7 @@ export interface SimEvent {
   dot?: 1;
   /** hit: only what an enemy's guard let through. */
   blunted?: 1;
-  /** Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
+  /** A blow of a weapon with runes of its own (Blow.lead): the lead one in it, 0 for none, and in `half` its cone. Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
   el?: number;
   status?: number;
   /** Deaths: the killing hit's mix (1 scald, 2 freeze, 0 none). */
@@ -1502,6 +1502,8 @@ export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 
 /** Is a weapon led by `el` one that takes runes through the blade: the Flame sword and the maul while FRONT.arms is on, the sword alone with ?sword=1? */
 export const takesRunes = (w: World, el: number): boolean => (el === EL.fire && !!w.mode.swordTrial) || (!!FRONT.arms && (el === EL.fire || el === EL.earth));
+/** FRONT.any while its weapons are on (FRONT.arms): do any runes go through them (1), and shape the blow (2)? */
+export const anyRunes = (): number => (FRONT.arms ? FRONT.any : 0);
 /** Does seat i hold one? */
 export const trialArm = (w: World, i: number): boolean => w.seats.weapon[i] > 0 && w.seats.weaponUses[i] > 0 && takesRunes(w, w.seats.weapon[i]);
 

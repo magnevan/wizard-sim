@@ -1,7 +1,8 @@
 // The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
-// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|steps|friends] [--looks [--settle s]]
+// Then the hall of doors (#lobby), alone and with a friend: the book turns the great door, everybody walks onto its step, the fight comes up, and there is a way back.
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|steps|friends|hall|hall-friends] [--looks [--settle s]]
 //   --draw   with the kit's art and drawn frames, for the pictures (slower)
 //   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id); --settle: s waited first (4), more for models that load late, such as the war drum
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -26,6 +27,8 @@ try {
     if (!only || only === 'alone') await alone();
     if (!only || only === 'steps') await steps();
     if (!only || only === 'friends') await friends();
+    if (!only || only === 'hall') await hall(1);
+    if (!only || only === 'hall-friends') await hall(2);
   }
   console.log(process.exitCode ? 'fights-check failed' : `fights-check ok; pictures in ${out}`);
 } catch (err) { fail(err.stack ?? err); }
@@ -313,4 +316,52 @@ async function friends() {
   if (posted.some((r) => r.log?.legs.length !== 1 || !r.log.legs[0].match)) fail("a friend's report does not hold that one match");
   const off = await Promise.all([a, b].map((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)));
   if (off.some(Boolean)) fail(`desyncs: ${off.join(', ')}`);
+}
+
+async function hall(n) {
+  const pages = await Promise.all(Array.from({ length: n }, () => browser.newPage())), [a] = pages, each = (f) => Promise.all(pages.map(f));
+  const wait = (p, what, f, secs, arg) => p.waitForFunction(f, { timeout: secs * 1000, polling: 50 }, arg).catch(async () => { throw new Error(`${p === a ? 'first' : 'second'} page: never ${what}; it shows: ${await p.evaluate(() => `${location.hash} ${document.querySelector('.cf')?.innerText.slice(0, 200)}`)}`); });
+  const click = async (p, label) => { if (!await p.evaluate((l) => { const x = [...document.querySelectorAll('.cf button')].find((y) => y.offsetParent !== null && !y.disabled && y.innerText.trim().startsWith(l)); x?.click(); return !!x; }, label)) fail(`no button "${label}" in the hall`); };
+  const says = (p, what, secs = 30) => wait(p, `said "${what}"`, (x) => { const c = document.querySelector('.cf'); return !!c && !c.hidden && c.innerText.includes(x); }, secs, what);
+  const shut = (p) => p.evaluate(() => !document.querySelector('.cf') || document.querySelector('.cf').hidden);
+  /** Walks up the screen until the page's wizard stands on a door's step. */
+  const walk = async (p) => {
+    await p.mouse.move(450, 60); await p.mouse.down();
+    await wait(p, 'came to the step', () => { const w = window.wizardSim.world, s = window.wizardSim.net?.seat ?? 0, d = w.def.markers.find((m) => m.id === 'door-0'); return w.bodies.y[s] < d.y + 5; }, 40);
+    await p.mouse.up();
+  };
+  for (const p of pages) { p.on('pageerror', (e) => fail('page error: ' + e.message)); await p.setViewport({ width: 900, height: 620 }); }
+  await each((p) => p.goto(`${ROOT}?timerloop=1${n > 1 ? '&net=bc' : ''}&kitart=0&norender=1#lobby`, { waitUntil: 'domcontentloaded', timeout: 180000 }));
+  await each((p) => wait(p, 'loaded', () => !!window.wizardSim?.menu && !window.wizardSim.view.busy && window.wizardSim.world.mode.id === 'lobby' && !!document.querySelector('.cf'), 120));
+  if (n > 1) {
+    const co = async (p, act) => { await wait(p, `offered ${act}`, (x) => !!document.querySelector(`#netplay [data-act="${x}"]`), 20, act); await p.evaluate((x) => document.querySelector(`#netplay [data-act="${x}"]`).click(), act); };
+    const b = pages[1];
+    await co(a, 'toggle'); await co(b, 'toggle'); await co(a, 'host'); await co(b, 'join');
+    await wait(a, 'saw the friend', () => window.wizardSim.net.joinedPlayers?.length === 2, 15);
+    await co(a, 'start'); await each((p) => wait(p, 'played', () => window.wizardSim.net.state === 'playing', 20));
+    await co(a, 'toggle'); await co(b, 'toggle');
+  }
+  if (!await shut(a)) fail('the book lies open before anybody reads it');
+  // the last page to come turns the book: anybody may
+  const reader = pages.at(-1);
+  await reader.keyboard.press('x'); await says(reader, 'The book of fights');
+  await reader.screenshot({ path: join(out, `fights-hall-book-${n}.png`) });
+  await reader.keyboard.press('Escape'); await new Promise((r) => setTimeout(r, 300));
+  if (!await shut(reader)) fail('Esc does not close the book');
+  await reader.keyboard.press('x'); await says(reader, 'The book of fights'); await click(reader, 'Two stones on the field');
+  await each((p) => wait(p, 'saw the great door turn', () => window.wizardSim.world.enc.state[1] > 0, 15));
+  if (!await shut(reader)) fail('the book stays open once it is turned');
+  await walk(a);
+  if (n > 1) { await new Promise((r) => setTimeout(r, 2500)); if (await a.evaluate(() => window.wizardSim.world.mode.id) !== 'lobby') fail('the door did not wait for the friend'); await walk(pages[1]); }
+  await each((p) => says(p, 'How hard does this look?', 60));
+  const name = await a.evaluate(() => document.querySelector('.cf').innerText);
+  if (!name.includes('Two stones on the field')) fail(`the door led to ${name.slice(0, 80)}`);
+  // the way back is on the list
+  await each((p) => p.keyboard.press('0')); await wait(a, 'showed the sign', () => [...document.querySelectorAll('.cf-sign button')].some((b) => b.offsetParent !== null && b.innerText.trim() === 'List'), 20);
+  await a.evaluate(() => [...document.querySelectorAll('.cf-sign button')].find((b) => b.innerText.trim() === 'List').click());
+  await says(a, 'Fights to rate'); await click(a, 'To the hall of doors');
+  await each((p) => wait(p, 'came back to the hall', () => window.wizardSim.world.mode.id === 'lobby' && !window.wizardSim.view.busy, 60));
+  if (n > 1) { const off = await each((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)); if (off.some(Boolean)) fail(`desyncs in the hall: ${off.join(', ')}`); }
+  console.log(`the hall of doors, ${n === 1 ? 'alone' : 'with a friend'}: book, door, fight and back`);
+  await each((p) => p.close());
 }

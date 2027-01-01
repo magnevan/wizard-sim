@@ -15,7 +15,7 @@ import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'lake' | 'sledge' | 'class' | 'pit' | 'oath' | 'bell' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'lobby' | 'barrow' | 'furrow' | 'stag' | 'lake' | 'sledge' | 'class' | 'pit' | 'oath' | 'bell' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -34,9 +34,9 @@ export interface WorldOpts {
 
 /**
  * Where a party walking out of a room goes: the room, and the marker there it comes in by (the far side of the gate it
- * walked through; arrive.ts), or none for the room's starts.
+ * walked through; arrive.ts), or a checkpoint of that room, to begin there with nothing brought along; or none for the room's starts.
  */
-export interface Leave { readonly room: string; readonly arrive?: string }
+export interface Leave { readonly room: string; readonly arrive?: string; readonly checkpoint?: string }
 
 /**
  * A named place to start a chapter from part-way: for the chapter jump while testing, and for saves. Applied by

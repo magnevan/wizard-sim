@@ -171,11 +171,12 @@ export class ChallengePanel {
   openBook(): void { this.book = true; }
   /** False if it lay shut already. */
   shutBook(): boolean { if (!this.book) return false; this.book = false; this.logOf = null; this.letGo(); return true; }
-  /** Everybody goes in by a door of the lobby. Behind a small one, alone, waits a fight of the next sitting, by its rules. */
+  /** Everybody goes in by a door of the lobby. Behind a small one, alone, waits a fight of the next sitting, by its rules; behind the great one a fight by the rules picked in the book. */
   goIn(): void {
     const by = inLobby(this.host.world) && doorOpening(this.host.world), alone = this.host.who().players === 1;
     this.book = false;
-    if (by && by.door > 0 && alone) { playBy(trialNamed(SESSION.rules)!); this.host.tuned(); } else if (by && !alone && dropTrial()) this.host.tuned();
+    const rules = !by || !alone ? null : by.door ? trialNamed(SESSION.rules)! : this.rules;
+    if (rules) { playBy(rules); this.host.tuned(); } else if (by && !alone && dropTrial()) this.host.tuned();
     this.rules = null;
   }
 
@@ -546,8 +547,8 @@ export class ChallengePanel {
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    // (the book's own keys, Esc and X, are main3d.ts's: they have to come before the menu)
-    if (lobby) return;
+    // (the book's own keys, Esc and X, are main3d.ts's: they have to come before the menu; its numbers are no rooms to go to)
+    if (lobby) { if (ask && n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
     const skip = e.code === 'ArrowRight' ? SKIP : e.code === 'ArrowLeft' ? -SKIP : 0;
     if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.seek(this.run.at + skip); return; }
     // a number, here, never leads to another room

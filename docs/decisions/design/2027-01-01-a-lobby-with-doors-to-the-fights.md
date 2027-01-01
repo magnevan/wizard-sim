@@ -9,7 +9,7 @@ topic: Rooms, Survive, death
 
 - **The book** in the middle lists every fight. Whoever reads it turns the **great door** behind it to the fight they pick, for everybody.
 - **Six small doors** hold fights picked for you: alone the next play session, by its rules; with friends six that were made for two.
-- **A door opens when everybody stands on its step** for 1.5 s. Lamps on the step and the prompt say how many are there, so nobody is pulled into a fight while trying something on a dummy.
+- **A door opens when everybody stands on its step** for 1.5 s. Somebody who has sent nothing for 10 s, as a friend who dropped out, is not waited for. Lamps on the step and the prompt say how many are there, so nobody is pulled into a fight while trying something on a dummy.
 - **Its sign says how the fight begins**: they wait until you walk up, they are coming, or how long you have to get ready.
 - The way back is the button "To the hall of doors" on the list and after a rating.
 

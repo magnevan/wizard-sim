@@ -20,6 +20,8 @@ export const LOBBY = {
   opens: 1.5,
   /** u from a door's wall to the middle of its step, and how wide the step is from there; the great door's first. */
   step: [{ out: 3.6, r: 3 }, { out: 2.9, r: 2.1 }],
+  /** s without a key, a step or an aim after which a wizard counts as left alone: a friend who dropped out keeps no door shut. */
+  awayAfter: 10,
   /** u from the book within which it is read. */
   reads: 3.4,
 } as const;
@@ -38,6 +40,8 @@ const party = (w: World): number[] => { const out: number[] = []; for (let s = 0
 export function fightBehind(w: World, door: number): Challenge | undefined {
   return door ? (party(w).length > 1 ? FOR_TWO : NEXT_UP)[door - 1] : CHALLENGES[w.enc.state[1] - 1];
 }
+/** Whom a door waits for: everybody but those left alone somewhere else. (enc.next counts each seat's ticks without an input.) */
+export const awaited = (w: World, door: number): number[] => party(w).filter((s) => w.enc.next[s] < T(LOBBY.awayAfter) || onStep(w, s) === door);
 export const doorAt = (w: World, door: number): { x: number; y: number } => w.def.markers.find((m) => m.id === `door-${door}`)!;
 /** The middle of a door's step and its width from there, u. */
 export function stepAt(w: World, door: number): { x: number; y: number; r: number } { const { x, y } = doorAt(w, door), { out, r } = LOBBY.step[door ? 1 : 0]; return { x, y: y + out, r }; }
@@ -59,12 +63,17 @@ export const LOBBY_MODE: Mode = {
   indoors: true,
   setup: (w) => { for (const [x, y] of w.def.dummies) spawnBody(w, -1, KIND.dummy, TEAM.enemies, x, y, BODY.dummyHp, BODY.dummyRadius); },
   press: (w, inputs) => {
-    for (const s of party(w)) { const q = inputs[s]; if (q && turns(q) && CHALLENGES[q.aimX]) w.enc.state[1] = q.aimX + 1; }
+    const idle = w.enc.next;
+    for (const s of party(w)) {
+      const q = inputs[s];
+      idle[s] = q && (q.moveX || q.moveY || q.buttons || q.press0 || q.aimX || q.aimY) ? 0 : Math.min(idle[s] + 1, T(LOBBY.awayAfter));
+      if (q && turns(q) && CHALLENGES[q.aimX]) w.enc.state[1] = q.aimX + 1;
+    }
   },
   hands: (w, i, given) => (turns(given) ? { ...given, press0: 0, press1: 0, aimX: Math.round(w.seats.aimX[i] / AIM_UNIT), aimY: Math.round(w.seats.aimY[i] / AIM_UNIT) } : given),
   director: (w) => {
-    const st = w.enc.state, up = party(w).filter((s) => alive(w, s) && !w.bodies.downed[s]), door = up.length ? onStep(w, up[0]) : -1;
-    const all = door >= 0 && up.every((s) => onStep(w, s) === door) && fightBehind(w, door);
+    const st = w.enc.state, up = party(w).filter((s) => alive(w, s) && !w.bodies.downed[s]), at = up.find((s) => onStep(w, s) >= 0), door = at === undefined ? -1 : onStep(w, at);
+    const all = door >= 0 && up.every((s) => onStep(w, s) === door || !awaited(w, door).includes(s)) && fightBehind(w, door);
     st[2] = all && st[3] === door + 1 ? st[2] + 1 : 0;
     st[3] = all ? door + 1 : 0;
   },

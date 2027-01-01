@@ -40,6 +40,15 @@ describe('the lobby', () => {
     expect(w.mode.leaveTo!(w)).toEqual({ room: 'challenge', checkpoint: fightBehind(w, 3)!.id });
   });
 
+  it('waits for a friend who looks about or reads, not for one who has dropped out', () => {
+    const w = lobby(2), here = { ...NO_INPUT, aimX: 200 };
+    stand(w, 0, 3);
+    run(w, T(LOBBY.awayAfter) * 2, [here, here]);
+    expect(doorOpening(w)).toBeNull();
+    run(w, T(LOBBY.awayAfter + LOBBY.opens) + 2, [here, NO_INPUT]);
+    expect(w.mode.leaveTo!(w)?.checkpoint).toBe(fightBehind(w, 3)!.id);
+  });
+
   it('keeps a shut great door shut', () => {
     const w = lobby(); stand(w, 0, 0);
     run(w, T(LOBBY.opens) * 2, [NO_INPUT]);

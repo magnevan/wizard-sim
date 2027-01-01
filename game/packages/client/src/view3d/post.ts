@@ -14,7 +14,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const TALL = 2.9, LOW = 0.9, THICK = 0.6, RISE = 0.9;
 /** A door's planks, its height and thickness, u (thick, as from the camera a shut one shows little more than its upper edge); s it swings. */
 const PLANKS = 6, HIGH = 2.1, LEAF = 0.46, SWINGS = 0.25;
-const GOLD = new THREE.Color('#ffd76a'), PALE = new THREE.Color('#b9a98c'), RED = new THREE.Color('#ff6a3c');
+const GOLD = new THREE.Color('#ffd76a'), PALE = new THREE.Color('#b9a98c'), RED = new THREE.Color('#ff1030');
 /** The floors, from the gate inward. */
 const FLOORS = ['#6f6a66', '#7d5f45', '#75604c'] as const;
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -29,6 +29,8 @@ export class PostView {
   private lid: THREE.Group | null = null;
   private bell: THREE.Group | null = null;
   private made = ''; private last = -1;
+  /** Where its floors lie, [west, north, east, south]. */
+  private floors: readonly [number, number, number, number] | null = null;
   /** The land's small plants that stand where its floor is, each with its size (world/wild-plants.ts): they are put away while it stands. */
   private cut: { size: THREE.BufferAttribute; i: number; was: [number, number] }[] = [];
 
@@ -63,6 +65,7 @@ export class PostView {
     for (const x of [west, ...post.doors.map((q) => q[0]), east]) for (const y of [north, south]) block(x, y, THICK * 1.25, THICK * 1.25, y > 0 ? LOW + 0.15 : TALL + 0.15);
     walls.count = n; walls.castShadow = walls.receiveShadow = true; walls.raycast = () => {}; walls.computeBoundingSphere(); this.group.add(walls);
 
+    this.floors = [px + west, py + north, px + east, py + south];
     this.mow(px + west - 0.4, py + north - 0.4, px + east + 0.4, py + south + 0.4, ground);
 
     // the floors, a tile to a u, laid on the ground
@@ -114,10 +117,13 @@ export class PostView {
 
   private clear(): void {
     for (const { size, i, was } of this.cut) { size.setXY(i, ...was); size.needsUpdate = true; }
-    this.cut = [];
+    this.cut = []; this.floors = null;
     this.group.traverse((m) => { if (m instanceof THREE.Mesh && m !== this.rings.mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.group.clear(); this.leaves.length = 0; this.lid = this.bell = null;
   }
+
+  /** Is there a floor underfoot? */
+  floored(x: number, y: number): boolean { const f = this.floors; return !!f && x > f[0] && x < f[2] && y > f[1] && y < f[3]; }
 
   /** `now`: s of the world. `loadedAt`: of the land it stands on (kit-scene.ts), for it is laid on that ground and among those plants. */
   sync(w: World, now: number, ground: Ground, loadedAt: number): void {
@@ -144,7 +150,7 @@ export class PostView {
     });
     const shakes = t.rattles > 0 && !t.open;
     if (this.lid) this.lid.rotation.x = t.open ? -1.9 * clamp((t.rattles - GUARD_POST.rattles) / 0.2) : shakes ? -0.16 * Math.abs(Math.sin(now * 19)) * (Math.sin(now * 5) > -0.3 ? 1 : 0) : 0;
-    if (shakes) this.rings.add(ground(p.hatch[0], p.hatch[1]), 1.9, RED, 0.9, t.rattles / GUARD_POST.rattles, 0.3, 1, 0.08);
+    if (shakes) this.rings.add(ground(p.hatch[0], p.hatch[1]), 1.6, RED, 1, t.rattles / GUARD_POST.rattles, 0.55, 1, 0.14);
     if (this.bell) this.bell.rotation.z = fight.secs > 0 && !fight.over ? 0.5 * Math.sin(now * 4.2) : 0;
     this.rings.end();
   }

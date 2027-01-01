@@ -1,7 +1,7 @@
 /** What a fight's things, acts and rooms do (set-piece.ts), each from data as a game master writes it. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PLACES, T, boonsOf, challengeNow, checkpointOf, createWorld, pieceDoor, fightFlaws, hashWorld, layRooms, loadRoom, pieceSays, pieceWants, readMade, regenOf, restore, snapshotInto, soonOf, step,
+  EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PLACES, T, boonsOf, challengeNow, checkpointOf, createWorld, pieceDoor, fightFlaws, hashWorld, indoorsClip, layRooms, loadRoom, pieceSays, pieceWants, readMade, regenOf, restore, snapshotInto, soonOf, step,
   stoodBy, walledOff, type Challenge, type PlayerInput, type World,
 } from '../src/index';
 
@@ -139,6 +139,43 @@ describe('what is wrong with one', () => {
     expect(flaws({ rooms, doors: [{ at: [0, 0] }], dark: true, groups: [{ who: [['goblin', 12, 0]] }] })).toMatch(/outside the rooms/);
     expect(flaws({ rooms, doors: [{ at: [0, 0] }], acts: [{ when: { at: 3 }, does: [{ do: 'bring', who: [['goblin', 8, 5]] }] }] })).toMatch(/of an act stands in a wall.*is free/);
     expect(flaws({ acts: [{ when: { falls: 'brute' }, does: [{ do: 'win' }] }] })).toMatch(/nobody can win it/);
+    const win = [{ do: 'win' }], gate = { at: [0, 0], id: 'gate', shut: true };
+    expect(flaws({ rooms, doors: [{ at: [0, 0], shut: true }] })).toMatch(/a shut one that no act can open/);
+    expect(flaws({ rooms, doors: [gate], things: [{ id: 'key', parts: gem, at: [[3, -5]] }], acts: [{ when: { take: 'key' }, does: [{ do: 'open', door: 'gate' }] }] })).toMatch(/acts\[0\] can never happen/);
+    expect(flaws({ rooms, doors: [gate], things: [{ id: 'key', parts: gem, at: [[3, 5]] }], acts: [{ when: { take: 'key' }, does: [{ do: 'open', door: 'gate' }] }] })).toBe('');
+    expect(flaws({ things: [{ id: 'crown', parts: gem }], acts: [{ when: { take: 'crown' }, does: win }] })).toMatch(/nobody can win it/);
+    expect(flaws({ groups: [{ who: [['goblin', 0, -9], ['war drum', 3, -9]] }], acts: [{ when: { falls: 'any', nth: 2 }, does: win }] })).toMatch(/nobody can win it/);
+    expect(flaws({ acts: [{ when: { falls: 'goblin' }, does: [{ do: 'bring', who: [['goblin', 0, -9]] }] }] })).toMatch(/for ever/);
+    expect(readMade({ ...BASE, rooms, doors: [{ at: [0, 0] }], roams: true })).toMatch(/roams/);
     expect(flaws({ place: 'crossroads', rooms: [{ from: [-28, -10], to: [20, 12] }] })).toMatch(/of the crossroads stands in rooms\[0\]/);
+  });
+});
+
+describe('what a fight can be written as without being stuck', () => {
+  it('a crown that only speaks is taken by a whole wizard, and what follows wins', () => {
+    const { w } = begin({ things: [{ id: 'crown', parts: gem, at: [[4, 8]] }], acts: [{ id: 'got', when: { take: 'crown' }, does: [{ do: 'say', text: 'Yours.' }] }, { when: { after: 'got', secs: 1 }, does: [{ do: 'win' }] }] });
+    put(w, 0, 4, 8); run(w, T(1.5)); expect(challengeNow(w)!.over).toBe('won');
+  });
+  it('a hurt friend takes the heart that a whole one stands on', () => {
+    const { w } = begin({ things: [{ id: 'heart', parts: gem, at: [[4, 8]] }], acts: [{ when: { take: 'heart' }, does: [{ do: 'heal', health: 30 }] }] }, 2);
+    put(w, 0, 4, 8); put(w, 1, 4.5, 8); w.bodies.hp[1] = 30; run(w, 2); expect(w.bodies.hp[1]).toBeGreaterThan(59);
+  });
+  it('a bell it began with is never pushed out by what is put down later', () => {
+    const { w } = begin({ sudden: true, sees: undefined, things: [{ id: 'bell', parts: gem, at: [[4, 0]] }, { id: 'orb', parts: gem }], acts: [{ when: { stand: 'bell', secs: 1 }, does: [{ do: 'win' }] }, { when: { at: 1, every: 1 }, does: [{ do: 'put', thing: 'orb', at: [0, 4] }] }] });
+    for (let t = 0; t < 70; t++) { hold(w); run(w, T(1)); } expect(w.piece!.what.includes(1)).toBe(true); expect(w.piece!.what.includes(0)).toBe(false);
+  }, 30_000);
+  it('waits for a wave that an act brings after another', () => {
+    const { w } = begin({ sudden: true, sees: undefined, acts: [{ id: 'x', when: { left: 0 }, does: [{ do: 'say', text: 'More!' }] }, { when: { after: 'x', secs: 2 }, does: [{ do: 'bring', who: [['brute', 0, -9]] }] }] });
+    run(w, 3); w.bodies.hp[foes(w)[0]] = 0; run(w, T(1)); expect(challengeNow(w)!.over).toBeUndefined();
+    run(w, T(3)); expect(foes(w)).toHaveLength(1); w.bodies.hp[foes(w)[0]] = 0; run(w, 5); expect(challengeNow(w)!.over).toBe('won');
+  });
+  it('a blast does what it says and leaves nobody burning; who it brings comes up on this side of the wall', () => {
+    const { w } = begin({ sudden: true, sees: undefined, start: [0, 5], rooms: [{ from: [-8, 0], to: [8, 10] }, { from: [-8, -12], to: [8, 0] }], doors: [{ at: [0, 0] }], things: [{ id: 'egg', parts: gem, at: [[7, 8]] }], acts: [{ when: { take: 'egg' }, does: [{ do: 'blast', harm: 30, wide: 2, warn: 0.5 }, { do: 'bring', who: [['goblin', 4, 0]], here: true, warn: 2 }] }] }), b = w.bodies;
+    hold(w); put(w, 0, 7, 8); run(w, T(0.7)); const after = b.hp[0]; expect(after).toBeGreaterThan(69); expect(after).toBeLessThan(75); expect(b.burn[0]).toBe(0);
+    put(w, 0, -6, 2); run(w, T(1.5)); hold(w); expect(foes(w)).toHaveLength(2); for (const i of foes(w)) expect(b.x[i] - PX).toBeLessThan(8);
+  });
+  it('two narrow gates in a row stop a Blink', () => {
+    const { w } = begin({ start: [0, 8], rooms: [{ from: [-8, 4], to: [8, 12] }, { from: [-8, 1], to: [8, 4] }, { from: [-8, -12], to: [8, 1] }], doors: [{ at: [0, 4], wide: 1.8, shut: true }, { at: [0, 1], wide: 1.8, shut: true }] });
+    run(w, 2); expect(indoorsClip(w, PX, PY + 5, PX, PY - 1)).toBeLessThan(0.2);
   });
 });

@@ -172,7 +172,7 @@ function director(w: World): void {
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
-  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w);
+  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w, f);
   if (k < 0) {
     if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }
     else if (!still) { if (!wonByAct(f)) st[3] = 1; }

@@ -8,13 +8,14 @@ import { standsBy } from './archetypes';
 import { FOE_ARCH } from './challenge-sizes';
 import { BOONS, PLACES, type Act, type Boon, type Challenge, type Door, type Effect, type Foes, type Hall, type Spot, type Thing } from './challenges';
 import { WALL } from './compile';
-import { JOBS, T } from './config';
+import { T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
-import { burstPot } from './jobs';
+import { indoorsClip } from './indoors';
+import { burstFlash } from './jobs';
 import { DOOR, POST_DOORS, beginPost, setDoor, type PostDoor } from './post';
-import { segLen } from './walls';
-import { KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, WILD, alive, runeMax, type World } from './world';
+import { segLen, wallAt } from './walls';
+import { KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, runeMax, type World } from './world';
 
 /** How many acts, things on the ground, doors, and what is about to happen there can be at once. */
 export const PIECE = { acts: 40, kinds: 30, things: 64, doors: 12, soon: 24,
@@ -98,8 +99,8 @@ export const sides = ([x, y]: Spot, wide: number): Line[] => { const r = wide / 
 /** What of a fight's set piece stands in the way from the beginning, in lines: rooms, and things that are solid. Shut doors not. */
 export const pieceWalls = (f: Challenge): Line[] => [...(f.rooms ? layRooms(f.rooms, f.doors ?? []).walls : []), ...(f.things ?? []).flatMap((t) => (t.solid ? (t.at ?? []).flatMap((p) => sides(p, t.solid!)) : []))];
 
-/** Is wall slot k a room's own wall, whole however short it is (indoors.ts)? */
-export const roomWall = (w: World, k: number): boolean => !!w.piece && w.piece.mine[k] === 1;
+/** Is wall slot k a room's own wall or a shut door of it, whole however short it is (indoors.ts)? */
+export const roomWall = (w: World, k: number): boolean => !!w.piece && (w.piece.mine[k] === 1 || w.piece.mine[k] === 2 || barred(w, k));
 /** Is wall slot k drawn with the set piece? */
 export const pieceWall = (w: World, k: number): boolean => !!w.piece && w.walls.owner[k] === TERRAIN && (w.piece.mine[k] > 0 || barred(w, k));
 const barred = (w: World, k: number): boolean => !!w.post && w.post.is.some((is, d) => is === DOOR.shut && w.post!.slot[d] === k);
@@ -128,7 +129,7 @@ export function beginPiece(w: World, f: Challenge, px: number, py: number): void
     f.doors?.forEach((d, k) => { if (d.shut) p.wants[k] = 1; });
     tickDoors(w, f, px, py);
   }
-  f.things?.forEach((t, k) => { for (const [x, y] of t.at ?? []) { lay(w, k, px + x, py + y); if (t.solid) for (const l of sides([x, y], t.solid)) raise(w, move(l), 3); } });
+  f.things?.forEach((t, k) => { for (const [x, y] of t.at ?? []) { lay(w, f, k, px + x, py + y); if (t.solid) for (const l of sides([x, y], t.solid)) raise(w, move(l), 3); } });
 }
 
 /** Doors that are to shut do so once nobody stands in them. */
@@ -165,21 +166,23 @@ export function pieceDoor(w: World, f: Challenge, k: number): { shut: boolean; w
 
 // ---- things --------------------------------------------------------------------------------------------------------------
 
-function lay(w: World, kind: number, x: number, y: number): void {
+function lay(w: World, f: Challenge, kind: number, x: number, y: number): void {
   const p = w.piece!;
-  let k = 0;
-  for (let q = 1; q < PIECE.things && p.what[k]; q++) if (!p.what[q] || p.st[q] > p.st[k]) k = q; // (the oldest gives way)
+  let k = p.what.indexOf(0);
+  // (with no room left the oldest gives way, but none that the fight began with: a bell may be what wins it)
+  if (k < 0) for (let q = 0; q < PIECE.things; q++) if (!f.things![p.what[q] - 1].at && (k < 0 || p.st[q] > p.st[k])) k = q;
+  if (k < 0) return;
   p.what[k] = kind + 1; p.st[k] = 0; p.x[k] = x; p.y[k] = y;
 }
 const standing = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
-/** The first wizard by spot k of the things, or -1. */
-function beside(w: World, k: number, near: number): number {
+/** The first wizard by spot k of the things whom it is for, or -1. */
+function beside(w: World, k: number, near: number, fits: (s: number) => boolean = () => true): number {
   const p = w.piece!, b = w.bodies;
-  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - p.x[k], b.y[s] - p.y[k]) <= near) return s;
+  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - p.x[k], b.y[s] - p.y[k]) <= near && fits(s)) return s;
   return -1;
 }
-/** Would taking it only waste it: does it heal the taker alone, who has all their health? */
-const wasted = (w: World, acts: readonly Act[], s: number): boolean => w.bodies.hp[s] >= w.bodies.maxHp[s] - 0.5 && acts.every((a) => a.does.every((e) => e.do === 'say' || (e.do === 'heal' && (e.to ?? 'taker') === 'taker')));
+/** Would taking it only waste it: does it heal the taker alone, who has all their health, and is nothing waiting for it? */
+const wasted = (w: World, f: Challenge, acts: readonly Act[], s: number): boolean => w.bodies.hp[s] >= w.bodies.maxHp[s] - 0.5 && acts.some((a) => a.does.some((e) => e.do === 'heal')) && acts.every((a) => !f.acts!.some((q) => a.id && 'after' in q.when && q.when.after === a.id) && a.does.every((e) => e.do === 'say' || (e.do === 'heal' && (e.to ?? 'taker') === 'taker')));
 
 // ---- what is done --------------------------------------------------------------------------------------------------------
 
@@ -214,7 +217,7 @@ function happen(w: World, f: Challenge, k: number, by: number, x: number, y: num
       case 'heal': for (const r of rows(w, e.to ?? 'taker', by)) if (r < FOES) heal(w, r, e.health, true); else for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i)) heal(w, i, e.health, true); break;
       case 'refill': for (const r of rows(w, e.to ?? 'taker', by)) if (r < FOES) for (let id = 1; id <= N_EL; id++) if (!e.runes || e.runes.some((q) => EL[q] === id)) { const q = r * N_EL + id - 1; w.seats.runes[q] = Math.max(w.seats.runes[q], runeMax(w, r, id)); } break;
       case 'boon': for (const r of rows(w, e.to ?? 'taker', by)) { const q = r * KINDS + BOONS.indexOf(e.kind); p.by[q] = e.by; p.left[q] = p.whole[q] = T(e.secs); } break;
-      case 'put': lay(w, f.things!.findIndex((t) => t.id === e.thing), at[0], at[1]); break;
+      case 'put': lay(w, f, f.things!.findIndex((t) => t.id === e.thing), at[0], at[1]); break;
       case 'clear': { const kind = f.things!.findIndex((t) => t.id === e.thing) + 1; for (let q = 0; q < PIECE.things; q++) if (p.what[q] === kind) p.what[q] = 0; break; }
       case 'open': case 'shut': turn(w, f, e.door, e.do === 'shut'); break;
       case 'say': p.n[N.said] = k * 100 + n + 1; p.n[N.saidT] = T(PIECE.says); break;
@@ -231,8 +234,15 @@ function happen(w: World, f: Challenge, k: number, by: number, x: number, y: num
   if (by >= 0 && ('take' in a.when || 'stand' in a.when)) w.events.push({ tick: w.clock[0], kind: 'burst', who: by, x: b.x[by], y: b.y[by], amount: 0.8, look: EL.life });
 }
 
-/** Where those an effect brings come up, in the fight's own places. */
-function comers(e: Extract<Effect, { do: 'bring' }>, x: number, y: number): Foes[] { return e.here ? e.who.map(([who, dx, dy, el]): Foes => [who, x + dx, y + dy, el]) : [...e.who]; }
+/** Where those an effect brings come up, in the fight's own places. `here`: on this side of every wall, and where something stands, at (x, y) itself. */
+function comers(w: World, e: Extract<Effect, { do: 'bring' }>, x: number, y: number, px: number, py: number): Foes[] {
+  return e.here ? e.who.map(([who, dx, dy, el]): Foes => {
+    const k = indoorsClip(w, px + x, py + y, px + x + dx, py + y + dy), at: Spot = [x + dx * k, y + dy * k];
+    return wallAt(w, px + at[0], py + at[1], 0.6, -1, true) >= 0 ? [who, x, y, el] : [who, at[0], at[1], el];
+  }) : [...e.who];
+}
+/** Does act k, or one that follows it, bring anybody? */
+const brings = (acts: readonly Act[], k: number, deep = 0): boolean => acts[k].does.some((e) => e.do === 'bring') || (deep < acts.length && !!acts[k].id && acts.some((q, j) => 'after' in q.when && q.when.after === acts[k].id && brings(acts, j, deep + 1)));
 
 /**
  * Once a tick, before who is left is counted. `on`: ticks since the fight began, 0 before that. `came`: have all its groups? `still`: how many stand. True: an act has won it.
@@ -258,8 +268,8 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
     if (t.lies !== undefined && p.st[k] > T(t.lies)) { p.what[k] = 0; continue; }
     const mine = acts.map((a, j) => ('take' in a.when && a.when.take === t.id && !spent(w, a, j) ? j : -1)).filter((j) => j >= 0);
     if (!mine.length) continue;
-    const s = beside(w, k, t.near ?? PIECE.near);
-    if (s < 0 || wasted(w, mine.map((j) => acts[j]), s)) continue;
+    const s = beside(w, k, t.near ?? PIECE.near, (q) => !wasted(w, f, mine.map((j) => acts[j]), q));
+    if (s < 0) continue;
     if (t.again === undefined) p.what[k] = 0; else p.st[k] = -T(t.again);
     for (const j of mine) go(j, s, p.x[k], p.y[k]);
   }
@@ -278,17 +288,23 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
       if (s < 0) { if (p.clock[k] < 0) p.clock[k] = 0; return; }
       if (p.clock[k] >= 0 && ++p.clock[k] >= Math.max(1, T(q.secs))) { p.clock[k] = -1; go(k, s, p.x[at], p.y[at]); }
     } else if ('after' in q) { if (p.clock[k] > 0 && !--p.clock[k]) go(k, p.who[k], p.ax[k], p.ay[k]); }
-    else if ('hurt' in q) { if (low >= 0 && b.hp[low] < b.maxHp[low] * q.hurt) go(k, low, b.x[low], b.y[low]); }
+    else if ('hurt' in q) { const now = low >= 0 && b.hp[low] < b.maxHp[low] * q.hurt, was = p.clock[k]; p.clock[k] = now ? 1 : 0; if (now && !was) go(k, low, b.x[low], b.y[low]); }
     else if ('at' in q) { const t = p.n[N.on] - Math.max(1, T(q.at)); if (on && t >= 0 && (q.every === undefined ? !t : t % T(q.every) === 0)) go(k, -1, px + mid[0], py + mid[1]); }
   });
   // (one at a time: whoever the first brings counts before the next is asked)
-  if (on && came) for (let k = 0; k < acts.length; k++) { const q = acts[k].when; if ('left' in q && !spent(w, acts[k], k) && still() + p.n[N.pending] <= q.left) { go(k, -1, px + mid[0], py + mid[1]); break; } }
+  if (on && came) for (let k = 0; k < acts.length; k++) {
+    const q = acts[k].when;
+    if (!('left' in q)) continue;
+    const now = still() + piecePending(w, f) <= q.left, was = p.clock[k];
+    p.clock[k] = now ? 1 : 0;
+    if (now && !was && !spent(w, acts[k], k)) { go(k, -1, px + mid[0], py + mid[1]); break; }
+  }
   for (let q = 0; q < PIECE.soon; q++) {
     if (!p.sa[q] || --p.sl[q] > 0) continue;
     const e = acts[p.sa[q] - 1].does[p.se[q]];
     p.sa[q] = 0;
-    if (e.do === 'bring') { p.n[N.pending] -= e.who.length; send(comers(e, p.sx[q] - px, p.sy[q] - py)); }
-    if (e.do === 'blast') burstPot(w, WILD, p.sx[q], p.sy[q], e.wide, e.harm / JOBS.potRune);
+    if (e.do === 'bring') { p.n[N.pending] -= e.who.length; send(comers(w, e, p.sx[q] - px, p.sy[q] - py, px, py)); }
+    if (e.do === 'blast') burstFlash(w, p.sx[q], p.sy[q], e.wide, e.harm);
   }
   tickBoons(w);
   tickDoors(w, f, px, py);
@@ -297,8 +313,8 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
   return true;
 }
-/** How many are on their way up out of the ground. */
-export const piecePending = (w: World): number => w.piece?.n[N.pending] ?? 0;
+/** How many are on their way up out of the ground, with one for each act that waits on another and brings more. */
+export const piecePending = (w: World, f: Challenge): number => (w.piece ? w.piece.n[N.pending] + (f.acts ?? []).filter((a, k) => 'after' in a.when && w.piece!.clock[k] > 0 && !spent(w, a, k) && brings(f.acts!, k)).length : 0);
 
 // ---- boons ---------------------------------------------------------------------------------------------------------------
 
@@ -341,7 +357,7 @@ export function soonOf(w: World, f: Challenge, px: number, py: number): { kind: 
     const e = f.acts![a - 1].does[p.se[q]];
     if (e.do !== 'bring' && e.do !== 'blast') return [];
     const k = 1 - p.sl[q] / Math.max(1, T(e.warn ?? PIECE.warn));
-    return e.do === 'blast' ? [{ kind: e.do, x: p.sx[q], y: p.sy[q], r: e.wide, k }] : comers(e, p.sx[q] - px, p.sy[q] - py).map(([, x, y]) => ({ kind: e.do, x: px + x, y: py + y, r: 0.9, k }));
+    return e.do === 'blast' ? [{ kind: e.do, x: p.sx[q], y: p.sy[q], r: e.wide, k }] : comers(w, e, p.sx[q] - px, p.sy[q] - py, px, py).map(([, x, y]) => ({ kind: e.do, x: px + x, y: py + y, r: 0.9, k }));
   });
 }
 /** How far somebody has got with standing by things of this kind, 0 to 1, or -1 where that does nothing (any more). */

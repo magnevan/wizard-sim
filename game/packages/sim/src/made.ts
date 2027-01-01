@@ -8,7 +8,7 @@ import { standsBy } from './archetypes';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { BOONS, CHALLENGES, FEELINGS, FLOORS, LAYOUTS, PLACES, SHAPES, WHOM, type Act, type Challenge, type Door, type Effect, type Foe, type Foes, type Group, type Guess, type Hall, type Part, type Spot, type Thing, type When } from './challenges';
 import { len } from './geom';
-import { PIECE, inRooms, layRooms, pieceWalls } from './set-piece';
+import { PIECE, inRooms, layRooms, pieceWalls, wonByAct } from './set-piece';
 import { POST_DOORS } from './post';
 import { THORNS } from './thorns';
 import { cosTurns, sinTurns } from './trig';
@@ -161,6 +161,7 @@ function build(v: unknown): Challenge {
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
   if (ground && (has('rocks') || has('indoors'))) no('layout brings its own rocks: leave out rocks and indoors');
   if (has('rooms') && (ground || has('indoors'))) no('rooms have walls of their own, which stop spells: leave out layout and indoors');
+  if (has('rooms') && has('roams')) no('roams brings later groups from wherever the wizards are, which may be outside the rooms: give them places, or bring them by an act');
   if (!has('rooms') && (has('doors') || has('dark'))) no('doors and dark belong to rooms');
   const set = setPiece(f, has);
   const [dx, dy] = has('shift') ? list(f.shift, 'shift', 2, 2).map((n) => num(n, 'shift', -20, 20)) : [0, 0];
@@ -240,21 +241,49 @@ function offLine(x: number, y: number, [x1, y1, x2, y2]: readonly [number, numbe
   const dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
   return len(x - x1 - k * dx, y - y1 - k * dy);
 }
-/** What is wrong with where a fight's rooms are: something of the place stands in one, or a part of them has no way in. */
-function pieceGround(f: Challenge, w: World, out: string[]): void {
-  const [px, py] = PLACES[f.place], rooms = f.rooms!, [sx, sy] = f.start ?? [0, 0], walls = pieceWalls(f), W = FIELD.x * 2 + 5, H = FIELD.y * 2 + 5, X = (k: number): number => k - FIELD.x - 2, Y = (k: number): number => k - FIELD.y - 2;
-  rooms.forEach((r, n) => {
-    for (let y = r.from[1] + 1; y < r.to[1]; y++) for (let x = r.from[0] + 1; x < r.to[0]; x++) if (wallAt(w, px + x, py + y, 0.5, -1, true) >= 0) { out.push(`something of the ${f.place} stands in rooms[${n}], at ${Math.round(x)}, ${Math.round(y)}: move or shrink the room`); return; }
-  });
-  // a step at a time from the start, by every door, shut or not
+type Flat = readonly [number, number, number, number];
+/** The ground of a fight that the wizards can get to, by these walls: a step of 1 u at a time from the start. */
+function ways(f: Challenge, walls: readonly Flat[]): (x: number, y: number) => boolean {
+  const [sx, sy] = f.start ?? [0, 0], W = FIELD.x * 2 + 5, H = FIELD.y * 2 + 5, X = (k: number): number => k - FIELD.x - 2, Y = (k: number): number => k - FIELD.y - 2;
   const seen = new Uint8Array(W * H), at = (x: number, y: number): number => Math.round(x + FIELD.x + 2) + W * Math.round(y + FIELD.y + 2), crosses = (ax: number, ay: number, bx: number, by: number): boolean => walls.some(([x1, y1, x2, y2]) => (ax === bx ? y1 === y2 && ax >= Math.min(x1, x2) && ax <= Math.max(x1, x2) && (y1 - ay) * (y1 - by) <= 0 : x1 === x2 && ay >= Math.min(y1, y2) && ay <= Math.max(y1, y2) && (x1 - ax) * (x1 - bx) <= 0));
   const next = [at(sx, sy)]; seen[next[0]] = 1;
   while (next.length) {
     const k = next.pop()!, cx = k % W, cy = Math.floor(k / W);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, q = nx + ny * W; if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen[q] || crosses(X(cx) + 0.01, Y(cy) + 0.01, X(nx) + 0.01, Y(ny) + 0.01)) continue; seen[q] = 1; next.push(q); }
   }
-  const shut = (who: string, x: number, y: number): void => { if (!seen[at(x, y)]) out.push(`${who} at ${x}, ${y} has no way to the wizards: a door is missing`); };
+  return (x, y) => seen[at(x, y)] === 1;
+}
+/** What in a fight can ever happen, and where the wizards can get to once all of it has: an act may open the gate to the thing that another waits for. */
+function within(f: Challenge): { acts: boolean[]; reach: (x: number, y: number) => boolean } {
+  const acts = f.acts ?? [], can = acts.map(() => false), doors = f.doors ?? [], laid = f.rooms ? layRooms(f.rooms, doors).doors : [], opens = (id?: string): boolean => !!id && acts.some((a, k) => can[k] && a.does.some((e) => e.do === 'open' && e.door === id));
+  let reach: (x: number, y: number) => boolean = () => true;
+  for (let more = true; more;) {
+    more = false;
+    // (a door with a bar can be opened from its side, and brutes break it)
+    if (f.rooms) reach = ways(f, [...pieceWalls(f), ...doors.flatMap((d, k) => (d.shut && !d.bar && !opens(d.id) ? [laid[k]!] : []))]);
+    const there = (id: string): boolean => !!f.things?.some((t) => t.id === id && t.at?.some(([x, y]) => reach(x, y))) || acts.some((a, k) => can[k] && a.does.some((e) => e.do === 'put' && e.thing === id && (!e.at || reach(...e.at))));
+    const who = [...f.groups.flatMap((g) => g.who), ...acts.flatMap((a, k) => (can[k] ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
+    acts.forEach((a, k) => {
+      if (can[k]) return;
+      const q = a.when;
+      if ('take' in q ? !there(q.take) : 'stand' in q ? !there(q.stand) : 'after' in q ? !acts.some((o, j) => can[j] && o.id === q.after) : 'falls' in q ? who.filter(([w]) => fallsFor(q.falls, w)).length < (q.nth ?? 1) : false) return;
+      can[k] = more = true;
+    });
+  }
+  return { acts: can, reach };
+}
+const fallsFor = (falls: string, who: string): boolean => (falls === 'any' ? !standsBy(FOE_ARCH[who as keyof typeof FOE_ARCH]) : FOE_ARCH[who as keyof typeof FOE_ARCH] === FOE_ARCH[falls as keyof typeof FOE_ARCH]);
+/** Does somebody who falls bring as many more as it takes to bring them again, with no end to it? */
+const endless = (f: Challenge): boolean => !wonByAct(f) && !!f.acts?.some(({ when: q, times, does }) => times === undefined && 'falls' in q && does.reduce((n, e) => n + (e.do === 'bring' ? e.who.filter(([w]) => fallsFor(q.falls, w)).length : 0), 0) >= (q.nth ?? 1));
+/** What is wrong with where a fight's rooms are: something of the place stands in one, or a part of them has no way in. */
+function pieceGround(f: Challenge, w: World, out: string[], reach: (x: number, y: number) => boolean): void {
+  const [px, py] = PLACES[f.place], rooms = f.rooms!;
+  rooms.forEach((r, n) => {
+    for (let y = r.from[1] + 1; y < r.to[1]; y++) for (let x = r.from[0] + 1; x < r.to[0]; x++) if (wallAt(w, px + x, py + y, 0.5, -1, true) >= 0) { out.push(`something of the ${f.place} stands in rooms[${n}], at ${Math.round(x)}, ${Math.round(y)}: move or shrink the room`); return; }
+  });
+  const shut = (who: string, x: number, y: number): void => { if (!reach(x, y)) out.push(`${who} at ${x}, ${y} has no way to the wizards: a door is missing, or a shut one that no act can open`); };
   for (const [who, x, y] of f.groups.flatMap((g) => g.who)) shut(who, x, y);
+  for (const e of (f.acts ?? []).flatMap((a) => a.does)) if (e.do === 'bring' && !e.here) for (const [who, x, y] of e.who) shut(who, x, y);
   for (const t of f.things ?? []) if (!t.solid && f.acts?.some((a) => ('take' in a.when && a.when.take === t.id) || ('stand' in a.when && a.when.stand === t.id))) for (const [x, y] of t.at ?? []) shut(t.id, x, y);
 }
 /**
@@ -264,13 +293,17 @@ function pieceGround(f: Challenge, w: World, out: string[]): void {
 export function fightFlaws(f: Challenge, w: World): string[] {
   const out: string[] = [], [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0], brought = (f.acts ?? []).flatMap((a) => a.does.flatMap((e) => (e.do === 'bring' ? [e] : []))), all = [...f.groups.flatMap((g) => g.who), ...brought.flatMap((e) => e.who)], { rows } = w.def.height!, sees = CHALLENGE.sees;
   const level = (x: number, y: number): string | undefined => rows[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)];
-  const own = pieceWalls(f), walls = [...f.rocks ?? [], ...own, ...f.thorns ?? []], pieces = (f.rocks?.length ?? 0) + own.length + (f.doors?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), 0);
+  const own = pieceWalls(f), closed = f.rooms ? layRooms(f.rooms, f.doors ?? []).doors.flatMap((l, k) => (l && f.doors![k].shut ? [l] : [])) : [], walls = [...f.rocks ?? [], ...own, ...closed, ...f.thorns ?? []], pieces = (f.rocks?.length ?? 0) + own.length + (f.doors?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), 0);
   if (pieces > MAX_WALLS / 4) out.push(`${pieces} pieces of wall leave too little room for the wizards' own: ${MAX_WALLS / 4} at most (a thorn is a piece every ${THORNS.piece} u)`);
   if (all.length > ((MAX_BODIES - MAX_SEATS) * 2) / 3) out.push(`${all.length} enemies are too many: ${Math.floor(((MAX_BODIES - MAX_SEATS) * 2) / 3)} at most`);
   if (!f.groups[0].who.some(([who]) => !standsBy(FOE_ARCH[who]))) out.push('the first group has nobody to beat');
   const wrong = (who: string, x: number, y: number): string | undefined =>
     walls.some((l) => offLine(x, y, l) < 0.9) || f.things?.some((t) => t.solid && t.at?.some(([a, b]) => Math.abs(x - a) < t.solid! / 2 && Math.abs(y - b) < t.solid! / 2)) ? 'stands in a wall of the fight' : f.dark && !inRooms(f.rooms!, x, y) ? 'is outside the rooms, where all is dark' : wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 ? `stands in something at the ${f.place}` : level(px + x, py + y) !== level(px, py) ? `is on other ground than the ${f.place}` : undefined;
-  if (f.rooms) pieceGround(f, w, out);
+  const can = within(f);
+  if (f.rooms) pieceGround(f, w, out, can.reach);
+  f.acts?.forEach((a, k) => { if (!can.acts[k]) out.push(`acts[${k}] can never happen: what it waits for is never there, never falls that often, or lies behind a door that stays shut`); });
+  if (wonByAct(f) && !f.acts!.some((a, k) => can.acts[k] && a.does.some((e) => e.do === 'win'))) out.push('nobody can win it: no act that wins can ever happen');
+  if (endless(f)) out.push('nobody can win it: whoever falls brings more, for ever. Give that act times, or the fight an act that wins');
   const taken = all.map(([, x, y]) => [x, y] as const);
   /** The nearest free spot, for whoever can't see the place; who comes later isn't moved nearer the wizards. */
   const free = (who: string, x: number, y: number, later: boolean): string => {
@@ -287,7 +320,6 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   for (const e of brought) if (!e.here) for (const [who, x, y] of e.who) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of an act ${what}${free(who, x, y, false)}`); }
   for (const t of f.things ?? []) if (!t.solid) for (const [x, y] of t.at ?? []) { const what = wrong(t.id, x, y); if (what) out.push(`${t.id} at ${x}, ${y} ${what}`); }
   for (const a of f.acts ?? []) for (const e of a.does) if (e.do === 'put' && e.at) { const what = wrong(e.thing, ...e.at); if (what) out.push(`${e.thing} at ${e.at.join(', ')} of an act ${what}`); }
-  for (const a of f.acts ?? []) if (a.does.some((e) => e.do === 'win') && 'falls' in a.when) { const q = a.when; if (all.filter(([who]) => q.falls === 'any' || FOE_ARCH[who] === FOE_ARCH[q.falls]).length < (q.nth ?? 1)) out.push(`nobody can win it: an act wins when ${q.nth ?? 1} of ${q.falls} have fallen, and there aren't as many`); }
   for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
   const again = (f.again?.who ?? []).flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
@@ -296,6 +328,6 @@ export function fightFlaws(f: Challenge, w: World): string[] {
     if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && len(x - sx, y - sy) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start, or sudden`);
   }
-  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams, or an act that brings them up out of the ground`);
+  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, ${f.rooms ? '' : 'or roams, '}or an act that brings them up out of the ground`);
   return out;
 }

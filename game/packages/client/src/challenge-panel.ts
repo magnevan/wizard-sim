@@ -87,7 +87,7 @@ const CSS = `
 .cf td:first-child { text-align: right; color: #cdb9a0; }
 .cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; box-sizing: border-box; width: max-content; max-width: 96vw; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
 .cf-sign button { pointer-events: auto; padding: 1px 10px; white-space: nowrap; }
-.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty, .cf-sign .told:empty { display: none; } .cf-sign .told { color: #ffe2a0; font-size: 16px; } .cf-sign .told:not(:empty) + .rule { display: none; }
+.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty, .cf-sign .told:empty, .cf-sign .has:empty { display: none; } .cf-sign .has { color: #ffe2a0; } .cf-sign .told { color: #ffe2a0; font-size: 16px; } .cf-sign .told:not(:empty) + .rule { display: none; }
 .cf-replay { display: flex; gap: 10px; align-items: center; }
 .cf-replay[hidden] { display: none; }
 .cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
@@ -135,6 +135,8 @@ export class ChallengePanel {
   private signRule = h('span', 'rule');
   /** What one of the fight's acts says. While it stands there the rule gives way to it. */
   private signTold = h('span', 'told');
+  /** The boons they have. */
+  private signHas = h('span', 'has');
   private signButton: HTMLButtonElement;
   /** How far a replay is; a click on its bar goes there. */
   private replay = h('div', 'cf-replay');
@@ -171,7 +173,7 @@ export class ChallengePanel {
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
     this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
-    const named = h('span', 'named'); named.append(this.signText, this.signTold, this.signRule);
+    const named = h('span', 'named'); named.append(this.signText, this.signTold, this.signRule, this.signHas);
     this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
     document.body.append(css, this.card, this.sign);
@@ -240,10 +242,12 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
-      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : [run.fight?.rule, boonText(host.world, who.seat)].filter(Boolean).join(' ');
+      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
       const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? '' : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
+      const has = now && !now.over ? boonText(host.world, who.seat) : '';
+      if (this.signHas.textContent !== has) this.signHas.textContent = has;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
     // (a panel over the card only hides it)

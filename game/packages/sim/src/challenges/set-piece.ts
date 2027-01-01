@@ -56,9 +56,9 @@ export type When =
   | { readonly stand: string; readonly secs: number }
   /** One of these falls (or anybody); with `nth`, every nth of them. */
   | { readonly falls: Foe | 'any'; readonly nth?: number }
-  /** At most this many enemies still stand, and all the fight's groups have come. */
+  /** At most this many enemies still stand, and all the fight's groups have come. With `times`, again once more than that have stood. */
   | { readonly left: number }
-  /** A wizard has less than this share of their health left, 0 to 1. */
+  /** A wizard has less than this share of their health left, 0 to 1. With `times`, again once nobody has been so low. */
   | { readonly hurt: number }
   /** So many s after the act with this id has happened. */
   | { readonly after: string; readonly secs: number };
@@ -77,7 +77,7 @@ export type Effect =
   | ({ readonly do: 'refill'; readonly runes?: readonly Element[] } & To)
   /** A boon for so many s. A new one of the same kind takes the place of the last. */
   | ({ readonly do: 'boon'; readonly kind: Boon; readonly by: number; readonly secs: number } & To)
-  /** These enemies come up out of the ground, after a ring has shown where for `warn` s (default 1.5). With `here`, their places count from where the act happened. */
+  /** These enemies come up out of the ground, after a ring has shown where for `warn` s (default 1.5). With `here`, their places count from where the act happened, and a wall between keeps them on that side. */
   | { readonly do: 'bring'; readonly who: readonly Foes[]; readonly warn?: number; readonly here?: true }
   /** A burst of fire, which a ring shows for `warn` s first (default 1.5): `harm` to everybody within `wide` u, enemies too. At `at`, or where the act happened. */
   | { readonly do: 'blast'; readonly harm: number; readonly wide: number; readonly at?: Spot; readonly warn?: number }
@@ -113,6 +113,6 @@ export interface Door {
   readonly id?: string;
   /** It is shut when the fight begins. */
   readonly shut?: true;
-  /** A wizard who stands here for a moment bars it, and opens it again. Enemies can break such a door; any other shut one holds. It is on the side it is barred from, 1 to 2.5 u from the door. */
+  /** A wizard who stands here for a moment bars it, and opens it again. Enemies can break such a door; any other shut one holds. It is on the side it is barred from, 1 u from the door's middle or more, and at most 2.5 u past its end. */
   readonly bar?: Spot;
 }

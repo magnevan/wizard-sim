@@ -47,6 +47,8 @@ export interface Blow {
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
   breaks?: 'goblins' | 'all';
+  /** What the elements land at, in place of `scale` and the payload's own factor. */
+  power?: number;
   /** Told of every enemy it harmed. */
   each?: (i: number) => void;
 }
@@ -61,7 +63,7 @@ const NUDGE = 3;
  * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova). Returns how many bodies it met.
  */
 export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
-  const power = o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
+  const power = o.power ?? o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;

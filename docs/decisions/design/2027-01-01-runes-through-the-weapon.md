@@ -37,4 +37,16 @@ Against two brutes alone, 24 tries each, the maul won none by today's rules and 
 
 **Also to try: any runes through the weapon** (`FRONT.any`, off also in the trial; on the phone page `game/tools/front`). The weapon then takes the place of your aimed cast: with one in hand there are no beams or bolts, only bursts, wards and placed spells. At 1 every rune makes the same blow, at 2 the strongest element shapes the tapped one (`SHAPED` in `hands.ts`): Cold goes all round you, Lightning jumps on, Arcane is a long thin cut, Water shoves a wide arc, Earth knocks goblins down, Fire reaches further. The user on it: "Maybe... of course we have to playtest to see." It came from their wish that a weapon grows with Concentration, regen and rune count: the trial's plain blows deal 23 a second at every level, runes through the blade 29 to 54. Life keeps its own casts for now. In the game itself the tapped blow is still drawn as the Flame sword's, whatever the rune; only the wave takes its colour.
 
+**And the other way round: runes built into the weapon** (`FRONT.infuse`, off in the game and in every trial; "Built in" on the phone page). The sword keeps every rune it was made with. A blow that lands spends a share of each and carries them, shaped by the lead one; an element you can't pay for stays out of that blow, and a blow with none is plain steel. Right click then casts your spells from the hand as ever. The user's idea, in place of runes that stay locked in the weapon while it's out: locking leaves you the regen, while a blow that spends runes is a cast, so swinging doesn't waste regen. What you give up is changing the mix in the middle of a fight without making a new sword. Damage a second on one enemy, only swinging, at a quarter of a rune a blow:
+
+| Sword made with | 1 rune each, 0.6 regen | 4 runes each, 1.6 regen |
+|---|---|---|
+| nothing | 11 | 11 |
+| one Fire | 20 | 20 |
+| four Fire | | 55 |
+| Fire, Lightning, Arcane | 22 | 32 |
+| no sword, bursts of those three | 13 | 35 |
+
+At 0.15 a blow even four Fire left two fifths of the regen unused; at 0.4 a mix ran dry most of the time early on. Open: four of one element beats a mix by far, and with Arcane in the mix every blow becomes its thin cut.
+
 **Later.** In co-op, a raised shield that covers the friend right behind you; the other weapons and shields.

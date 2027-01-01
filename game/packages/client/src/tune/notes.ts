@@ -699,6 +699,7 @@ add('fan', {
 // ---- Fighting up close ----
 add('front', {
   any: { text: 'What goes through the Flame sword and the maul. 0 = only their own element. 1 = any runes but Life, Shield and Sigil, in place of beams and bolts. 2 = and the strongest element shapes the tapped blow: Cold goes all round you, Lightning jumps on, Arcane is a long thin line, Water shoves wide, Earth knocks goblins down, Fire reaches further.', reach: 'weapon', works: 'front.arms' },
+  infuse: { text: 'The Flame sword and the maul keep every rune they were made with, and each blow that lands spends this share of each and hits with it. What you can\'t pay for stays out of that blow. 0 = blows carry one rune, free.', reach: 'weapon', works: 'front.arms' },
   arms: { text: '1 = the Flame sword and the maul take Fire and Earth through the blade: a tap is a long blow, a hold a wave or a fissure. Earth through the maul stops anybody who is about to strike, brutes too. They cost no Binding, don\'t slow you and don\'t run out.', reach: 'weapon', works: 'front.floors' },
   floors: { text: 'How long (s) an enemy lies on the ground when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
   swing: { text: '1 = a raised guard stays up while you strike or queue runes, and every guard stops blows from its front.', reach: 'guard', works: 'front.back front.mend' },

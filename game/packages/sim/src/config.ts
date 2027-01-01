@@ -1091,6 +1091,8 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
  * or carried guard gets back for each enemy a blow of yours lands on. `any`: with `arms`, 1 = any runes but Life, Shield and Sigil go through these
  * weapons, in place of the aimed cast they would be; 2 = and the lead element shapes the tapped blow (hands.ts SHAPED).
+ * `infuse`: with `arms`, such a weapon keeps every rune it was made with, and a blow that lands spends this share of each and carries it; an element
+ * you can't pay for stays out of that blow, and steel alone costs nothing (hands.ts infused). Queued runes are then cast from the hand as ever.
  * why: design/2027-01-01-runes-through-the-weapon
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0 };

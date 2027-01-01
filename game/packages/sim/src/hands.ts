@@ -21,10 +21,10 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { ARMS, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
-import { EL, N_EL, blowKey, formOf, weaponKey } from './elements';
+import { ARMS, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
+import { EL, N_EL, blowKey, formOf, queueFromCounts, weaponKey } from './elements';
 import { ARCH } from './archetypes';
-import type { SpellSpec } from './compile';
+import { compile, type SpellSpec } from './compile';
 import { blowOf, heldBlow, weaponBlow } from './blows';
 import { hit, hitOpts, spellPayload, weaponPayload, type Payload } from './payload';
 import { jumpTarget, zap } from './effects';
@@ -87,14 +87,25 @@ export const SHAPED: Record<number, { half?: number; reach?: number; knock?: num
 const EARTH_DOWN = 0.8, JUMPS = 3;
 
 /** The blow's spell leaps on from one it harmed who has somebody near, past all the others it did. */
-function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload): void {
+function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload, scale: number): void {
   const b = w.bodies, visited = [i, ...harmed, ...sparedBy(w, i)];
   let cur = harmed.find((j) => jumpTarget(w, b.x[j], b.y[j], ARMS.lashJump, visited, 0) >= 0) ?? harmed[0];
   for (let n = 0; n < JUMPS; n++) {
     const next = jumpTarget(w, b.x[cur], b.y[cur], ARMS.lashJump, visited, 0);
     if (next < 0) return;
-    zap(w, cur, next, p, 1, i); visited.push(next); cur = next;
+    zap(w, cur, next, p, scale, i); visited.push(next); cur = next;
   }
+}
+
+/** The runes seat i's weapon was made with that it can pay a share of now (FRONT.infuse x `scale`), as the spell a blow carries, and what each pool owes once it lands. */
+function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: [number, number][] } | null {
+  const s = w.seats, els = new Uint8Array(N_EL), costs: [number, number][] = [];
+  for (let id = 1; id <= N_EL; id++) {
+    const k = i * N_EL + id - 1, n = s.weaponEls[k], cost = n * FRONT.infuse * scale;
+    if (!n || id === EL.life || s.runes[k] < cost) continue;
+    els[id - 1] = n; costs.push([k, cost]);
+  }
+  return costs.length ? { spec: compile(queueFromCounts(els), 'conjure'), costs } : null;
 }
 
 /**
@@ -109,18 +120,22 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
     move(w, i, a.text, anyRunes() ? formOf(spell.counts) : el, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
     return;
   }
-  const lead = anyRunes() && spell ? formOf(spell.counts) : el, shape = (spell && anyRunes() === 2 && SHAPED[lead]) || {}, harmed: number[] = [], p = spell ? spellPayload(spell) : weaponPayload(w.seats.weaponEls, i);
+  const scale = heavy ? 1.4 + charge : 1, own = spell || !FRONT.infuse ? null : infused(w, i, scale), made = spell ?? own?.spec;
+  const lead = anyRunes() && made ? formOf(made.counts) : el, shape = (made && anyRunes() === 2 && SHAPED[lead]) || {}, harmed: number[] = [];
+  const p = made ? spellPayload(made) : FRONT.infuse ? null : weaponPayload(w.seats.weaponEls, i);
   let reach = (blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0)) * (shape.reach ?? 1);
   if (shape.reach) reach = clipRay(w, w.bodies.x[i], w.bodies.y[i], cosTurns(face), sinTurns(face), reach, w.bodies.team[i])[0]; // a longer cut stops at rock, as the beam it replaces
   weaponBlow(w, i, face, {
     move: 'strike', look: el, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock) * (shape.knock ?? 1),
     half: shape.half ?? (heavy ? 0.22 : blade.half), swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
     reach,
-    scale: heavy ? 1.4 + charge : 1,
+    scale, power: own ? FRONT.infuse * scale * 1.6 : undefined,
     p, breaks: quake && spell ? 'all' : 'goblins', each: (j) => harmed.push(j),
   });
-  if (!spell || anyRunes() !== 2 || !harmed.length) return;
-  if (lead === EL.lightning) jumpOn(w, i, harmed, p);
+  if (!harmed.length) return;
+  if (own) for (const [k, cost] of own.costs) w.seats.runes[k] -= cost;
+  if (!p || anyRunes() !== 2) return;
+  if (lead === EL.lightning) jumpOn(w, i, harmed, p, own ? FRONT.infuse * scale : 1);
   if (lead === EL.earth) for (const j of harmed) if (w.bodies.arch[j] === ARCH.swarmer) w.bodies.down[j] = Math.max(w.bodies.down[j], T(EARTH_DOWN));
 }
 

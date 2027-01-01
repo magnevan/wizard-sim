@@ -9,7 +9,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
-- [ ] The user tries [runes through the weapon](../decisions/design/2027-01-01-runes-through-the-weapon.md): sword, maul and a shield you can strike from behind, the trial "Sword, maul and shield" in the fights room. Also on the phone page: any rune through the sword, as the same hit or shaped by its element (`FRONT.any`). Then: runes lent to a weapon or shield while it's out, a shield that stops a share from the front and allows no casts but the weapon's, the other weapons and shields, and cover for a friend behind a raised shield.
+- [ ] The user tries [runes through the weapon](../decisions/design/2027-01-01-runes-through-the-weapon.md): sword, maul and a shield you can strike from behind, the trial "Sword, maul and shield" in the fights room. Also on the phone page: any rune through the sword, as the same hit or shaped by its element (`FRONT.any`). And runes built into the sword, a quarter of each spent per blow that lands (`FRONT.infuse`). Then: a shield that stops a share from the front and allows no casts but the weapon's, the other weapons and shields, and cover for a friend behind a raised shield.
 - [ ] [Try the Flame sword with full rune pools](../explorations/2026-12-27-flame-sword.md). Record when swinging beats repositioning and when the sword blocks a spell you wanted.
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.

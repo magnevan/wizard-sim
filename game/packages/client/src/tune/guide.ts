@@ -340,7 +340,7 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   ],
   Statuses: [
     ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
-    ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more.'],
+    ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more. An enemy holds up to {status.chillMax} × a full chill: what is over full only makes it last longer.'],
     ['Freeze', 'A wet target freezes from {status.freezeMin} chill, for {status.freezeShort} to {status.freeze} s, a wizard for {status.freezeOwnShort} to {status.freezeOwn} s. Each second frozen shortens the next freeze.'],
     ['Stun and knockdown', 'A chance per hit. More runes, stronger hits and smaller targets raise it.'],
   ],

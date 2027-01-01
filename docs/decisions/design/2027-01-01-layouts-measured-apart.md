@@ -26,6 +26,14 @@ fights-line: Three new fights between walls that neither spells nor Blinks go th
 - Walls make a fight harder only for what survives the first burst. Sixteen goblins or ten skeletons cost 0.07 to 0.24 everywhere.
 - A second door, or a way round the wall, cost the scripts nothing extra. They hold a place badly and prepare nothing, so this is a question for a player.
 
+**The three fights**, by the scripted wizard at the player's level, and by New combat ([the set of trials](2027-01-01-new-combat-as-one-switch.md) for the next play session):
+
+| Fight | How it starts | Won | Health bars lost | New combat: won | Health bars lost |
+| --- | --- | --- | --- | --- | --- |
+| One door | 20 s to make ready | 6 of 8 | 0.7 | 10 of 12 | 0.9 |
+| Two doors | They are coming already | 8 of 8 | 0.8 | 8 of 11 | 0.9 |
+| Between the pillars | You walk up to them | 3 of 8 | 1.0 | 6 of 12 | 1.4 |
+
 **What a fight can say of itself now.** `indoors`: its rocks are a building's walls, which spells and Blinks stop at (a rock shorter than 2 u is a pillar's side, which a Blink goes past). `ready`: this many seconds to make ready before they come. With `sudden` and walking up to them, a fight begins in one of three ways, and each of the three new fights begins another way.
 
 **Rejected.** Real rooms of the building system for these: a room costs a day and a layout has to be changed in a minute. They are rock walls on a meadow until a layout has proved itself.

@@ -506,7 +506,7 @@ export interface SimEvent {
   dot?: 1;
   /** hit: only what an enemy's guard let through. */
   blunted?: 1;
-  /** Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
+  /** A blow of a weapon with runes of its own (Blow.lead): the lead one in it, 0 for none, and in `half` its cone. Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
   el?: number;
   status?: number;
   /** Deaths: the killing hit's mix (1 scald, 2 freeze, 0 none). */

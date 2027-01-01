@@ -582,7 +582,7 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * `big`: how far off those who charge down a marked line keep then, u, all round and apart from each other, to charge from there. 0: they come straight at you.
  * `bend`: how far such a charge turns after you as it runs, degrees a second; they then walk on while they wind up, and stop once they are past you. 0: they stand to mark a line ahead of you and run it to its end.
  * Who shoots runs only to come nearer or to such a place, never to back off.
- * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you
+ * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },

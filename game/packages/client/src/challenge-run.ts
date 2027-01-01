@@ -52,7 +52,7 @@ export interface FightRating {
 
 /** A short mark of who stands where and when they come. */
 export function setupOf(f: Challenge): string {
-  const text = JSON.stringify([f.start, f.rocks, f.sees, f.sudden, f.groups, ...(f.tough ? [f.tough] : []), ...(f.thorns ? [f.thorns] : []), ...(f.hurls ? ['hurls'] : []), ...(f.spent ? [f.spent] : [])]);
+  const text = JSON.stringify([f.start, f.rocks, f.sees, f.sudden, f.groups, ...(f.tough ? [f.tough] : []), ...(f.thorns ? [f.thorns] : []), ...(f.hurls ? ['hurls'] : []), ...(f.spent ? [f.spent] : []), ...(f.twist ? [f.twist] : [])]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, '0');

@@ -52,6 +52,7 @@ import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
+import { twistWork } from './twists';
 import { boarsWay, runBoar, tickBoarThorns } from './boars';
 import { drawnTo, dropPods, leansTo, planRoots, tickPod, turnRate, turning } from './roots';
 
@@ -282,6 +283,7 @@ export function tickEnemies(w: World): void {
       continue;
     }
     if (w.hurls && !ally && hurlWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, a.speed * HURL.pace * chillPace(b.chill[i])); })) continue;
+    if (w.twist && !ally && twistWork(w, i, (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * chillPace(b.chill[i])); })) continue;
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {

@@ -71,6 +71,7 @@ const CSS = `
 .cf td:first-child { text-align: right; color: #cdb9a0; }
 .cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; box-sizing: border-box; width: max-content; max-width: 96vw; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
 .cf-sign button { pointer-events: auto; padding: 1px 10px; white-space: nowrap; }
+.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty { display: none; }
 .cf-replay { display: flex; gap: 10px; align-items: center; }
 .cf-replay[hidden] { display: none; }
 .cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
@@ -106,6 +107,8 @@ export class ChallengePanel {
   private card = h('div', 'cf');
   private sign = h('div', 'cf-sign');
   private signText = h('span');
+  /** The fight's own rule, under its name. */
+  private signRule = h('span', 'rule');
   private signButton: HTMLButtonElement;
   /** How far a replay is; a click on its bar goes there. */
   private replay = h('div', 'cf-replay');
@@ -138,7 +141,8 @@ export class ChallengePanel {
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
     this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
-    this.sign.append(this.signText, this.replay, this.signButton);
+    const named = h('span', 'named'); named.append(this.signText, this.signRule);
+    this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
     document.body.append(css, this.card, this.sign);
     addEventListener('keydown', (e) => this.key(e), true);
@@ -184,6 +188,8 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
+      const rule = run.watching ? '' : run.fight?.rule ?? '';
+      if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
     // (a panel over the card only hides it)
@@ -358,13 +364,15 @@ export class ChallengePanel {
   private looks(): Node[] {
     const past = h('div', 'row');
     past.append(this.button('Skip (0)', () => this.looked(0)));
-    return [h('h2', '', this.run.fight!.name), ...this.made(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+    return [h('h2', '', this.run.fight!.name), ...this.made(), ...this.ruled(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
   }
   /** Said where a fight is made for another number than play. */
   private made(): Node[] {
     const n = madeFor(this.run.fight!), { players } = this.host.who();
     return n === players ? [] : [h('p', 'dim', `Made for ${n === 1 ? 'one wizard' : 'two wizards'}`)];
   }
+  /** A fight's own rule, told before it begins. */
+  private ruled(): Node[] { const { rule } = this.run.fight!; return rule ? [h('p', 'rule', rule)] : []; }
   private looked(n: number): void { this.run.looked(n); this.letGo(); }
 
   private rate(): Node[] {

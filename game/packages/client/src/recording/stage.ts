@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, chiefOf, moment, townLamp, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, chiefOf, moment, townLamp, twistOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { Captions } from '../captions';
@@ -16,6 +16,7 @@ import { SelfMarks } from '../self-marks';
 import { Bodies3D } from '../view3d/bodies';
 import { BodyTrack, modelOf } from '../view3d/bodies-track';
 import { ChairView, chairBodyFx } from '../view3d/chair';
+import { DeadRise } from '../view3d/dead-rise';
 import { Camera3D, FOV, PITCH, VIEW_H } from '../view3d/camera3d';
 import { EnemyMagicView } from '../view3d/enemy-magic';
 import { fxTexReady } from '../view3d/fx/tex-ready';
@@ -27,6 +28,7 @@ import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
+import { TwistView } from '../view3d/twists';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
 import { setupStage } from '../world/stage-lights';
@@ -84,6 +86,8 @@ export class Stage implements Watched {
   private readonly spells: Spells3D;
   private readonly hurls = new HurlView();
   private drums: WarDrums | null = null;
+  private twists: TwistView | null = null;
+  private risen: DeadRise | null = null;
   private magic: EnemyMagicView | null = null;
   private shades: ShadesView | null = null;
   private lamps: TownLamps | null = null;
@@ -246,6 +250,7 @@ export class Stage implements Watched {
     const b = w.bodies, t = w.clock[0] / 60, s = w.seats;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && (this.prevKind[i] !== b.kind[i] || (i < MAX_SEATS && Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]) > JUMP))) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
+    if (twistOf(w) === 'bones' || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
     this.spells.afterStep(w);
@@ -284,7 +289,7 @@ export class Stage implements Watched {
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? momentBodyFx(w, i, more) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? momentBodyFx(w, i, more) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
@@ -297,6 +302,8 @@ export class Stage implements Watched {
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
+    if (twistOf(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
+    this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();
     this.renderer.info.reset();

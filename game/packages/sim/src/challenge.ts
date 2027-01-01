@@ -22,7 +22,9 @@ import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
+import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
+import { beginTwist, forgetTwist, newTwist, stoneSends, tickTwist, twistOf, twistRegen } from './twists';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
@@ -34,7 +36,7 @@ export const CHALLENGE = {
 } as const;
 
 export const FOE_ARCH: Readonly<Record<Foe, number>> = {
-  goblin: ARCH.swarmer, archer: ARCH.caster, brute: ARCH.brute, shieldbearer: ARCH.shieldbearer, grabber: ARCH.grabber, shaman: ARCH.shaman, 'wheel bearer': ARCH.wheeler,
+  goblin: ARCH.swarmer, 'powder goblin': ARCH.swarmer, archer: ARCH.caster, brute: ARCH.brute, shieldbearer: ARCH.shieldbearer, grabber: ARCH.grabber, shaman: ARCH.shaman, 'wheel bearer': ARCH.wheeler,
   'fire pots': ARCH.firepot, drummer: ARCH.drummer, 'war drum': ARCH.wardrum, ballista: ARCH.boltcart, 'brute with rider': ARCH.carrier, beekeeper: ARCH.beekeeper,
   skeleton: ARCH.skeleton, 'dead knight': ARCH.deadKnight, necromancer: ARCH.necromancer, cultist: ARCH.cultist, 'cult bruiser': ARCH.cultBruiser, 'cult priest': ARCH.cultPriest,
 };
@@ -61,6 +63,7 @@ function bring(w: World, k: number): void {
     const i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(sy - y, sx - x) });
     if (i < 0) continue;
     if (el) giveElement(w, i, EL[el]);
+    if (w.twist && who === 'powder goblin') w.twist.has[i] = 1;
     if (f.tough) w.bodies.hp[i] = w.bodies.maxHp[i] = w.bodies.maxHp[i] * f.tough;
   }
 }
@@ -79,6 +82,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
+  if (f.twist) beginTwist(w, f.twist, px, py, slot);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -113,10 +117,15 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
+  if (w.twist && tickTwist(w, st[2] > 0, strike)) { st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
-  if (k < 0) { if (!still) st[3] = 1; return; }
+  if (k < 0) {
+    if (twistOf(w) === 'stone') { const nth = stoneSends(w, still); if (nth >= 0) bring(w, 1 + (nth % (f.groups.length - 1))); } // (they come again from the second group on)
+    else if (!still) st[3] = 1;
+    return;
+  }
   const g = f.groups[k];
   if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, k); st[1] |= 1 << (CAME + k); }
 }
@@ -136,14 +145,15 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
-  state: (w, opts) => { w.wilds = newSinks(); if (CHALLENGES.find((f) => f.id === opts.checkpoint)?.hurls) w.hurls = newHurls(); },
+  state: (w, opts) => { w.wilds = newSinks(); const f = CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => (w.hurls ? [w.wilds!, w.hurls] : [w.wilds!]),
+  pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : [])],
   passes: aloft,
-  onSpawn: forgetHurl,
+  onSpawn: (w, i) => { forgetHurl(w, i); forgetTwist(w, i); },
+  regen: (w, i) => (w.enc.state[2] ? twistRegen(w, i) : undefined),
   enemies: { restAt: waits },
   reached: (w) => fightOf(w)?.id,
 });

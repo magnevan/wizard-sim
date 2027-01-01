@@ -1,4 +1,5 @@
 import type { Element } from '@wizard-sim/rules';
+import type { TwistKind } from '../twists';
 
 /**
  * What a rated fight is (challenge.ts plays it, the client's challenge-panel.ts asks about it): plain data, so that making one
@@ -8,7 +9,7 @@ import type { Element } from '@wizard-sim/rules';
 
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
-  | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
+  | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
 /**
  * Where a fight can be: open, level ground along the first road through the wilds (the trip room, which this one is made from), as the
  * place its fights count from. About 13 u to every side are free but for what stands there; challenge.test.ts holds every fight to what is.
@@ -81,6 +82,9 @@ export interface Challenge {
   readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */
   readonly hurls?: true;
+  /** A rule of this fight's own (twists.ts), and what the player is told of it, before they fight and over it. */
+  readonly twist?: TwistKind;
+  readonly rule?: string;
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];

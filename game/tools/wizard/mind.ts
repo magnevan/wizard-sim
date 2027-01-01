@@ -44,7 +44,7 @@ export interface Skill {
   beam: number; habit: number;
   /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth` (it then also thinks of a burst of Lightning, Arcane and Fire). */
   leap?: number; room?: number; big?: number;
-  /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. */
+  /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. (What enemies can't walk through counts as shut, so its own barrier too.) */
   pinned?: number;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];

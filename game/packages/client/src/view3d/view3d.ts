@@ -27,7 +27,7 @@ import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
 import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour } from '../world/hours';
 import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
-import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
+import { bakeContact, bakeLamps, noContact, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { LifeSource, syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
 import { GroundArrow } from './ground-arrow';
@@ -594,7 +594,7 @@ export class View3D implements GameView {
     setWaterColours(m.water);
     GROUND_U.grLush.value = m.lush ?? 0; this.ground?.invalidate();
     this.lampMap?.dispose(); this.lampMap = null; MOOD_U.mdLamp.value = null;
-    this.heightMap?.dispose(); this.dawnMap?.dispose(); this.heightMap = this.dawnMap = null; MOOD_U.mdHeight.value = null;
+    this.heightMap?.dispose(); this.dawnMap?.dispose(); this.heightMap = this.dawnMap = null; noContact();
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); if ((g as THREE.Sprite).isSprite) ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); else if (g !== this.wayGlow) (g as THREE.InstancedMesh).dispose(); }
     for (const g of [...this.wayGlow.children]) { this.wayGlow.remove(g); (g as THREE.InstancedMesh).dispose(); }
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;

@@ -114,7 +114,7 @@ function tickHedge(w: World): void {
     for (let k = 0; k < PIECES; k++) if (grows(w, q.n[N.slot] - k)) wl.type[q.n[N.slot] - k] = 0;
     return;
   }
-  // (what was burnt or cut down: its slot is empty, and `st` counts the ticks, a piece to a spot)
+  // (what was burnt or cut down: its slot is empty, and `gap` counts the ticks)
   for (let k = 0; k < PIECES; k++) {
     const slot = q.n[N.slot] - k;
     if (grows(w, slot)) { q.gap[k] = 0; continue; }
@@ -186,7 +186,7 @@ export function tickTwist(w: World, on: boolean, strike: Strike): boolean {
 function tickBones(w: World): void {
   const q = w.twist!, b = w.bodies, o = TWIST.bones;
   if (!some(w, ARCH.necromancer)) {
-    q.kind.fill(0);
+    for (let k = 0; k < SPOTS; k++) if (q.kind[k] === SPOT.bones) q.kind[k] = SPOT.none;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && isDead(b.arch[i])) b.hp[i] = 0;
     return;
   }

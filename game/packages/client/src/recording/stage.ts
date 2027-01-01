@@ -304,7 +304,7 @@ export class Stage implements Watched {
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
-    if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground); else this.post?.hide();
+    if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0); else this.post?.hide();
     if (w.twist) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
     this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();

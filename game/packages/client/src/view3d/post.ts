@@ -115,15 +115,16 @@ export class PostView {
   private clear(): void {
     for (const { size, i, was } of this.cut) { size.setXY(i, ...was); size.needsUpdate = true; }
     this.cut = [];
-    this.group.traverse((m) => { if (m instanceof THREE.Mesh && m !== this.rings.mesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.group.traverse((m) => { if (m instanceof THREE.Mesh && m !== this.rings.mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.group.clear(); this.leaves.length = 0; this.lid = this.bell = null;
   }
 
-  /** `now`: s of the world. */
-  sync(w: World, now: number, ground: Ground): void {
+  /** `now`: s of the world. `loadedAt`: of the land it stands on (kit-scene.ts), for it is laid on that ground and among those plants. */
+  sync(w: World, now: number, ground: Ground, loadedAt: number): void {
     const fight = challengeNow(w);
     if (!fight?.fight.post) return this.hide();
-    if (this.made !== fight.fight.id) { this.clear(); this.build(w, ground); this.made = fight.fight.id; }
+    const made = `${fight.fight.id} ${loadedAt}`;
+    if (this.made !== made) { this.clear(); this.build(w, ground); this.made = made; }
     if (!this.group.parent) this.parent.add(this.group);
     const p = w.post!, t = postNow(w)!, gap = now - this.last, dt = this.last < 0 || gap < -0.5 || gap > 1 ? 1e3 : Math.max(0, gap);
     this.last = now; this.rings.begin();

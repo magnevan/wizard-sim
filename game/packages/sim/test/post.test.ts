@@ -54,6 +54,17 @@ describe('the guard post', () => {
     expect(broke).toBeGreaterThan(30); expect(second).toBeGreaterThan(broke); expect(second).toBeLessThan(95);
   });
 
+  it('keeps a brute\'s slam on its own side of a shut door', () => {
+    const hurt = (shut: boolean): number => {
+      const w = world(), b = w.bodies; put(w, ...at(0)); if (shut) { run(w, 1.2); expect(w.post!.is[0]).toBe(DOOR.shut); }
+      tough(w); put(w, 8.6, 2.3); const i = spawnEnemy(w, ARCH.brute, px + 6.2, py + 2.3); let lost = 0;
+      for (let t = 0; t < T(4) && (!shut || w.post!.is[0] === DOOR.shut); t++) { const was = b.hp[0]; step(w, still); put(w, 8.6, 2.3); b.x[i] = px + 6.2; b.y[i] = py + 2.3; lost += was - b.hp[0]; }
+      return lost;
+    };
+    expect(hurt(false)).toBeGreaterThan(0);
+    expect(hurt(true)).toBe(0);
+  });
+
   it('has a hatch that rattles first, and lets them out one after another in the middle room', () => {
     const w = world(); tough(w); put(w, 25, 2);
     // (all before it have come, and are gone)

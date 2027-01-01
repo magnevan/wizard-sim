@@ -32,6 +32,7 @@ import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
+import { walledOff } from './indoors';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
@@ -688,7 +689,7 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] === b.team[i] || !alive(w, s) || b.downed[s]) continue;
-    if (sweptBy(w, s, i, at)) continue;
+    if (sweptBy(w, s, i, at) || (w.post && walledOff(w, ox, oy, b.x[s], b.y[s]))) continue; // (who bars a door of a guard post is safe behind it)
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
     sweep(w, s, i, at);

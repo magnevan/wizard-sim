@@ -100,7 +100,7 @@ export function tickPost(w: World, on: boolean, climb: (group: number, k: number
   return n[PN.on] >= n[PN.help];
 }
 
-/** Group `k` is to come up the hatch; one that is open already needn't rattle again. */
+/** Group `k` is to come up the hatch, which rattles first, each time. */
 export function byHatch(w: World, k: number): void { const n = w.post!.n; n[PN.group] = k + 1; n[PN.out] = 0; n[PN.hatch] = 0; }
 /** Is somebody on the way up? */
 export const climbing = (w: World): boolean => !!w.post && w.post.n[PN.group] > 0;

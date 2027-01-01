@@ -25,7 +25,7 @@ fights-line: A new fight indoors, three rooms held until help comes, with doors 
 
 So neither one wall nor hiding wins, and no room is clearly the best. The stone (hard 2 to the player) was won by the same script in 2 of 6.
 
-**What had to change for it.** At first, hiding behind two shut doors won without a scratch: the brutes stood a step behind the goblins at the door and never struck it, because an enemy only strikes what blocks the cell beside it, and a brute is too wide to get that near. In a fight with a post a big one now strikes from as far off as it is wide. Elsewhere nothing changed.
+**What had to change for it.** At first, hiding behind two shut doors won without a scratch: the brutes stood a step behind the goblins at the door and never struck it, because an enemy only strikes what blocks the cell beside it, and a brute is too wide to get that near. In a fight with a post a big one now strikes from as far off as it is wide. And a brute's slam rolled on through a shut door and took a third of the health of whoever had just barred it, at the one place the rule sends you: here a slam now stops at walls and shut doors. Elsewhere nothing changed.
 
 **Rejected.**
 - A key for doors: one more thing for the fingers, for two doors.

@@ -11,7 +11,7 @@ import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { registerRoom } from '../../packages/sim/src/world';
 import { plainInput } from '../../packages/client/src/match-log';
 import stories from '../../packages/client/src/land-stories.json';
-import { Mind, SKILLS, type Skill } from './mind';
+import { Mind, skillOf, type Skill } from './mind';
 import { taper } from './tape';
 import { watcher } from './watch';
 
@@ -40,7 +40,7 @@ for (const fight of o.fights) {
     const goal = (): { x: number; y: number } => { const c = chair && chairNow(w); if (c) return c; const at = chair ? chairTold(w) : -1; return at >= 0 ? markerOf(w.def, STOPS[at].at)! : m; };
     let secs = 0, over: 'won' | 'lost' | undefined; let foot = 0; const phases: Record<string, number> = {}, lostIn: Record<string, number> = {};
     const on = (): boolean => STOPS.some((q) => stopPhase(w, q.id) === STOP_PHASE.fight) || !!chairNow(w)?.roused;
-    const mind = new Mind(w, { ...SKILLS[who as keyof typeof SKILLS], ...o.set }, seed, 0, fresh, undefined, { waits: () => secs === 0 && !on(), toward: () => { const g = goal(); return wayTo(w, 0, g.x, g.y); }, middle: () => { const g = goal(); return [g.x, g.y]; }, r: 26 });
+    const mind = new Mind(w, { ...skillOf(who)!, ...o.set }, seed, 0, fresh, undefined, { waits: () => secs === 0 && !on(), toward: () => { const g = goal(); return wayTo(w, 0, g.x, g.y); }, middle: () => { const g = goal(); return [g.x, g.y]; }, r: 26 });
     const seen = watcher(w, 0, () => ({ secs, over })), tape = o.tape ? taper(w, '', w.def.id) : null; let began = 0;
     for (let t = 0; t < o.secs * 60 && !over; t++) {
       let input = mind.next(); const g = goal();

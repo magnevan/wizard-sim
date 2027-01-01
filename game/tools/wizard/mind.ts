@@ -49,6 +49,10 @@ export interface Skill {
   mob?: number; guard?: number;
   /** Share of the enemies' shots in the air it never notices, of every kind alike: most are arrows, which are small, and there is much else to look at. */
   overlook?: number;
+  /** Attacks with any mix of runes, not only with the ones written down in `ideas`: to find out which are strong. */
+  mix?: boolean;
+  /** Blinks into a group with elements that go off (which pays where they go off on landing: CASTING.blinkCharge), and knows a shorter Blink than `leap` as well. */
+  charge?: boolean;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
@@ -62,6 +66,8 @@ const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14,
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. (It waits between spells all the same: with its runes spent on small ones it loses more.) */
   best: { ...PLAYER, react: 0, press: 1, hand: 1, pause: 60, aim: 0, ideas: 99, ways: 13, feet: 15, doubt: 0, calm: 0.03, screen: false, overlook: 0 },
+  /** The strongest with a person's hands and eyes: it sees late, its mouse travels, its keys take time and it knows what the screen shows. It thinks of any mix of runes and misjudges nothing. */
+  master: { ...PLAYER, react: 12, press: 4, hand: 8, pause: 60, aim: 0.35, ideas: 99, ways: 13, feet: 20, doubt: 0, calm: 0.05, overlook: 0.3, mix: true, charge: true, big: 0, aura: 'G' },
   expert: { ...PLAYER, react: 12, press: 3, hand: 6, pause: 60, aim: 0.3, ideas: 24, ways: 10, feet: 20, doubt: 0.05, calm: 0.05, overlook: 0.3 },
   good: { ...PLAYER, react: 14, press: 4, hand: 9, pause: 120, aim: 0.6, ideas: 18, ways: 8, feet: 30, doubt: 0.1, calm: 0.08, overlook: 0.7 },
   /** Fitted to one player's replayed fights (played.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
@@ -71,6 +77,21 @@ export const SKILLS = {
   /** `player` with one attack, the biggest it knows, its plain ward, Haste, heal and Blink, and nothing else: where it wins as often as `player`, the choice of spell doesn't matter. why: design/2027-01-01-a-fight-one-spell-solves */
   one: { ...PLAYER, only: ['burst LAF', 'shoot FLA', 'heal', 'ward', 'blink', 'aura G', 'blows'] },
 } as const satisfies Record<string, Skill>;
+
+/** Ways to play, whoever plays: what it keeps to, by what it may cast and how near it is content to be. Written `master+front`. Nobody has tuned one against another. */
+export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
+  /** From afar: away again as soon as they come near. */
+  kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'blows', 'charge'] },
+  /** Among them, and stays: rings, blows, wards, walls and heals. */
+  front: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'] },
+  /** In with a Blink that hits whoever it lands among, then as `front` until the next. */
+  charge: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink'], charge: true },
+};
+/** The skill of `master`, or of `master+front`; undefined if there is none of that name. */
+export function skillOf(who: string): Skill | undefined {
+  const [level, style] = who.split('+'); if (!(level in SKILLS) || (style && !(style in STYLES))) return undefined;
+  return { ...SKILLS[level as keyof typeof SKILLS], ...(style ? STYLES[style] : {}) };
+}
 
 /** The screen about the wizard, u: to either side, up and down (tools/challenges/README.md). */
 const VIEW = { side: 21, up: 19, down: 10 };
@@ -94,7 +115,11 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
 const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
-const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring']);
+/** Every mix of the runes that hurt, one of each at most, without Fire and Cold together (they cancel), in the order they are pressed. */
+const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [lightning, arcane, fire, cold, earth, water].filter((_, i) => (n + 1) >> i & 1)).filter((q) => q.length < 6 && !(q.includes(fire) && q.includes(cold)));
+/** What it carries into a group with a Blink. */
+const CHARGES: readonly (readonly number[])[] = [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [cold, arcane, water], [fire, earth], [lightning, fire], [arcane, fire], [cold, earth, water], [lightning], [earth]];
+const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring', 'charge']);
 const small: ReadonlySet<number> = new Set<number>([ARCH.swarmer, ARCH.skeleton]);
 
 export class Mind {
@@ -202,16 +227,17 @@ export class Mind {
     if (b.hp[me] < 0.85 * b.maxHp[me]) add('heal', [life], BTN.self, 3, -1);
     if (!s.ward[me]) add('ward', [shield], BTN.self, 3, -1);
     const back = near.filter((i) => !small.has(b.arch[i])), targets = [...new Set([near[0], back[0], back[1]].filter((i) => i !== undefined && off(i) < 20))];
-    for (const t of targets) for (const els of [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
-    if (near.length && off(near[0]) < 6) for (const els of [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
+    for (const t of targets) for (const els of this.k.mix ? MIXES : [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
+    if (near.length && off(near[0]) < 6 && !this.k.mix) for (const els of [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
     // the spots with most of them round it, half a second on
     const at = f.map((i) => [b.x[i] + b.vx[i] * 0.5 - x, b.y[i] + b.vy[i] * 0.5 - y]).filter((c) => Math.hypot(c[0], c[1]) < 18), spots = at.map((c) => [at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 2.4).length, c[0], c[1]]).sort((p, q) => q[0] - p[0]);
     for (const c of spots.length ? [spots[0], spots.find((q) => Math.hypot(q[1] - spots[0][1], q[2] - spots[0][2]) > 4)] : []) if (c) {
-      for (const els of [[lightning, arcane, fire], [fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
-      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
+      for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
+      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
+      if (this.k.charge && Math.hypot(c[1], c[2]) > 4) for (const els of CHARGES) add('charge', [...els, shield], BTN.force, 3, -1, c[1], c[2]);
       for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning]]) add('glyph', els, BTN.area, 3, -1, c[1], c[2]);
     }
-    if (near.length && off(near[0]) < 5) for (const els of [[lightning, arcane, fire], [arcane, fire, earth], [cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
+    if (near.length && off(near[0]) < 5) for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [arcane, fire, earth], [cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
     // its hands: the staff's blows, or those of what it has conjured
     const arm = s.weapon[me] || s.wand[me], reach = arm === arcane || arm === EL.ice || arm === cold ? 14 : 4;
     if (near.length && off(near[0]) < reach) add('blows', [], BTN.force, 60, near[0]);
@@ -219,7 +245,7 @@ export class Mind {
     if (near.length && off(near[0]) < 14 && !this.turrets(w)) { const d = off(near[0]) || 1; for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, water]]) add('turret', els, BTN.force, 12, -1, (b.x[near[0]] - x) / d * 3, (b.y[near[0]] - y) / d * 3); }
     if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
     if (!this.k.leap && near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
-    if (this.k.leap && near.length && off(near[0]) < 9) for (let q = 0; q < 8; q++) add('blink', [shield], BTN.force, 3, -1, this.k.leap * Math.cos(q * Math.PI / 4), this.k.leap * Math.sin(q * Math.PI / 4));
+    if (this.k.leap && near.length && off(near[0]) < 9) for (const far of this.k.charge ? [this.k.leap, 11] : [this.k.leap]) for (let q = 0; q < 8; q++) add('blink', [shield], BTN.force, 3, -1, far * Math.cos(q * Math.PI / 4), far * Math.sin(q * Math.PI / 4));
     if (near.length) { const d = off(near[0]) || 1; for (const els of [[earth, shield], [shield]]) add('wall', els, BTN.area, 3, -1, (b.x[near[0]] - x) / d * 2.2, (b.y[near[0]] - y) / d * 2.2); }
     return o;
   }

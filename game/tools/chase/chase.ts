@@ -8,10 +8,11 @@ import { createTerrain } from '../../packages/sim/src/terrain';
 import { rankOf } from '../../packages/sim/src/roles';
 
 export { FAN, HUNT };
+export const SKELETON = ARCH.skeleton;
 export const ready = loadRoom('foes');
 export interface Dot { x: number; y: number; r: number; rank: number; hits: boolean; arch: number; hp: number; left: number; /** The line it is about to charge down, or runs down now: where that ends. */ line: [number, number] | null; runs: boolean }
 /** Who comes: goblins alone, with others among them, or skeletons in their place. */
-export const WHO: Record<string, readonly [arch: number, n: number][]> = { goblins: [], knights: [[ARCH.deadKnight, 2]], bruisers: [[ARCH.cultBruiser, 4]], skeletons: [] };
+export const WHO: Record<string, readonly [arch: number, n: number][]> = { goblins: [], knights: [[ARCH.deadKnight, 2]], bruisers: [[ARCH.cultBruiser, 4]], skeletons: [], mixed: [[ARCH.cultBruiser, 2], [ARCH.deadKnight, 1]] };
 
 const CHARGERS = [ARCH.deadKnight, ARCH.cultBruiser], OWN = CHARGERS.map((a) => ({ ...ARCHETYPES[a].charge! })), PACE = CHARGERS.map((a) => (HUNT.run as Record<string, number>)[ARCHETYPES[a].id]);
 /** How far off the big ones begin a charge, as a multiple of today's; each runs that much further too. A trial of the page's own, not a rule of the game. */
@@ -40,7 +41,7 @@ export function field(seed: number, n: number, round: boolean, ground = 'open', 
     const u = (k + seed * 7) * 0.618034 % 1, v = (k + seed * 3) * 0.41421 % 1, a = round ? (k + u * 0.6 + seed * 0.3) / n * 2 * Math.PI : Math.PI + (u - 0.5) * 1.1, r = round ? 10 + 2 * v : 9 + v * 6; // (every seed its own places)
     let x = Math.cos(a) * r, y = Math.sin(a) * r;
     if (ground === 'boulders') for (const [bx, by, br] of BOULDERS) { const d = Math.hypot(x - bx, y - by); if (d < br + 0.9) { x = bx + (x - bx) / d * (br + 0.9); y = by + (y - by) / d * (br + 0.9); } }
-    spawnEnemy(w, who === 'skeletons' ? ARCH.skeleton : ARCH.swarmer, x, y);
+    spawnEnemy(w, who === 'skeletons' || (who === 'mixed' && k % 2) ? ARCH.skeleton : ARCH.swarmer, x, y);
   }
   return w;
 }

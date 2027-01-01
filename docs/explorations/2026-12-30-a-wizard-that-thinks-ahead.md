@@ -7,7 +7,7 @@ How to run it: `game/tools/wizard/README.md`. Why it is built this way: [the rec
 ## In short
 
 - **It works without rules for each enemy.** The wizard tries spells and ways to walk in a copy of the fight, looks up to three seconds ahead, and does the best.
-- **Skill levels come out in order.** Of 45 fights `new` wins none, `fair` 34, `good` 45 and `expert` 44. The four are guesses at such players, not measured from any.
+- **Skill levels come out in order,** but `good` and `expert` are alike (numbers of 2027-01-01 [below](#beside-all-rated-fights)). They are guesses at such players, not measured from any.
 - **One level is fitted to the user** (numbers from before it was [refitted on 2026-12-31](#after-fifteen-rated-fights), here and in the tables up to there)**.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
 - **It can say which of two fights is harder only when they are far apart,** and then not always ([beside all rated fights](#beside-all-rated-fights), 2027-01-01).
 - **It can say what a fight asks for.** In six fights, a crowd punished it for having no big spells, and a gang in the open and six bows for having no ward ([below](#what-does-a-fight-ask-for)).
@@ -30,7 +30,7 @@ Counted the same way in eight of the user's rated fights, replayed exactly, and 
 - **Few big spells against many small ones.** In a fight he makes about 10 attack spells a minute of 125 damage each, on 2.5 enemies; the expert about 33 of 50, on 1.8. (These, and the next line, were counted on an earlier version of the wizard.)
 - **He stays with an element.** Half of his attacks share one with the attack before, against 9 % of the expert's. Switching costs the search nothing and a person some thought.
 - **He can carry a prepared spell to a good spot.** The search chooses, presses and casts, and has no such idea.
-- `player` casts more often than he does and stays closer. It has his pace and habits, not his plans.
+- `player` casts more often than he does and stays closer. It has his pace, not his plans.
 - **The mouse matters.** In the replays he walks within a fraction of a degree of where he points, and stands still for 88 % of the time he casts. Held to one cursor, `player` went from 0.28 to 0.62 health bars lost, until it also learned to let go of a beam to dodge (0.42).
 
 **What it may know.** Two reviews found it knew too much or too little: its feet went by where enemies truly were, its thoughts knew of later groups, and the first repair left its feet going by sights that were seconds old. The table is from after all three were mended. In between, `expert` lost from 0.24 to 0.58, so its numbers hold only for the version they were measured on.
@@ -77,7 +77,7 @@ The table was made while a bug kept the wizard from casting auras and glyphs in 
 
 - **No element is a must.** Without any one of the seven it still wins at least 52 of 54, by using the others.
 - **Only sending spells at one enemy held up.** Cold and Lightning lean the same way in the new fights, but no longer clearly. Nine fights were too few to call them strong.
-- **Fire can be spared** in both sets, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
+- **Fire can be spared** in both sets, though it is in many of the user's spells. Blink too, though it is 15 % of what the wizard casts.
 - The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company. Conjured weapons, turrets and stacked runes weren't in that list then; stacked runes still aren't.
 
 ## Which ward, which aura
@@ -216,20 +216,21 @@ All 32 of their rated fights were replayed on the builds they were played on, wi
 | | He | Before | Now | He | Before | Now |
 | --- | --- | --- | --- | --- | --- | --- |
 | | **15 fitted to** | | | **13 kept aside** | | |
-| Lost and falls | 0.82 | 1.17 | 0.90 | 0.80 | 1.34 | 1.13 |
-| Off him, fight by fight | | 0.86 | 0.46 | | 1.17 | 0.76 |
-| In his order of hard (1: the same) | 0.79 | 0.30 | 0.73 | 0.36 | 0.17 | 0.28 |
-| Pairs he rated two or more apart, right (0.5 is chance) | 0.97 | 0.57 | 0.86 | 0.88 | 0.48 | 0.68 |
-| Enemies within 6 u, mean | 1.5 | 2.4 | 1.6 | 1.6 | 3.2 | 1.9 |
+| Lost and falls | 0.82 | 1.17 | 0.91 | 0.80 | 1.34 | 1.13 |
+| Off him, fight by fight | | 0.86 | 0.42 | | 1.17 | 0.69 |
+| In his order of hard (1: the same) | 0.79 | 0.30 | 0.62 | 0.36 | 0.17 | 0.30 |
+| Pairs he rated two or more apart, right (0.5 is chance) | 0.97 | 0.57 | 0.80 | 0.88 | 0.48 | 0.76 |
+| Enemies within 6 u, mean | 1.5 | 2.4 | 1.6 | 1.6 | 3.2 | 2.0 |
 
 "He" in the two rows on order is how well his own losses follow his own ratings: more than that can't be asked of a script.
 
-- **Crowds were the largest miss.** In six crowd fights he lost 0.9, it lost 2.0. It took a kill now over its health later, and let four enemies or more stand round it. Minding each of them (`mob`) brought it to 1.5 and, with the big bursts he casts most and a ward that counts (`guard`), to 1.1.
+- **Crowds were the largest miss.** In six fights against many he lost 0.9, it lost 2.1. It took a kill now over its health later, and let four enemies or more stand round it. Minding each of them (`mob`), with big bursts to cast and a ward that counts (`guard`), brought it to 1.4.
 - **Then it was too good against bows.** His losses to archers were about six times its own. It saw every arrow in the copy and stepped aside. Now it never notices nine in ten (`overlook`).
-- **Looking further doesn't help.** On the 15 fights it is off by 0.62 looking 2 s ahead, 0.46 at 3 s and 0.39 at 5 s, and puts 0.75, 0.86 and 0.80 of the clear pairs right. Between 3 and 5 s that is within luck, and 5 s costs half as much time again.
+- **It no longer copies which spells he likes.** It used to think of his favourites more often, from a count in his replays. The user: "I don't necessarily want it to emulate my behavior with specific spells too closely btw. It would be frail if we rebalanced spells, for example. And it doesn't let us identify other combos that could be strong". Without the count it is as close as with it (0.42 against 0.48 on the fitted fights, 0.69 against 0.75 on the others), and spreads its casts over more spells. What it can think of is still a list of some eighty ways to cast, written by hand in `ideas()`.
+- **Looking further doesn't help** (measured with that count still in). On the 15 fights it is off by 0.62 looking 2 s ahead, 0.46 at 3 s and 0.39 at 5 s, and puts 0.75, 0.86 and 0.80 of the clear pairs right. Between 3 and 5 s that is within luck, and 5 s costs half as much time again.
 - **It isn't slow.** A fight takes 2 to 13 s of one core, several times faster than it is played, and 120 fights two and a half minutes on four cores. The time is spread over the sim's own rules; nothing in the profile takes more than 7 %.
-- **The other levels have his plans too now,** with quicker or slower hands and eyes. Before, `best` lost more than `good`. Eight of the fitted fights, four tries each (eight for `player`): `good` 0.39 and `expert` 0.44, alike; `player` 0.70; `fair` 2.12 (won 15 of 31); `new` 3.01 (9 of 31). `best` cast whatever it could and ran out of runes; with pauses like `expert`'s it lost 0.32 instead of 1.39 over four of them, three or four tries each.
-- **Still wrong:** it loses 2.6 where a stone has to be held and he lost 0.2, and 2.2 against 0.5 where that stone is under volleys. It attacks 11 times a minute for his 8, with smaller spells, and Blinks more. In small fights he prepared for, it loses a third of what he did (two stones, a quiet camp).
+- **The other levels have his plans too now,** with quicker or slower hands and eyes. Before, `best` lost more than `good`. Eight of the fitted fights, four tries each (eight for `player`): `best` 0.16 (won 30 of 30), `expert` 0.40 (31 of 32), `good` 0.45 (32 of 32), `player` 0.61, `fair` 1.58 (24 of 32), `new` 3.22 (2 of 32). `best` used to cast whatever it could and run out of runes; it now pauses like `expert`. In two more tries, of two fights, it shot at goblins who hadn't noticed it from too far off, over and over, and the fight never began.
+- **Still wrong:** it loses 2.8 where a stone has to be held and he lost 0.2, and 2.3 against 0.5 where that stone is under volleys. It attacks 11 times a minute for his 8, with smaller spells, and Blinks more. In small fights he prepared for, it loses a third of what he did (two stones, a quiet camp).
 - **How far to trust it:** one rating a fight, one player, most fights played once, and steps of the same kind of fight on both sides of the split. On the fights kept aside it orders clear pairs better than chance, no more. Good for comparing two versions of a fight and for finding fights far too hard or easy, not for a number.
 
 ## What does a fight ask for?

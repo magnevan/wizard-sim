@@ -1,6 +1,7 @@
 // How much a scripted wizard plays like the player it copies, and whether it finds the same fights hard: node tools/wizard/like.mjs <folder of films> ... [--each]
 // --fights prints the ids to play. The films come from run.mjs --film (one folder for each way of playing). The player's own fights are in played.json, made by --save <folder> <ratings...>:
 // films from tools/fights/film-rated.mjs, each in a folder named by its report, and the reports themselves for what the player answered.
+// Every film in a folder counts, so give each way of playing a new one.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

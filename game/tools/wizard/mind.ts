@@ -5,13 +5,11 @@
  * It plays the made fights (challenge room) and the bench's packs. The copy rolls with luck of its own, and no later group ever comes in it: a
  * thought that knew of them would leave the last goblin alive to keep them away. What an enemy has begun, it reads better than a person does.
  */
-import type { Cast, Element } from '@wizard-sim/rules';
 import {
-  ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
+  ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import { twistWants } from '../../packages/sim/src/twists';
 import { clearWay } from '../../packages/sim/src/nav';
-import habits from './habits.json';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
 
 export interface Skill {
@@ -41,18 +39,16 @@ export interface Skill {
   screen: boolean;
   /** Makes ready before a fight that waits to be walked up to: a ward, and an aura this often. */
   ready: number;
-  /** Ticks it goes on with a beam or a spray, and how much it favours what a person is known to cast (habits.json): 0 not at all. */
-  beam: number; habit: number;
+  /** Ticks it goes on with a beam or a spray. */
+  beam: number;
   /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth`. */
   leap?: number; room?: number; big?: number;
   /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. (What enemies can't walk through counts as shut, so its own barrier too.) */
   pinned?: number;
-  /** How much it minds each enemy round it beyond the first (all of it within 2 u, none from 7 u), what a ward still up is worth, and the Concentration for a Blink: same terms as `worth`. */
-  mob?: number; guard?: number; spare?: number;
-  /** Share of the enemies' shots in the air it never notices: an arrow is small, and there is much else to look at. */
+  /** How much it minds each enemy round it beyond the first (all of it within 2 u, none from 7 u), and what a ward still up is worth: same terms as `worth`. */
+  mob?: number; guard?: number;
+  /** Share of the enemies' shots in the air it never notices, of every kind alike: most are arrows, which are small, and there is much else to look at. */
   overlook?: number;
-  /** Who plays on in its thoughts after the spell it is trying: a pilot of the bench (left out: `person`). */
-  roll?: keyof typeof PILOTS;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
@@ -60,13 +56,13 @@ export interface Skill {
   /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
   ward?: string; aura?: string; weapon?: string; turret?: string;
 }
-const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2, pinned: 0.6, mob: 0.08, guard: 0.3, overlook: 0.9 } as const satisfies Skill;
+const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, leap: 18, room: 16, big: 0.2, pinned: 0.6, mob: 0.08, guard: 0.3, overlook: 0.9 } as const satisfies Skill;
 
 /** Every level has the plans of the one player who was measured, and other hands and eyes: quicker than theirs, or slower. */
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. (It waits between spells all the same: with its runes spent on small ones it loses more.) */
-  best: { ...PLAYER, react: 0, press: 1, hand: 1, pause: 60, aim: 0, ideas: 99, ways: 13, feet: 15, doubt: 0, calm: 0.03, screen: false, habit: 0, overlook: 0 },
-  expert: { ...PLAYER, react: 12, press: 3, hand: 6, pause: 60, aim: 0.3, ideas: 24, ways: 10, feet: 20, doubt: 0.05, calm: 0.05, habit: 1, overlook: 0.3 },
+  best: { ...PLAYER, react: 0, press: 1, hand: 1, pause: 60, aim: 0, ideas: 99, ways: 13, feet: 15, doubt: 0, calm: 0.03, screen: false, overlook: 0 },
+  expert: { ...PLAYER, react: 12, press: 3, hand: 6, pause: 60, aim: 0.3, ideas: 24, ways: 10, feet: 20, doubt: 0.05, calm: 0.05, overlook: 0.3 },
   good: { ...PLAYER, react: 14, press: 4, hand: 9, pause: 120, aim: 0.6, ideas: 18, ways: 8, feet: 30, doubt: 0.1, calm: 0.08, overlook: 0.7 },
   /** Fitted to one player's replayed fights (played.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
   player: PLAYER,
@@ -162,7 +158,7 @@ export class Mind {
     const b = w.bodies, me = this.me, k = this.k; let v = 0, near = 99, round = 0;
     for (const i of foesOf(w)) { const d = Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]); v -= 0.35 * b.hp[i] / 100 + 0.15; near = Math.min(near, d); round += Math.max(0, Math.min(1, (7 - d) / 5)); }
     if (k.mob) v -= k.mob * Math.max(0, round - 1);
-    if (near < 99) v += (k.guard && w.seats.ward[me] ? k.guard : 0) + (k.spare ?? 0) * Math.min(1, w.seats.conc[me] / 40);
+    if (near < 99) v += k.guard && w.seats.ward[me] ? k.guard : 0;
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
     const goal = twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
@@ -176,7 +172,7 @@ export class Mind {
     for (let t = 0; t < n; t++) {
       const foes = foesOf(w); if (!foes.length) return { cost, over: true };
       if (!s.act && s.rest <= 0 && !m.mem) m.mem = Object.assign(newMem(s.side, me), { rest: 0, warded: true });
-      const i = m.mem ? mouse(pilot(w, PILOTS[this.k.roll ?? 'person'], foes, m.mem)) : this.act(w, s, foes), was = b.hp[me];
+      const i = m.mem ? mouse(pilot(w, PILOTS.person, foes, m.mem)) : this.act(w, s, foes), was = b.hp[me];
       step(w, SEATS.map((_, q) => (q === me ? i : NO_INPUT))); this.ticks++;
       if (b.hp[me] < was) cost += this.k.care * (was - Math.max(0, b.hp[me])) / b.maxHp[me];
       if (w.events.some((e) => e.who === me && e.text === 'downed')) return { cost: cost + 3, over: true };
@@ -274,7 +270,7 @@ export class Mind {
         const due = idle && seen.length ? this.due() : null;
         if (due) { Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold }); const n = label(due.name, due.els); this.used[n] = (this.used[n] ?? 0) + 1; }
         else if (idle && seen.length) {
-          const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() ** (1 / (1 + k.habit * known(a))) })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 }, lessons = new Map(few.map((a) => [a, this.lesson(this.copy, a)]));
+          const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 }, lessons = new Map(few.map((a) => [a, this.lesson(this.copy, a)]));
           const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!) + (ATTACKS.has(a.name) ? (this.k.big ?? 0) * Math.min(0, a.els.length - 3) : 0)));
           if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; const l = lessons.get(q)!; this.learned.tried.set(l, (this.learned.tried.get(l) ?? 0) + 1); }
         }
@@ -315,13 +311,6 @@ export class Mind {
     }
     const way = this.s.way; this.s.way = STAY; const i = this.act(this.w, this.s, []); this.s.way = way; return i;
   }
-}
-/** How well a person knows a spell: by how often they cast it. */
-const NAMED = Object.fromEntries(Object.entries(EL).map(([n, v]) => [v, n])) as Record<number, Element>, told = new Map<string, number>();
-function known(a: Act): number {
-  const n = `${a.name} ${a.els}`; let v = told.get(n);
-  if (v === undefined) { const cast = a.button === BTN.force ? 'force' : a.button === BTN.area ? 'place' : a.button === BTN.self ? 'self' : a.name === 'ring' ? 'area' : 'conjure'; let title = ''; try { title = compile(a.els.map((e) => NAMED[e]), cast as Cast).title; } catch { /* no such cast */ } told.set(n, v = Math.sqrt((habits as Record<string, number>)[`${title} ${a.els.map((e) => LETTER[e]).sort().join('')}`] ?? 0)); }
-  return v;
 }
 /** The bench's pilot walks one way and aims another. With a mouse, whoever aims a spell stands, or walks at what they aim at. */
 export function mouse(i: PlayerInput): PlayerInput {

@@ -70,3 +70,12 @@ it('says for how long there is no Blink as soon as Shield is queued, and not wit
   w.clock[0] = 150;
   expect(barred()).toBe(0);
 });
+
+it('a lock that slows you too shows at once, with nothing queued', () => {
+  const w = createWorld(1, 1, { dummies: false }), core = new HudCore(), still = [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT];
+  const told = (): [number, boolean] => { step(w, still); core.update(w, w.clock[0] / 60); return [core.info.barred, core.info.slowed]; };
+  w.seats.noBlink[0] = 150;
+  expect(told()).toEqual([0, false]);
+  CASTING.blinkLockPace = 0.5;
+  try { expect(told()).toEqual([3, true]); w.clock[0] = 150; expect(told()).toEqual([0, false]); } finally { CASTING.blinkLockPace = 1; }
+});

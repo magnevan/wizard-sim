@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, blinkLocked, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
+  ARCH, BODY, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, blinkLocked, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -553,6 +553,20 @@ describe('casting styles: Concentration and Bindings', () => {
       const y = w.bodies.y[0], e = spawnEnemy(w, ARCH.brute, w.bodies.x[0] + 9, y); w.bodies.stun[e] = T(30); w.bodies.heldBy[0] = e; w.seats.conc[0] = 100; w.seats.noBlink[0] = w.clock[0] + T(4);
       d.aimAt(w.bodies.x[0] + 7, y).queue('shield', 'fire').tick({ buttons: BTN.force });
       expect(w.bodies.heldBy[0]).toBe(-1); expect(blinkLocked(w, 0)).toBeGreaterThan(T(3));
+    });
+
+    it('with the slow on, you walk at half speed while the lock lasts, hasted or not, and as ever once it ends', () => {
+      const walks = (pace: number, lock: number, haste: boolean): number => {
+        CASTING.blinkLockPace = pace;
+        const { w, d } = arena(), b = w.bodies; w.seats.conc[0] = 100;
+        if (haste) { d.queue('sigil').cast(BTN.self, 1, 20); expect(hasted(w, 0)).toBe(true); }
+        w.seats.noBlink[0] = w.clock[0] + T(lock); d.tick({ moveY: 127 }, 20); // (up to speed)
+        const y = b.y[0]; d.tick({ moveY: 127 }, 15); return (b.y[0] - y) * 4;
+      };
+      const usual = walks(1, 0, false);
+      expect(usual).toBeCloseTo(BODY.walkSpeed, 1); expect(walks(1, 4, false)).toBeCloseTo(usual, 5); expect(walks(0.5, 0, false)).toBeCloseTo(usual, 5);
+      expect(walks(0.5, 4, false)).toBeCloseTo(usual / 2, 1); expect(walks(0.5, 4, true)).toBeCloseTo(usual / 2, 1);
+      expect(walks(0.5, 0, true)).toBeCloseTo(usual * STRUCT.hasteMult, 1);
     });
 
     it('only enemies who fight count, only within the ring, and a heal grows no stronger', () => {

@@ -137,10 +137,10 @@ class Flag {
 export const healthClass = (has: number): '' | 'half' | 'low' => (has > 0.5 ? '' : has > 0.25 ? 'half' : 'low');
 
 /** Is there anything for the bars over your wizard to say now? Never while they are down. */
-export function barsOn(w: World, i: number, info: Pick<PaintInfo, 'mode' | 'guard'>): boolean {
+export function barsOn(w: World, i: number, info: Pick<PaintInfo, 'mode' | 'guard'> & { slowed?: boolean }): boolean {
   const b = w.bodies;
   if (b.downed[i]) return false;
-  return b.hp[i] < b.maxHp[i] || b.maxHp[i] > normalHp(w, i) || w.seats.conc[i] < concMax(w, i) - 0.5 || info.mode === 'queue' || info.mode === 'cast' || !!info.guard || b.chill[i] > 0.02 || b.burn[i] > 0;
+  return b.hp[i] < b.maxHp[i] || b.maxHp[i] > normalHp(w, i) || w.seats.conc[i] < concMax(w, i) - 0.5 || info.mode === 'queue' || info.mode === 'cast' || info.slowed || !!info.guard || b.chill[i] > 0.02 || b.burn[i] > 0;
 }
 
 /** Where the marks go this frame (CSS px on the view): just over the wizard's head and what is there already, and at their feet; null while they are off the view. */
@@ -219,7 +219,7 @@ export class SelfMarks {
     this.queued(info);
     const p = at ? { x: at.feet.x, y: at.feet.y + UNDER * k } : rest, half = 90 * k;
     const qx = Math.max(half, Math.min(room.x1 - half, p.x)), qy = Math.min(room.y1 - ROW_H * k, p.y);
-    if (info.mode !== 'none') this.lies.push({ x0: qx - half, y0: qy, x1: qx + half, y1: qy + ROW_H * k });
+    if (info.mode !== 'none' || info.slowed) this.lies.push({ x0: qx - half, y0: qy, x1: qx + half, y1: qy + ROW_H * k });
     this.put('queueAt', `translate(${Math.round(qx)}px, ${Math.round(qy)}px) translateX(-50%) scale(${k})`, (v) => { this.queue.style.transform = v; });
   }
 
@@ -257,7 +257,7 @@ export class SelfMarks {
 
   /** The runes under your feet: the queue being built, or the spell being cast (its runes bright, its name, a channel's time). */
   private queued(info: PaintInfo): void {
-    const on = info.mode !== 'none', refused = info.refused !== this.refused;
+    const on = info.mode !== 'none' || info.slowed, refused = info.refused !== this.refused;
     if (refused) {
       if (on && this.refused >= 0) { const c = this.runes.classList; c.remove('no'); void this.runes.offsetWidth; c.add('no'); } // (again on a second one)
       this.refused = info.refused;
@@ -265,7 +265,7 @@ export class SelfMarks {
     this.queueShown.set(on);
     if (!on) { this.ghosts = []; this.queueKey = ''; return; }
     this.lit.set(info.mode === 'cast'); this.fading.set(info.mode === 'fade');
-    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}|${info.barred}`;
+    const key = `${info.mode}|${info.title}|${info.els.join(',')}|${info.ghosts.join(',')}|${info.space}|${info.barred}|${info.slowed}`;
     if (key !== this.queueKey) {
       this.queueKey = key;
       if (!refused) this.runes.classList.remove('no'); // (what is new in it would start the shake again)
@@ -277,7 +277,7 @@ export class SelfMarks {
         return e;
       });
       if (info.space) { const then = mk('em'); then.innerHTML = THEN; kids.push(then, word('Space')); }
-      if (info.barred) { const no = word(`No Blink ${info.barred} s`); no.classList.add('barred'); kids.push(no); } // (as soon as Shield is queued: known before the click)
+      if (info.barred) { const no = word(`${info.slowed ? 'Slow, no' : 'No'} Blink ${info.barred} s`); no.classList.add('barred'); kids.push(no); } // (as soon as Shield is queued: known before the click; a slow shows at once)
       this.runes.replaceChildren(...kids);
       this.name.textContent = info.mode === 'queue' ? '' : info.title; // a queue shows its runes alone; a cast names its spell
     }

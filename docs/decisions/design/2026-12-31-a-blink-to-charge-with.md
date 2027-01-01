@@ -13,6 +13,8 @@ topic: Balance and tuning
 
 The lock shows in two places. The Shield key turns red and counts the seconds. And as soon as you queue Shield, a red plate beside your runes says how long there is no Blink, so you know before you click.
 
+A [slow for as long as the lock lasts](2027-01-01-slow-after-a-charge.md) is a trial of its own.
+
 It is a choice in the fights to rate ("Charging Blinks", with the trials of [price and walls](2026-12-31-a-blink-priced-by-distance.md)) and part of ["Side by side"](2026-12-31-changes-tried-together.md), without the walls.
 
 **Why.** The user: "Charging into battle for a big payoff is kind of cool, and we could also think of distance to enemies as a resource that we're expending by charging into battle." And: "One awkward point is that blink costs concentration, which is exactly the defense we need when we're up front" (chat, 2026-12-31). So whoever charges gets back what a ward needs, and whoever flees doesn't. The lock is the user's idea: "maybe a blink that gives you concentration could "root" you proportionally, preventing more teleports". Without it a charge that hits four pays for itself, and jumping in and out would beat staying.

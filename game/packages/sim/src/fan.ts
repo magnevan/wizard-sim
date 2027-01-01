@@ -16,7 +16,7 @@ import { angleDiff, len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
-import { clearRoles, cutsOff, lookRound, openTo, wayAt, sharesOut, surround } from './roles';
+import { clearRoles, cutsOff, lookRound, openTo, wayAt, sharesOut, standOff, standsOff, surround } from './roles';
 import { workAdd } from './work';
 import { AI, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -34,7 +34,7 @@ const waits = new Uint8Array(MAX_BODIES), goingIn = new Uint8Array(MAX_BODIES);
 /** What each body does of its turn at skulking: circling, standing to watch, or rushing in after it. */
 const skulk = new Uint8Array(MAX_BODIES);
 const SKULK = { no: 0, circle: 1, watch: 2, rush: 3 } as const;
-const comers: number[] = [], pack: number[] = [], out: number[] = [], lurkers: number[] = [];
+const comers: number[] = [], pack: number[] = [], out: number[] = [], lurkers: number[] = [], big: number[] = [];
 const byNear = (i: number, j: number): number => near[i] - near[j] || i - j;
 const byBearing = (i: number, j: number): number => bearing[i] - bearing[j] || i - j;
 
@@ -51,21 +51,21 @@ export function planFan(w: World): void {
   if (!FAN.gap) return;
   comers.length = 0;
   // (one that is frozen, stunned or floored holds no place: somebody else steps in)
-  for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && ARCHETYPES[b.arch[i]].fans && !b.frozen[i] && !b.stun[i] && !b.down[i]) comers.push(i);
+  for (let i = MAX_SEATS; i < n; i++) if (b.kind[i] === KIND.enemy && b.target[i] >= 0 && (ARCHETYPES[b.arch[i]].fans || standsOff(w, i)) && !b.frozen[i] && !b.stun[i] && !b.down[i]) comers.push(i);
   if (comers.length < 2) return;
   let asked = 0;
   for (let t = 0; t < n; t++) {
     if (b.kind[t] !== KIND.wizard && b.kind[t] !== KIND.ally) continue;
-    pack.length = 0; out.length = 0;
+    pack.length = 0; out.length = 0; big.length = 0;
     const shares = sharesOut(w, t), from = shares ? HUNT.back * 3 : FAN.from;
     asked += comers.length;
     for (const i of comers) {
       if (b.target[i] !== t) continue;
       const dx = b.x[i] - b.x[t], dy = b.y[i] - b.y[t], d = len(dx, dy);
-      if (d > from) continue;
+      if (d > from || (!shares && !ARCHETYPES[b.arch[i]].fans)) continue;
       bearing[i] = atan2Turns(dy, dx);
       near[i] = d - (b.ai[i] === AI.approach ? 0 : FAN.keep); // one already at its blows keeps its place
-      pack.push(i);
+      (ARCHETYPES[b.arch[i]].fans ? pack : big).push(i);
     }
     goingIn[t] = FAN.fit ? Math.min(pack.length, FAN.fit) : pack.length; // whoever skulks counts: it is still after this one
     if (shares) { shareOut(w, t); continue; }
@@ -86,11 +86,12 @@ function shareOut(w: World, t: number): void {
   pack.sort(byNear);
   const front = pack.slice(0, HUNT.block), second = pack.slice(HUNT.block), b = w.bodies;
   lookRound(w, t);
-  for (const i of pack) bearing[i] = openTo(bearing[i]); // (so that evenly round means evenly over the ways that are open)
+  for (const i of [...pack, ...big]) bearing[i] = openTo(bearing[i]); // (so that evenly round means evenly over the ways that are open)
   let gap = 1;
   if (front.length > 1) { front.sort(byBearing); gap = bearing[front[0]] - bearing[front[front.length - 1]] + 1; for (let k = 1; k < front.length; k++) gap = Math.max(gap, bearing[front[k]] - bearing[front[k - 1]]); }
-  places(w, t, front, 1); places(w, t, second, 1);
-  for (const i of pack) { const to = wayAt(bearing[i] + toGo[i]); bearing[i] = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]); toGo[i] = angleDiff(to, bearing[i]); }
+  places(w, t, front, 1); places(w, t, second, 1); places(w, t, big, 1);
+  for (const i of [...pack, ...big]) { const to = wayAt(bearing[i] + toGo[i]); bearing[i] = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]); toGo[i] = angleDiff(to, bearing[i]); }
+  if (big.length) standOff(w, t, big, toGo);
   surround(w, t, pack, front.length, gap, toGo);
   const inside = pack.filter((i) => !cutsOff(i, t));
   for (const i of inside) toGo[i] = toEdge[i] = 0;

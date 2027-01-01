@@ -1,5 +1,6 @@
 // Plays the fights to rate with wizards that think ahead (mind.ts), on every core: README.md beside this file.
-// node tools/wizard/run.mjs --skills expert,good --fights two-stones,the-lane --n 4 --out shots/tmp/wizard.jsonl [--set '{"react":20}'] [--rules '{"STRUCT.hasteMult":1.5}'] [--again 4] [--packs] [--film folder] [--tape folder] [--prof]
+// node tools/wizard/run.mjs --skills expert,good --fights two-stones,the-lane --n 4 --out shots/tmp/wizard.jsonl [--set '{"react":20}'] [--rules '{"STRUCT.hasteMult":1.5}'] [--again 4] [--packs] [--film folder] [--tape folder] [--prof] [--made fight.json,...] [--trial id]
+// --made: fights in no list, as the game master writes them (packages/sim/src/made.ts), instead of --fights. --trial: by the rules of a trial (packages/client/src/trial-rules.ts).
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -11,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), arg = (k, d
 export const RATED = ['two-stones', 'the-lane', 'on-his-feet', 'far-drum', 'quiet-camp', 'three-calls', 'two-menders', 'open-ends', 'hooks-in-front'];
 process.chdir(root); mkdirSync('shots/tmp', { recursive: true });
 const file = `shots/tmp/wizard-play-${process.pid}.mjs`, b = await rolldown({ input: 'tools/wizard/play.ts', platform: 'node', logLevel: 'silent' }); await b.write({ file, format: 'esm', codeSplitting: false });
-const out = arg('out', 'shots/tmp/wizard.jsonl'), of = Number(arg('cores', availableParallelism())), job = { fights: arg('fights', RATED.join()).split(','), skills: arg('skills', 'expert').split(','), n: Number(arg('n', 4)), again: Number(arg('again', 1)), of, set: JSON.parse(arg('set', '{}')), rules: JSON.parse(arg('rules', '{}')), packs: process.argv.includes('--packs'), film: arg('film'), tape: arg('tape') };
+const out = arg('out', 'shots/tmp/wizard.jsonl'), of = Number(arg('cores', availableParallelism())), job = { fights: arg('fights', RATED.join()).split(','), skills: arg('skills', 'expert').split(','), n: Number(arg('n', 4)), again: Number(arg('again', 1)), of, set: JSON.parse(arg('set', '{}')), rules: JSON.parse(arg('rules', '{}')), packs: process.argv.includes('--packs'), film: arg('film'), tape: arg('tape'), trial: arg('trial'), made: arg('made')?.split(',').map((f) => readFileSync(f, 'utf8')) };
 if (job.tape && (job.rules.runes || job.rules.tough)) throw new Error('--tape keeps the inputs and the knobs of Tune: runes and tough would be lost');
 for (const d of [job.film, job.tape]) if (d) mkdirSync(d, { recursive: true });
 if (!process.argv.includes('--add')) writeFileSync(out, '');
@@ -29,6 +30,8 @@ if (job.film && !job.packs) {
   writeFileSync(`${job.film}/films.json`, JSON.stringify(films)); writeFileSync(`${job.film}/index.html`, readFileSync('tools/wizard/watch.html'));
 }
 const mean = (r, g) => r.reduce((a, q) => a + g(q), 0) / Math.max(1, r.length), person = existsSync('tools/wizard/people.json') ? JSON.parse(readFileSync('tools/wizard/people.json', 'utf8')) : [];
+if (job.made && !rows.length) process.exit(1);
+if (job.made) job.fights = [...new Set(rows.map((r) => r.id))];
 if (job.packs) { job.fights = [...new Set(rows.map((r) => r.id))]; person.length = 0; }
 const line = (n, r) => `${n.padEnd(24)} won ${String(r.filter((q) => q.over === 'won').length).padStart(2)}/${String(r.length).padEnd(2)} falls ${mean(r, (q) => q.falls).toFixed(2)}  lost ${mean(r, (q) => q.lost).toFixed(2)}  ${mean(r, (q) => q.secs).toFixed(0).padStart(3)} s${job.packs ? '' : `  spells/min ${mean(r, (q) => q.casts.filter((c) => c[0] > 0).length / Math.max(1, q.secs) * 60).toFixed(0).padStart(2)}  near ${mean(r, (q) => q.near).toFixed(1).padStart(4)}  still ${mean(r, (q) => q.still).toFixed(2)}  speed ${mean(r, (q) => q.speed).toFixed(1)}  turns ${mean(r, (q) => q.turns).toFixed(1)}  aim ${mean(r, (q) => q.aim).toFixed(2)}`}`;
 for (const id of job.fights) { console.log(`\n${id}`); const p = person.filter((q) => q.id === id); if (p.length) console.log(line('  a person', p)); for (const s of job.skills) console.log(line(`  ${s}`, rows.filter((r) => r.id === id && r.who === s))); }

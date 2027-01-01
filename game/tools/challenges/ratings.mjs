@@ -32,6 +32,7 @@ function ratingIn(r) {
   return {
     report: r.id, at: words(q.at).slice(0, 24), id: q.id, setup: q.setup, commit: /^[0-9a-f]{7,40}(\+changes)?$/.test(r.commit) ? r.commit : 'unknown', looks: q.looks, hard: q.hard, fun: q.fun, words: words(q.words),
     ...(['yes', 'partly', 'no'].includes(q.met) ? { met: q.met } : {}), ...(words(q.why).trim() ? { why: words(q.why).trim() } : {}), ...felt(q.felt), ...(['yes', 'practice', 'no'].includes(q.could) ? { could: q.could } : {}), knew: !!q.knew, ...(q.cheats || r.log?.legs?.some?.((l) => l?.keyframes?.some?.((k) => k?.edited)) ? { cheats: true } : {}), ...(whole(q.tuned, 1, 9999) ? { tuned: q.tuned } : {}), ...(/^[a-z0-9-]{1,40}$/.test(q.trial ?? '') ? { trial: q.trial } : {}), players: whole(q.players, 1, 4) ? q.players : 1, seat: whole(q.seat, 0, 3) ? q.seat : 0,
+    ...(q.made && typeof q.made === 'object' && JSON.stringify(q.made).length < 16000 ? { made: q.made } : {}),
     end: ['won', 'lost', 'stopped'].includes(q.end) ? q.end : 'stopped', secs: num(q.secs), lost: num(q.lost), falls: num(q.falls), goes: num(q.goes),
   };
 }
@@ -53,6 +54,11 @@ for (const f of files) {
     if (n && !notes.some((x) => x.report === n.report)) notes.push(n);
   } catch (err) { console.error(`${f}: passed over, ${err.message}`); }
 }
+const server = await createServer({ root: join(here, '../..'), logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+try {
+const [sim, run] = await Promise.all(['/packages/sim/src/index.ts', '/packages/client/src/challenge-run.ts'].map((p) => server.ssrLoadModule(p)));
+// (a game master's fight comes with its rating: kept as the game reads it, or not at all)
+for (const r of all.values()) if (r.made) { const f = sim.readMade(r.made); if (typeof f !== 'string' && f.id === r.id) r.made = f; else delete r.made; }
 const list = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
 // (their words go into the public game with --save: read them first)
 for (const n of notes.slice(hadNotes)) console.log(`note on ${n.fight}  ${n.report}\n    "${n.words.replace(/\n/g, '\n     ')}"`);
@@ -61,14 +67,12 @@ if (args.includes('--save')) {
   if (notes.length > hadNotes) console.log(`${notes.length - hadNotes} new notes in ${notesFile}: npm run fight-log`);
   writeFileSync(record, `[\n${list.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n`); console.log(`${list.length - kept.length} new, ${list.length} in ${record}\n`); }
 
-const server = await createServer({ root: join(here, '../..'), logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
-try {
-  const [sim, run] = await Promise.all(['/packages/sim/src/index.ts', '/packages/client/src/challenge-run.ts'].map((p) => server.ssrLoadModule(p)));
-  for (const f of sim.CHALLENGES) {
+  const made = new Map(list.filter((r) => r.made).map((r) => [r.id, r.made]));
+  for (const f of [...sim.CHALLENGES, ...made.values()]) {
     const mine = list.filter((r) => r.id === f.id);
     if (!mine.length) continue;
     const g = f.guess, now = run.setupOf(f);
-    console.log(`${f.id}${run.madeFor(f) === 2 ? ' (for two)' : ''}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
+    console.log(`${f.id}${made.has(f.id) ? ` (the game master's: ${f.name})` : ''}${run.madeFor(f) === 2 ? ' (for two)' : ''}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
     for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}${r.felt ? `; felt ${r.felt.join(', ').toLowerCase()}` : ''}${r.could ? `; could have won: ${r.could}` : ''}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.trial ? `; TRIAL RULES: ${r.trial}` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words.replace(/\n/g, '\n     ')}"` : ''}${r.why ? `\n    on the choice: "${r.why.replace(/\n/g, '\n     ')}"` : ''}`);
   }
   for (const n of [1, 2]) {

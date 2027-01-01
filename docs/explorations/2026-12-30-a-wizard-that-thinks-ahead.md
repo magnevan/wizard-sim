@@ -9,7 +9,7 @@ How to run it: `game/tools/wizard/README.md`. Why it is built this way: [the rec
 - **It works without rules for each enemy.** The wizard tries spells and ways to walk in a copy of the fight, looks up to three seconds ahead, and does the best.
 - **Skill levels come out in order.** Of 45 fights `new` wins none, `fair` 34, `good` 45 and `expert` 44. The four are guesses at such players, not measured from any.
 - **One level is fitted to the user** (numbers from before it was [refitted on 2026-12-31](#after-fifteen-rated-fights), here and in the tables up to there)**.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
-- **It can't yet say which fight is harder than which.** On some fights it orders them better than the old script, on others worse, and the answer moves with every change to it.
+- **It can say which of two fights is harder only when they are far apart,** and then not always ([beside all rated fights](#beside-all-rated-fights), 2027-01-01).
 - **It can say what a fight asks for.** In six fights, a crowd punished it for having no big spells, and a gang in the open and six bows for having no ward ([below](#what-does-a-fight-ask-for)).
 - **Casting less is safer.** The expert held to 16 spells a minute instead of 41 loses less (0.16 against 0.23) and takes longer. Held to eight attack spells like the user's, it loses almost three times as much (0.66), but not at the slow pace (0.23).
 - **Storyboards show a reader what numbers don't:** that he gathers a group before he strikes, lines enemies up for a beam, and gets hurt when his ward has just run out.
@@ -206,6 +206,31 @@ It fights more as he does, and orders his fights no better: with eight tries at 
 | Health bars lost in a fight, mean | 1.06 | 0.93 |
 
 Minding it nearly twice as much (1 for 0.6) gave 96 wins of 128 instead of 106. On the nine fights rated first it loses 0.21 health bars now and 0.30 before, where he lost 0.48, much of it in his very first rated fight: so it still makes those fights look easier than they were for him, and the hard ones harder. Results from before this date are with the older wizard.
+
+### Beside all rated fights
+
+2027-01-01. The user: "It could be to speed it up in simulations, or maybe be able to consider longer time horizons. There might also be more advanced strategies we could employ like some sort of longer time horizon planning, better scoring etc. I'm not really sure, ultimately we just want the AI to be close to the behavior of players at a few different levels, so that it can reasonably accurately judge difficulty".
+
+All 32 of their rated fights were replayed on the builds they were played on, without a single difference, and set beside eight tries of `player` at each of the same 28 fights, by today's rules (`node tools/wizard/like.mjs`). 15 fights were used to change it, 13 were only looked at afterwards. Lost is in health bars, a fall counted as one more.
+
+| | He | Before | Now | He | Before | Now |
+| --- | --- | --- | --- | --- | --- | --- |
+| | **15 fitted to** | | | **13 kept aside** | | |
+| Lost and falls | 0.82 | 1.17 | 0.90 | 0.80 | 1.34 | 1.13 |
+| Off him, fight by fight | | 0.86 | 0.46 | | 1.17 | 0.76 |
+| In his order of hard (1: the same) | 0.79 | 0.30 | 0.73 | 0.36 | 0.17 | 0.28 |
+| Pairs he rated two or more apart, right (0.5 is chance) | 0.97 | 0.57 | 0.86 | 0.88 | 0.48 | 0.68 |
+| Enemies within 6 u, mean | 1.5 | 2.4 | 1.6 | 1.6 | 3.2 | 1.9 |
+
+"He" in the two rows on order is how well his own losses follow his own ratings: more than that can't be asked of a script.
+
+- **Crowds were the largest miss.** In six crowd fights he lost 0.9, it lost 2.0. It took a kill now over its health later, and let four enemies or more stand round it. Minding each of them (`mob`) brought it to 1.5 and, with the big bursts he casts most and a ward that counts (`guard`), to 1.1.
+- **Then it was too good against bows.** His losses to archers were about six times its own. It saw every arrow in the copy and stepped aside. Now it never notices nine in ten (`overlook`).
+- **Looking further doesn't help.** On the 15 fights it is off by 0.62 looking 2 s ahead, 0.46 at 3 s and 0.39 at 5 s, and puts 0.75, 0.86 and 0.80 of the clear pairs right. Between 3 and 5 s that is within luck, and 5 s costs half as much time again.
+- **It isn't slow.** A fight takes 2 to 13 s of one core, several times faster than it is played, and 120 fights two and a half minutes on four cores. The time is spread over the sim's own rules; nothing in the profile takes more than 7 %.
+- **The other levels have his plans too now,** with quicker or slower hands and eyes. Before, `best` lost more than `good`. Eight of the fitted fights, four tries each (eight for `player`): `good` 0.39 and `expert` 0.44, alike; `player` 0.70; `fair` 2.12 (won 15 of 31); `new` 3.01 (9 of 31). `best` cast whatever it could and ran out of runes; with pauses like `expert`'s it lost 0.32 instead of 1.39 over four of them, three or four tries each.
+- **Still wrong:** it loses 2.6 where a stone has to be held and he lost 0.2, and 2.2 against 0.5 where that stone is under volleys. It attacks 11 times a minute for his 8, with smaller spells, and Blinks more. In small fights he prepared for, it loses a third of what he did (two stones, a quiet camp).
+- **How far to trust it:** one rating a fight, one player, most fights played once, and steps of the same kind of fight on both sides of the split. On the fights kept aside it orders clear pairs better than chance, no more. Good for comparing two versions of a fight and for finding fights far too hard or easy, not for a number.
 
 ## What does a fight ask for?
 

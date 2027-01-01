@@ -8,7 +8,7 @@ export const RULES_3: Round = {
   made: '2027-01-01', by: 'Claude', fights: [
     {
       id: 'kegs-while-they-call', name: 'Kegs while they call', place: 'verge', start: [0, 0], twist: ['bones', 'kegs'], sudden: true, roams: true,
-      rule: 'The necromancers call the dead up again where they fell, and send for kegs for as long as they stand: one each. With the last of them gone, every one of their dead drops. Killed or close to you, a keg goes off, on goblins and the dead too.',
+      rule: 'The necromancers call the dead up again where they fell, and send for kegs for as long as they stand: one each. With the last of them gone, every one of their dead drops and no more kegs come: beat who is left to win. Killed or close to you, a keg goes off, on goblins and the dead too.',
       groups: [
         { who: [['necromancer', -15, -5], ['necromancer', 15, -5], ...row('skeleton', 3, -12, -4, 1.4, true), ...row('skeleton', 2, 12, -4, 1.4, true)] },
         { at: 8, who: [['powder goblin', -24, 2], ['powder goblin', 24, 2]] },

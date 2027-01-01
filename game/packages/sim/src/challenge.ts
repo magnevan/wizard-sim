@@ -60,33 +60,39 @@ function left(w: World): number {
   return n;
 }
 
-/** Where a group comes in, as what to add to each one's place (and 1 or -1 to turn x by), so that no wizard sees them appear: as near to where the fight has them round the wizards as open ground allows. */
-function wayIn(w: World, who: readonly Foes[], sx: number, sy: number): { x: number; y: number; flip: number } {
-  const b = w.bodies, on: number[] = [], rows = w.def.height?.rows, c = CHALLENGE.sees;
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && !b.downed[s]) on.push(s);
-  const mx = on.reduce((n, s) => n + b.x[s], 0) / on.length, my = on.reduce((n, s) => n + b.y[s], 0) / on.length;
-  const level = (x: number, y: number): string | undefined => rows?.[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)], here = level(mx, my);
-  let best = { x: mx, y: my, flip: 1 }, least = Infinity;
+/**
+ * Where each of a group comes in, so that no wizard sees them appear: as far out as the fight has them, on their side of whoever is farthest that way, and on open ground with a way to the wizards where there is
+ * any near. Null with no wizard about.
+ */
+function waysIn(w: World, who: readonly Foes[], sx: number, sy: number): [x: number, y: number][] | null {
+  const b = w.bodies, here: number[] = [], rows = w.def.height?.rows, c = CHALLENGE.sees;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) here.push(s);
+  const up = here.filter((s) => !b.downed[s]), on = up.length ? up : here; // (all down, and one may yet rise)
+  if (!on.length) return null;
+  const xs = on.map((s) => b.x[s]), left = Math.min(...xs), right = Math.max(...xs), mx = (left + right) / 2, my = on.reduce((n, s) => n + b.y[s], 0) / on.length;
+  const level = (x: number, y: number): string | undefined => rows?.[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)], floor = level(b.x[on[0]], b.y[on[0]]);
+  let best: [number, number][] = [], least = Infinity;
   // (the least bad of them: who is seen counts most, then who stands in something, then who has no straight way to the wizards)
   for (let n = 0; n < 60 && least > 0; n++) {
-    const flip = n % 2 ? -1 : 1, up = [0, -5, 5, -10, 8][(n >> 1) % 5], far = Math.floor(n / 10) * 3;
+    const flip = n % 2 ? -1 : 1, by = [0, -5, 5, -10, 8][(n >> 1) % 5], far = Math.floor(n / 10) * 3;
+    const spots = who.map(([, x, y]): [number, number] => { const out = flip * (x - sx); return [out < 0 ? left + out - far : right + out + far, my + y - sy + by]; });
     let bad = 0;
-    for (const [, x, y] of who) {
-      const out = flip * (x - sx), X = mx + out + Math.sign(out) * far, Y = my + y - sy + up;
-      if (on.some((s) => Math.abs(X - b.x[s]) < c.side && Y - b.y[s] > -c.up && Y - b.y[s] < c.down)) bad += 100;
-      if (Math.abs(X) > w.dims.w / 2 - 1 || Math.abs(Y) > w.dims.h / 2 - 1 || level(X, Y) !== here || wallAt(w, X, Y, 0.7, -1, true) >= 0) bad += 10;
-      else if (!clearWay(w, X, Y, mx, my)) bad++;
+    for (const [x, y] of spots) {
+      if (on.some((s) => Math.abs(x - b.x[s]) < c.side && y - b.y[s] > -c.up && y - b.y[s] < c.down)) bad += 100;
+      if (Math.abs(x) > w.dims.w / 2 - 1 || Math.abs(y) > w.dims.h / 2 - 1 || level(x, y) !== floor || wallAt(w, x, y, 0.7, -1, true) >= 0) bad += 10;
+      else if (!clearWay(w, x, y, mx, my)) bad++;
     }
-    if (bad < least) { least = bad; best = { x: mx + far * flip * Math.sign(who[0][1] - sx), y: my + up, flip }; }
+    if (bad < least) { least = bad; best = spots; }
   }
   return best;
 }
 
 /** These come, each looking at the wizards. `comes`: later than the fight began. */
 function bring(w: World, they: readonly Foes[], comes = true): void {
-  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place], at = comes && f.roams && !allDown(w) ? wayIn(w, they, sx, sy) : { x: px + sx, y: py + sy, flip: 1 };
-  for (const [who, x, y, el] of they) {
-    const i = spawnEnemy(w, FOE_ARCH[who], at.x + (x - sx) * at.flip, at.y + y - sy, { face: atan2Turns(sy - y, (sx - x) * at.flip) });
+  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place], ways = comes && f.roams ? waysIn(w, they, sx, sy) : null;
+  for (const [k, [who, x, y, el]] of they.entries()) {
+    const [X, Y] = ways?.[k] ?? [px + x, py + y];
+    const i = spawnEnemy(w, FOE_ARCH[who], X, Y, { face: atan2Turns(sy - y, px + sx - X) });
     if (i < 0) continue;
     if (el) giveElement(w, i, EL[el]);
     if (w.twist && who === 'powder goblin') w.twist.has[i] = 1;

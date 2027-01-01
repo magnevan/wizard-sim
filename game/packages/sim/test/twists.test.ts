@@ -117,6 +117,19 @@ describe('fights with a rule of their own', () => {
     }
   });
 
+  it('and so for two wizards far apart, and when the only one is down for the moment', () => {
+    for (const [far, down] of [[50, false], [0, true]] as const) {
+      const w = createWorld(3, far ? 2 : 1, { room: 'challenge', checkpoint: 'kegs-while-they-call' }), b = w.bodies;
+      for (let s = 0; s < (far ? 2 : 1); s++) b.hp[s] = b.maxHp[s] = 1e6;
+      if (far) b.x[1] = b.x[0] + far;
+      if (down) { b.hp[0] = -5; b.downed[0] = 1; }
+      step(w, idle); w.enc.state[2] = T(8) - 1; step(w, idle);
+      const kegs = [...w.twist!.has.keys()].filter((i) => w.twist!.has[i]);
+      expect(kegs.length).toBe(2);
+      for (const i of kegs) for (let s = 0; s < (far ? 2 : 1); s++) expect(Math.abs(b.x[i] - b.x[s])).toBeGreaterThan(21);
+    }
+  });
+
   it('kegs are sent for as long as a necromancer stands, one for each', () => {
     const w = begun('kegs-while-they-call'), b = w.bodies, kegs = (): number => w.twist!.has.reduce((n, k) => n + k, 0);
     const clear = (): void => { for (const i of of(w, ARCH.swarmer)) { w.twist!.has[i] = 0; b.hp[i] = 0; } };

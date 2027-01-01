@@ -15,8 +15,8 @@ import { ironLantern, lanternIron } from '../world/kit-lights';
 export const HALL = { half: 29, far: -16, near: 18 } as const;
 /** u: how high the walls stand, and the near one, which would hide the floor; how thick they are; how deep a bay goes in behind its arch; where an arch springs. */
 const HIGH = 6.6, NEAR = 0.45, THICK = 1.5, DEEP = 1.9, SPRING = 2.9;
-/** The practice floor's corners, and the star's middle and reach. */
-export const SAND = [14.4, -10.6, 28.85, 15.6] as const, STAR = { x: 0, y: -2.9, r: 4.1 };
+/** The practice floor's corners. */
+export const SAND = [14.4, -10.6, 28.85, 15.6] as const;
 /** How high the pillars' bowls stand, and the floor lies over the kit's own. */
 export const BOWL = 2.15, LAID = 0.02;
 
@@ -88,10 +88,11 @@ export interface Bay { x: number; half: number; rise: number }
 /** The walls with their arches, piers, cornice and beams, what stands on the pillars' feet, and the kerb of the sand. Gives where its lamps hang. */
 export function layHall(q: Masonry, bays: readonly Bay[], pillars: readonly { x: number; y: number }[]): { x: number; y: number; up: number; on: 'pier' | 'beam' }[] {
   const { half, far, near } = HALL, lamps: { x: number; y: number; up: number; on: 'pier' | 'beam' }[] = [], rnd = dice('hall'), back = far - DEEP, out = half + THICK;
-  // the floor, and the dark under everything
-  // (in squares: a triangle that runs far out of the picture is drawn a hair too high or too low)
-  const nx = 12, ny = 8, fx = (k: number): number => -half + (2 * half * k) / nx, fy = (k: number): number => back + ((near - back) * k) / ny;
-  for (let j = 0; j < ny; j++) for (let k = 0; k < nx; k++) q.face('floor', [0, 0, 1], [fx(k), fy(j), LAID], [fx(k + 1), fy(j), LAID], [fx(k + 1), fy(j + 1), LAID], [fx(k), fy(j + 1), LAID]);
+  // the bays' floor, and the long stones it meets the hall's paving at (that is the kit's: tools/kit/scenes/lobby.scene.json)
+  for (const b of bays) {
+    q.face('floor', [0, 0, 1], [b.x - b.half, back, LAID], [b.x + b.half, back, LAID], [b.x + b.half, far - 0.3, LAID], [b.x - b.half, far - 0.3, LAID]);
+    q.course('trim', 'x', b.x - b.half, b.x + b.half, far - 0.32, far + 0.14, 0, 0.034, 1.5);
+  }
 
   // the far wall: solid piers, and over each bay what is left of it above the arch
   const edge = [-half, ...bays.flatMap((b) => [b.x - b.half, b.x + b.half]), half];
@@ -177,28 +178,6 @@ function grain(g: CanvasRenderingContext2D, n: number, r: number, by: number, rn
   for (let k = 0; k < n; k++) { const a = r * (0.3 + rnd()); g.fillStyle = rnd() < 0.5 ? `rgba(255,240,215,${by * rnd()})` : `rgba(20,10,20,${by * rnd()})`; g.beginPath(); g.ellipse(rnd() * w, rnd() * h, a, a * (0.3 + 0.5 * rnd()), rnd() * 3.1, 0, 7); g.fill(); }
 }
 
-/** The academy's star in its ring, inlaid: dark blue stone cut in pieces, edged with brass. */
-export function starPicture(): THREE.CanvasTexture {
-  const N = 1024, [c, g] = canvas(N, N), rnd = roll(11), navy = ['#2b3468', '#313b74', '#27305f', '#363f78'];
-  g.translate(N / 2, N / 2);
-  const brass = (wide: number): void => { g.lineJoin = 'round'; g.strokeStyle = '#6b4a1c'; g.lineWidth = wide + 5; g.stroke(); g.strokeStyle = '#d0a04a'; g.lineWidth = wide; g.stroke(); g.strokeStyle = 'rgba(255,232,170,0.55)'; g.lineWidth = wide * 0.3; g.stroke(); };
-  const poly = (...p: [number, number][]): void => { g.beginPath(); p.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
-  const R0 = 418, R1 = 496, cuts = 28;
-  for (let k = 0; k < cuts; k++) { const a = (k / cuts) * Math.PI * 2, b = ((k + 1) / cuts) * Math.PI * 2; g.beginPath(); g.arc(0, 0, R1, a, b); g.arc(0, 0, R0, b, a, true); g.closePath(); g.fillStyle = navy[Math.floor(rnd() * 4)]; g.fill(); g.strokeStyle = 'rgba(12,12,34,0.8)'; g.lineWidth = 3; g.stroke(); }
-  for (const r of [R0, R1]) { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); brass(9); }
-  // (each ray in two halves, one in the light and one out of it)
-  const ray = (a: number, long: number, wide: number): void => {
-    const tip: [number, number] = [Math.cos(a) * long, Math.sin(a) * long];
-    for (const s of [-1, 1]) { const side: [number, number] = [Math.cos(a + s * Math.PI / 8) * wide, Math.sin(a + s * Math.PI / 8) * wide]; poly([0, 0], side, tip); g.fillStyle = s * Math.cos(a + s * 1.3) + Math.sin(a) * s > 0 ? '#424d92' : '#262e5c'; g.fill(); }
-    g.beginPath(); g.moveTo(Math.cos(a - Math.PI / 8) * wide, Math.sin(a - Math.PI / 8) * wide); g.lineTo(...tip); g.lineTo(Math.cos(a + Math.PI / 8) * wide, Math.sin(a + Math.PI / 8) * wide); brass(6);
-  };
-  for (let k = 0; k < 4; k++) ray((k + 0.5) * (Math.PI / 2), 270, 120);
-  for (let k = 0; k < 4; k++) ray(k * (Math.PI / 2), 392, 112);
-  g.beginPath(); g.arc(0, 0, 40, 0, 7); g.fillStyle = '#d0a04a'; g.fill(); brass(6);
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; grain(g, 2600, 9, 0.12, rnd);
-  return painted(c);
-}
-
 /** Woven cloth `w` by `d` u: its field, two borders and a fringe at its ends. */
 export function clothPicture(w: number, d: number, field: string, band: string, mark: (g: CanvasRenderingContext2D, px: number) => void): THREE.CanvasTexture {
   const px = Math.min(96, 1400 / Math.max(w, d)), [c, g] = canvas(w * px, d * px), rnd = roll(Math.round(w * 97 + d)), W = c.width, H = c.height, f = 0.16 * px;
@@ -246,6 +225,8 @@ export function sandPicture(dummies: readonly { x: number; y: number }[]): THREE
 /** The dark that lies along the walls and round what stands on the floor, over the whole hall. */
 export function shadePicture(round: readonly { x: number; y: number; r: number }[]): THREE.CanvasTexture {
   const px = 10, top = HALL.far - DEEP, [c, g] = canvas(HALL.half * 2 * px, (HALL.near - top) * px), W = c.width, H = c.height;
+  // (and a little of it everywhere: the paving is the daylight courts')
+  g.fillStyle = 'rgba(52,30,62,0.3)'; g.fillRect(0, 0, W, H);
   const side = (a: number, b: number, e: number, f: number, by: number): void => { const s = g.createLinearGradient(a * px, b * px, e * px, f * px); s.addColorStop(0, `rgba(34,20,44,${by})`); s.addColorStop(0.4, `rgba(34,20,44,${by * 0.38})`); s.addColorStop(1, 'rgba(34,20,44,0)'); g.fillStyle = s; g.fillRect(0, 0, W, H); };
   side(0, 0, 0, 6.5, 0.85); side(0, H / px, 0, H / px - 2.6, 0.5); side(0, 0, 3.6, 0, 0.62); side(W / px, 0, W / px - 3.6, 0, 0.62);
   for (const p of round) { const x = (p.x + HALL.half) * px, y = (p.y - top) * px, r = g.createRadialGradient(x, y, p.r * 0.55 * px, x, y, p.r * 1.45 * px); r.addColorStop(0, 'rgba(34,20,44,0.62)'); r.addColorStop(1, 'rgba(34,20,44,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H); }

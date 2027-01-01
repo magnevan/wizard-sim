@@ -583,7 +583,7 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 3.5, back: 8, hold: 1, apart: 4, abreast: 5,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, hold: 1, apart: 4, abreast: 5,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */

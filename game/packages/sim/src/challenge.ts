@@ -27,7 +27,7 @@ import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
-import { beginPush, beginTwist, pushSends, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
+import { beginMight, beginPush, beginTwist, mightShare, pushSends, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
 import { atan2Turns } from './trig';
 import { wallAt } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
@@ -103,6 +103,7 @@ function setOut(w: World, n: number): void {
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
   if (f.twist) beginTwist(w, [f.twist].flat(), px + (f.push?.stone[0] ?? 0), py + (f.push?.stone[1] ?? 0), slot, f.stone);
+  if (f.might) beginMight(w, f.might.at.map(([x, y]) => [px + x, py + y]), f.might.stays ?? 0);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -150,7 +151,7 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
-  if (w.twist && tickTwist(w, st[2] > 0, strike)) { st[3] = 1; return; }
+  if (w.twist && tickTwist(w, st[2] > 0, strike, f.might?.stays)) { st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || (f.ready !== undefined && w.clock[0] >= T(f.ready)) || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
@@ -193,6 +194,7 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : [])],
   passes: aloft,
   onSpawn: (w, i) => { forgetHurl(w, i); forgetTwist(w, i); },
+  share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1),
   regen: (w, i) => (w.enc.state[2] ? twistRegen(w, i) : undefined),
   enemies: { restAt: waits },
   reached: (w) => { const f = fightOf(w); return f && checkpointOf(f); },

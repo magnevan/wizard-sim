@@ -102,7 +102,7 @@ export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
-export { SPOT, SPOTS, TWIST, callsBones, fuseOf, hasTwist, stoneCharged, twistWants, type TwistKind } from './twists';
+export { SPOT, SPOTS, TWIST, callsBones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { challengeNow } from './challenge';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';

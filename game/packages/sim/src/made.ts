@@ -63,7 +63,7 @@ function guess(v: unknown): Guess {
 /** `layout` (one of LAYOUTS, moved by `shift`) may stand for `rocks` and `indoors`. */
 function build(v: unknown): Challenge {
   const f = obj(v, 'the fight'), has = (k: string): boolean => f[k] !== undefined && f[k] !== false, flag = <K extends string>(k: K): { [Q in K]?: true } => (has(k) ? (f[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${k} is true or left out`)) : {});
-  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'tough', 'groups', 'aim', 'guess']);
+  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'groups', 'aim', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
@@ -81,6 +81,14 @@ function build(v: unknown): Challenge {
     if (!twist?.includes('stone') || groups.length < 4) no('stone belongs to the twist stone, with at least four groups: the last three come again and again');
     stone = { needs: num(s.needs, 'stone.needs', 5, 300), runes: num(s.runes, 'stone.runes', 0.5, 5) };
   } else if (twist?.includes('stone') && groups.length < 2) no('the twist stone needs a second group: those after the first come again and again');
+  let might: Challenge['might'];
+  if (has('might')) {
+    const m = obj(f.might, 'might'); only(m, 'might', ['at', 'stays']);
+    if (!twist?.includes('might')) no('might belongs to the twist might');
+    const at = list(m.at, 'might.at', 1, 8).map((q, k): readonly [number, number] => { const [x, y] = list(q, `might.at[${k}]`, 2, 2); return [num(x, `might.at[${k}]: x`, -FIELD.x, FIELD.x), num(y, `might.at[${k}]: y`, -FIELD.y, FIELD.y)]; });
+    if (m.stays !== undefined && at.length < 2) no('might.stays is how long the ring stays before it goes on: that needs a second place');
+    might = { at, ...(m.stays === undefined ? {} : { stays: num(m.stays, 'might.stays', 5, 120) }) };
+  } else if (twist?.includes('might')) no('the twist might needs might: { at: [[x, y], ...] }, where its ring is');
   let spent: Challenge['spent'], again: Challenge['again'], aim: Challenge['aim'];
   if (has('spent')) { const s = obj(f.spent, 'spent'); only(s, 'spent', ['conc', 'runes']); spent = { conc: num(s.conc, 'spent.conc', 0, 1000), runes: list(s.runes, 'spent.runes', 0, RUNES.length).map((e) => one(e, 'spent.runes', RUNES)) as NonNullable<Challenge['spent']>['runes'] }; }
   if (has('again')) { const a = obj(f.again, 'again'); only(a, 'again', ['every', 'who']); if (!groups.some((g) => g.who.some(([who]) => who === 'necromancer'))) no('again lasts as long as a necromancer stands, and there is none'); if (!twist) no('again needs a twist'); again = { every: num(a.every, 'again.every', 3, 120), who: foes(a.who, 'again.who') }; }
@@ -89,7 +97,7 @@ function build(v: unknown): Challenge {
     id: id.startsWith('gm-') ? id : `gm-${id}`, name: text(f.name, 'name', 40), ...(has('made') ? { made: /^\d{4}-\d\d-\d\d$/.test(String(f.made)) ? String(f.made) : no('made is a day, as 2027-01-31') } : {}), place: one(f.place, 'place', Object.keys(PLACES) as (keyof typeof PLACES)[]),
     ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
     ...(f.sees === undefined ? {} : { sees: num(f.sees, 'sees', 1, 30) }), ...flag('sudden'), ...(f.ready === undefined ? {} : { ready: num(f.ready, 'ready', 1, 120) }), ...(spent ? { spent } : {}), ...flag('hurls'), ...(twist ? { twist } : {}), ...(has('rule') ? { rule: text(f.rule, 'rule', 400) } : {}),
-    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), guess: guess(f.guess),
+    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), guess: guess(f.guess),
   };
 }
 
@@ -163,6 +171,7 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   };
   for (const [x, y] of CHALLENGE.seats) { const what = wrong('a wizard', sx + x, sy + y); if (what) out.push(`a wizard at ${sx + x}, ${sy + y} ${what}: move the start`); }
   f.groups.forEach((g, n) => { for (const [who, x, y] of g.who) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} ${what}${free(who, x, y, n > 0)}`); } });
+  for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
   const again = (f.again?.who ?? []).flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
   for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again ${what}: they come from both sides of the start, so both have to be free`); }

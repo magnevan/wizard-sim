@@ -114,6 +114,8 @@ export interface Challenge {
   };
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
+  /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
+  readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];

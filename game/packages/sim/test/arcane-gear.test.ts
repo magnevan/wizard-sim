@@ -60,7 +60,7 @@ describe('the dormant Arcane glyph', () => {
 describe('the Prism as the anti-magic guard', () => {
   const guarded = (g: number, raised: boolean) => {
     const w = world();
-    w.seats.guard[1] = g; w.seats.guardT[1] = raised ? 30 : 0;
+    w.seats.guard[1] = g; w.seats.guardHp[1] = 100; w.seats.guardT[1] = raised ? 30 : 0;
     return w;
   };
   it('raised, it blocks most of Arcane damage and the disruption with it; lowered, it resists as carried', () => {

@@ -158,6 +158,12 @@ export class TunePanel extends DebugPanel {
     return true;
   }
 
+  /** Everything back to the game's own, also what the fights room's switch holds to put back later. True: it is done here, not sent to a match. */
+  private resetAll(): boolean {
+    if (!this.online) dropTrial();
+    return this.write({}) && !this.online;
+  }
+
   private say(text: string): void { if (this.el) this.el.msg.textContent = text; }
 
   /** The match changed the tuning (the host's): show it, without saving it as this page's own. */
@@ -451,7 +457,7 @@ export class TunePanel extends DebugPanel {
     const mine = this.all.filter((k) => k.t.get() !== k.t.def);
     if (!mine.length) { main.appendChild(h('div', 'tune-lead', 'Everything is at its default.')); return; }
     const bar = h('div', 'tune-line'), reset = h('button', 'warn', 'Reset all'), copy = this.copyButton();
-    reset.addEventListener('click', () => { if (this.write({}) && !this.online) this.show(); });
+    reset.addEventListener('click', () => { if (this.resetAll()) this.show(); });
     bar.append(copy, reset);
     main.appendChild(bar);
     this.section(main, 'Changed', 'Kept in this browser until you reset them.', mine);
@@ -663,7 +669,7 @@ export class TunePanel extends DebugPanel {
       if (!this.online) this.say(`Applied ${Object.keys(p.map).length - unknown.length} values.` + (unknown.length ? ` Unknown: ${unknown.join(', ')}` : ''));
     });
     const resetAll = h('button', 'warn', 'Reset all');
-    resetAll.addEventListener('click', () => { if (this.write({}) && !this.online) this.say('Back to the defaults.'); });
+    resetAll.addEventListener('click', () => { if (this.resetAll()) this.say('Back to the defaults.'); });
     const line = h('div', 'tune-line'); line.append(apply, resetAll);
     const body = h('div', 'tune-body');
     body.append(h('div', 'tune-k', 'Export (what differs from the defaults)'), exp, this.copyButton(), h('div', 'tune-k', 'Import (replaces the current tuning)'), imp, line);

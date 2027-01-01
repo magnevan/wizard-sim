@@ -30,9 +30,9 @@ export type TwistKind = (typeof KINDS)[number];
 export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << KINDS.indexOf(kind))) !== 0;
 /**
  * What `n` holds: which of KINDS, a bit each. The stone's ticks of charge, ticks since the last group once all its own have come, and groups sent. The ring's radius in hundredths of a u, ticks since
- * its last step, and the wall slot of its first piece (the others are below it). Ticks until the next volley, and how many there were.
+ * its last step, and the wall slot of its first piece (the others are below it). Ticks until the next volley, and how many there were. The ticks that charge the stone, and hundredths of your regen there.
  */
-export const N = { rules: 0, charge: 1, waited: 2, sent: 3, ring: 4, still: 5, slot: 6, volley: 7, shot: 8 } as const;
+export const N = { rules: 0, charge: 1, waited: 2, sent: 3, ring: 4, still: 5, slot: 6, volley: 7, shot: 8, needs: 9, runes: 10 } as const;
 
 export const TWIST = {
   /** u/s a keg runs at; u from a wizard at which its fuse is short, and s it then has; how far it reaches, u, and how hard, times one Fire rune. */
@@ -46,7 +46,7 @@ export const TWIST = {
   /** Runes a second that come back by themselves; s a mote lies there; u from which it comes to a wizard; and the health of an enemy for each one it leaves. */
   motes: { regen: 0.15, lies: 12, near: 1.9, per: 70, most: 4 },
   /** s to the first volley, between two, and from the marks to the arrows; how wide a mark is, u; what one does and how hard it shoves. */
-  volleys: { first: 2.5, every: 3.1, falls: 1.3, wide: 1.6, damage: 20, knock: 3 },
+  volleys: { first: 2.5, every: 3.6, falls: 1.8, wide: 1.6, damage: 20, knock: 3 },
 } as const;
 
 /** What lies at a place for a while. */
@@ -63,7 +63,7 @@ export interface Twist {
   kind: Uint8Array; st: Int32Array; what: Uint8Array; x: Float64Array; y: Float64Array;
 }
 export const newTwist = (): Twist => ({
-  n: new Int32Array(9), mid: new Float64Array(2), gap: new Int32Array(PIECES),
+  n: new Int32Array(11), mid: new Float64Array(2), gap: new Int32Array(PIECES),
   has: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), of: new Uint8Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), px: new Float64Array(MAX_BODIES), py: new Float64Array(MAX_BODIES),
   kind: new Uint8Array(SPOTS), st: new Int32Array(SPOTS), what: new Uint8Array(SPOTS), x: new Float64Array(SPOTS), y: new Float64Array(SPOTS),
 });
@@ -91,9 +91,10 @@ function lay(w: World, kind: number, x: number, y: number, what: number): void {
 }
 
 /** The fight is laid out round (x, y). `slot`: the last wall slot that is free for thorns. */
-export function beginTwist(w: World, kinds: readonly TwistKind[], x: number, y: number, slot: number): void {
+export function beginTwist(w: World, kinds: readonly TwistKind[], x: number, y: number, slot: number, stone: { readonly needs: number; readonly runes: number } = TWIST.stone): void {
   const q = w.twist!;
   q.mid[0] = x; q.mid[1] = y; q.n[N.rules] = kinds.reduce((bits, kind) => bits | (1 << KINDS.indexOf(kind)), 0);
+  q.n[N.needs] = T(stone.needs); q.n[N.runes] = Math.round(stone.runes * 100);
   if (hasTwist(w, 'volleys')) q.n[N.volley] = T(TWIST.volleys.first);
   if (hasTwist(w, 'hedge')) { q.n[N.ring] = Math.round(TWIST.hedge.from * 100); q.n[N.slot] = slot; for (let k = 0; k < PIECES; k++) putThorns(w, slot - k, pieceAt(w, k)); }
 }
@@ -221,7 +222,7 @@ export function callsBones(w: World, i: number): { x: number; y: number; k: numb
 function tickStone(w: World): boolean {
   const q = w.twist!, b = w.bodies, o = TWIST.stone;
   for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= o.near) { q.n[N.charge]++; break; }
-  if (q.n[N.charge] < T(o.needs)) return false;
+  if (q.n[N.charge] < q.n[N.needs]) return false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: 0, x: q.mid[0], y: q.mid[1], amount: 12, look: EL.arcane });
   return true;
@@ -230,10 +231,17 @@ function tickStone(w: World): boolean {
 export function twistRegen(w: World, s: number): number | undefined {
   const q = w.twist;
   if (hasTwist(w, 'motes')) return TWIST.motes.regen;
-  return hasTwist(w, 'stone') && len(w.bodies.x[s] - q!.mid[0], w.bodies.y[s] - q!.mid[1]) <= TWIST.stone.near ? RUNES.regen * TWIST.stone.runes : undefined;
+  return hasTwist(w, 'stone') && len(w.bodies.x[s] - q!.mid[0], w.bodies.y[s] - q!.mid[1]) <= TWIST.stone.near ? (RUNES.regen * q!.n[N.runes]) / 100 : undefined;
 }
 /** How much of the stone is charged, 0 to 1. */
-export const stoneCharged = (w: World): number => Math.min(1, w.twist!.n[N.charge] / T(TWIST.stone.needs));
+export const stoneCharged = (w: World): number => Math.min(1, w.twist!.n[N.charge] / w.twist!.n[N.needs]);
+/** All of the fight's own groups are there: how many necromancers stand when it is time for who comes again (Challenge.again), and the how manieth time it is. */
+export function callersSend(w: World, every: number): { callers: number; nth: number } | null {
+  const q = w.twist!, callers = some(w, ARCH.necromancer);
+  if (!callers || ++q.n[N.waited] < T(every)) return null;
+  q.n[N.waited] = 0;
+  return { callers, nth: q.n[N.sent]++ };
+}
 /** All of the fight's own groups are there: is it time for one more, from which side, and the how manieth? */
 export function stoneSends(w: World, left: number): number {
   const q = w.twist!;

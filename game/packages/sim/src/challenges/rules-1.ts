@@ -48,7 +48,7 @@ export const RULES_1: Round = {
       guess: { looks: 4, hard: 3, fun: 4, choice: 'Break through to the shaman while there is room, or burn a way out and fight from outside.', why: 'The ring is wide at first, and the shaman stands behind everybody. The script won 26 of 32 for 0.8 health bars.' },
     },
     {
-      id: 'runes-on-the-ground', name: 'Runes where they fall', place: 'verge', start: [0, 4], twist: 'motes', sudden: true,
+      id: 'runes-on-the-ground', name: 'Runes where they fall', place: 'verge', start: [0, 4], twist: 'motes', sudden: true, roams: true,
       rule: 'Your runes hardly come back by themselves. Whoever falls leaves some on the ground for 12 seconds: go and fetch them.',
       groups: [
         { who: [...row('goblin', 6, 0, -9, 1.3), ...row('skeleton', 3, 0, -11, 1.6)] },
@@ -59,7 +59,7 @@ export const RULES_1: Round = {
       guess: { looks: 2, hard: 2, fun: 3, choice: 'Spend big and go in to fetch, or make each rune last and stay away.', why: 'The groups come one at a time, and who fights close hardly notices the rule. The script won 32 of 32 for 0.6 health bars. Whether fetching is fun or a chore is what this fight is to tell.' },
     },
     {
-      id: 'volleys', name: 'Volleys', place: 'crossroads', start: [0, 5], twist: 'volleys', sudden: true,
+      id: 'volleys', name: 'Volleys', place: 'crossroads', start: [0, 5], twist: 'volleys', sudden: true, roams: true,
       rule: 'The archers shoot together, high up, at the marked ground: where you are going, all round you, or where you stand.',
       groups: [
         { who: [...row('archer', 5, 0, -12, 3), ...row('goblin', 6, 0, -8, 1.4)] },

@@ -9,7 +9,7 @@
 // layers: what each kind of thing in the picture costs there: its draws left out of the world's pass and its shadow kept (so what lies
 //         behind it is drawn instead, and a saving can be less than nothing). The spots by water stand on lands of kept-lands/.
 // parts:  one page of one build (npm run build), each part switched off by a uniform put into the shaders as they are compiled: noise,
-//         the sun's shadow, contact shade, leaf shade, all of a pixel's colour (`flat`); then multisampling, a target of
+//         the sun's shadow, contact shade, leaf shade, its leaf `clusters` alone, the clouds' shade, all of a pixel's colour (`flat`); then multisampling, a target of
 //         twice the bytes (`half floats`: a loss), and the slow floors that the
 //         ground cache leaves over (`unbaked`). A part whose code can't be found any more is named and left out.
 // builds: two built clients (copy packages/client/dist aside before a change), a tab each. Stills go to <out>/<spot>-old.png and -new.png,
@@ -53,13 +53,15 @@ const line = (name, was, d) => console.log(`  ${name.padEnd(12)} ${mean(d).toFix
 
 /** In the page, before the game: the switches, as bits of a uniform `pcOff` in every shader that takes the clouds' shade (kit-ground.ts cloudify). */
 function instrument() {
-  const P = WebGL2RenderingContext.prototype, { shaderSource, linkProgram } = P, found = (window.__found = { noise: 0, shadow: 0, contact: 0, leaf: 0, flat: 0 });
+  const P = WebGL2RenderingContext.prototype, { shaderSource, linkProgram } = P, found = (window.__found = { noise: 0, shadow: 0, contact: 0, leaf: 0, flat: 0, clouds: 0, clusters: 0 });
   window.__programs = [];
   P.linkProgram = function (p) { linkProgram.call(this, p); window.__programs.push(p); };
   P.shaderSource = function (s, src) {
     if (this.getShaderParameter(s, this.SHADER_TYPE) === this.FRAGMENT_SHADER && src.includes('float cloudShade(')) {
       const off = (part, re, then) => { src = src.replace(re, (all) => { found[part]++; return all + then; }); };
-      off('noise', /float clN\(vec2 x\) \{/, ' if ((pcOff & 1) != 0) return 0.5;');
+      off('noise', /float clNt?\(vec2 x\) \{/g, ' if ((pcOff & 1) != 0) return 0.5;');
+      off('clouds', /float cloudShade\(vec3 wp\) \{/, ' if ((pcOff & 32) != 0) return 0.0;');
+      off('clusters', /if \(cb <= 0\.0 && dm <= 0\.0\) return vec2\(0\.0\);/, ' if ((pcOff & 64) != 0) return vec2(cb, dm);');
       off('shadow', /float (?:gr|cl)Shadow\(sampler2DShadow[^{]*\{/g, ' if ((pcOff & 2) != 0) return 1.0;');
       off('contact', /float contactShade\(vec3 wp, vec3 n\) \{/, ' if ((pcOff & 4) != 0) return 0.0;');
       off('leaf', /vec2 leafShade\(vec3 wp, float soft, float lawn\) \{/, ' if ((pcOff & 8) != 0) return vec2(0.0);');
@@ -166,7 +168,7 @@ try {
         await run([]);
         for (const [k] of all) { line(k, was[k], d[k]); if (tally[k]) console.log(`               ${tally[k][0]} draws, ${tally[k][1]} triangles`); }
       } else {
-        const found = await pages[0].evaluate(() => window.__found), bits = { noise: 1, shadow: 2, contact: 4, leaf: 8, flat: 16 }, parts = Object.keys(bits).filter((k) => found[k] || console.log(`  ${k}: its code wasn't found, look at instrument()`));
+        const found = await pages[0].evaluate(() => window.__found), bits = { noise: 1, shadow: 2, contact: 4, leaf: 8, flat: 16, clouds: 32, clusters: 64 }, parts = Object.keys(bits).filter((k) => found[k] || console.log(`  ${k}: its code wasn't found, look at instrument()`));
         const all = [...parts.map((k) => [k, bits[k]]), ...['msaa 4 to 2', 'msaa off', 'half floats', 'unbaked'].map((k) => [k, 0, k])], was = {}, d = {};
         const run = async (b, pass) => { await pages[0].evaluate(turn, b, pass); return pages[0].evaluate(time, frames); };
         for (let r = 0; r < rounds; r++) for (const [k, b, pass] of all) { const a = await run(0), x = await run(b, pass), y = await run(b, pass), e = await run(0); (was[k] ??= []).push((a + e) / 2); (d[k] ??= []).push((a + e - x - y) / 2); }

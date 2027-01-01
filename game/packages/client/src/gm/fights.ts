@@ -1,6 +1,6 @@
 /**
  * The game master for the fights to rate (gm/link.ts calls it in their room and in the hall of doors): tells how each go went and what the
- * player said of it, and takes the next fight, which then waits behind the hall's great door. Alone only: a friend's page knows nothing of it.
+ * player said of it, and takes the next fight, which then waits behind the hall's great door. With friends it sits beside one page, which passes its fights on (net/netplay.ts).
  * why: design/2027-01-01-a-game-master-for-the-fights
  */
 import { KIND, MAX_SEATS, SIM_HZ, challengeNow, createWorld, doorOpening, fightFlaws, inLobby, isMade, loadRoom, readMade, standsBy, turnedToMade, type Challenge, type World } from '@wizard-sim/sim';
@@ -8,6 +8,7 @@ import { HARD } from '../judge';
 import { COULD, FUN, wentText, type FightRating } from '../challenge-run';
 import { rulesOn } from '../trial-rules';
 import { FightTally, playerText } from './fight-stats';
+import type { RatingSaid } from '../net/peer-msg';
 import type { News } from './watch';
 
 /** Goes that can still be asked about. */
@@ -17,11 +18,15 @@ const TOLD = 16;
 const secs = (ticks: number): number => Math.round(ticks / SIM_HZ);
 /** In the fights' room or its lobby. */
 export const atFights = (w: World): boolean => inLobby(w) || w.mode.id === 'challenge';
+/** Who is in the game, by seat. */
+const here = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]);
+/** s after its end that a go is told of in a match: until then a friend's late input may still undo it. */
+const SURE = 1;
 const rules = (): string => rulesOn()?.name ?? 'knobs turned by hand';
 const called = (f: Challenge): string => `${f.name} (${f.id})`;
 
 /** A rating in a line or two, as the game master reads it. */
-export function ratedText(r: FightRating, name = r.made?.name ?? r.id): string {
+export function ratedText(r: RatingSaid & { made?: Challenge; trial?: string }, name = r.made?.name ?? r.id): string {
   return [`${name}: hard ${r.hard} (${HARD[r.hard - 1]}), fun ${r.fun} (${FUN[r.fun - 1]})${r.looks ? `, looked ${r.looks}` : ''}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.could ? `. Could it have been won? ${COULD[r.could]}` : ''}${r.met ? `. Met the choice it was made for: ${r.met}` : ''}`,
     ...(r.trial ? [`  by the rules ${r.trial}`] : []), ...(r.cheats ? ['  WITH CHEATS ON: it says nothing of the fight'] : []),
     ...(r.words ? [`  says: ${JSON.stringify(r.words)}`] : []), ...(r.why ? [`  on the choice: ${JSON.stringify(r.why)}`] : [])].join('\n');
@@ -38,6 +43,9 @@ export class FightsWatch {
   private goes = new Map<string, number>();
   private told: { id: string; how: string; text: string }[] = [];
   private hall = false;
+
+  /** After a step that rollback made again. */
+  again(w: World): void { if (this.go && !this.go.over && challengeNow(w)?.fight === this.go.fight) this.tally.note(w); }
 
   /** After a step that wasn't a replay's. */
   step(w: World): News[] {
@@ -57,7 +65,7 @@ export class FightsWatch {
     if (go.over) return out;
     if (go.began < 0 && now.secs > 0) { go.began = t; this.tally.mark(w, 'the fight began'); }
     this.tally.step(w, true);
-    if (!now.over) return out;
+    if (!now.over || (here(w).length > 1 && now.since < SURE)) return out;
     const left = this.left(w), came = this.came(w), groups = go.fight.groups.length, unfolded = this.keep(w, now.over), players = unfolded.players;
     out.push({
       tick: t, wake: true, players,
@@ -87,9 +95,9 @@ export class FightsWatch {
 
   text(w: World): string {
     const now = challengeNow(w);
-    if (inLobby(w)) return `In the hall of doors for ${secs(w.clock[0])} s.`;
+    if (inLobby(w)) return `In the hall of doors for ${secs(w.clock[0])} s${here(w).length > 1 ? `, ${here(w).length} players` : ''}.`;
     if (!now || !this.go) return 'In the fights\' room, with no fight on.';
-    return now.over ? `${called(now.fight)} is ${now.over}: they are at its cards, or looking about.` : now.secs ? `Fighting ${called(now.fight)}, ${Math.round(now.secs)} s in, ${this.left(w)} enemies about, health ${Math.round((100 * Math.max(0, w.bodies.hp[0])) / w.bodies.maxHp[0])}%.` : `Before ${called(now.fight)}: it has not begun.`;
+    return now.over ? `${called(now.fight)} is ${now.over}: they are at its cards, or looking about.` : now.secs ? `Fighting ${called(now.fight)}, ${Math.round(now.secs)} s in, ${this.left(w)} enemies about, health ${here(w).map((s) => `${here(w).length > 1 ? `player ${s + 1} ` : ''}${Math.round((100 * Math.max(0, w.bodies.hp[s])) / w.bodies.maxHp[s])}%`).join(', ')}.` : `Before ${called(now.fight)}: it has not begun.`;
   }
 }
 
@@ -109,14 +117,17 @@ export class NextFight {
   private id = '';
   private on: { id: string; fight: Challenge } | null = null;
   private bare: World | null = null;
-  /** Ids sent from this page. */
-  private sent = new Set<string>();
+  /** The fights sent from this page, by id. */
+  private sent = new Map<string, Challenge>();
   private turned = false;
   /** The fight this turned the great door to. */
   private put: Challenge | null = null;
   private last = 0;
 
   constructor(private door: FightsDoor) {}
+
+  /** One that came by this page. */
+  made(id: string): Challenge | undefined { return this.sent.get(id); }
 
   /** Takes a fight, or says why not. */
   async take(text: string, id: string, today = new Date().toISOString().slice(0, 10)): Promise<{ ok: boolean; text: string; says?: string; drops?: string }> {
@@ -132,11 +143,11 @@ export class NextFight {
     const whole = readMade({ ...f, made: today });
     if (typeof whole === 'string') return no(`Not taken: ${whole}.`);
     const drops = this.fight ? this.id : undefined, again = this.fight ? ` in place of ${this.fight.name}` : '';
-    this.fight = whole; this.id = id; this.turned = false; this.sent.add(f.id);
+    this.fight = whole; this.id = id; this.turned = false; this.sent.set(f.id, whole);
     // (in the fights' room the card after the fight offers it)
     if (inLobby(w)) this.door.tell(`The game master has a fight for you: ${f.name}`);
     this.offer(w);
-    return { ok: true, text: `Taken${again}. It waits for them${inLobby(w) ? (this.onIt(w) || this.free(w) ? ' behind the great door' : ' in the book: they have turned the great door to another') : ', on the card after this fight and behind the great door'}.`, says: `Made a fight: ${f.name}`, drops };
+    return { ok: true, text: `Taken${again}. It waits for them${inLobby(w) ? (this.onIt(w) || this.free(w) ? ' behind the great door' : ' in the book: they have turned the great door to another') : ', on the card after this fight and behind the great door'}.${here(w).length > 1 && !f.players ? ` It is guessed for one wizard, and ${here(w).length} play: say "players": 2 in the next.` : here(w).length === 1 && f.players ? ' It is guessed for two wizards, and one plays.' : ''}`, says: `Made a fight: ${f.name}`, drops };
   }
 
   /** Is the great door this one's to turn? Not once somebody has turned it to a fight of their own. */
@@ -164,7 +175,7 @@ export class NextFight {
     if (was && now?.fight.id !== was.fight.id) { this.on = null; return was.id; }
     return null;
   }
-  /** They are somewhere else, or with friends. What waits goes on waiting; the one they were in is over with. */
+  /** They are somewhere else. What waits goes on waiting; the one they were in is over with. */
   away(): string | null { const on = this.on; this.on = null; this.turned = false; return on?.id ?? null; }
   /** They have rated it: its guess is no secret any more. */
   rated(r: FightRating): string | null { const on = this.on; if (on?.fight.id !== r.id) return null; this.on = null; return on.id; }

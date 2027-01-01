@@ -109,7 +109,7 @@ export { DOOR, GUARD_POST, POST_DOORS, postNow, type PostDoor } from './post';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { challengeNow } from './challenge';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';
-export { MADE, checkpointOf, fightFlaws, forFriends, isMade, madeFight, readMade } from './made';
+export { MADE, checkpointOf, fightFlaws, isMade, madeFight, readMade } from './made';
 export { CHALLENGES, FEELINGS, NEXT_UP, PLACES, ROUNDS, type Challenge, type Feeling, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Pressure, type Round } from './challenges';
 export type { Act, Boon, Effect, Part, Thing as PieceThing } from './challenges';
 export { LOBBY, LOBBY_DOORS, awaited, byBook, doorAt, doorOpening, fightBehind, inLobby, onStep, stepAt, turnBook, turnedToMade } from './lobby';

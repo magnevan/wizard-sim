@@ -19,4 +19,4 @@ topic: Sim and determinism
 
 **Rejected.** Adding to `ROUNDS` while the game runs: a fight's number is its place in that list, and recordings keep the number. Writing a file under `packages/` and letting the dev server reload it: that reloads the page, and the player's hall, rating and rules go with it.
 
-**Co-op** needs more: a start message with a string over 128 characters is refused whole (`net/peer-msg.ts`). So a made fight's checkpoint never goes into one (`forFriends`), and it needs a field of its own there, read with `readMade` on every machine.
+**Co-op** goes the same way: [a made fight goes to friends whole](2027-01-01-a-made-fight-goes-to-friends.md).

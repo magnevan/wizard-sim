@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  byBook, inLobby, isMade, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  byBook, checkpointOf, inLobby, isMade, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Challenge, type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -276,12 +276,12 @@ async function boot(): Promise<void> {
     build: `${BUILD_COMMIT} ${SIM_BUILD}`,
   }, optOn('prof'));
 
-  /** The book of the lobby is turned to this fight; one in no list is this page's alone. */
-  const turnDoor = (f: Challenge): void => { if (isMade(f)) world.made = f; keyboard.clickHud(...turnBook(f)); };
+  /** The book of the lobby is turned to this fight; one in no list goes to the others' pages first. */
+  const turnDoor = (f: Challenge): void => { if (isMade(f)) { world.made = f; net?.sayMade(checkpointOf(f)); } keyboard.clickHud(...turnBook(f)); };
   /** The live game master's link, on a trip from the dev server (gm/link.ts). */
   let gm: import('./gm/link').GmLink | null = null;
   if (import.meta.env.DEV && !headless) void import('./gm/link').then((m) => {
-    gm = m.startGm({ world, alone: () => net?.state !== 'playing' && !net?.waiting, fights: { watching: () => !!fights?.watching, turn: turnDoor }, playing: () => !net?.waiting, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data), tell: (text) => flashNote(text, 6000),
+    gm = m.startGm({ world, fights: { watching: () => !!fights?.watching, turn: turnDoor }, playing: () => !net?.waiting, seat: () => (net?.state === 'playing' ? net.seat : 0), cheat: (c) => tools.cheat(c), note: (kind, data) => log?.note(kind, data), tell: (text) => flashNote(text, 6000),
       tuning: {
         now: () => (net?.state === 'playing' ? net.tuning : overrides()), mine: () => net?.state !== 'playing' || net.canTune,
         set: (map) => { if (net?.state === 'playing') net.proposeTuning(map); else { replaceTuning(map); tune.refresh(); } },
@@ -329,6 +329,10 @@ async function boot(): Promise<void> {
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
+    if (net) {
+      net.onMade = (f) => flashNote(`Behind the great door now: ${f.name}`, 6000);
+      net.onRated = (r, seat) => gm?.friendRated(r, seat);
+    }
     if (net) net.callsIt = (brought) => journey.callsIt(brought, going?.id);
     if (net && party.room) {
       // (the lobby's host goes on with a journey)
@@ -508,7 +512,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => gm?.rated(r, f), toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, trial: _trial, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

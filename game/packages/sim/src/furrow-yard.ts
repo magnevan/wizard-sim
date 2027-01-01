@@ -341,7 +341,7 @@ function tickFerns(w: World, site: YokeSite, ox: OxNow): void {
     if (i < 0) continue;
     if (b.kind[i] !== KIND.enemy || b.arch[i] !== ARCH.fern || b.hp[i] <= 0) { st.fill(0, s, s + F.size); continue; }
     st[s + F.t]++;
-    const [lx, ly] = legAt(ox, k), dx = lx - b.x[i], dy = ly - b.y[i], d = len(dx, dy), u = Math.min(d, b.frozen[i] ? 0 : pace * (1 - b.chill[i]));
+    const [lx, ly] = legAt(ox, k), dx = lx - b.x[i], dy = ly - b.y[i], d = len(dx, dy), u = Math.min(d, b.frozen[i] ? 0 : pace * (1 - Math.min(1, b.chill[i])));
     if (d > 1e-6) { b.x[i] += (dx / d) * u; b.y[i] += (dy / d) * u; b.face[i] = atan2Turns(dy, dx); }
     st[s + F.on] = d - u < 0.3 ? 1 : 0;
     const f = b.frozen[i]; still(w, i); b.frozen[i] = f;

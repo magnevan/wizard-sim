@@ -98,6 +98,26 @@ describe('chill, thaw and freeze', () => {
     expect(b.burnPool[e]).toBeCloseTo(plain.b.burnPool[plain.e] / 2, 6);
   });
 
+  it('with chillMax up, an enemy holds more chill than full: as slow and as long frozen as at full, and slow for longer', () => {
+    const was = STATUS.chillMax, hit = (kind: number, n: number) => { const x = body(30); x.b.kind[x.e] = kind; applyHit(x.w, x.e, of('cold', n), 0, HIT); return x; };
+    try {
+      expect(hit(KIND.enemy, 4).b.chill[4]).toBe(1);
+      STATUS.chillMax = 2;
+      const { w, e, b } = hit(KIND.enemy, 8);
+      expect(b.chill[e]).toBe(2);
+      expect(chillSlowOf(2)).toBe(STATUS.chillSlow);
+      for (const kind of [KIND.wizard, KIND.ally]) { const x = hit(kind, 8); expect(x.b.chill[x.e]).toBe(1); }
+      // Fire takes off what a rune takes, and loses no more of its flame to it than to a full chill
+      const burnt = (chill: number) => { const x = body(30); x.b.chill[x.e] = chill; applyHit(x.w, x.e, of('fire', 3), 0, HIT); return [x.b.chill[x.e], x.b.burnPool[x.e]]; };
+      const [left, over] = burnt(2), [none, full] = burnt(1);
+      expect(none).toBe(0); expect(left).toBeGreaterThan(0); expect(full).toBeGreaterThan(0); expect(over).toBe(full);
+      // full till the rest has drained
+      idle(w, T(9)); expect(chillSlowOf(b.chill[e])).toBe(STATUS.chillSlow);
+      b.wet[e] = b.soak[e] = 1; b.chill[e] = 2; freezeBody(w, e);
+      expect(b.frozen[e]).toBe(T(STATUS.freeze)); expect(b.chill[e]).toBe(1);
+    } finally { STATUS.chillMax = was; }
+  });
+
   it('a frozen body thaws with half its chill, which does not fade in the ice; Fire frees it at once', () => {
     const { w, e, b } = body(100);
     const freeze = () => { b.frozen[e] = 0; b.chill[e] = 1; b.wet[e] = 1; b.soak[e] = 1; b.burn[e] = 0; applyHit(w, e, of('cold'), 0, HIT); };

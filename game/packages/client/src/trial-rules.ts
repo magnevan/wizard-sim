@@ -5,7 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
-import { NEW_COMBAT, SETS } from './tune/sets';
+import { NEW_COMBAT, NEW_COMBAT_1, SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -39,7 +39,8 @@ const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25, 'front.step
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
-  { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
+  { id: 'new-combat-casters', name: NEW_COMBAT.name, says: 'As the one below, and each caster has one job: a wall of fire across your way, a frost cloud that comes after you, mending the big ones, a wide glass before the archers, or calling up the dead you have beaten. Extra Cold makes enemies stay slowed for longer, up to 20 seconds.', set: NEW_COMBAT.set },
+  { id: 'new-combat', name: `${NEW_COMBAT.name}, casters as before`, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT_1 },
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
@@ -53,9 +54,9 @@ export const TRIALS: readonly Trial[] = [
   { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
   { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
   { id: 'front-line', name: 'Sword, maul and shield', says: 'The Flame sword and the maul take their own runes through the blade: tap for a long blow, hold for a wave. Earth through the maul stops a brute\'s slam. You can strike from behind a raised shield, and one that breaks comes back after 4 seconds, sooner whole if you strike.', set: FRONT_LINE },
-  { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name} and as Sword, maul and shield.`, set: { ...NEW_COMBAT.set, ...FRONT_LINE } },
+  { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name}, casters as before, and as Sword, maul and shield.`, set: { ...NEW_COMBAT_1, ...FRONT_LINE } },
   { id: 'front-built', name: 'Runes built into the sword', says: 'Sigil and other runes on Weapon make a sword of those runes, or a maul with Earth and no Fire. Every hit that lands spends a quarter of each and carries them: Lightning jumps on, Cold goes all round you, Arcane is a long thin cut, Water shoves, Fire burns. Keep swinging and the swings chain: a cut, a cut back, then a slower finisher that hits harder and spends more. What you lack stays out of the hit, and a spin is bare steel. A swing at an enemy just out of reach carries you the last step to him. Your spells are cast as ever. You can strike from behind a raised shield, and one that breaks comes back. With it, Shift + RMB hops back, and again once a blow of yours has landed.', set: BUILT },
-  { id: 'built-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name} and as Runes built into the sword.`, set: { ...NEW_COMBAT.set, ...BUILT } },
+  { id: 'built-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name}, casters as before, and as Runes built into the sword.`, set: { ...NEW_COMBAT_1, ...BUILT } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

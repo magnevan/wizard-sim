@@ -85,6 +85,12 @@ export interface Challenge {
   /** A rule of this fight's own (twists.ts), and what the player is told of it, before they fight and over it. */
   readonly twist?: TwistKind | readonly TwistKind[];
   readonly rule?: string;
+  /** Those who come later come in beside the screen of where the wizards are by then, on open ground, instead of at the same spots whatever happens. */
+  readonly roams?: true;
+  /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
+  readonly again?: { readonly every: number; readonly who: readonly Foes[] };
+  /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
+  readonly stone?: { readonly needs: number; readonly runes: number };
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];

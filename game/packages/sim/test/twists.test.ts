@@ -104,4 +104,35 @@ describe('fights with a rule of their own', () => {
     q.x[k] = b.x[0]; q.y[k] = b.y[0];
     expect(run(w, () => b.hp[0] <= safe - TWIST.volleys.damage * 0.5, 2)).toBe(true);
   });
+
+  it('who comes later where the fight follows the wizards begins out of their sight, wherever they have gone', () => {
+    for (const f of CHALLENGES.filter((q) => q.roams)) for (const [ox, oy] of [[0, 0], [14, 6], [-16, -8]]) {
+      const w = begun(f.id), b = w.bodies, came = (): number[] => b.kind.reduce<number[]>((a, k, i) => (k === KIND.enemy ? [...a, i] : a), []);
+      b.x[0] += ox; b.y[0] += oy; step(w, idle);
+      const first = new Set(came());
+      w.enc.state[2] = T(f.groups[1].at!) - 1; step(w, idle);
+      const late = came().filter((i) => !first.has(i));
+      expect(late.length, f.id).toBe(f.groups[1].who.length);
+      for (const i of late) { const dx = Math.abs(b.x[i] - b.x[0]), dy = b.y[i] - b.y[0]; expect(dx > 21 || dy < -19 || dy > 11, `${f.id} from ${ox}, ${oy}: ${dx}, ${dy}`).toBe(true); }
+    }
+  });
+
+  it('kegs are sent for as long as a necromancer stands, one for each', () => {
+    const w = begun('kegs-while-they-call'), b = w.bodies, kegs = (): number => w.twist!.has.reduce((n, k) => n + k, 0);
+    const clear = (): void => { for (const i of of(w, ARCH.swarmer)) { w.twist!.has[i] = 0; b.hp[i] = 0; } };
+    w.enc.state[1] |= 6 << 8; // (both later groups have come)
+    step(w, idle); expect(kegs()).toBe(0);
+    expect(run(w, () => kegs() > 0, 14)).toBe(true); expect(kegs()).toBe(2);
+    clear(); b.hp[of(w, ARCH.necromancer)[0]] = 0;
+    expect(run(w, () => kegs() > 0, 14)).toBe(true); expect(kegs()).toBe(1);
+    clear(); for (const i of of(w, ARCH.necromancer)) b.hp[i] = 0;
+    expect(run(w, () => won(w), 2)).toBe(true);
+  });
+
+  it('a stone takes as long and gives as much as its fight says', () => {
+    const at = (id: string): [number, number] => { const w = begun(id), q = w.twist!; step(w, idle); w.bodies.x[0] = q.mid[0] + 1.5; w.bodies.y[0] = q.mid[1] + 1; return [w.twist!.n[N.needs] / T(1), w.mode.regen!(w, 0)!]; };
+    const [s, usual] = at('hold-the-stone'), [long, rich] = at('the-long-stone'), [bare, plain] = at('the-bare-stone');
+    expect([s, long, bare]).toEqual([TWIST.stone.needs, 60, 45]);
+    expect(rich).toBeCloseTo(usual); expect(plain).toBeCloseTo(usual / TWIST.stone.runes);
+  });
 });

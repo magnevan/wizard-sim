@@ -8,7 +8,8 @@ import { Camera, rockOf } from './film';
 
 const [out, ...files] = process.argv.slice(2);
 for (const file of files) {
-  const report = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) as { log: { legs: LegFile[] } }, leg = report.log.legs.at(-1)!, inputs = legInputs(leg);
+  const report = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) as { log: { legs: LegFile[] }; rated?: { id: string } }, leg = report.log.legs.at(-1)!, inputs = legInputs(leg);
+  leg.checkpoint ??= report.rated?.id; // (not every report's leg says which fight it is, and one with a rule of its own needs that)
   let cam: Camera | undefined, began = 0, t = 0, over: string | undefined;
   const { world: w, compared, wrong } = await replayLeg(leg, (q) => {
     const now = challengeNow(q); if (over || !now) return;

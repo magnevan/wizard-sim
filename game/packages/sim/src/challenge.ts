@@ -10,13 +10,14 @@
 import { ARCH, standsBy } from './archetypes';
 import { clearHands } from './battery';
 import { giveElement } from './casters';
-import { CHALLENGES, PLACES, type Challenge, type Foe } from './challenges';
+import { CHALLENGES, PLACES, type Challenge, type Foe, type Foes } from './challenges';
 import { WALL } from './compile';
 import { T } from './config';
 import { EL, elementName, N_EL } from './elements';
 import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
+import { clearWay } from './nav';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -24,8 +25,9 @@ import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
-import { beginTwist, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist } from './twists';
+import { beginTwist, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist } from './twists';
 import { atan2Turns } from './trig';
+import { wallAt } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
 export const CHALLENGE = {
@@ -33,6 +35,8 @@ export const CHALLENGE = {
   seats: [[0, 0], [1.6, 0], [-1.6, 0], [0, -1.6]],
   /** The enemies keep their places until a wizard is this near one of them (u) or hurts one, as on the roads: you walk up to a fight, ready or not. */
   near: 8,
+  /** What a wizard sees, u to either side, up and down the screen, with a body's width to spare: who comes later begins outside it where the fight says so (Challenge.roams). */
+  sees: { side: 23, up: 20, down: 13 },
 } as const;
 
 export const FOE_ARCH: Readonly<Record<Foe, number>> = {
@@ -56,11 +60,33 @@ function left(w: World): number {
   return n;
 }
 
-/** Group k comes, each looking at where the wizards began. */
-function bring(w: World, k: number): void {
-  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place];
-  for (const [who, x, y, el] of f.groups[k].who) {
-    const i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(sy - y, sx - x) });
+/** Where a group comes in, as what to add to each one's place (and 1 or -1 to turn x by), so that no wizard sees them appear: as near to where the fight has them round the wizards as open ground allows. */
+function wayIn(w: World, who: readonly Foes[], sx: number, sy: number): { x: number; y: number; flip: number } {
+  const b = w.bodies, on: number[] = [], rows = w.def.height?.rows, c = CHALLENGE.sees;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && !b.downed[s]) on.push(s);
+  const mx = on.reduce((n, s) => n + b.x[s], 0) / on.length, my = on.reduce((n, s) => n + b.y[s], 0) / on.length;
+  const level = (x: number, y: number): string | undefined => rows?.[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)], here = level(mx, my);
+  let best = { x: mx, y: my, flip: 1 }, least = Infinity;
+  // (the least bad of them: who is seen counts most, then who stands in something, then who has no straight way to the wizards)
+  for (let n = 0; n < 60 && least > 0; n++) {
+    const flip = n % 2 ? -1 : 1, up = [0, -5, 5, -10, 8][(n >> 1) % 5], far = Math.floor(n / 10) * 3;
+    let bad = 0;
+    for (const [, x, y] of who) {
+      const out = flip * (x - sx), X = mx + out + Math.sign(out) * far, Y = my + y - sy + up;
+      if (on.some((s) => Math.abs(X - b.x[s]) < c.side && Y - b.y[s] > -c.up && Y - b.y[s] < c.down)) bad += 100;
+      if (Math.abs(X) > w.dims.w / 2 - 1 || Math.abs(Y) > w.dims.h / 2 - 1 || level(X, Y) !== here || wallAt(w, X, Y, 0.7, -1, true) >= 0) bad += 10;
+      else if (!clearWay(w, X, Y, mx, my)) bad++;
+    }
+    if (bad < least) { least = bad; best = { x: mx + far * flip * Math.sign(who[0][1] - sx), y: my + up, flip }; }
+  }
+  return best;
+}
+
+/** These come, each looking at the wizards. `comes`: later than the fight began. */
+function bring(w: World, they: readonly Foes[], comes = true): void {
+  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place], at = comes && f.roams && !allDown(w) ? wayIn(w, they, sx, sy) : { x: px + sx, y: py + sy, flip: 1 };
+  for (const [who, x, y, el] of they) {
+    const i = spawnEnemy(w, FOE_ARCH[who], at.x + (x - sx) * at.flip, at.y + y - sy, { face: atan2Turns(sy - y, (sx - x) * at.flip) });
     if (i < 0) continue;
     if (el) giveElement(w, i, EL[el]);
     if (w.twist && who === 'powder goblin') w.twist.has[i] = 1;
@@ -82,7 +108,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
-  if (f.twist) beginTwist(w, [f.twist].flat(), px, py, slot);
+  if (f.twist) beginTwist(w, [f.twist].flat(), px, py, slot, f.stone);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -95,7 +121,7 @@ function setOut(w: World, n: number): void {
     [b.x[i], b.y[i]] = w.starts[i]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   }
   forgetFalls(w);
-  bring(w, 0);
+  bring(w, f.groups[0].who, false);
 }
 
 /** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt, gone, or casting at him? */
@@ -122,12 +148,16 @@ function director(w: World): void {
   st[2]++;
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
   if (k < 0) {
-    if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still); if (nth >= 0) bring(w, 1 + (nth % (f.groups.length - 1))); } // (they come again from the second group on)
+    if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }
     else if (!still) st[3] = 1;
+    else if (f.again) {
+      const more = callersSend(w, f.again.every), [sx] = f.start ?? [0, 0];
+      if (more) bring(w, f.again.who.slice(0, more.callers).map(([who, x, y, el]): Foes => [who, more.nth % 2 ? 2 * sx - x : x, y, el]));
+    }
     return;
   }
   const g = f.groups[k];
-  if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, k); st[1] |= 1 << (CAME + k); }
+  if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, g.who); st[1] |= 1 << (CAME + k); }
 }
 
 /** The fight that is on, or null on the empty field: how long it has lasted (s), whether it is over, and the s since. */

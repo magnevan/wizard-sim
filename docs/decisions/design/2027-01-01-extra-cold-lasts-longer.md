@@ -2,6 +2,8 @@
 status: proposed
 date: 2027-01-01
 topic: Spell grammar and elements
+fights: [spells]
+fights-line: In New combat only, extra Cold keeps enemies slowed for up to 20 s instead of 10
 ---
 # Extra Cold makes the slow last longer
 

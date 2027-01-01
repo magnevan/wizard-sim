@@ -1,22 +1,25 @@
-/** Sword and shield against a pack, for the page beside this file: the game's own rules, drawn as shapes. Trial rules in FRONT (config.ts). */
+/** Sword, maul and shield against a pack, for the page beside this file: the game's own rules, drawn as shapes. Trial rules in FRONT (config.ts). */
 import { AI, ARCH, BTN, CASTING, EL, FOES_MODE, KIND, MAX_SEATS, N_EL, NO_INPUT, PHASE, createWorldWith, loadRoom, quantize, spawnEnemy, step, withEnemyMagic, type Mode, type PlayerInput, type World } from '../../packages/sim/src';
 import { ARMS, FRIENDLY, FRONT, HUNT } from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { guardFull } from '../../packages/sim/src/guards';
+import { SHAPED } from '../../packages/sim/src/hands';
 
 export { FRONT, ARMS, HUNT, EL };
 export const ready = loadRoom('foes');
-const MODE = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => 0.6, runeMax: (_w: World, _i: number, id: number) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : id === EL.fire || id === EL.earth ? 3 : 1) } as Mode);
+const MODE = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => 0.6, runeMax: (_w: World, _i: number, id: number) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : 3) } as Mode);
 const g = ARCH.swarmer, fill = (n: number, a: number) => Array<number>(n).fill(a);
 export const PACKS: Record<string, number[]> = { goblins: fill(14, g), brute: [...fill(6, g), ARCH.brute], archers: [...fill(6, g), ...fill(2, ARCH.caster)] };
-export type Rule = 'today' | 'new' | 'maul';
-export interface Play { w: World; now: boolean; /** The held weapon's element. */ arm: number; plan: number[]; want: '' | 'swing' | 'fire'; hold: number; rest: number; tick: number; over: '' | 'won' | 'fell'; face: number }
+export type Rule = 'today' | 'same' | 'twist' | 'maul';
+/** The runes offered on the page, by name. */
+export const RUNES: Record<string, number> = { fire: EL.fire, cold: EL.cold, lightning: EL.lightning, arcane: EL.arcane, water: EL.water, earth: EL.earth };
+export interface Play { w: World; now: boolean; /** The held weapon's element. */ arm: number; /** The rune put through it. */ rune: number; plan: number[]; want: '' | 'swing' | 'fire'; hold: number; rest: number; tick: number; over: '' | 'won' | 'fell'; face: number }
 
 const go = (w: World, a: PlayerInput) => step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p ? NO_INPUT : a)));
 /** A wizard with the Flame sword and the Bulwark, or the maul, already in hand, and a pack a few steps off. */
-export function begin(seed: number, pack: string, rule: Rule): Play {
+export function begin(seed: number, pack: string, rule: Rule, rune = 'fire'): Play {
   const now = rule === 'today', arm = rule === 'maul' ? EL.earth : EL.fire;
-  Object.assign(FRONT, { arms: +!now, swing: +!now, back: now ? 0 : 4, mend: now ? 0 : 4 }); HUNT.block = 12; FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
+  Object.assign(FRONT, { any: rule === 'same' ? 1 : rule === 'twist' ? 2 : 0, arms: +!now, swing: +!now, back: now ? 0 : 4, mend: now ? 0 : 4 }); HUNT.block = 12; FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
   const w = createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
   b.x[0] = b.y[0] = 0; w.enc.state[1] = 2;
@@ -25,7 +28,7 @@ export function begin(seed: number, pack: string, rule: Rule): Play {
   full(); b.hp[0] = b.maxHp[0]; b.x[0] = b.y[0] = 0;
   const who = PACKS[pack];
   who.forEach((a, k) => { const far = a === ARCH.caster, t = (k / who.length - 0.5) * 1.5 + ((seed * 7 + k) * 0.618 % 1) * 0.15, r = (far ? 12 : 8) + ((seed + k) * 0.414 % 1) * 2; spawnEnemy(w, a, Math.cos(t) * r, Math.sin(t) * r, { face: 0.5 }); });
-  return { w, now, arm, plan: [], want: '', hold: 0, rest: 0, tick: 0, over: '', face: 0 };
+  return { w, now, arm, rune: now || rule === 'maul' ? arm : RUNES[rune], plan: [], want: '', hold: 0, rest: 0, tick: 0, over: '', face: 0 };
 }
 export const foes = (w: World): number[] => { const o: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0) o.push(i); return o; };
 export interface Hands { mx: number; my: number; swing: boolean; fire: boolean; shield: boolean; /** A tap not used yet. */ tap?: '' | 'swing' | 'fire' }
@@ -42,7 +45,7 @@ export function tick(p: Play, h: Hands) {
     const on = p.want === 'swing' ? p.hold < 3 : p.hold < (p.now ? 30 : 3) || (h.fire && p.hold < 90); p.hold++;
     if (on) buttons = BTN.force; else { p.want = ''; p.rest = 1; }
   } else if (p.rest > 0) p.rest--;
-  else if (idle && (h.fire || h.tap === 'fire') && s.runes[p.arm - 1] >= 1) { p.plan = [p.arm]; p.want = 'fire'; p.hold = 0; }
+  else if (idle && (h.fire || h.tap === 'fire') && s.runes[p.rune - 1] >= 1) { p.plan = [p.rune]; p.want = 'fire'; p.hold = 0; }
   else if (idle && (h.swing || h.tap === 'swing')) { p.want = 'swing'; p.hold = 0; }
   if (h.shield && !p.plan.length && !s.queueLen[0] && !press0 && (!p.now || !p.want)) buttons |= BTN.self;
   const before = b.hp[0];
@@ -61,11 +64,13 @@ export function auto(p: Play): Hands {
   if (big !== undefined && away < 3.2) { const q = Math.hypot(b.x[big] - b.x[0], b.y[big] - b.y[0]) || 1; return { mx: (b.x[0] - b.x[big]) / q, my: (b.y[0] - b.y[big]) / q, swing: false, fire: false, shield: false }; } // out from under the slam
   return { mx: (b.x[t] - b.x[0]) / l * go, my: (b.y[t] - b.y[0]) / l * go, swing: d < 1.8 && !(p.now && danger), fire: d < 2.4 && close.length >= 2 && !p.want && !(p.now && danger), shield: p.now ? danger : d < 3 };
 }
-export function look(w: World) {
+/** How wide (rad, to each side) the blow of these runes swings. */
+export const wide = (el: number): number => 2 * Math.PI * ((FRONT.any === 2 ? SHAPED[el]?.half : undefined) ?? 1 / (2 * Math.PI));
+export function look(w: World, rune = w.seats.weapon[0]) {
   const b = w.bodies, m = w.missiles, s = w.seats, shots: [number, number][] = []; for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && !m.wait[j]) shots.push([m.x[j], m.y[j]]);
   const S = ARCH.brute;
   return {
-    foes: foes(w).map((i) => ({ x: b.x[i], y: b.y[i], r: b.r[i], big: b.arch[i] === S, far: b.arch[i] === ARCH.caster, hits: b.ai[i] === AI.windup, lies: b.down[i] > 0, hp: b.hp[i] / b.maxHp[i], slam: b.arch[i] === S && b.ai[i] === AI.windup ? [b.lockX[i], b.lockY[i], ARCHETYPES[S].slamRadius!] : null })), shots,
-    me: { x: b.x[0], y: b.y[0], face: b.face[0] * 2 * Math.PI, hp: Math.max(0, b.hp[0] / b.maxHp[0]), fire: s.runes[s.weapon[0] === EL.earth ? EL.earth - 1 : EL.fire - 1], maul: s.weapon[0] === EL.earth, guard: !!s.guard[0], up: s.guardT[0] > 0, gh: s.guard[0] ? s.guardHp[0] / guardFull(w, 0) : 0, back: s.guardCd[0] / 60, sword: !!s.weapon[0], half: ARMS.blockBulwark * 2 * Math.PI },
+    foes: foes(w).map((i) => ({ x: b.x[i], y: b.y[i], r: b.r[i], big: b.arch[i] === S, far: b.arch[i] === ARCH.caster, hits: b.ai[i] === AI.windup, lies: b.down[i] > 0, on: b.frozen[i] || b.chill[i] > 0 ? EL.cold : b.burn[i] > 0 ? EL.fire : b.wet[i] > 0 ? EL.water : 0, hp: b.hp[i] / b.maxHp[i], slam: b.arch[i] === S && b.ai[i] === AI.windup ? [b.lockX[i], b.lockY[i], ARCHETYPES[S].slamRadius!] : null })), shots,
+    me: { x: b.x[0], y: b.y[0], face: b.face[0] * 2 * Math.PI, hp: Math.max(0, b.hp[0] / b.maxHp[0]), fire: s.runes[rune - 1], maul: s.weapon[0] === EL.earth, guard: !!s.guard[0], up: s.guardT[0] > 0, gh: s.guard[0] ? s.guardHp[0] / guardFull(w, 0) : 0, back: s.guardCd[0] / 60, sword: !!s.weapon[0], half: ARMS.blockBulwark * 2 * Math.PI },
   };
 }

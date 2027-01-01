@@ -2,7 +2,7 @@
  * Fighting up close by the trial's rules (FRONT, sim config.ts), for a still (shots.ts `front-<moment>`): seat 0 conjures its arms and does
  * the one thing, goblins and a brute before it, `ticks` on from the button.
  */
-import { ARCH, BTN, EL, FRONT, MAX_SEATS, NO_INPUT, N_EL, T, devSpawnEnemy, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { ARCH, BTN, EL, FRONT, MAX_SEATS, NO_INPUT, N_EL, devSpawnEnemy, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
 
 /** Held still behind the guard, a Strike from behind it, a long Strike and a wave with Fire, the guard beaten down, and the maul's smash and fissure with Earth. */
@@ -26,7 +26,7 @@ export function stageFront(w: World, view: View3D, to: FrontMoment, ticks: numbe
   if (maul) devSpawnEnemy(w, ARCH.brute, home[0] + 4.4, home[1] + 3.4);
   run(20, { buttons: up });
   const held = to === 'wave' || to === 'fissure' ? 40 : 2;
-  if (to === 'down') { s.guardHp[0] = 0; s.guardCd[0] = T(FRONT.back); }
+  if (to === 'down') { s.guardHp[0] = 0.01; for (let k = 0; k < 120 && s.guardHp[0] > 0; k++) next({ buttons: up }); } // (the next blow breaks it)
   else if (to !== 'raised') { if (to !== 'swing') next({ buttons: up, press0: own }); run(held, { buttons: up | BTN.force }); }
   run(ticks, { buttons: up });
   return () => next({ buttons: up });

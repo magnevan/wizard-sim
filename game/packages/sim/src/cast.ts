@@ -806,9 +806,10 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).
   // Any weapon move or spell drops the block, and so does the fixed recovery after a Retreat. A two-handed weapon (the
   // bow, the maul) leaves no hand for it: the guard rides on the back.
-  // (FRONT.swing: one that is up stays up over your strikes, and while runes are queued behind it)
+  // (FRONT.swing: one that is up stays up over your strikes, and while runes are queued behind it; knocked down, it goes up again for
+  // as long as Space stays held. Space pressed with runes queued is still the Self cast.)
   const wasUp = s.guardT[i] > 0;
-  const defend = s.guard[i] && held & BTN.self && (s.queueLen[i] === 0 || (!!FRONT.swing && wasUp)) && !twoHanded(s.weapon[i]);
+  const defend = s.guard[i] && held & BTN.self && (s.queueLen[i] === 0 || (!!FRONT.swing && (wasUp || (!(pressed & BTN.self) && s.bufCast[i] !== CAST_ID.self)))) && !twoHanded(s.weapon[i]);
   s.guardT[i] = defend && !s.guardCd[i] && (FRONT.swing ? s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover : s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i]) && canAct(w, i) ? s.guardT[i] + 1 : 0;
   if (wasUp && !s.guardT[i]) guardRelease(w, i); // the Prism's Lance
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast

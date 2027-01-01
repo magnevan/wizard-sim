@@ -697,8 +697,8 @@ add('fan', {
 
 // ---- Fighting up close ----
 add('front', {
-  arms: { text: '1 = the Flame sword and the maul take Fire and Earth through the blade: a tap is a long blow, a hold a wave or a fissure. Earth through the maul stops anybody who is about to strike, brutes too. They cost no Binding, don\'t slow you and don\'t run out.', reach: 'weapon', works: 'front.reel' },
-  reel: { text: 'How long (s) an enemy reels when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
+  arms: { text: '1 = the Flame sword and the maul take Fire and Earth through the blade: a tap is a long blow, a hold a wave or a fissure. Earth through the maul stops anybody who is about to strike, brutes too. They cost no Binding, don\'t slow you and don\'t run out.', reach: 'weapon', works: 'front.floors' },
+  floors: { text: 'How long (s) an enemy lies on the ground when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
   swing: { text: '1 = a raised guard stays up while you strike or queue runes, and every guard stops blows from its front.', reach: 'guard', works: 'front.back front.mend' },
   back: { text: 'How long (s) a guard that breaks is down before it comes back, half whole. 0 = it is gone, and has to be conjured again.', reach: 'guard', works: 'front.mend' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },

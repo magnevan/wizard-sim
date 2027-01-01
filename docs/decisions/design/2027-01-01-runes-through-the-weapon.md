@@ -10,10 +10,10 @@ fights-line: Trial, off: sword and maul take their own runes through the blade, 
 **Decision.** For the user to try, off in the normal game (the trial "Sword, maul and shield" in the fights room; `FRONT` in `config.ts`). Picked by the user from a card on 2027-01-01: "Sword, maul and Bulwark".
 
 - **Runes of the weapon's own element go through the blade.** Fire with the Flame sword, Earth with the maul: a tap is a longer blow, a hold sends a wave or a fissure. Every other spell is cast as before. It extends the [Flame sword trial](../../explorations/2026-12-27-flame-sword.md) (`?sword=1`).
-- **The maul answers brutes.** Earth through it breaks off whatever an enemy is about to do, up close and along the fissure, and they reel for 1.5 s (`reel`). Without runes it only breaks a goblin's blow.
+- **The maul answers brutes.** Earth through it breaks off whatever an enemy is about to do, up close and along the fissure, and throws them to the ground for 1.5 s (`floors`). Without runes it only breaks a goblin's blow.
 - **These two weapons cost no Binding, don't slow you and don't run out.** The shield costs a Binding and slows you.
 - **A raised shield stays up while you strike or queue runes**, and every kind of shield stops blows from its front (today only the Bulwark and the Spike do). Your back is open. The maul takes both hands, so it has no shield to raise.
-- **A beaten shield comes back** after 4 s, half whole (`back`), and each enemy a blow of yours lands on mends it by 4 (`mend`). Carried and not raised it does as little as today.
+- **A beaten shield comes back** after 4 s, half whole (`back`); until then it does nothing. And each enemy a blow of yours lands on mends it by 4 (`mend`). Carried and not raised it does as little as today.
 
 **Why.** Part of a wider aim: more ways to play than keeping away with spells. Today whoever fights with a weapon loses far more than whoever casts, and the shield makes you choose between stopping blows and dealing them.
 
@@ -24,12 +24,12 @@ fights-line: Trial, off: sword and maul take their own runes through the blade, 
 | Sword today | 1.78 | 23 |
 | Maul today | 1.66 | 26 |
 | Sword by the trial | 1.25 | 36 |
-| Sword and Bulwark by the trial | 0.47 | 42 |
-| Maul by the trial, smash and fissure | 0.75 | 44 |
+| Sword and Bulwark by the trial | 0.44 | 42 |
+| Maul by the trial, smash and fissure | 0.74 | 42 |
 | Spells from up close | 0.25 | 47 |
 | Keeping away with spells | 0.45 | 43 |
 
-Against two brutes alone the maul won none of six tries today and five by the trial. Beside a healer, without friendly fire and with half more enemies, the one in front with a maul lost 0.74 bars in the fight `two-brutes` instead of 4.43, and with sword and Bulwark 1.49 (six tries each).
+Against two brutes alone, 24 tries each, the maul won none by today's rules and 79 % by the trial; with six goblins beside them none and 63 %. Beside a healer, without friendly fire and with half more enemies, the one in front with a maul lost 0.85 bars in the fight `two-brutes` instead of 4.43, and with sword and Bulwark 1.11 (six tries each).
 
 **What it can't tell.** The script picks its blows by simple rules and is no person; the samples are small. The maul's numbers hang on throwing the fissure at a brute that winds up out of reach: without that it still lost to two brutes. Whether standing in front is fun is for a person to say.
 

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
-import { damageGuard, guardFull, guardMelee } from '../src/guards';
+import { breakWindup } from '../src/blows';
+import { damageGuard, guardFull, guardMelee, guardOf } from '../src/guards';
 
 const ON = { arms: 1, swing: 1, back: 4, mend: 4 }, OFF = { ...FRONT };
 beforeEach(() => void Object.assign(FRONT, ON));
@@ -22,7 +23,7 @@ function armed(weapon: number, guard = 0) {
   return w;
 }
 /** A body of this kind about to strike, where the next blow lands. */
-function striker(w: World, arch: number) { const i = spawnEnemy(w, arch, w.bodies.x[0] + 1.5, w.bodies.y[0]); w.bodies.ai[i] = AI.windup; w.bodies.aiT[i] = 0; return i; }
+function striker(w: World, arch: number) { const i = spawnEnemy(w, arch, w.bodies.x[0] + 1.5, w.bodies.y[0]); w.bodies.ai[i] = AI.windup; w.bodies.aiT[i] = 0; w.bodies.target[i] = 0; return i; }
 
 it('takes its own runes through the maul, and no others', () => {
   for (const [els, text] of [[[EL.earth], 'strike'], [[EL.fire], ''], [[EL.life, EL.earth], '']] as const) {
@@ -48,7 +49,9 @@ it('stops a brute\'s slam with Earth through the maul only', () => {
     const i = striker(w, arch); w.bodies.hp[i] = w.bodies.maxHp[i] = 900;
     let broke = false;
     for (let t = 0; t < 30 && !broke; t++) { run(w, 1, { buttons: t === 0 ? BTN.force : 0 }); broke = w.bodies.ai[i] !== AI.windup; } // (Earth may throw it down too, which ends the wind-up as well)
+    expect(w.bodies.hp[i]).toBeLessThan(900);
     expect(broke, `${runes} runes, kind ${arch}`).toBe(!!runes || arch === ARCH.swarmer);
+    if (runes) expect(w.bodies.down[i]).toBeGreaterThan(60);
   }
 });
 
@@ -73,6 +76,37 @@ it('brings a beaten guard back half whole, and blows mend it', () => {
   const i = striker(w, ARCH.swarmer); w.bodies.ai[i] = AI.cooldown;
   const had = s.guardHp[0]; run(w, 1, { buttons: BTN.force }); run(w, 20);
   expect(s.guardHp[0]).toBe(had + FRONT.mend);
+});
+
+it('stops blows from the front with any guard and none from behind, and a beaten one does nothing', () => {
+  const w = armed(EL.fire, EL.earth), s = w.seats; w.bodies.face[0] = 0;
+  s.guard[0] = GUARD.ember; s.guardHp[0] = 60; s.guardT[0] = 40;
+  expect(guardMelee(w, 0, -1, 10, -1, 0)).toBe(0); expect(s.guardHp[0]).toBe(50);
+  expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeGreaterThan(0);
+  damageGuard(w, 0, 999); expect(guardOf(w, 0)).toBe(0); expect(guardMelee(w, 0, -1, 10, -1, 0)).toBe(1);
+});
+
+it('charges the Prism once for a blow, and a beaten Prism loses its charge', () => {
+  const w = armed(EL.fire, EL.earth), s = w.seats; w.bodies.face[0] = 0;
+  s.guard[0] = GUARD.prism; s.guardHp[0] = 60; s.guardT[0] = 40; s.guardCharge[0] = 0;
+  guardMelee(w, 0, -1, 10, -1, 0); expect(s.guardCharge[0]).toBe(10);
+  damageGuard(w, 0, 999); expect(s.guardCharge[0]).toBe(0);
+});
+
+it('raises the guard again after a knockdown with runes queued, while Space stays held', () => {
+  const w = armed(EL.fire, EL.earth);
+  run(w, 10, { buttons: BTN.self }); run(w, 1, { buttons: BTN.self, press0: EL.fire });
+  w.bodies.stun[0] = 10; run(w, 5, { buttons: BTN.self }); expect(w.seats.guardT[0]).toBe(0);
+  run(w, 20, { buttons: BTN.self }); expect(w.seats.guardT[0]).toBeGreaterThan(0); expect(w.seats.queueLen[0]).toBe(1);
+});
+
+it('sends no shockwave from a slam broken off, and the fissure spares who can\'t be hurt', () => {
+  const w = armed(EL.earth), i = striker(w, ARCH.brute), hp = w.bodies.hp[0];
+  w.bodies.slamX[i] = w.bodies.x[0]; w.bodies.slamY[i] = w.bodies.y[0];
+  breakWindup(w, i, true); w.bodies.down[i] = 0; run(w, 60); expect(w.bodies.hp[0]).toBe(hp);
+  const v = armed(EL.earth), j = striker(v, ARCH.brute);
+  v.mode = { ...v.mode, unhurt: (_w, k) => k === j };
+  run(v, 1, { press0: EL.earth }); run(v, 20, { buttons: BTN.force }); run(v, 20); expect(v.bodies.down[j]).toBe(0);
 });
 
 it('is today\'s game while it is off', () => {

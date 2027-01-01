@@ -65,7 +65,7 @@ export function look(w: World) {
   const b = w.bodies, m = w.missiles, s = w.seats, shots: [number, number][] = []; for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && !m.wait[j]) shots.push([m.x[j], m.y[j]]);
   const S = ARCH.brute;
   return {
-    foes: foes(w).map((i) => ({ x: b.x[i], y: b.y[i], r: b.r[i], big: b.arch[i] === S, far: b.arch[i] === ARCH.caster, hits: b.ai[i] === AI.windup, hp: b.hp[i] / b.maxHp[i], slam: b.arch[i] === S && b.ai[i] === AI.windup ? [b.lockX[i], b.lockY[i], ARCHETYPES[S].slamRadius!] : null })), shots,
+    foes: foes(w).map((i) => ({ x: b.x[i], y: b.y[i], r: b.r[i], big: b.arch[i] === S, far: b.arch[i] === ARCH.caster, hits: b.ai[i] === AI.windup, lies: b.down[i] > 0, hp: b.hp[i] / b.maxHp[i], slam: b.arch[i] === S && b.ai[i] === AI.windup ? [b.lockX[i], b.lockY[i], ARCHETYPES[S].slamRadius!] : null })), shots,
     me: { x: b.x[0], y: b.y[0], face: b.face[0] * 2 * Math.PI, hp: Math.max(0, b.hp[0] / b.maxHp[0]), fire: s.runes[s.weapon[0] === EL.earth ? EL.earth - 1 : EL.fire - 1], maul: s.weapon[0] === EL.earth, guard: !!s.guard[0], up: s.guardT[0] > 0, gh: s.guard[0] ? s.guardHp[0] / guardFull(w, 0) : 0, back: s.guardCd[0] / 60, sword: !!s.weapon[0], half: ARMS.blockBulwark * 2 * Math.PI },
   };
 }

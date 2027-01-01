@@ -1,4 +1,4 @@
-// The chase page: writes index.html and the game's rules as one script (front.js) to a folder, ready to publish. README.md beside this file.
+// Sword and shield on a phone: writes index.html and the game's rules as one script (front.js) to a folder, ready to publish.
 // node tools/front/build.mjs [--out shots/front]
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

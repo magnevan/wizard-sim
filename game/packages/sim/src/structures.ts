@@ -690,8 +690,8 @@ export function tickStructures(w: World): void {
       const p = paid ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, v.alive[k] === FRONT_KIND.fissure ? EL.earth : EL.fire)
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
-      if (v.alive[k] === FRONT_KIND.fissure && b.team[i] !== b.team[v.owner[k]]) breakWindup(w, i, true);
-      hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
+      const dealt = hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
+      if (v.alive[k] === FRONT_KIND.fissure && dealt > 0) breakWindup(w, i, true);
       if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], (onlyShield ? STRUCT.shove : 4) * friendShare(w, v.owner[k], i).push * (water ? tideMore(w, v.owner[k], i) : 1));
     }
     // The Shove wave sweeps shots away.

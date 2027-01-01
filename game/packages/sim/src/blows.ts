@@ -1,7 +1,7 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
-import { openPrice } from './auras';
+import { bulldozes, openPrice } from './auras';
 import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT, T } from './config';
 import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
@@ -16,7 +16,9 @@ import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
+import { breakCall } from './jobs';
+import { NOWHERE } from './enemies';
 import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
@@ -124,13 +126,16 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   return met;
 }
 
-/** Breaks body i's wind-up: a goblin's, which then rests, or (`all`) anybody's, who also reels for FRONT.reel s. */
+/**
+ * Breaks body i's wind-up: a goblin's, which then rests, or (`all`) anybody's, who also lies on the ground for FRONT.floors s. Things that
+ * only stand there keep their beat (a war drum), a caller tries again as after any broken call, and a slam broken off sends no shockwave.
+ */
 export function breakWindup(w: World, i: number, all: boolean): void {
-  const b = w.bodies;
-  if (b.kind[i] === KIND.enemy && b.ai[i] === AI.windup && (all || b.arch[i] === ARCH.swarmer)) {
-    b.ai[i] = AI.cooldown; b.aiT[i] = 0;
-    if (all) b.stun[i] = Math.max(b.stun[i], T(FRONT.reel));
-  }
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
+  if (b.kind[i] !== KIND.enemy || b.ai[i] !== AI.windup || a.passive || (!all && b.arch[i] !== ARCH.swarmer)) return;
+  if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE;
+  if (a.calls) breakCall(w, i); else { b.ai[i] = AI.cooldown; b.aiT[i] = 0; }
+  if (all && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(FRONT.floors));
 }
 
 /** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */

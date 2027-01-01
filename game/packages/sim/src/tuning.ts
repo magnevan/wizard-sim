@@ -98,7 +98,7 @@ table('siphon', 'Weapons & guards', T(SIPHON));
 table('arms', 'Weapons & guards', T(ARMS));
 table('guardStops', 'Weapons & guards', T(GUARD_STOPS), undefined, [-1, 0.9, 0.05]);
 table('front', 'Fighting up close', T(FRONT), ['arms', 'swing'], [0, 1, 1]);
-table('front', 'Fighting up close', T(FRONT), ['reel', 'back', 'mend'], [0, 20, 0.5]);
+table('front', 'Fighting up close', T(FRONT), ['floors', 'back', 'mend'], [0, 20, 0.5]);
 table('body', 'Bodies', T(BODY));
 table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate'));
 table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);

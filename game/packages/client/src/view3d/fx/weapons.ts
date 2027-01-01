@@ -24,6 +24,7 @@ import {
   sweepFling,
   sweepTurn,
   type World,
+  GUARD_EL,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
 import { addedEls, blowEls } from '../../art/infuse';
@@ -173,6 +174,12 @@ export class WeaponFx {
       if (e.ev === EV.knock) {
         const src = e.src ?? e.who, dx = w.bodies.x[src] - e.x, dy = w.bodies.y[src] - e.y, d = Math.hypot(dx, dy) || 1, r = Math.min(d, w.bodies.r[e.who] + 0.1);
         this.traces.push({ tick, x: e.x + (dx / d) * r, y: e.y + (dy / d) * r, el: EL.earth, tint: EL.earth, move: 'knock', face: 0, reach: 0, life: KNOCK_LIFE });
+        continue;
+      }
+      // a guard beaten down (sim FRONT.back) bursts where it stood, and gathers there again
+      if (e.kind === 'move' && (move === 'guardbreak' || move === 'guardback') && e.who >= 0 && w.seats.guard[e.who]) {
+        const face = tau * w.bodies.face[e.who], tint = GUARD_EL[w.seats.guard[e.who]];
+        for (let j = -2; j <= 2; j++) this.traces.push({ tick, x: e.x + Math.cos(face + j * 0.35) * 0.9, y: e.y + Math.sin(face + j * 0.35) * 0.9, el: tint, tint, move: 'knock', face: 0, reach: 0, life: move === 'guardbreak' ? 0.8 : KNOCK_LIFE });
         continue;
       }
       // the bow's loose: a puff of frost out of the back of the bow

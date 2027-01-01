@@ -35,7 +35,7 @@ button[hidden]{display:none}</style></head><body>
 import { PACKS, auto, begin, look, ready, tick } from './front.js';
 const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
 const s = { rule: 'new', pack: 'goblins', who: 'you' }, hands = { mx: 0, my: 0, swing: false, fire: false, shield: false };
-const SAYS = { today: 'Fire sprays from your hand. You can\'t swing while the shield is up, and once it breaks it is gone.', new: 'Fire goes through the blade: tap for a long slash, hold for a wave. You can swing behind the shield, and it comes back 4 s after it breaks.', maul: 'Slow and heavy, two hands, no shield. Earth through it stops anyone about to strike, brutes too: tap up close, hold for a wave.' };
+const SAYS = { today: 'Fire sprays from your hand. You can\'t swing while the shield is up, and once it breaks it is gone.', new: 'Fire goes through the blade: tap for a long slash, hold for a wave. You can swing behind the shield, and it comes back 4 s after it breaks.', maul: 'Slow and heavy, two hands, no shield. Earth through it stops anyone about to strike, brutes too: tap up close, hold for a wave. A white ring: it is on the ground.' };
 let p, seed = 1, from = null, id = null, fx = [], begun = false;
 const over = () => { p = begin(seed++, s.pack, s.rule); fx = []; begun = false; hands.shield = hands.swing = hands.fire = false; hands.tap = ''; show(); };
 function show() {
@@ -71,7 +71,7 @@ function draw() {
     if (f.kind === 'block') { g.strokeStyle = '#ffffff'; g.lineWidth = 0.3; arc(m.x, m.y, 1.05, m.face, m.half); g.stroke(); }
     if (f.kind === 'break') { g.strokeStyle = '#8a5a2b'; g.lineWidth = 0.15; g.beginPath(); g.arc(m.x, m.y, 1 + (1 - a) * 1.5, 0, 7); g.stroke(); } }
   g.globalAlpha = 1;
-  for (const d of v.foes) { g.fillStyle = d.big ? '#8f3b2a' : d.far ? '#7a4fa0' : '#5f8a2f'; g.globalAlpha = 0.35 + 0.65 * d.hp; g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r), 0, 7); g.fill(); g.globalAlpha = 1; if (d.hits) { g.strokeStyle = '#c2361f'; g.lineWidth = 0.14; g.stroke(); } }
+  for (const d of v.foes) { g.fillStyle = d.big ? '#8f3b2a' : d.far ? '#7a4fa0' : '#5f8a2f'; g.globalAlpha = 0.35 + 0.65 * d.hp; g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r), 0, 7); g.fill(); g.globalAlpha = 1; if (d.lies) { g.strokeStyle = '#ffffff'; g.lineWidth = 0.14; g.setLineDash([0.3, 0.3]); g.beginPath(); g.arc(d.x, d.y, Math.max(0.42, d.r) + 0.2, 0, 7); g.stroke(); g.setLineDash([]); } if (d.hits) { g.strokeStyle = '#c2361f'; g.lineWidth = 0.14; g.stroke(); } }
   g.fillStyle = '#20301a'; for (const [x, y] of v.shots) { g.beginPath(); g.arc(x, y, 0.15, 0, 7); g.fill(); }
   g.strokeStyle = paint(m); g.lineWidth = m.maul ? 0.32 : 0.16; g.beginPath(); { const a = m.face + 0.9; g.moveTo(m.x + Math.cos(a) * 0.45, m.y + Math.sin(a) * 0.45); g.lineTo(m.x + Math.cos(a) * 1.15, m.y + Math.sin(a) * 1.15); } g.stroke();
   g.fillStyle = fx.some((f) => f.kind === 'hurt') ? '#ffffff' : '#2b6cff'; g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.beginPath(); g.arc(m.x, m.y, 0.5, 0, 7); g.fill(); g.stroke();

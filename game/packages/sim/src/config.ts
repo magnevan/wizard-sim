@@ -1084,10 +1084,10 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
 
 /**
  * A trial of fighting up close, off while `arms`, `swing`, `back` and `mend` are 0. `arms`: the Flame sword and the maul take the runes of their own element through the blade
- * (hands.ts armBlow), cost no Binding and no walking speed, and last. `reel`: s that whoever was about to strike reels when Earth through the maul
- * breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
+ * (hands.ts armBlow), cost no Binding and no walking speed, and last. `floors`: s that whoever was about to strike lies on the ground when Earth through
+ * the maul breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
  * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
  * or carried guard gets back for each enemy a blow of yours lands on.
  * why: design/2027-01-01-runes-through-the-weapon
  */
-export const FRONT = { arms: 0, reel: 1.5, swing: 0, back: 0, mend: 0 };
+export const FRONT = { arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0 };

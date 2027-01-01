@@ -1,3 +1,5 @@
+import { lookRound, openTo, wayAt } from '../src/roles';
+import { createTerrain } from '../src/terrain';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AI, ARCH, ARCHETYPES, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
 
@@ -125,7 +127,7 @@ describe('running from enemies', () => {
     try { const [line, half, round] = [widest(0), widest(0.5), widest(1)]; expect({ line: line > 200, half: half > 150 && half < 250, round: round < 120 }, `widest gap between two of them: ${line} ${half} ${round}`).toEqual({ line: true, half: true, round: true }); } finally { HUNT.ring = was; }
   });
 
-  it('small ones who share the work get in the way of who runs circles, hang back from who stands, and never run on ahead', () => {
+  it('small ones in two ranks get all round who runs circles, and never run on ahead', () => {
     const was = HUNT.block, run = (block: number, still = false): { side: number; ahead: number; far: number } => {
       HUNT.block = block;
       const w = field('foes', ARCH.swarmer, [...ring(8, 1.5), ...ring(8, 3)].map(([x, y]) => [x - 9, y])), b = w.bodies, all = Array.from({ length: 16 }, (_, q) => MAX_SEATS + q); let one = 0, ahead = 0, n = 0;
@@ -139,13 +141,20 @@ describe('running from enemies', () => {
       return { side: one / n, ahead: ahead / n / 16, far: all.filter((q) => Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) > HUNT.back - 2).length };
     };
     try {
-      const [ball, round, now, still] = [run(0), run(4), run(0, true), run(4, true)];
-      expect({ ball: ball.side > 0.3, round: round.side < ball.side / 2, ahead: round.ahead < 0.02, now: now.far, back: still.far >= 8 }, JSON.stringify([ball, round, now, still])).toEqual({ ball: true, round: true, ahead: true, now: 0, back: true });
+      const [ball, round, now, still] = [run(0), run(10), run(0, true), run(10, true)];
+      expect({ ball: ball.side > 0.3, round: round.side < ball.side / 2, ahead: round.ahead < 0.02, now: now.far, back: still.far >= 5 }, JSON.stringify([ball, round, now, still])).toEqual({ ball: true, round: true, ahead: true, now: 0, back: true });
     } finally { HUNT.block = was; }
   });
 
-  it('small ones who share the work may change from a wizard who walks to one who stands', () => {
-    const was = HUNT.block; HUNT.block = 4;
+  it('a ring round a wizard with rock on one side leaves that side out', () => {
+    const w = field('foes', ARCH.swarmer, [[9, 9]]); w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, [2, -8, 2, 8]] }); // (a long wall to the right of the middle)
+    w.bodies.x[0] = w.bodies.y[0] = 0; lookRound(w, 0);
+    const share = openTo(0.15) + 1 - openTo(0.85), back = [0, 0.1, 0.26, 0.5, 0.77, 0.99].map((a) => Math.abs(wayAt(openTo(a)) - a));
+    expect({ share: share < 0.12, back: Math.max(...back) < 1e-9 }, `${share} ${back}`).toEqual({ share: true, back: true });
+  });
+
+  it('small ones who surround may change from a wizard who walks to one who stands', () => {
+    const was = HUNT.block; HUNT.block = 12;
     try {
       const lost: number[] = [];
       for (let seed = 0; seed < 12; seed++) {

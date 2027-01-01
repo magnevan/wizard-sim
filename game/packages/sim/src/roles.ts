@@ -1,11 +1,12 @@
 /**
- * How a mass of small ones shares the work at one wizard, as a trial (HUNT.block): together they cover every way out.
- * The ways are WAYS: on as the wizard walks now, and turned off that by more and more to either side, to straight back. Each way goes to who
- * can be on it soonest, in that order, and that one makes for the nearest spot on it where it would be before the wizard. As they come nearer so do
- * the spots, and the net closes. Who is at the wizard already, and the nearest who have no way to cover (fan.ts: FAN.fit), go straight for them.
- * The rest make a second net HUNT.apiece s further out, and so on; who can't be anywhere in time hangs back.
+ * How a mass of small ones surrounds one wizard, as a trial (HUNT.block): a ring first, and then in from all sides at once.
+ * The nearest HUNT.block are the front rank, spread evenly over the ways that are open to the wizard (rock shuts the others by itself). Those
+ * who stand between the wizard and their place already come at them; those who have to go round run there first, in an arc HUNT.wide u off,
+ * until no opening is wider than HUNT.shut. At a wizard who stands, FAN.fit of them go in at once. The others are the second rank, all
+ * round HUNT.back u off.
+ * Each makes for where it will be at its place soonest, with the wizard going on as they do now, circling if they circle.
  * Worked out afresh each tick from where the bodies stand and how they move, so it adds nothing to a world's state.
- * why: design/2027-01-01-chase-cut-off-hold-back
+ * why: design/2027-01-01-goblins-who-surround-you
  */
 import { BODY, FAN, HUNT } from './config';
 import { len } from './geom';
@@ -14,7 +15,7 @@ import { clearWay } from './nav';
 import { cosTurns, sinTurns } from './trig';
 import { MAX_BODIES, MAX_SEATS, type World } from './world';
 
-/** Seconds until each body is where it stands in its wizard's way (0: it isn't cutting them off), and that spot. */
+/** Each body's part (0: it goes straight in, 1: front rank, 2: second rank), and the spot it runs to. */
 const meets = new Uint8Array(MAX_BODIES), meetX = new Float64Array(MAX_BODIES), meetY = new Float64Array(MAX_BODIES);
 /** The wizard each was given its work for: one who goes for another since then (enemies.ts picks after planFan) has none this tick. */
 const whose = new Int32Array(MAX_BODIES);
@@ -82,9 +83,9 @@ export function surround(w: World, t: number, pack: number[], front: number, gap
   }
 }
 
-/** Does body i run to get in wizard t's way? */
+/** Does body i run to a place round wizard t? */
 export const cutsOff = (i: number, t: number): boolean => meets[i] > 0 && whose[i] === t;
-/** Where body i runs to get in the way of wizard t; null: it doesn't, or its way there is shut. */
+/** Where body i runs to take its place round wizard t, or to get round what stands before that; null: it has none, or its way there is shut. */
 export function blockSpot(w: World, i: number, t: number): [number, number] | null {
   const b = w.bodies;
   if (!cutsOff(i, t)) return null;
@@ -111,8 +112,9 @@ export function lookRound(w: World, t: number): void {
   opens[RAYS] = 1;
 }
 const wrap = (a: number): number => a - Math.floor(a);
-/** The share of what is open that lies between direction 0 and direction `a` (turns), and back. */
+/** The share of what is open that lies between direction 0 and direction `a` (turns). */
 export function openTo(a: number): number { const at = wrap(a) * RAYS, k = Math.min(RAYS - 1, Math.floor(at)); return opens[k] + (opens[k + 1] - opens[k]) * (at - k); }
+/** The direction (turns) before which `share` of what is open lies. */
 export function wayAt(share: number): number { const s = wrap(share); let k = 0; while (k < RAYS - 1 && opens[k + 1] <= s) k++; return (k + (s - opens[k]) / (opens[k + 1] - opens[k])) / RAYS; }
 
 /** How much sooner than in reach body i lifts its weapon at wizard t, who walks into its way, u: as far as they come while it does. */

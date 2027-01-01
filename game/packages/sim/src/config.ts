@@ -1082,5 +1082,12 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
   return { range, rb, tanHalf: rb / Math.sqrt(Math.max(1e-6, c * c - rb * rb)) };
 }
 
-/** SCRATCH trial for the weapons and shields overhaul, all off at 0. feed: runes back for each enemy a blow lands on; stagger: blows break the wind-up of enemies with at most this much health; stops: every guard's block stops blows; swing: the guard stays raised while you swing; conc: Concentration back per point blocked; mend: health a blow gives your guard for each enemy it lands on; down: s a beaten guard is down before it can be raised again, instead of being lost; paid: a counter. */
-export const FRONT = { mend: 0, down: 0, feed: 0, stagger: 0, stops: 0, swing: 0, conc: 0, paid: 0 };
+/**
+ * A trial of fighting up close, off while `arms`, `swing`, `back` and `mend` are 0. `arms`: the Flame sword and the maul take the runes of their own element through the blade
+ * (hands.ts armBlow), cost no Binding and no walking speed, and last. `reel`: s that whoever was about to strike reels when Earth through the maul
+ * breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
+ * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
+ * or carried guard gets back for each enemy a blow of yours lands on.
+ * why: design/2027-01-01-runes-through-the-weapon
+ */
+export const FRONT = { arms: 0, reel: 1.5, swing: 0, back: 0, mend: 0 };

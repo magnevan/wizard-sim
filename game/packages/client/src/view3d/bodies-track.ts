@@ -13,6 +13,7 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes, isBellPlace,
+  guardDown,
 } from '@wizard-sim/sim';
 import { CHIEF_MODEL } from './chair';
 import { LANDLORD_MODEL } from './lord-moves';
@@ -484,10 +485,10 @@ export class BodyTrack {
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
     s.weaponInlay = s.weapon ? packInlay(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)) : 0;
-    s.guard = kind === 'wizard' && seat ? w.seats.guard[i] : 0;
+    s.guard = kind === 'wizard' && seat && !guardDown(w, i) ? w.seats.guard[i] : 0; // a beaten one is gone from the arm until it's back
     const led = s.guard ? formOf(w.seats.guardEls, i) : 0;
     s.guardInlay = led ? packInlay(led, extrasOf(w.seats.guardEls, i, led)) : 0;
-    s.block = kind === 'wizard' && seat && w.seats.guard[i] ? w.seats.guardT[i] : 0;
+    s.block = s.guard ? w.seats.guardT[i] : 0;
     if (kind === 'wizard') s.pal = i % 4;
     else if (arch === ARCH.sergeant) s.variant = 1;
     else if (arch === ARCH.soldier) s.variant = 1; // an ally soldier wears the academy guard's model (the yard's sparring soldiers have none yet)

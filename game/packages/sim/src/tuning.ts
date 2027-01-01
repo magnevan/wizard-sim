@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
+import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, FRONT, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -97,6 +97,8 @@ table('weather', 'World spells', T(WEATHER));
 table('siphon', 'Weapons & guards', T(SIPHON));
 table('arms', 'Weapons & guards', T(ARMS));
 table('guardStops', 'Weapons & guards', T(GUARD_STOPS), undefined, [-1, 0.9, 0.05]);
+table('front', 'Fighting up close', T(FRONT), ['arms', 'swing'], [0, 1, 1]);
+table('front', 'Fighting up close', T(FRONT), ['reel', 'back', 'mend'], [0, 20, 0.5]);
 table('body', 'Bodies', T(BODY));
 table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate'));
 table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);

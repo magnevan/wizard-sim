@@ -2,12 +2,12 @@
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
 import { openPrice } from './auras';
-import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
+import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT, T } from './config';
 import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { RES, guardFull, taken } from './guards';
+import { RES, mendGuard, taken } from './guards';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
@@ -16,8 +16,8 @@ import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
-import { ARCH, ARCHETYPES } from './archetypes';
-import { runeMax, AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
+import { ARCH } from './archetypes';
+import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -44,7 +44,7 @@ export interface Blow {
   swing?: number;
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
-  interrupt?: boolean;
+  breaks?: 'goblins' | 'all';
 }
 
 /** The most a nudged friend is pushed (u/s). */
@@ -112,15 +112,8 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       }
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
-    if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
-      b.ai[i] = AI.cooldown; b.aiT[i] = 0;
-    }
-    if (src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) {
-      const a = ARCHETYPES[b.arch[i]];
-      if (FRONT.stagger && a && b.maxHp[i] <= FRONT.stagger && b.ai[i] === AI.windup) { b.ai[i] = AI.cooldown; b.aiT[i] = 0; }
-      if (FRONT.mend && w.seats.guard[src]) w.seats.guardHp[src] = Math.min(guardFull(w, src), w.seats.guardHp[src] + FRONT.mend);
-      if (FRONT.feed) feed(w, src, FRONT.feed);
-    }
+    if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
+    if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }
   // its elements reach the harbor's two sources too
@@ -131,11 +124,13 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   return met;
 }
 
-/** Gives seat `i` runes back: to its emptiest pool. */
-export function feed(w: World, i: number, n: number): void {
-  const r = w.seats.runes; let low = -1, at = 1e9;
-  for (let e = 1; e <= N_EL; e++) { const m = runeMax(w, i, e); if (m > 0 && r[i * N_EL + e - 1] < m && r[i * N_EL + e - 1] / m < at) { low = e; at = r[i * N_EL + e - 1] / m; } }
-  if (low > 0) { r[i * N_EL + low - 1] = Math.min(runeMax(w, i, low), r[i * N_EL + low - 1] + n); FRONT.paid += n; }
+/** Breaks body i's wind-up: a goblin's, which then rests, or (`all`) anybody's, who also reels for FRONT.reel s. */
+export function breakWindup(w: World, i: number, all: boolean): void {
+  const b = w.bodies;
+  if (b.kind[i] === KIND.enemy && b.ai[i] === AI.windup && (all || b.arch[i] === ARCH.swarmer)) {
+    b.ai[i] = AI.cooldown; b.aiT[i] = 0;
+    if (all) b.stun[i] = Math.max(b.stun[i], T(FRONT.reel));
+  }
 }
 
 /** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */

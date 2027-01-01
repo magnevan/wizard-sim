@@ -252,7 +252,7 @@ export class SelfMarks {
     }
     const g = info.guard;
     this.show('guard', this.guard, !!g);
-    if (g) this.put('guardAt', `${Math.round(g.k * 100)}|${X.EL[g.el][2]}`, (v) => { const [wd, col] = v.split('|'); this.guardFill.style.width = `${wd}%`; this.guardFill.style.background = col; });
+    if (g) this.put('guardAt', `${Math.round(g.k * 100)}|${g.down ? '#8a8a94' : X.EL[g.el][2]}`, (v) => { const [wd, col] = v.split('|'); this.guardFill.style.width = `${wd}%`; this.guardFill.style.background = col; });
   }
 
   /** The runes under your feet: the queue being built, or the spell being cast (its runes bright, its name, a channel's time). */

@@ -11,11 +11,12 @@
  * why: design/2026-12-23-goblins-fan-out
  */
 import { ARCHETYPES } from './archetypes';
-import { FAN } from './config';
+import { FAN, HUNT } from './config';
 import { angleDiff, len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
+import { clearRoles, holdBack, sharesOut, takeCutters, walks } from './roles';
 import { workAdd } from './work';
 import { AI, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -46,7 +47,7 @@ function elbow(w: World, i: number, t: number): number {
 /** Once a tick, before anyone walks: everyone's place in the fan round the body it went for last tick. */
 export function planFan(w: World): void {
   const b = w.bodies, n = b.kind.length;
-  toGo.fill(0); toEdge.fill(0); waits.fill(0); goingIn.fill(0); skulk.fill(0);
+  toGo.fill(0); toEdge.fill(0); waits.fill(0); goingIn.fill(0); skulk.fill(0); clearRoles();
   if (!FAN.gap) return;
   comers.length = 0;
   // (one that is frozen, stunned or floored holds no place: somebody else steps in)
@@ -56,21 +57,24 @@ export function planFan(w: World): void {
   for (let t = 0; t < n; t++) {
     if (b.kind[t] !== KIND.wizard && b.kind[t] !== KIND.ally) continue;
     pack.length = 0; out.length = 0;
+    const shares = sharesOut(w, t), from = shares ? HUNT.back * 3 : FAN.from;
     asked += comers.length;
     for (const i of comers) {
       if (b.target[i] !== t) continue;
       const dx = b.x[i] - b.x[t], dy = b.y[i] - b.y[t], d = len(dx, dy);
-      if (d > FAN.from) continue;
+      if (d > from) continue;
       bearing[i] = atan2Turns(dy, dx);
       near[i] = d - (b.ai[i] === AI.approach ? 0 : FAN.keep); // one already at its blows keeps its place
       pack.push(i);
     }
     goingIn[t] = FAN.fit ? Math.min(pack.length, FAN.fit) : pack.length; // whoever skulks counts: it is still after this one
-    lurk(w, t);
+    if (shares && walks(w, t)) takeCutters(w, t, pack); // (nobody skulks after who walks on)
+    else lurk(w, t);
     if (FAN.fit && pack.length > FAN.fit) {
       pack.sort(byNear);
-      for (let k = FAN.fit; k < pack.length; k++) { waits[pack[k]] = 1; out.push(pack[k]); }
-      pack.length = FAN.fit;
+      const rest = pack.splice(FAN.fit);
+      if (shares) { holdBack(rest); places(w, t, rest, 1); }
+      for (const i of rest) { waits[i] = 1; if (!shares) out.push(i); }
     }
     places(w, t, pack);
     places(w, t, out);
@@ -113,8 +117,8 @@ export const prowlPace = (i: number, d: number): number => (skulk[i] === SKULK.c
 /** Body i's pace on its way in, as a multiple of its walk: it rushes when its turn at skulking is just over. */
 export const rushOf = (i: number): number => (skulk[i] === SKULK.rush ? FAN.rush : 1);
 
-/** Everyone's place in the fan that `pack` makes round body t. */
-function places(w: World, t: number, pack: number[]): void {
+/** Everyone's place in the fan that `pack` makes round body t, `each` of a turn from the next at most. */
+function places(w: World, t: number, pack: number[], each = FAN.gap / 360): void {
   const m = pack.length;
   if (m < 2) return;
   pack.sort(byBearing);
@@ -124,7 +128,7 @@ function places(w: World, t: number, pack: number[]): void {
     const gap = k ? bearing[pack[k]] - bearing[pack[k - 1]] : bearing[pack[0]] - bearing[pack[m - 1]] + 1;
     if (gap > widest) { widest = gap; first = k; }
   }
-  const from = bearing[pack[first]], gap = Math.min(FAN.gap / 360, 1 / m), edge = Math.min(Math.max(gap, elbow(w, pack[0], t)), 1 / m);
+  const from = bearing[pack[first]], gap = Math.min(each, 1 / m), edge = Math.min(Math.max(gap, elbow(w, pack[0], t)), 1 / m);
   const round = (k: number): number => { const a = bearing[pack[(first + k) % m]] - from; return a < 0 ? a + 1 : a; };
   let mid = 0;
   for (let k = 0; k < m; k++) mid += round(k) / m;
@@ -164,6 +168,19 @@ export function prowl(w: World, i: number, tx: number, ty: number, walked: boole
   const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
   const go = len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y);
   return { spot: go ? [x, y] : null, far: false };
+}
+
+/**
+ * Where body i, who hangs back (roles.ts), goes while its target is at (tx, ty), and at what share of its hurry: a place at its own
+ * distance, HUNT.back or a little more, as far from the others there as can be. It stands its ground before a target
+ * who comes at it, gives any other room, and follows one who leaves faster the further they get. null: it stays where it is.
+ */
+export function hangBack(w: World, i: number, t: number, tx: number, ty: number, walked: boolean): { spot: [number, number] | null; hurry: number } {
+  const b = w.bodies, dx = b.x[i] - tx, dy = b.y[i] - ty, d = len(dx, dy) || 1, r = HUNT.back + 2 * own(i, 3);
+  if (d < r && (d > r - 1.5 || b.vx[t] * dx + b.vy[t] * dy > 0.3 * d)) return { spot: null, hurry: 0 };
+  const turn = Math.max(-0.06, Math.min(0.06, toGo[i])), c = cosTurns(turn), s = sinTurns(turn);
+  const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
+  return { spot: len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null, hurry: Math.max(0, Math.min(1, (d - r) / 3)) };
 }
 
 /** Which way body i looks as it prowls to `spot`: along its path, turned as far towards its target at (tx, ty) as its walk allows (it has no side step). */

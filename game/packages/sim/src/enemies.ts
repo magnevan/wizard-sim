@@ -35,8 +35,9 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, keepApart, flankSpot, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
-import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
+import { blockSpot, cutsOff, hangsBack } from './roles';
+import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
+import { crowdedOut, fanEdge, fanFace, fanSpot, hangBack, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -308,7 +309,8 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
+    const hurry = cutsOff(i) ? runOf(w, i) / a.speed : huntPace(w, i, t, gap);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
@@ -319,12 +321,17 @@ export function tickEnemies(w: World): void {
       const c = a.charge;
       if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && (c.thorns ? boarsWay(w, i, b.x[i], b.y[i], sx, sy) : clearWay(w, b.x[i], b.y[i], sx, sy))) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
+        if (hangsBack(i)) {
+          const wait = hangBack(w, i, t, sx, sy, walked);
+          if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, (speed / hurry) * (0.7 + (hurry - 0.7) * wait.hurry)); }
+          continue;
+        }
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
       const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
-      const cut = live && !guards ? flankSpot(w, i, t, gap) ?? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
+      const cut = live && !guards ? blockSpot(w, i, t, gap) ?? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
       const fan = cut ?? (live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null), look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)

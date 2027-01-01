@@ -49,6 +49,7 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { shunsFire } from './trades';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
@@ -544,7 +545,7 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
   const v = speed * (detour ? 0.8 : 1);
-  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return false;
+  if (len(tx - b.x[i], ty - b.y[i]) < 0.3 || shunsFire(w, i, ux, uy)) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
   return detour;
 }

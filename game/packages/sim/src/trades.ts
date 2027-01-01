@@ -4,7 +4,7 @@
  *   FIRE     a wall of fire across the way you run: turn, blink over it, or put it out.
  *   COLD     a cloud of frost that creeps after you: it slows you, and hurts whoever stays in it. Lead it away.
  *   LIFE     mends the big ones, and the small ones only with no big one about. Go for him, or step into the beam, which is then yours.
- *   SHIELD   a wide pane that advances before those who shoot. Get round it, or beat it down.
+ *   SHIELD   a wide pane that he carries before those who shoot. Get round it, or beat it down.
  *   BONES    a necromancer, whatever his element, calls the dead up where they fell. With him they all drop.
  *
  * Shamans and priests cast alike. A hit breaks off a cast, and what is laid stays; Arcane undoes it all, and a cloud and a pane go with
@@ -44,9 +44,9 @@ export const TRADE = {
   life: { power: 1, big: 100, below: 0.95 },
   /**
    * The pane: how wide, u; how far before the middle of those it covers (`ahead`, and up to `most` to come within `behind` of a wizard), never nearer to a wizard than `off`; u/s and turns a second
-   * it comes on at; its pool (HEX.pool is a shaman's); how far from him those he covers may be, and a wizard for it to come on; turns to either side of him, seen from the wizard, within which he covers.
+   * it comes on at; its pool (HEX.pool is a shaman's); how far from him those he covers may be, and a wizard for it to come on; turns to either side of him, seen from the wizard, within which he covers; u before him he carries it.
    */
-  shield: { wide: 7, ahead: 1.8, most: 4, behind: 5, off: 1.5, pace: 4, turns: 0.11, pool: 32, covers: 16, side: 0.17 },
+  shield: { wide: 7, ahead: 1.8, most: 4, behind: 5, off: 1.5, pace: 4, turns: 0.11, pool: 32, covers: 16, side: 0.17, held: 1.7 },
   /** u round a necromancer in which he calls, and in which the dead drop as he falls; the rest as TWIST.bones has it. */
   bones: { near: 30, calls: 2, rests: 4, lies: 2, climbs: 1.5, health: 0.5, most: 7 },
   /** Does somebody big of his stand near mender i? */
@@ -116,6 +116,15 @@ export function layWall(w: World, i: number): void {
   q.lit[i] = q.way[i];
   for (const [x, y] of wallAtPoints(m.cx[i], m.cy[i], q.way[i])) floorDisc(w, x, y, f.wide, EL.fire, f.burns / SURFACE.fire, 1, i);
 }
+/** Does enemy i stand in a wall that one of his own laid? It doesn't burn them. */
+export function inOwnWall(w: World, i: number): boolean {
+  if (CASTERS.trades <= 0 || !w.trades || !w.magic || i < MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return false;
+  const b = w.bodies, m = w.magic;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (m.laid[j] > 0 && plies(w, j) && wallAtPoints(m.lx[j], m.ly[j], w.trades.lit[j]).some(([x, y]) => len(b.x[i] - x, b.y[i] - y) < TRADE.fire.wide + 0.5)) return true;
+  return false;
+}
+/** Would one with a trade walk into fire, going along (ux, uy)? He waits before it, or steps out of it. */
+export const shunsFire = (w: World, i: number, ux: number, uy: number): boolean => CASTERS.trades > 0 && (plies(w, i) || raises(w, i)) && surfAt(w, w.bodies.x[i], w.bodies.y[i]) !== SURF.fire && surfAt(w, w.bodies.x[i] + ux * 0.8, w.bodies.y[i] + uy * 0.8) === SURF.fire;
 /** Caster i has been undone: his wall goes out, his cloud is gone. */
 export function snuffWall(w: World, i: number): void {
   const m = w.magic!, q = w.trades!;
@@ -192,13 +201,19 @@ export function widenGlass(w: World, i: number): void {
   wl.hp[k] = wl.maxHp[k] = TRADE.shield.pool;
   setGlass(w, k, x, y, atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]));
 }
-/** Caster i's pane comes on with those it covers, and stops before a wizard in its way. */
-export function advanceGlass(w: World, i: number): void {
-  const wl = w.walls, b = w.bodies, g = TRADE.shield, k = paneOf(w, i), to = glassSpot(w, i);
-  if (!to) return;
+/** Where caster i walks to with his pane, so that it stands where it belongs (glassSpot); where he is with nobody near to cover them from. */
+export function carryTo(w: World, i: number): [number, number] {
+  const b = w.bodies, to = glassSpot(w, i), g = TRADE.shield;
+  return to ? [to[0] - cosTurns(to[2]) * g.held, to[1] - sinTurns(to[2]) * g.held] : [b.x[i], b.y[i]];
+}
+/** Caster i carries his pane before him, towards the nearest wizard: it goes where he walks, turns slowly, and never comes nearer than 1 u to a wizard. */
+export function carryGlass(w: World, i: number): void {
+  const wl = w.walls, b = w.bodies, g = TRADE.shield, k = paneOf(w, i), [t, off] = nearestWizard(w, i);
   const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2, was = atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]), old = [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] as const;
-  const dx = to[0] - x, dy = to[1] - y, d = len(dx, dy), by = d > 1e-6 ? Math.min(1, g.pace / 60 / d) : 0, turn = Math.max(-g.turns / 60, Math.min(g.turns / 60, angleDiff(atan2Turns(b.y[to[3]] - y, b.x[to[3]] - x), was)));
-  setGlass(w, k, x + dx * by, y + dy * by, was + turn);
+  const f = was + (t >= 0 && off <= g.covers * 1.5 ? Math.max(-g.turns / 60, Math.min(g.turns / 60, angleDiff(atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), was))) : 0);
+  // (thrown away from it, he has it with him again in a moment)
+  const dx = b.x[i] + cosTurns(f) * g.held - x, dy = b.y[i] + sinTurns(f) * g.held - y, d = len(dx, dy), by = d > 1e-6 ? Math.min(1, g.pace / 60 / d) : 0;
+  setGlass(w, k, x + dx * by, y + dy * by, f);
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s]) continue;
     const [now] = segDist(b.x[s], b.y[s], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);

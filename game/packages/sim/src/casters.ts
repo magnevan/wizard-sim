@@ -21,7 +21,7 @@ import { EL } from './elements';
 import { angleDiff, len } from './geom';
 import { snuffFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { TRADE, advanceGlass, aimWall, breakCall, isBig, layWall, plies, snuffWall, startCloud, widenGlass } from './trades';
+import { TRADE, aimWall, breakCall, carryGlass, carryTo, isBig, layWall, plies, snuffWall, startCloud, widenGlass } from './trades';
 import { breakGlass, paneOf } from './walls';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -170,7 +170,7 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   if (pane >= 0) {
     m.cast[i] = 0;
     if (!canAct(w, i)) return; // (it stands where it is while he can't walk it)
-    if (!alone(w, i)) { advanceGlass(w, i); return; }
+    if (!alone(w, i)) { carryGlass(w, i); return; }
     breakGlass(w, pane, true);
   }
   if (!m.cast[i]) {
@@ -218,8 +218,8 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   // Shield: the pane stands where he put it, before a friend who may walk on; it goes with the cast
   if (out === 0) {
     const [s] = there ? nearestWizard(w, t) : [-1];
-    if (s < 0 || !glass(t, atan2Turns(b.y[s] - b.y[t], b.x[s] - b.x[t]))) endCast(w, i, r.rests);
-    else if (trade) { widenGlass(w, i); m.cast[i] = 0; } // (it stays up by itself from here on, and he walks with it)
+    if (s < 0 || !glass(trade ? i : t, trade ? atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]) : atan2Turns(b.y[s] - b.y[t], b.x[s] - b.x[t]))) endCast(w, i, r.rests);
+    else if (trade) { widenGlass(w, i); m.cast[i] = 0; } // (he carries it from here on)
   } else if (out > 0 && paneOf(w, i) < 0) { m.cast[i] = 0; m.rest[i] = T(r.rests); m.glassT[i] = T(CASTER.undone.glass); }
 }
 
@@ -228,6 +228,7 @@ export function castStand(w: World, i: number, t: number): [number, number] | un
   const m = w.magic!, b = w.bodies, r = (plies(w, i) ? TRADE.casts[m.el[i]] : undefined) ?? ruleOf(m.el[i]);
   if (!r) return undefined;
   if (m.cast[i]) return [b.x[i], b.y[i]];
+  if (m.el[i] === EL.shield && plies(w, i) && paneOf(w, i) >= 0) return carryTo(w, i);
   const a = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (plies(w, i) ? 0 : m.side[i] ? CASTER.steps : -CASTER.steps);
   return [b.x[t] + cosTurns(a) * r.stands, b.y[t] + sinTurns(a) * r.stands];
 }

@@ -28,7 +28,7 @@ export const NEW_COMBAT: TuneSet = {
   says: [
     'Goblins, skeletons and other small ones get all the way round you before they close in. Archers spread round you too, and read a circle: turn back or stop just before they shoot, and they miss.',
     'Dead knights and cult bruisers come from different sides. Their charge keeps them coming, turns a little after you and mostly strikes, for half the harm.',
-    'Each caster has one job. Fire puts a burning wall across your way. Cold sends a cloud after you that slows you, and hurts if you stay in it. Life mends the big ones. Shield walks a wide glass in front of the archers. A necromancer calls up the skeletons and knights you have beaten, and when he falls they all drop. Arcane undoes what any of them has cast.',
+    'Each caster has one job. Fire puts a burning wall across your way, which spares his own side. Cold sends a cloud after you that slows you, and hurts if you stay in it. Life mends the big ones. Shield carries a wide glass in front of the archers. A necromancer calls up the skeletons and knights you have beaten, and when he falls they all drop. Arcane undoes what any of them has cast.',
     'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. Rock, walls and big enemies stop it. One that can\'t go costs nothing, and a ghost of you shows how far you could go.',
     'The elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most. Until then you walk at 0.7 times your speed.',
   ],

@@ -5,6 +5,7 @@ import { compile, imbueHalf, imbueReach } from '../src/compile';
 import { fireSpell, placeRadius, ringRadius } from '../src/effects';
 import { putAura } from '../src/auras';
 import { EL, N_EL } from '../src/elements';
+import { friendlyFire } from './friendly-fire';
 
 // More runes, more ground: n runes cover n times what one covers (design/2026-12-24-more-runes-more-ground).
 
@@ -54,7 +55,7 @@ describe('more runes, more ground', () => {
     expect(placeRadius(w, 0, compile(of('lightning', 3), 'place'))).toBeCloseTo(placeReach(compile(['lightning'], 'place')));
   });
 
-  it('a Fire aura of four burns goblins twice as far off, and friends no further than one of one', () => {
+  it('a Fire aura of four burns goblins twice as far off, and friends no further than one of one', () => { friendlyFire();
     const burnt = (n: number, friend: number, foe: number): [boolean, boolean] => {
       const w = room(), b = w.bodies, els = new Uint8Array(N_EL);
       els[EL.fire - 1] = n; els[EL.sigil - 1] = 1;

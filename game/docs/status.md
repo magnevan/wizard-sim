@@ -21,7 +21,7 @@ Milestone 1 (deterministic core) is done, and the game has grown past it (online
   - scald and freeze mixes
   - S2 shape mods (push, shatter, chain, burst)
   - Life spells only heal
-  - friendly fire is on
+  - no friendly fire (`FRIENDLY`, three knobs at 0)
 - **Surfaces:** water, ice and fire on a floor grid. Lightning surges through water.
 - **Shield:**
   - waves, rings, quick arcs and drawn walls

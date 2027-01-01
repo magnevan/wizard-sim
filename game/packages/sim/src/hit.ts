@@ -1,7 +1,7 @@
 /**
  * What a spell does to a body it touches: damage, healing and statuses, element by element
- * (the rules' PAYLOAD table). Friendly fire is on: harm lands on whoever is hit, ally or not
- * (pillar 3), an ally by FRIENDLY's shares. A Life spell only heals, and its other elements only help.
+ * (the rules' PAYLOAD table). Harm lands on whoever is hit, an ally by FRIENDLY's shares
+ * (none, as the game is). A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
 import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T } from './config';

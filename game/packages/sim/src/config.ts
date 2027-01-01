@@ -579,12 +579,14 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * `block`: how many of the small ones are the front rank, who get round a wizard and then close in together (roles.ts): round them `wide` u
  * off at `sprint` of their pace, until no opening is wider than `shut` turns. The others stay `back` u off, all round. They look `soon` s
  * ahead at most. 0: all of them go as in the modes without hunters.
+ * `big`: how near those who charge down a marked line come to a walking wizard then, u, from places all round and apart from each other. 0, or who stands: they come straight at you.
+ * `bend`: how far such a charge turns after you as it runs, degrees a second; they then keep coming while they wind up, and once they are past you they go on after you at once. 0: they stand to mark a line ahead of you and run it to its end.
  * Who shoots runs only to come nearer or to such a place, never to back off.
- * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you
+ * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, hold: 1, apart: 4, abreast: 5,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, big: 0, bend: 0, hold: 1, apart: 4, abreast: 5,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */

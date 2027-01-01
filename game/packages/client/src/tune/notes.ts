@@ -724,6 +724,8 @@ add('hunt', {
   sprint: { text: 'How much faster than their top speed they run to get round you. 1 = no faster.', reach: 'in:hunts enemy', works: 'hunt.block hunt.run.swarmer' },
   soon: { text: 'How far ahead (s) small enemies look for where they can be at their place round you.', reach: 'in:hunts enemy', works: 'hunt.block' },
   back: { text: 'How far off (u) the second rank stays, and up to 1.6 u more.', reach: 'in:hunts enemy', works: 'hunt.block' },
+  big: { text: 'With the front rank on: how near (u) dead knights, cult bruisers and the gang\'s chief come while you walk, each from its own side and apart from each other. 0 = straight at you, as they do when you stand.', reach: 'in:hunts enemy', works: 'hunt.block' },
+  bend: { text: 'How sharply (degrees a second) the charge of a dead knight, a cult bruiser or the gang\'s chief turns after you as it runs. They also keep coming while they get ready, aim at you and not ahead of you, and go on after you at once when they are past you. 0 = they stand still, aim ahead of you and run their line to its end.', reach: 'in:hunts enemy' },
   before: { text: 'How many seconds ahead of a walking wizard is the middle of the ring of archers. 0 = round where you stand, so somebody who circles leaves them behind.', reach: 'in:hunts enemy', works: 'hunt.ring' },
   lead: { text: 'How far ahead of a walking wizard archers and priests aim, grabbers dash and others charge. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
   apart: { text: 'How far (u) archers, priests and fire pots stand from each other. 0 = they bunch up behind one shield.', reach: 'in:hunts enemy', works: 'enemy.caster.reach' },

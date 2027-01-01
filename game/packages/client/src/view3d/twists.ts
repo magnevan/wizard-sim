@@ -18,7 +18,7 @@ const RINGS = 96, LIFT = 0.07;
 const KEG_UP = 2.0, HIGH = 15, FALLS = 0.28, ARROWS = 5;
 /** s before a rune on the ground is gone that it begins to flicker. */
 const GOING = 3.5;
-const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffb02e');
+const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
 /** u from a wizard to the mark that shows the way to a push's stone, and how near the stone it is no longer shown. */
 const WAY = 2.1, THERE = 20;
 
@@ -178,9 +178,9 @@ export class TwistView {
     }
     if (might) {
       const p = ground(q.mid[0], q.mid[1]), near = TWIST.might.near, in1 = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && !b.downed[s] && inMight(w, b.x[s], b.y[s])), next = mightNext(w), left = next ? next.secs / TWIST.might.shows : 1;
-      this.ring(p, near, MIGHT, 1, 1, in1.length ? 0.12 : 0.03 + 0.02 * Math.sin(now * 2.5), left, 0.09);
+      this.ring(p, near, MIGHT, 1, 1, in1.length ? 0.07 : 0.03 + 0.02 * Math.sin(now * 2.5), left, 0.09);
       if (next) this.ring(ground(next.x, next.y), near, MIGHT, 0.55 + 0.3 * Math.sin(now * 8), 1 - left, 0.18, 1, 0.05);
-      for (let e = 0; e < 12; e++) { const u = (now * 0.5 + e / 12) % 1, a = (e * Math.PI * 2) / 12; this.put(this.sparks, sparks++, p.x + Math.cos(a) * near, p.y + 1.6 * u, p.z + Math.sin(a) * near, 0.1 * (1 - u), [a, a, 0], MIGHT); }
+      for (let e = 0; e < 24; e++) { const u = (now * 0.5 + e * 0.381966) % 1, a = (e * Math.PI * 2) / 24, out = near * (e % 2 ? 1 : 0.35 + 0.05 * (e % 11)); this.put(this.sparks, sparks++, p.x + Math.cos(a) * out, p.y + 2 * u, p.z + Math.sin(a) * out, 0.15 * (1 - u), [a, a, 0], MIGHT); }
       for (const s of in1) { const [x, y] = at(s), f = ground(x, y); for (let e = 0; e < 5; e++) { const u = (now * 1.3 + e / 5) % 1, a = e * 2.4 + now * 2; this.put(this.sparks, sparks++, f.x + Math.cos(a) * 0.65, f.y + 2.3 * u, f.z + Math.sin(a) * 0.65, 0.14 * (1 - u), [a, a, 0], MIGHT); } }
     }
     for (const [m, n] of [[this.rings, this.n], [this.kegs, kegs], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.calls, calls], [this.beams, beams], [this.ways, ways]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }

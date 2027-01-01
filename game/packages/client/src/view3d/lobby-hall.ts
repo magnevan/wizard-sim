@@ -17,8 +17,8 @@ export const HALL = { half: 29, far: -16, near: 18 } as const;
 const HIGH = 6.6, NEAR = 0.45, THICK = 1.5, DEEP = 1.9, SPRING = 2.9;
 /** The practice floor's corners. */
 export const SAND = [14.4, -10.6, 28.85, 15.6] as const;
-/** How high the pillars' bowls stand, and the floor lies over the kit's own. */
-export const BOWL = 2.15, LAID = 0.02;
+/** How high the pillars' bowls stand, and what is laid flat lies over the kit's floor; how wide a pillar's foot is, which covers the hole that floor has for it. */
+export const BOWL = 2.15, LAID = 0.02, FOOT = 1.12;
 
 const BANNERS = import.meta.glob<string>('../../../../content/generated/textures/banner-*.png', { eager: true, query: '?url', import: 'default' });
 /** The cloth on each pier, from the left: the eight runes. */
@@ -159,7 +159,7 @@ export function layHall(q: Masonry, bays: readonly Bay[], pillars: readonly { x:
     q.face(of, [0, 0, 1], ...Array.from({ length: 8 }, (_, k): [number, number, number] => [...c(r1, k), z1]));
   };
   for (const p of pillars) {
-    q.box('trim', p.x - 0.78, p.x + 0.78, p.y - 0.78, p.y + 0.78, 0, 0.2); eight('trim', p.x, p.y, 0.8, 0.74, 0.2, 0.36); eight('wall', p.x, p.y, 0.62, 0.56, 0.36, 1.3); eight('trim', p.x, p.y, 0.58, 0.86, 1.3, 1.46); eight('trim', p.x, p.y, 0.86, 0.86, 1.46, 1.62);
+    eight('trim', p.x, p.y, FOOT, FOOT - 0.03, 0, 0.2); eight('trim', p.x, p.y, 0.8, 0.74, 0.2, 0.36); eight('wall', p.x, p.y, 0.62, 0.56, 0.36, 1.3); eight('trim', p.x, p.y, 0.58, 0.86, 1.3, 1.46); eight('trim', p.x, p.y, 0.86, 0.86, 1.46, 1.62);
   }
 
   // the sand's kerb: on three sides, for it runs to the wall

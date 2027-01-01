@@ -1,7 +1,7 @@
 /**
  * Trials of other rules as one switch, for the fights room (challenge-panel.ts): the same fight by today's rules or by a trial's.
  * A trial is a set of knobs of the Tune panel and nothing else, so a recording and a report carry it as they do any other tuning.
- * It is on for the fights room alone: never saved with the player's own tuning, and put back on leaving the room or as a match starts.
+ * It is on for the fights room and its lobby alone: never saved with the player's own tuning, and put back on leaving them or as a match starts.
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';

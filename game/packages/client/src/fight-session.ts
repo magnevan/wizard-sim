@@ -2,7 +2,7 @@
  * The fights chosen for the player's next sitting, all by the same rules: they stand on top of the fights room's list, and after each the room offers the next.
  * Chosen to differ from each other, not to be compared with older ratings. why: design/2027-01-01-new-combat-as-one-switch
  */
-import { CHALLENGES, type Challenge } from '@wizard-sim/sim';
+import { NEXT_UP, type Challenge } from '@wizard-sim/sim';
 import { setupOf, type FightRating } from './challenge-run';
 
 export const SESSION = {
@@ -10,7 +10,7 @@ export const SESSION = {
   says: 'Six different fights, about half an hour with the ratings. These buttons turn the new rules on, whatever is picked below. Try to win some of them up close.',
   /** The trial they are fought by (trial-rules.ts). */
   rules: 'new-combat',
-  fights: ['gang-open', 'edge-crowd-3', 'pack-around', 'front-and-sides', 'hold-the-stone', 'light-to-light'].map((id): Challenge => CHALLENGES.find((f) => f.id === id)!),
+  fights: NEXT_UP,
 };
 
 /** Rated alone by the session's rules. */

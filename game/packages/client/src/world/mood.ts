@@ -113,6 +113,9 @@ export const MOODS: Record<string, Mood> = {
   // under a roof: an even light from above so that every fight reads, no weather, and the light the wizards carry on the walls round them
   indoors: { sun: 1.5, sunCol: 0xffd9ae, sunAt: [-14, 40, 20], sky: 0x9aa4c8, ground: 0x4a3c30, hemi: 0.55, env: 0, bg: 0x141218, exposure: 1.05,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 3, carryRange: 7 },
+  // a hall people like to be in: the same roof, and far more lamps
+  hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x141218, exposure: 1.1,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },
 };
 /** A scene's own mood when ?mood= names none (others: day). */
 // (?sunfrom, ?sunup: try the day's sun from somewhere else)
@@ -121,7 +124,7 @@ export const MOODS: Record<string, Mood> = {
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', lobby: 'hall', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {

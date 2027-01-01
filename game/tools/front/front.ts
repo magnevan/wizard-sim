@@ -6,24 +6,26 @@ import { guardFull } from '../../packages/sim/src/guards';
 
 export { FRONT, ARMS, HUNT, EL };
 export const ready = loadRoom('foes');
-const MODE = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => 0.6, runeMax: (_w: World, _i: number, id: number) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : id === EL.fire ? 3 : 1) } as Mode);
+const MODE = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => 0.6, runeMax: (_w: World, _i: number, id: number) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : id === EL.fire || id === EL.earth ? 3 : 1) } as Mode);
 const g = ARCH.swarmer, fill = (n: number, a: number) => Array<number>(n).fill(a);
 export const PACKS: Record<string, number[]> = { goblins: fill(14, g), brute: [...fill(6, g), ARCH.brute], archers: [...fill(6, g), ...fill(2, ARCH.caster)] };
-export interface Play { w: World; now: boolean; plan: number[]; want: '' | 'swing' | 'fire'; hold: number; rest: number; tick: number; over: '' | 'won' | 'fell'; face: number }
+export type Rule = 'today' | 'new' | 'maul';
+export interface Play { w: World; now: boolean; /** The held weapon's element. */ arm: number; plan: number[]; want: '' | 'swing' | 'fire'; hold: number; rest: number; tick: number; over: '' | 'won' | 'fell'; face: number }
 
 const go = (w: World, a: PlayerInput) => step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p ? NO_INPUT : a)));
-/** A wizard with the Flame sword and the Bulwark already in hand, and a pack a few steps off. `now`: today's rules. */
-export function begin(seed: number, pack: string, now: boolean): Play {
-  Object.assign(FRONT, { swing: +!now, stops: +!now, down: now ? 0 : 4, mend: now ? 0 : 4 }); HUNT.block = 12; FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
-  const w = createWorldWith({ ...MODE, swordTrial: !now }, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
+/** A wizard with the Flame sword and the Bulwark, or the maul, already in hand, and a pack a few steps off. */
+export function begin(seed: number, pack: string, rule: Rule): Play {
+  const now = rule === 'today', arm = rule === 'maul' ? EL.earth : EL.fire;
+  Object.assign(FRONT, { arms: +!now, swing: +!now, back: now ? 0 : 4, mend: now ? 0 : 4 }); HUNT.block = 12; FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
+  const w = createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
   b.x[0] = b.y[0] = 0; w.enc.state[1] = 2;
   const full = () => { for (let e = 1; e <= N_EL; e++) s.runes[e - 1] = MODE.runeMax!(w, 0, e as never); };
-  for (const q of [[EL.sigil, EL.fire], [EL.shield, EL.earth]]) { full(); for (const e of q) go(w, quantize({ ...NO_INPUT, press0: e, aimX: 64 })); for (let k = 0; k < 70; k++) go(w, quantize({ ...NO_INPUT, buttons: k < 3 ? BTN.weapon : 0, aimX: 64 })); }
+  for (const q of rule === 'maul' ? [[EL.sigil, arm]] : [[EL.sigil, arm], [EL.shield, EL.earth]]) { full(); for (const e of q) go(w, quantize({ ...NO_INPUT, press0: e, aimX: 64 })); for (let k = 0; k < 70; k++) go(w, quantize({ ...NO_INPUT, buttons: k < 3 ? BTN.weapon : 0, aimX: 64 })); }
   full(); b.hp[0] = b.maxHp[0]; b.x[0] = b.y[0] = 0;
   const who = PACKS[pack];
   who.forEach((a, k) => { const far = a === ARCH.caster, t = (k / who.length - 0.5) * 1.5 + ((seed * 7 + k) * 0.618 % 1) * 0.15, r = (far ? 12 : 8) + ((seed + k) * 0.414 % 1) * 2; spawnEnemy(w, a, Math.cos(t) * r, Math.sin(t) * r, { face: 0.5 }); });
-  return { w, now, plan: [], want: '', hold: 0, rest: 0, tick: 0, over: '', face: 0 };
+  return { w, now, arm, plan: [], want: '', hold: 0, rest: 0, tick: 0, over: '', face: 0 };
 }
 export const foes = (w: World): number[] => { const o: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0) o.push(i); return o; };
 export interface Hands { mx: number; my: number; swing: boolean; fire: boolean; shield: boolean; /** A tap not used yet. */ tap?: '' | 'swing' | 'fire' }
@@ -40,7 +42,7 @@ export function tick(p: Play, h: Hands) {
     const on = p.want === 'swing' ? p.hold < 3 : p.hold < (p.now ? 30 : 3) || (h.fire && p.hold < 90); p.hold++;
     if (on) buttons = BTN.force; else { p.want = ''; p.rest = 1; }
   } else if (p.rest > 0) p.rest--;
-  else if (idle && (h.fire || h.tap === 'fire') && s.runes[EL.fire - 1] >= 1) { p.plan = [EL.fire]; p.want = 'fire'; p.hold = 0; }
+  else if (idle && (h.fire || h.tap === 'fire') && s.runes[p.arm - 1] >= 1) { p.plan = [p.arm]; p.want = 'fire'; p.hold = 0; }
   else if (idle && (h.swing || h.tap === 'swing')) { p.want = 'swing'; p.hold = 0; }
   if (h.shield && !p.plan.length && !s.queueLen[0] && !press0 && (!p.now || !p.want)) buttons |= BTN.self;
   const before = b.hp[0];
@@ -54,6 +56,8 @@ export function auto(p: Play): Hands {
   const { w } = p, b = w.bodies, all = foes(w); if (!all.length) return { mx: 0, my: 0, swing: false, fire: false, shield: false };
   const t = all.reduce((a, i) => (gap(w, i) < gap(w, a) ? i : a)), d = gap(w, t), l = Math.hypot(b.x[t] - b.x[0], b.y[t] - b.y[0]) || 1, go = d > 1.3 ? 1 : 0, close = all.filter((i) => gap(w, i) < 2.2), danger = all.some((i) => gap(w, i) < 3.2 && b.ai[i] === AI.windup);
   const big = all.find((i) => b.arch[i] === ARCH.brute && b.ai[i] === AI.windup), away = big === undefined ? 9 : Math.hypot(b.x[0] - b.lockX[big], b.y[0] - b.lockY[big]);
+  // Earth through the maul stops it: a smash up close, its wave from further off
+  if (p.arm === EL.earth && big !== undefined && gap(w, big) < 6 && (p.want || p.plan.length || w.seats.runes[EL.earth - 1] >= 1)) return { mx: 0, my: 0, swing: false, fire: !p.want || (p.hold < 20 && gap(w, big) > 2.5), shield: false };
   if (big !== undefined && away < 3.2) { const q = Math.hypot(b.x[big] - b.x[0], b.y[big] - b.y[0]) || 1; return { mx: (b.x[0] - b.x[big]) / q, my: (b.y[0] - b.y[big]) / q, swing: false, fire: false, shield: false }; } // out from under the slam
   return { mx: (b.x[t] - b.x[0]) / l * go, my: (b.y[t] - b.y[0]) / l * go, swing: d < 1.8 && !(p.now && danger), fire: d < 2.4 && close.length >= 2 && !p.want && !(p.now && danger), shield: p.now ? danger : d < 3 };
 }
@@ -62,6 +66,6 @@ export function look(w: World) {
   const S = ARCH.brute;
   return {
     foes: foes(w).map((i) => ({ x: b.x[i], y: b.y[i], r: b.r[i], big: b.arch[i] === S, far: b.arch[i] === ARCH.caster, hits: b.ai[i] === AI.windup, hp: b.hp[i] / b.maxHp[i], slam: b.arch[i] === S && b.ai[i] === AI.windup ? [b.lockX[i], b.lockY[i], ARCHETYPES[S].slamRadius!] : null })), shots,
-    me: { x: b.x[0], y: b.y[0], face: b.face[0] * 2 * Math.PI, hp: Math.max(0, b.hp[0] / b.maxHp[0]), fire: s.runes[EL.fire - 1], guard: !!s.guard[0], up: s.guardT[0] > 0, gh: s.guard[0] ? s.guardHp[0] / guardFull(w, 0) : 0, back: s.guardCd[0] / 60, sword: !!s.weapon[0], half: ARMS.blockBulwark * 2 * Math.PI },
+    me: { x: b.x[0], y: b.y[0], face: b.face[0] * 2 * Math.PI, hp: Math.max(0, b.hp[0] / b.maxHp[0]), fire: s.runes[s.weapon[0] === EL.earth ? EL.earth - 1 : EL.fire - 1], maul: s.weapon[0] === EL.earth, guard: !!s.guard[0], up: s.guardT[0] > 0, gh: s.guard[0] ? s.guardHp[0] / guardFull(w, 0) : 0, back: s.guardCd[0] / 60, sword: !!s.weapon[0], half: ARMS.blockBulwark * 2 * Math.PI },
   };
 }

@@ -415,9 +415,10 @@ export class View3D implements GameView {
     // a Heavy landing jolts the view along its line (hitstop.ts); a re-simulated step's stop isn't kicked twice
     let kicked = -1;
     this.bodies.stops.onStop = (s) => {
-      if (s.at <= kicked || !s.heavy) return;
+      const size = s.heavy ? 0.22 : this.isLocal(s.who) ? s.kick ?? 0 : 0;
+      if (s.at <= kicked || !size) return;
       kicked = s.at;
-      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), 0.22);
+      this.camera.kick(sceneX(s.dx) - sceneX(0), sceneZ(s.dy) - sceneZ(0), size);
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));

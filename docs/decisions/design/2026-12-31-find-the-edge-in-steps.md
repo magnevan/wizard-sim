@@ -5,6 +5,8 @@ topic: Enemies
 ---
 # The hardest fight a player can win, found in steps
 
+*Since 2027-01-01 the room no longer offers these steps: [a fight that one spell solves](2027-01-01-a-fight-one-spell-solves.md).*
+
 **Decision.** Four kinds of fight, each in six steps on the same open turf. They come at once, so there are only a few seconds to make ready. From one step to the next the number of enemies grows, by a third at the lower steps and a sixth at the upper ones (dead knights by more). The crowd also gets more brutes and shields among it. The room offers step 3 first, goes two steps up after a win and two down after a loss, then takes the steps between, until the hardest step won lies right below one lost. Any step can also be picked by hand. After a loss it asks: "Could you have won it?" (yes, I know what I did wrong / maybe, with practice / no, it was too much).
 
 | Kind | Enemies, step 1 to 6 | Won by the scripted wizard, of 10 | What it is about |

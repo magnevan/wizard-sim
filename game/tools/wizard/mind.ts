@@ -50,6 +50,8 @@ export interface Skill {
   /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
   ward?: string; aura?: string; weapon?: string; turret?: string;
 }
+const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2 } as const satisfies Skill;
+
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. */
   best: { react: 0, press: 1, hand: 1, pause: 8, aim: 0, ideas: 99, ways: 13, ahead: 180, feet: 15, doubt: 0, care: 1.5, thrift: 0.03, calm: 0.03, screen: false, ready: 1, beam: 110, habit: 0 },
@@ -58,7 +60,9 @@ export const SKILLS = {
   fair: { react: 21, press: 8, hand: 15, pause: 120, aim: 1, ideas: 6, ways: 4, ahead: 120, feet: 45, doubt: 0.4, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0.4, beam: 110, habit: 1 },
   new: { react: 27, press: 14, hand: 22, pause: 170, aim: 1.5, ideas: 3, ways: 3, ahead: 90, feet: 60, doubt: 0.8, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0, beam: 110, habit: 1 },
   /** Fitted to one player's replayed fights (people.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
-  player: { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2 },
+  player: PLAYER,
+  /** The same with one attack, the biggest it knows: a fight it wins as often as `player` is solved by that alone. why: design/2027-01-01-a-fight-one-spell-solves */
+  one: { ...PLAYER, only: ['burst LAF', 'shoot FLA', 'heal', 'ward', 'blink', 'aura G', 'blows'] },
 } as const satisfies Record<string, Skill>;
 
 /** The screen about the wizard, u: to either side, up and down (tools/challenges/README.md). */

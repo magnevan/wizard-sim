@@ -16,6 +16,7 @@ A place in the game (`#challenge`) where a player fights made fights and rates t
 4. Write the guess before you try the fight with a script, then try it and change the guess only for a reason you write in `why`:
    `FIGHTS=your-id npx vitest run --config vitest.probe.config.ts tools/challenges/try.probe.ts`
 5. Run `npx vitest run packages/sim/test/challenge.test.ts` (it finds enemies inside what stands at their place, taken ids and missing guesses), and `npm run check:fights`.
+6. **Is it solved already?** `node tools/wizard/run.mjs --skills player,one --fights your-id --n 8`. `one` has a single attack. If it wins as often and loses no more, the fight asks nothing that the user's favourite spell doesn't answer: change it before they see it ([why, and what this can't tell](../../../docs/decisions/design/2027-01-01-a-fight-one-spell-solves.md)). More enemies never fixed that.
 
 Rules that keep the ratings honest:
 - The name tells what a player can see, never how hard it is or what comes later.

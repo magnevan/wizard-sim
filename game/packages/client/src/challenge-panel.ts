@@ -5,7 +5,7 @@
 import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
-import { climb, climbText, kindsOf, nextStep, wentAt, type Kind } from './challenge-steps';
+import { climb, climbText, kindsOf, nextStep, offered, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
 import { BUILD_COMMIT } from './build-id';
@@ -260,7 +260,7 @@ export class ChallengePanel {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
     } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     for (const r of [...fit, ...other]) {
-      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more enemies in each: go up when you win and down when you lose, and find the hardest you can win' : ''}`));
+      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, every one harder: go up when you win and down when you lose, and find the hardest you can win' : ''}`));
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
       for (const f of r.fights.filter((q) => !q.step)) {
         const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), other = byTrial(all, f, who.players), g = f.guess;
@@ -284,7 +284,7 @@ export class ChallengePanel {
   private steps(k: Kind): Node {
     const all = ratings(), who = this.host.who(), trial = this.trial(), { next } = climb(all, k, who.players, trial), line = h('div', 'line steps');
     const buttons = k.steps.map((f) => {
-      const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next ? ' next' : ''}`);
+      const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next && offered(k) ? ' next' : ''}`);
       b.disabled = !who.leads;
       b.title = `${f.name}${went ? `: ${went}` : ''}`; b.setAttribute('aria-label', b.title);
       return b;
@@ -440,7 +440,7 @@ export class ChallengePanel {
       return b;
     });
     met.append(...buttons);
-    const row = h('div', 'row'), kind = this.kind(f), up = kind && climb(ratings(), kind, who.players, this.trial()).next;
+    const row = h('div', 'row'), kind = this.kind(f), up = kind && offered(kind) && climb(ratings(), kind, who.players, this.trial()).next;
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));

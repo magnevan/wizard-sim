@@ -37,9 +37,12 @@ export function climbText(all: readonly FightRating[], kind: Kind, players = 1, 
   return won && lost ? `your edge: step ${won} is won, step ${lost} is not` : won ? 'won to the last step' : 'lost from the first step';
 }
 
+/** A kind laid to rest is offered by nobody, though any step of it can be picked. */
+export const offered = ({ steps }: Kind): boolean => !steps[0].step!.rest;
+
 /** The step to offer next: of the kind just fought until its edge is found, then of the next kind among `fights`. */
 export function nextStep(all: readonly FightRating[], fights: readonly Challenge[], last: Kind | undefined, players = 1, trial = ''): Challenge | undefined {
-  const kinds = kindsOf(fights), at = kinds.findIndex((k) => k.of === last?.of), turn = [...(last ? [last] : []), ...kinds.slice(at + 1), ...kinds.slice(0, Math.max(0, at))];
+  const kinds = kindsOf(fights).filter(offered), at = kinds.findIndex((k) => k.of === last?.of), turn = [...(last && offered(last) ? [last] : []), ...kinds.slice(at + 1), ...kinds.slice(0, Math.max(0, at))];
   for (const k of turn) { const { next } = climb(all, k, players, trial); if (next) return next; }
   return undefined;
 }

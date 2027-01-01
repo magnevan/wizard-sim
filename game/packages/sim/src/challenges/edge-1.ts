@@ -14,9 +14,9 @@ const arc = (who: Foe, n: number, r: number): Foes[] => Array.from({ length: n }
 /** `n` of a kind walking in from one side, `gap` u apart. */
 const file = (who: Foe, n: number, x: number, gap: number): Foes[] => Array.from({ length: n }, (_, k): Foes => [who, x, near((k - (n - 1) / 2) * gap)]);
 
-/** One kind of fight in rising steps. `hard`: the guess for each. */
+/** One kind of fight in rising steps, no longer offered. `hard`: the guess for each. why: design/2027-01-01-a-fight-one-spell-solves */
 const kind = (of: string, id: string, hard: readonly number[], guess: Pick<Guess, 'choice' | 'why'>, steps: readonly (readonly Group[])[]): Challenge[] => steps.map((groups, k) => ({
-  id: `${id}-${k + 1}`, name: `${of}, step ${k + 1}`, place: 'verge', start: [0, 4], sudden: true, groups, step: { of, n: k + 1, ...(k === 2 ? { first: true } : {}) },
+  id: `${id}-${k + 1}`, name: `${of}, step ${k + 1}`, place: 'verge', start: [0, 4], sudden: true, groups, step: { of, n: k + 1, ...(k === 2 ? { first: true } : {}), rest: true },
   guess: { looks: Math.min(5, hard[k] + 1), hard: hard[k], fun: hard[k] === 5 ? 2 : 3, ...guess },
 }));
 

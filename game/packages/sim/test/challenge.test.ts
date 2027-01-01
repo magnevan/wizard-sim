@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { ARMS, CASTING } from '../src/config';
 import { thornsClip } from '../src/thorns';
 import { damageWall, landAlong, wallAt } from '../src/walls';
@@ -28,7 +28,7 @@ describe('the fights to rate', () => {
       const spots = [['start', ...(f.start ?? [0, 0])] as const, ...f.groups.flatMap((q) => q.who.map(([who, x, y]) => [who, x, y] as const))];
       if (spots.length - 1 > ((MAX_BODIES - MAX_SEATS) * 2) / 3) say('too many');
       for (const [who, x, y] of spots) {
-        if (Math.abs(x) > 31 || Math.abs(y) > 21) say(`${who} at ${x}, ${y} is off the field`);
+        if (Math.abs(x) > (f.push ? 110 : 31) || Math.abs(y) > (f.push ? 45 : 21)) say(`${who} at ${x}, ${y} is off the field`);
         for (const [x1, y1, x2, y2] of [...f.rocks ?? [], ...f.thorns ?? []]) {
           const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, k = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
           if (Math.hypot(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1)) < 0.9) say(`${who} at ${x}, ${y} stands in rock`);
@@ -44,10 +44,12 @@ describe('the fights to rate', () => {
     // (what the camera holds at 16:9 with the panels up: further up the screen than down)
     for (const f of CHALLENGES) for (const [who, x, y] of f.groups[0].who) {
       const [sx, sy] = f.start ?? [0, 0];
+      if (f.push && Math.hypot(x - sx, y - sy) > 25) continue; // (they keep their places along the way)
+      if (f.outside && Math.hypot(x, y) > TWIST.hedge.from) continue; // (told of in words: the shaman and his guards are beyond the ring)
       if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
     }
     expect(hidden).toEqual([]);
-    const popUp = CHALLENGES.flatMap((f) => f.groups.slice(1).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
+    const popUp = CHALLENGES.flatMap((f) => (f.outside || f.push ? [] : f.groups.slice(1)).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
     expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen)
   });
 
@@ -56,7 +58,7 @@ describe('the fights to rate', () => {
     const level = (x: number, y: number): string => rows[Math.floor((y + w.def.h / 2) * 2)][Math.floor((x + w.def.w / 2) * 2)];
     for (const f of CHALLENGES) {
       const [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0];
-      for (const [who, x, y] of [...CHALLENGE.seats.map(([x, y], i) => [`wizard ${i}`, sx + x, sy + y] as const), ...f.groups.flatMap((g) => g.who)]) {
+      for (const [who, x, y] of [...CHALLENGE.seats.map(([x, y], i) => [`wizard ${i}`, sx + x, sy + y] as const), ...(f.push ? [['stone', ...f.push.stone] as const, ...f.push.lights.map(([x, y]) => ['light', x, y] as const)] : []), ...f.groups.flatMap((g) => g.who)]) {
         if (wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 || level(px + x, py + y) !== level(px, py)) wrong.push(`${f.id} (${f.place}): ${who} at ${x}, ${y}`);
       }
     }

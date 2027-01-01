@@ -42,6 +42,8 @@ export interface Group {
    */
   readonly left?: number;
   readonly at?: number;
+  /** Or, in a push (Challenge.push), once a wizard is this far to the right of the place's middle, u, and not before. */
+  readonly past?: number;
 }
 
 /** How a fight looks, plays and why, on the scales the player answers on (1 to 5). */
@@ -89,6 +91,21 @@ export interface Challenge {
   readonly roams?: true;
   /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
   readonly again?: { readonly every: number; readonly who: readonly Foes[] };
+  /**
+   * The shaman of its hedge sings from outside the ring, with more health than others: whoever of the first group stands out there keeps their place until a wizard is near them or hurts one. Who comes later
+   * crawls out of the thorns, across the ring from the wizards, and nobody more does once the shaman is down. With everybody inside beaten the thorns wither too.
+   */
+  readonly outside?: true;
+  /**
+   * A way to go, to the stone at its end, with runes that come back slower than usual: a light lets them come back faster for a while, a great one faster and for longer. Those of the first group who stand
+   * farther than 25 u from where the wizards begin keep their places there, as `outside` has it. `flow`: one of these groups every so many s for as long as it lasts, the last three again and again, and none
+   * while `most` are about.
+   */
+  readonly push?: {
+    readonly stone: readonly [x: number, y: number];
+    readonly lights: readonly (readonly [x: number, y: number, size: 'small' | 'great'])[];
+    readonly flow: { readonly every: number; readonly most: number; readonly groups: readonly (readonly Foes[])[] };
+  };
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
   /** Times everybody's health. */

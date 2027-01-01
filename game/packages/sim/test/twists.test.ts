@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SPOT, T, TWIST, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
-import { N, PIECES } from '../src/twists';
+import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, PLACES, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
+import { N, PIECES, keepsPost } from '../src/twists';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -106,7 +106,7 @@ describe('fights with a rule of their own', () => {
   });
 
   it('who comes later where the fight follows the wizards begins out of their sight, wherever they have gone', () => {
-    for (const f of CHALLENGES.filter((q) => q.roams)) for (const [ox, oy] of [[0, 0], [14, 6], [-16, -8]]) {
+    for (const f of CHALLENGES.filter((q) => q.roams && !q.push)) for (const [ox, oy] of [[0, 0], [14, 6], [-16, -8]]) {
       const w = begun(f.id), b = w.bodies, came = (): number[] => b.kind.reduce<number[]>((a, k, i) => (k === KIND.enemy ? [...a, i] : a), []);
       b.x[0] += ox; b.y[0] += oy; step(w, idle);
       const first = new Set(came());
@@ -128,6 +128,46 @@ describe('fights with a rule of their own', () => {
       expect(kegs.length).toBe(2);
       for (const i of kegs) for (let s = 0; s < (far ? 2 : 1); s++) expect(Math.abs(b.x[i] - b.x[s])).toBeGreaterThan(21);
     }
+  });
+
+  it('a shaman outside his hedge stays there with his guards until a wizard is near, and with him down nobody more comes', () => {
+    const start = () => { const w = createWorld(3, 1, { room: 'challenge', checkpoint: 'sung-from-outside' }), b = w.bodies; b.hp[0] = b.maxHp[0] = 1e6; step(w, idle); return w; };
+    const w = start(), b = w.bodies, mid = w.twist!.mid, from = (i: number) => Math.hypot(b.x[i] - mid[0], b.y[i] - mid[1]);
+    const out = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => b.kind[i] === KIND.enemy && from(i) > TWIST.hedge.from + 1), shaman = out.find((i) => b.arch[i] === ARCH.shaman)!, at = out.map((i) => [b.x[i], b.y[i]]);
+    expect(out.length).toBe(4);
+    for (let t = 0; t < T(11); t++) step(w, idle);
+    out.forEach((i, k) => expect(Math.hypot(b.x[i] - at[k][0], b.y[i] - at[k][1])).toBeLessThan(0.5));
+    // (those of the second group crawled out of the thorns, inside them)
+    expect(b.kind.filter((k, i) => k === KIND.enemy && b.hp[i] > 0 && !out.includes(i) && from(i) < TWIST.hedge.from).length).toBeGreaterThan(6);
+    b.x[0] = b.x[shaman]; b.y[0] = b.y[shaman] + 6;
+    for (let t = 0; t < T(1); t++) step(w, idle);
+    expect(out.every((i) => !keepsPost(w, i))).toBe(true);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
+    for (let t = 0; t < T(3) && !challengeNow(w)!.over; t++) step(w, idle);
+    expect(challengeNow(w)!.over).toBe('won');
+    // (with him and his guards roused and left standing, the thorns still wither once nobody is left in them)
+    const v = start(), c = v.bodies; c.y[0] = v.twist!.mid[1] - 10.5; step(v, idle); c.y[0] = v.twist!.mid[1];
+    expect(out.every((i) => !keepsPost(v, i))).toBe(true);
+    for (let t = 0; t < T(100); t++) { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (c.kind[i] === KIND.enemy && !out.includes(i)) c.hp[i] = 0; step(v, idle); }
+    expect(v.twist!.n[N.open]).toBe(1);
+  });
+
+  it('along a push runes come back slowly but for a light, the guards of one stay with it, and groups come ahead as you get on', () => {
+    const w = begun('light-to-light'), b = w.bodies, f = CHALLENGES.find((q) => q.id === 'light-to-light')!, r = w.seats.runes, [px, py] = PLACES[f.place], push = f.push!;
+    const foes = (): number => b.kind.reduce((n, k) => n + +(k === KIND.enemy), 0), gains = (): number => { r.fill(0, 0, N_EL); const t = T(1); for (let n = 0; n < t; n++) step(w, idle); return r.slice(0, N_EL).reduce((a, c) => a + c, 0); };
+    step(w, idle);
+    const first = foes(), posts = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => keepsPost(w, i)), at = posts.map((i) => [b.x[i], b.y[i]]), slow = gains();
+    expect(first).toBe(f.groups[0].who.length); expect(posts.length).toBeGreaterThan(10);
+    const [lx, ly] = push.lights[0]; b.x[0] = px + lx; b.y[0] = py + ly; step(w, idle);
+    expect(w.twist!.lit[0]).toBeGreaterThan(0);
+    expect(gains()).toBeGreaterThan(slow * 2);
+    posts.forEach((i, k) => expect(Math.hypot(b.x[i] - at[k][0], b.y[i] - at[k][1])).toBeLessThan(0.5));
+    const before = foes(); b.x[0] = px + f.groups[1].past! + 1; step(w, idle);
+    expect(foes()).toBeGreaterThanOrEqual(before + f.groups[1].who.length);
+    w.twist!.glow[0] = 2; w.twist!.lit[0] = 99; b.x[0] = px + push.lights[1][0]; b.y[0] = py + push.lights[1][1]; const lie = (): number => spots(w, SPOT.light), n = lie(); step(w, idle); expect(lie()).toBe(n);
+    w.twist!.lit[0] = 0; step(w, idle); expect(lie()).toBe(n - 1);
+    const stay = (): void => { b.x[0] = px + push.stone[0]; b.y[0] = py + push.stone[1] + 2; b.hp[0] = 1e6; };
+    stay(); expect(run(w, () => { stay(); return challengeNow(w)!.over === 'won'; }, f.stone!.needs + 1)).toBe(true);
   });
 
   it('kegs are sent for as long as a necromancer stands, one for each', () => {

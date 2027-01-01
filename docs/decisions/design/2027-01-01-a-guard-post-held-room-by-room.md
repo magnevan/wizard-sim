@@ -22,6 +22,7 @@ fights-line: A new fight indoors, three rooms held until help comes, with doors 
 | Behind both barred doors, and nothing else | First door gone at 50 s, second at 67 s, beaten at 75 s |
 | The same with walls behind the second door | Beaten after 75 s |
 | The player's level, told to hold the hall, the first door, the last door, or to fall back | Won 4, 2, 2 and 3 of 8, for 1.5 to 1.7 health bars |
+| Falling back again, once slams stopped at a shut door | Won 3 of 16, for 1.5 health bars |
 
 So neither one wall nor hiding wins, and no room is clearly the best. The stone (hard 2 to the player) was won by the same script in 2 of 6.
 

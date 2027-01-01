@@ -12,7 +12,7 @@ topic: Weapons and guards
 | Sword | a tight steel nick | a brighter scrape and a knock | a broad chop with weight under it |
 | Maul | a dry wooden knock | a swish and a clack | a deep slam that splinters |
 
-Fire adds a short flare, wider on the third blow. Lightning adds two small ticks. Earth drops loose stones, most after the third. A kill adds a second small bite. Water, Cold, Arcane, Life and Shield sound as they do from any weapon. A swing that meets nobody sounds as before.
+Fire adds a short flare, wider on the third blow. Lightning adds two small ticks. Earth drops loose stones, most after the third. A kill adds a second small bite. Water, Cold, Arcane, Life and Shield sound as they do from any weapon. A charged Heavy sounds like the last blow. A swing that meets nobody sounds as before.
 
 **Why.** The user, on the clips of the chain: "Looks pretty good. Could astra do the sound mixing? It's better at evaluating audio" (chat, 2027-01-01). Before this the chain only raised and lowered the pitch of the old takes, mixed by an agent that can't hear.
 
@@ -20,4 +20,4 @@ Fire adds a short flare, wider on the third blow. Lightning adds two small ticks
 
 **Costs.** The user hasn't heard it yet. Lightning's ticks can drown under spells. Some of the swings sound like static when heard without their hit, so they are only ever played under one.
 
-**Record.** `BLOWS` and `CARRIED` in `game/packages/client/src/audio/blows.ts`; the clips are `content/audio/sources/made/blow-*.ogg`. Loudness was set by playing four recorded fights through the real audio engine, before and after: the weapon alone is within 0.7 LUFS of what it was.
+**Record.** `BLOWS` and `CARRIED` in `game/packages/client/src/audio/blows.ts`; the clips are `content/audio/sources/made/blow-*.ogg`. Tests: `blow-sounds.test.ts`. Loudness was set by playing four recorded fights through the real audio engine, before and after: the weapon alone is within 0.7 LUFS of what it was.

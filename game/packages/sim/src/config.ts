@@ -121,6 +121,8 @@ export const CASTING = {
   blinkBack: 0,
   /** With it, off at 0: s in which you can't Blink again, for each enemy hit so, and the most it comes to. It doesn't hold you in a grabber's claws. */
   blinkLock: 0, blinkLockMax: 4,
+  /** With that, off at 1: how fast you walk while it lasts, as a share of your usual speed. Haste doesn't help. why: design/2027-01-01-slow-after-a-charge */
+  blinkLockPace: 1,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */

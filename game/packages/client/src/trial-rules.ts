@@ -17,6 +17,8 @@ export interface Trial {
   set: Readonly<Record<string, number>>;
 }
 
+/** A Blink to charge with. why: design/2026-12-31-a-blink-to-charge-with */
+const CHARGE = { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 };
 /** Two games with less mobility: getting out of a ring without getting out of the fight, and the same at a slower pace for both sides. why: design/2026-12-31-two-trials-with-less-mobility */
 const SHORT = { 'casting.blinkNear': 6, 'casting.blinkPerU': 10, 'structures.hasteMult': 1.4, 'runes.fightFor': 10 };
 /** (`charge.to` 0: no distance is right for a leap) */
@@ -33,7 +35,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
-  { id: 'blink-charge', name: 'Charging Blinks', says: 'As Both, and the elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 } },
+  { id: 'blink-charge', name: 'Charging Blinks', says: 'As Both, and the elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.', set: CHARGE },
+  { id: 'blink-charge-slow', name: 'Charging Blinks, then slow', says: 'As Charging Blinks, and you walk at half speed until you can Blink again. Haste doesn\'t help meanwhile.', set: { ...CHARGE, 'casting.blinkLockPace': 0.5 } },
   { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only once you and the enemies haven\'t hit each other for 10 seconds. Enemies are as they are.', set: SHORT },
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
   { id: 'archers-round', name: 'Archers read a circle', says: 'Archers, shamans and priests aim at where you will be if you go on circling round them. Turn back or stop just before they shoot, and they miss. Fire pots and the ballista aim as today.', set: { 'hunt.round': 1 } },

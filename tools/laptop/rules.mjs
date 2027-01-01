@@ -94,6 +94,9 @@ export function cameBack(samples, from) {
 /** Beside the user's work: did another program, as a game, take much of the graphics card three looks in a row? */
 export const playing = (samples, from) => { const last = samples.filter((s) => s.t > from).slice(-3); return last.length === 3 && last.every((s) => s.gpu >= GPU_ALONG); };
 
+/** In how many looks a key or the mouse had been used since the look before: one is a bump, many are work. */
+const touches = (in_, from) => in_.filter((s, i) => s.t - s.idle * 1000 > (i ? in_[i - 1].t : from)).length;
+
 /** What may have spoiled a run between two times; an empty list when nothing did. */
 export function disturbed(samples, from, to, along = false) {
   const in_ = samples.filter((s) => s.t >= from && s.t <= to), out = [], times = [from, ...in_.map((s) => s.t), to];
@@ -104,7 +107,7 @@ export function disturbed(samples, from, to, along = false) {
   if (in_.some((s) => s.saver)) out.push('the screensaver came on, which draws');
   const used = in_.some((s) => s.idle * 1000 < s.t - from);
   if (along && used) {
-    out.push(`told only: somebody worked on the laptop meanwhile, by choice; other programs took ${Math.round(middle(in_.map((s) => s.gpu)))}% of the graphics card in the middle look and ${Math.round(Math.max(...in_.map((s) => s.gpu)))}% at most`);
+    out.push(`told only: somebody touched the laptop meanwhile, by choice, in ${touches(in_, from)} of ${in_.length} looks; other programs took ${Math.round(middle(in_.map((s) => s.gpu)))}% of the graphics card in the middle look and ${Math.round(Math.max(...in_.map((s) => s.gpu)))}% at most`);
     if (in_.filter((s) => s.gpu >= GPU_ALONG).length >= 2) out.push('another program used the graphics card a lot');
     return out;
   }

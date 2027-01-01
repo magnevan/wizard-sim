@@ -75,13 +75,22 @@ test('Stop gives the try back, and a run that nobody watches is ended', async ()
 test('with "also while I work" a run goes on beside the user, and a job that needs the laptop alone waits', async () => {
   writeFileSync(join(HOME, 'mode'), 'along'); laptop({ ...FREE, idle: 0.01, gpu: 6 });
   const single = add({ ...slow, title: 'Load', alone: true }), id = add(slow); runner();
-  const { stdout } = queue('show', id); assert.match(stdout, /done, 1 of 1/); assert.match(stdout, /somebody worked on the laptop/);
+  const { stdout } = queue('show', id); assert.match(stdout, /done, 1 of 1/); assert.match(stdout, /somebody touched the laptop meanwhile, by choice, in \d+ of \d+ looks/);
   assert.match(queue('show', single).stdout, /waiting, 0 of 1/);
   const other = add(slow), began = join(DIR, 'began'); rmSync(began, { force: true });
   const child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r)); await until(() => existsSync(began)); laptop({ ...FREE, idle: 0.01, gpu: 80 }); await over;
   assert.match(queue('show', other).stdout, /waiting, 0 of 1/); assert.deepEqual(JSON.parse(readFileSync(join(HOME, 'results', other, 'result.json'), 'utf8')).tries ?? {}, {}); assert.equal(queue('cancel', other).status, 0);
   writeFileSync(join(HOME, 'running'), '999999999'); // (a runner that a power cut ended)
   rmSync(join(HOME, 'mode')); laptop(FREE); runner(); assert.match(queue('show', single).stdout, /done, 1 of 1/);
+});
+test('"off after this test" finishes the run beside the user, sends it, and starts nothing more', async () => {
+  const began = join(DIR, 'began'), finish = join(HOME, 'finish'), paused = join(HOME, 'paused'); rmSync(began, { force: true }); laptop(FREE);
+  const id = add({ ...slow, title: 'Finished', rounds: 2 }), child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r));
+  await until(() => existsSync(began)); writeFileSync(finish, ''); laptop({ ...FREE, idle: 0.01 }); await over;
+  assert.match(queue('show', id).stdout, /waiting, 1 of 2 runs[^]*slow done/); assert.ok(existsSync(paused) && !existsSync(finish));
+  laptop(FREE); runner(); assert.match(queue('show', id).stdout, /waiting, 1 of 2/);
+  rmSync(paused); writeFileSync(finish, ''); runner(); assert.ok(existsSync(paused)); assert.match(queue('show', id).stdout, /waiting, 1 of 2/); // (pressed while nothing ran)
+  rmSync(paused); runner(); assert.match(queue('show', id).stdout, /done, 2 of 2/);
 });
 test('a cancelled job is dropped; a build that nobody pushed is refused', () => {
   rmSync(join(DIR, 'began'), { force: true });

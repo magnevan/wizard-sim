@@ -67,6 +67,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   portals: () => import('../world/kit-portals.json'),
   foes: () => import('../world/kit-foes.json'),
   barrow: () => import('../world/kit-barrow.json'),
+  lobby: () => import('../world/kit-lobby.json'),
   furrow: () => import('../world/kit-furrow.json'),
   stag: () => import('../world/kit-stag.json'),
   lake: () => import('../world/kit-lake.json'),

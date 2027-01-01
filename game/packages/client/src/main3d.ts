@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  byBook, inLobby, turnBook, TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -419,8 +419,9 @@ async function boot(): Promise<void> {
       return;
     }
     leaving = true;
-    const next = scenarioOfRoom(to.room), at = to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive);
-    queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
+    const next = scenarioOfRoom(to.room), at = to.checkpoint ?? (to.arrive === undefined ? undefined : arriveCheckpoint(to.arrive));
+    fights?.goIn(); // (the rules a fight behind a door is fought by)
+    queueMicrotask(() => switchScenario(next, at, to.checkpoint !== undefined || next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   /** Did the party come here with what it had, from the land before or another spot on this one? */
@@ -445,7 +446,7 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); going = undefined; return; }
-    if (s.room !== 'challenge' && dropTrial()) tune.refresh(); // (before the room is made: what stands in it is made with the knobs)
+    if (s.room !== 'challenge' && s.room !== 'lobby' && dropTrial()) tune.refresh(); // (before the room is made: what stands in it is made with the knobs)
     const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
     run?.close();
@@ -494,18 +495,18 @@ async function boot(): Promise<void> {
 
   /** The cards of the fights to rate (challenge-panel.ts), loaded in their room. Until they are there the world waits for them, unless they can't be had. */
   let fights: import('./challenge-panel').ChallengePanel | null = null, fightsAsked = false, fightsLost = false;
-  const fightsHold = (): boolean => world.mode.id === 'challenge' && !fightsLost && (!fights || fights.holds);
+  const fightsHold = (): boolean => (world.mode.id === 'challenge' && !fightsLost && (!fights || fights.holds)) || (world.mode.id === 'lobby' && !!fights?.holds);
   const fightsFrame = (): void => {
     if (net?.waiting) return;
     if (fights) { fights.frame(); return; }
-    if (headless || fightsAsked || world.mode.id !== 'challenge') return;
+    if (headless || fightsAsked || (world.mode.id !== 'challenge' && world.mode.id !== 'lobby')) return;
     fightsAsked = true;
     void import('./challenge-panel').then((m) => {
       fights = new m.ChallengePanel({
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: (f) => keyboard.clickHud(...turnBook(f)), toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };
@@ -599,8 +600,9 @@ async function boot(): Promise<void> {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open) return;
     if (e.code === 'KeyI') packs.toggle();
+    else if (e.code === 'KeyX' && inLobby(world)) { if (!fights?.shutBook() && byBook(world, net?.state === 'playing' ? net.seat : 0)) fights?.openBook(); }
     else if (e.code === 'KeyX') packs.talk();
-    else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (e.code === 'Escape' && (packs.shut() || fights?.shutBook())) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }
   }, true);
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)

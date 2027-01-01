@@ -19,6 +19,7 @@ import { BODY, RUNES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { burstPot } from './jobs';
+import { postWants } from './post';
 import { spawnEnemy } from './spawn';
 import { THORNS, putThorns } from './thorns';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -425,6 +426,7 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 /** Where a script that can't read the rule had better be: a place, and how near it is near enough. null: anywhere. */
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
+  if (w.post) return postWants(w, s);
   if (!q) return null;
   if (hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;

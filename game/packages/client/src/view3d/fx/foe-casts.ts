@@ -1,4 +1,4 @@
-import { MAX_BODIES, MAX_DEVICES, MAX_SEATS, KIND, EL, castHeld, castRule, castSpec, elementOf, type World } from '@wizard-sim/sim';
+import { MAX_BODIES, MAX_DEVICES, MAX_SEATS, KIND, EL, castHeld, castRule, castSpec, elementOf, plies, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
 
@@ -17,7 +17,7 @@ export const crooks = new Map<number, [number, number, number]>();
 export function* otherChannels(w: World): Generator<{ slot: number; owner: number; spec: ReturnType<typeof castSpec>; age: number; x: number; y: number; ex: number; ey: number }> {
   yield* turretChannels(w);
   if (!w.magic) return;
-  const b = w.bodies, m = w.magic, blows = (i: number): boolean => { const el = elementOf(w, i); return (el === EL.cold || el === EL.life) && castHeld(w, i); };
+  const b = w.bodies, m = w.magic, blows = (i: number): boolean => { const el = elementOf(w, i); return ((el === EL.cold && !plies(w, i)) || el === EL.life) && castHeld(w, i); };
   slots.forEach((i, k) => { if (i >= 0 && (b.kind[i] !== KIND.enemy || !blows(i))) slots[k] = -1; });
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy || !blows(i)) continue;

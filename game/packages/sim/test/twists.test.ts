@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SPOT, T, TWIST, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, twistOf, type World } from '../src';
-import { PIECES } from '../src/twists';
+import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SPOT, T, TWIST, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
+import { N, PIECES } from '../src/twists';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -19,7 +19,7 @@ describe('fights with a rule of their own', () => {
 
   it('tell their rule, and no other fight has one', () => {
     for (const f of CHALLENGES) expect(!!f.twist, f.id).toBe(!!f.rule);
-    expect(twistOf(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }))).toBeUndefined();
+    expect(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }).twist).toBeNull();
   });
 
   it('go on the same from a snapshot', () => {
@@ -65,9 +65,9 @@ describe('fights with a rule of their own', () => {
   });
 
   it('the hedge comes in until its shaman falls', () => {
-    const w = begun('closing-hedge'), from = w.twist!.n[0], standing = (): number => w.walls.type.filter((t, k) => t && k <= w.twist!.n[2] && k > w.twist!.n[2] - PIECES).length;
+    const w = begun('closing-hedge'), from = w.twist!.n[N.ring], standing = (): number => w.walls.type.filter((t, k) => t && k <= w.twist!.n[N.slot] && k > w.twist!.n[N.slot] - PIECES).length;
     expect(standing()).toBe(PIECES);
-    expect(run(w, () => w.twist!.n[0] < from, 4)).toBe(true);
+    expect(run(w, () => w.twist!.n[N.ring] < from, 4)).toBe(true);
     for (const i of of(w, ARCH.shaman)) w.bodies.hp[i] = 0;
     expect(run(w, () => standing() === 0, 1)).toBe(true);
   });
@@ -75,7 +75,7 @@ describe('fights with a rule of their own', () => {
   it('the hedge holds against the blows of those inside it', () => {
     const w = begun('closing-hedge'), b = w.bodies, [x, y] = w.twist!.mid;
     b.hp[0] = b.maxHp[0] = 1e6;
-    expect(run(w, () => b.kind.some((k, i) => k !== KIND.none && Math.hypot(b.x[i] - x, b.y[i] - y) > w.twist!.n[0] / 100 + 0.5), 40)).toBe(false);
+    expect(run(w, () => b.kind.some((k, i) => k !== KIND.none && Math.hypot(b.x[i] - x, b.y[i] - y) > w.twist!.n[N.ring] / 100 + 0.5), 40)).toBe(false);
   });
 
   it('whoever falls leaves a rune, which the wizard has back by going there', () => {

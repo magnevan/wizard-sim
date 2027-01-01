@@ -39,7 +39,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { DT, KIND, MAX_SEATS, PF, ZONE, alive, anyRunes, hopSafe, inWay, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
+import { DT, GUARD, KIND, MAX_SEATS, PF, ZONE, alive, anyRunes, hopSafe, inWay, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -113,6 +113,13 @@ function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: 
   return costs.length ? { spec: compile(queueFromCounts(els), 'conjure'), costs } : null;
 }
 
+/** How far such a blow reaches (u): runes make a Strike longer, a Heavy a travelling wave, and the lead rune `lead` of its own or queued ones may make a cut longer. */
+function armReach(w: World, i: number, charge: number | null, spell: SpellSpec | null, lead: number): number {
+  const el = w.seats.weapon[i], more = spell ? Math.sqrt(spell.power) : 0;
+  if (spell && charge !== null) return (el === EL.earth ? ARMS.quakeRange : ARMS.fireRange) + 2 * charge + more - 1;
+  return (blowOf(blowKey(el)).reach * (charge !== null ? ARMS.heavyReach : 1) + more) * ((anyRunes() === 2 && SHAPED[lead]?.reach) || 1);
+}
+
 /**
  * A Strike (`charge` null) or a Heavy of such a weapon, with the runes that were queued (`spell`) or none. Runes make a Strike longer and a
  * Heavy a travelling wave. Any blow of the sword and the maul breaks a goblin's wind-up; one of the maul's with runes breaks anybody's.
@@ -120,7 +127,7 @@ function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: 
 export function armBlow(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): void {
   const el = w.seats.weapon[i], a = TAKES[el], blade = blowOf(blowKey(el)), heavy = charge !== null, quake = el === EL.earth;
   if (spell && heavy) {
-    const range = (quake ? ARMS.quakeRange : ARMS.fireRange) + 2 * charge + Math.sqrt(spell.power) - 1;
+    const range = armReach(w, i, charge, spell, 0);
     spawnFront(w, i, spell.counts, face, quake ? ARMS.quakeHalf : ARMS.fireHalf, 1.3 + charge, range, a.kind);
     move(w, i, a.text, anyRunes() ? formOf(spell.counts) : el, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
     return;
@@ -128,7 +135,7 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
   const scale = heavy ? 1.4 + charge : 1, own = spell || !FRONT.infuse ? null : infused(w, i, scale), made = spell ?? own?.spec;
   const lead = anyRunes() && made ? formOf(made.counts) : el, shape = (made && anyRunes() === 2 && SHAPED[lead]) || {}, harmed: number[] = [];
   const p = made ? spellPayload(made) : FRONT.infuse ? null : weaponPayload(w.seats.weaponEls, i);
-  let reach = (blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0)) * (shape.reach ?? 1);
+  let reach = armReach(w, i, charge, spell, made ? lead : 0);
   if (shape.reach) reach = clipRay(w, w.bodies.x[i], w.bodies.y[i], cosTurns(face), sinTurns(face), reach, w.bodies.team[i])[0]; // a longer cut stops at rock, as the beam it replaces
   weaponBlow(w, i, face, {
     move: 'strike', look: el, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock) * (shape.knock ?? 1),
@@ -153,13 +160,15 @@ const MEANT = { near: 1.5, turn: 0.08 };
 export const steppingIn = (w: World, i: number): boolean => FRONT.step > 0 && i < MAX_SEATS && w.seats.blowT[i] > 0 && w.seats.dashT[i] > 0 && trialArm(w, i);
 
 /**
- * A blow starts with the sword or the maul: if nobody it is meant for is in reach, and the nearest of them is out of it by FRONT.step at most, you
+ * A blow (`charge` and `spell` as in armBlow) starts with the sword or the maul: if nobody it is meant for is in reach, and the nearest of them is out of it by FRONT.step at most, you
  * are carried up to that one while the blow winds up. Returns the ticks that takes, 0 for no step. It goes to an enemy or not at all, so it is no way out.
  * why: design/2027-01-01-step-in-and-heavier-hits
  */
-export function stepIn(w: World, i: number, face: number): number {
-  const b = w.bodies, s = w.seats, reach = blowOf(armKey(w, i)).reach;
+export function stepIn(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): number {
+  const b = w.bodies, s = w.seats;
   if (b.heldBy[i] >= 0 || b.root[i] > 0) return 0;
+  const made = spell ?? (FRONT.infuse ? infused(w, i, charge === null ? 1 : 1.4 + charge)?.spec : undefined);
+  const reach = armReach(w, i, charge, spell, made && anyRunes() ? formOf(made.counts) : 0);
   let at = -1, gap = Infinity;
   for (let j = 0; j < b.kind.length; j++) {
     if (j === i || b.team[j] === b.team[i] || !inWay(w, j) || hopSafe(w, j)) continue;
@@ -169,7 +178,7 @@ export function stepIn(w: World, i: number, face: number): number {
     if (g < gap) { gap = g; at = j; }
   }
   if (at < 0 || gap <= 0 || gap > FRONT.step) return 0;
-  gap += reach * (1 - STEP_TO);
+  gap += blowOf(armKey(w, i)).reach * (1 - STEP_TO);
   const n = Math.max(2, Math.round((gap / STEP_SPEED) * 60));
   const dx = b.x[at] - b.x[i], dy = b.y[at] - b.y[i], d = len(dx, dy);
   if (clipRay(w, b.x[i], b.y[i], dx / d, dy / d, d, b.team[i], true)[1] >= 0) return 0; // (not at a wall with him behind it)
@@ -178,9 +187,12 @@ export function stepIn(w: World, i: number, face: number): number {
   move(w, i, 'stepin', s.weapon[i], b.x[i] + (dx / d) * gap, b.y[i] + (dy / d) * gap);
   return n;
 }
-/** Each tick of the step: it keeps its pace, unless a wall or a shove took it, and ends at a stand. */
-export function stepOn(w: World, i: number): void {
-  const b = w.bodies, v = len(b.kx[i], b.ky[i]), k = w.seats.dashT[i] <= 1 ? 0.1 : v < STEP_SPEED / 2 ? 1 : STEP_SPEED / v;
+/** Each tick of the step: it keeps its pace and ends at a stand, at once if `broken` (stunned, rooted or held). A wall or a shove ends it too, and the shove then carries you. */
+export function stepOn(w: World, i: number, broken: boolean): void {
+  const b = w.bodies, s = w.seats, v = len(b.kx[i], b.ky[i]);
+  const own = v > STEP_SPEED * (KNOCK_DECAY - 0.02) && v < STEP_SPEED + 0.01; // what last tick's pace has left by now
+  const k = !own ? 1 : broken || s.dashT[i] <= 1 ? 0.1 : STEP_SPEED / v;
+  if (broken || !own) s.dashT[i] = 0;
   b.kx[i] *= k; b.ky[i] *= k;
 }
 
@@ -435,10 +447,13 @@ export function hopLanding(w: World, i: number): [number, number] {
   return [b.x[i] - cosTurns(face) * far, b.y[i] - sinTurns(face) * far];
 }
 
-/** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. */
-export function retreat(w: World, i: number, face: number): void {
+/** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. False when the shield's hop still rests (FRONT.leapRest): refused, at no cost. */
+export function retreat(w: World, i: number, face: number): boolean {
   const s = w.seats;
-  if (s.guard[i] && !guardDown(w, i)) { if (s.guardCd[i] > 0 || (FRONT.leapBack && s.retreatT[i] > 0)) return; guardRetreat(w, i, face); }
+  if (s.guard[i] && !guardDown(w, i)) {
+    if (FRONT.leapBack && s.guard[i] === GUARD.bulwark && s.retreatT[i] > 0) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'rest', refused: 1 }); return false; }
+    if (!s.guardCd[i]) guardRetreat(w, i, face);
+  }
   else {
     // the hop: it replaces whatever was carrying you, and protects unless the last safe window is too recent (ARMS.hopGap)
     s.hopT[i] = T(ARMS.hopSafe);
@@ -446,6 +461,7 @@ export function retreat(w: World, i: number, face: number): void {
     w.bodies.vx[i] = w.bodies.vy[i] = 0;
     w.bodies.kx[i] = -cosTurns(face) * ARMS.retreatPush; w.bodies.ky[i] = -sinTurns(face) * ARMS.retreatPush;
   }
+  return true;
 }
 
 /**

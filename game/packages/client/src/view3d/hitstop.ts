@@ -35,6 +35,12 @@ export const strikeStopOf = (el: number): number => STOP[timedKey(el)] ?? 0;
 export const hefty = (w: World, who: number): boolean => FRONT.feel > 0 && who >= 0 && who < MAX_SEATS && trialArm(w, who);
 /** Did this step's hit end body j? */
 export const felled = (w: World, j: number): boolean => w.bodies.hp[j] <= 0;
+/** Whom seat `who`'s blow harmed this step, those its spell leapt on to as well. */
+export function harmedBy(w: World, who: number): number[] {
+  const out: number[] = [];
+  for (const h of w.events) if (h.kind === 'hit' && h.src === who && h.who >= 0 && h.who !== who && (h.amount ?? 0) > 0 && !h.dot && !out.includes(h.who)) out.push(h.who);
+  return out;
+}
 /** A Strike's stop (s): longer, in a heavy weapon's hands, for a kill and for three or more at once. */
 export function blowStop(w: World, e: SimEvent, victims: readonly number[]): number {
   const d = strikeStopOf(e.look ?? 0);
@@ -87,8 +93,7 @@ export class HitStops {
       if (HEAVY_TEXT.has(e.text ?? '')) { this.heavyAt[e.who] = t; this.heavyEl[e.who] = e.look ?? 0; continue; }
       if (e.text === 'sweep') { this.spinAt[e.who] = t; this.spinLen[e.who] = ARMS.sweepSpin[k] ?? 0; this.spinEl[e.who] = e.look ?? 0; this.spinHit[e.who] = 0; continue; }
       if (e.text !== 'strike') continue;
-      const victims: number[] = [];
-      for (const h of w.events) if (h.kind === 'hit' && h.src === e.who && h.who >= 0 && h.who !== e.who && (h.amount ?? 0) > 0 && !h.dot && !victims.includes(h.who)) victims.push(h.who);
+      const victims = harmedBy(w, e.who);
       if (victims.length) {
         this.start(w, e.who, t, blowStop(w, e, victims), false, victims, e.x2 !== undefined ? [e.x2 - e.x, (e.y2 ?? e.y) - e.y] : null, true, blowKick(w, e, victims));
       }

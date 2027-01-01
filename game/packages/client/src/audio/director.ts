@@ -416,7 +416,7 @@ export class SoundDirector {
 
   private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
     // (a blow that spends its weapon's own runes sounds like what it carries, not like the weapon)
-    const own = e.kind === 'move' ? e : e.kind === 'hit' && FRONT.infuse ? w.events.find((m) => m.kind === 'move' && m.who === e.src && m.text === 'strike') : undefined;
+    const own = e.kind === 'move' ? e : e.kind === 'hit' && (FRONT.infuse || FRONT.feel) ? w.events.find((m) => m.kind === 'move' && m.who === e.src && m.text === 'strike') : undefined;
     const r = this.rand, el = elOf(own?.el === undefined ? e.look : own.el || EL.sigil), x = e.x, y = e.y;
     if (toldByDoors(w, e) || toldByWar(w, e) || toldBySun(w, e) || toldByClass(w, e)) return; // (oath-sounds.ts and the like have it)
     switch (e.kind) {

@@ -19,7 +19,7 @@ import { batterWall } from './wallblow';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { breakCall } from './jobs';
 import { NOWHERE } from './enemies';
-import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, trialArm, wearPlace, type World } from './world';
+import { AI, EV, GUARD, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, trialArm, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -122,7 +122,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
     if (o.each && dealt > 0 && b.kind[i] === KIND.enemy) o.each(i);
-    if (FRONT.leapBack && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) w.seats.retreatT[src] = 0; // who fights on may hop back again
+    if (FRONT.leapBack && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src] && w.seats.guard[src] === GUARD.bulwark) w.seats.retreatT[src] = 0; // who fights on may hop back again
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }

@@ -37,7 +37,7 @@ import type { SpellLights } from './lights';
 import { inFlight } from './from-sim';
 import { AirPaths } from './air-path';
 import { TickList } from './tick-list';
-import { blowStop, felled, hefty, stopWarp, strikeStopOf } from '../hitstop';
+import { blowStop, felled, harmedBy, hefty, stopWarp, strikeStopOf } from '../hitstop';
 import { WhipRope, type Drive } from './whip-rope';
 type Frame = Pick<SpellFrame, 'bodyAt' | 'wardMesh' | 'castAt' | 'weaponAt' | 'weaponBase'> & { t: number; alpha: number; lights?: SpellLights };
 type Ground = (x: number, y: number) => number;
@@ -160,18 +160,17 @@ export class WeaponFx {
         };
         this.traces.push(swung);
         let struck = false;
-        const met: number[] = [], heft = move === 'strike' && hefty(w, e.who);
+        const heft = move === 'strike' && hefty(w, e.who);
         for (const hit of w.events) {
           if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && !hit.dot && hit.look === e.look) {
             this.contact(tick, hit.x, hit.y, el, tint);
             if (heft && hit.kind === 'hit') {
-              met.push(hit.who);
               this.traces.push({ tick, x: hit.x, y: hit.y, el, tint, move: 'crash', face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: Math.min(2.2, 0.9 + (hit.amount ?? 0) / 30) * (felled(w, hit.who) ? 1.4 : 1), life: 0.26 });
             }
             struck = true;
           }
         }
-        const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? (heft ? blowStop(w, e, met) : strikeStopOf(el)) : 0;
+        const d = (move === 'strike' || (move === 'sweep' && spin)) && struck ? (heft ? blowStop(w, e, harmedBy(w, e.who)) : strikeStopOf(el)) : 0;
         if (d) swung.stop = d; // the swing's trace, not the contact bursts pushed after it
         // the whip cracks at its tip, struck or not (a Heavy's at the first body the chain takes)
         if (el === EL.lightning && (move === 'strike' || move === 'lash')) this.traces.push({ tick, who: e.who, move: 'crack', el, tint, x: e.x2 ?? e.x, y: e.y2 ?? e.y, face: swung.face, reach: 0, life: 0.22 });

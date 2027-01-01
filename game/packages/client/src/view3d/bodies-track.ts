@@ -273,7 +273,8 @@ export class BodyTrack {
     const a = t - this.recT[i] - this.stops.victimLag(i, t);
     if (!(a >= 0 && a < 0.5)) return null;
     const env = a < 0.06 ? Math.sin((a / 0.06) * Math.PI / 2) : Math.exp(-(a - 0.06) * 7) * Math.cos((a - 0.06) * 9);
-    return { lean: (hefty(w, this.stops.byVictim[i]?.who ?? -1) ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
+    const by = this.stops.byVictim[i], heavy = by && Math.abs(by.at - this.recT[i]) < 1e-3 && hefty(w, by.who); // (this recoil is that blow's, no later one)
+    return { lean: (heavy ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
 
   shieldBurst(i: number): boolean { return this.burst[i] > 0; }

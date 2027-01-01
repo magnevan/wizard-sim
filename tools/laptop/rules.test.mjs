@@ -26,7 +26,7 @@ test('the laptop is free on mains, untouched, with nothing else drawing', () => 
 test('beside the user\'s work, by their choice, light use fits in and is told; a game doesn\'t', () => {
   const work = { idle: 1, gpu: 8 };
   assert.equal(busy(looks(work, work, work), true), null); assert.ok(busy(looks({ gpu: 60 }, { gpu: 60 }, { gpu: 60 }), true)); assert.ok(busy(looks({ mains: false }), true));
-  const told = disturbed(looks(work, { idle: 2, gpu: 12 }), 0, 30e3, true); assert.match(told.join(), /somebody worked[^]*12% at most/); assert.equal(again(told), false);
+  const told = disturbed(looks(work, { idle: 2, gpu: 12 }), 0, 30e3, true); assert.match(told.join(), /in 2 of 2 looks[^]*12% at most/); assert.equal(again(told), false);
   assert.equal(again(disturbed(looks({ idle: 1, gpu: 60 }, { idle: 1, gpu: 60 }), 0, 30e3, true)), true);
   assert.deepEqual(disturbed(looks({}, {}), 0, 30e3, true), []);
   assert.equal(playing(looks({ gpu: 60 }, { gpu: 60 }, { gpu: 60 }), 0), true); assert.equal(playing(looks({ gpu: 60 }, {}, { gpu: 60 }), 0), false);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyOverrides, findTunable, resetTuning } from '@wizard-sim/sim';
-import { TODAY, rulesOn } from '../src/trial-rules';
-import { SETS, inSet, withSet } from '../src/tune/sets';
+import { TODAY, rulesOn, trialNamed } from '../src/trial-rules';
+import { NEW_COMBAT, SETS, inSet, othersOn, withSet } from '../src/tune/sets';
 
 describe('the sets of changes to try together', () => {
   it('turn knobs that are there, within their sliders and away from the game\'s value', () => {
@@ -15,9 +15,24 @@ describe('the sets of changes to try together', () => {
       expect(on).toEqual({ ...mine, ...s.set });
       expect([inSet(mine, s), inSet(on, s)]).toEqual([0, n]);
       expect(withSet(on, s, false)).toEqual(mine);
-      // a fight rated with a set on isn't filed under a trial that turns only some of the same knobs
-      applyOverrides(on); expect(rulesOn()).toBeNull(); resetTuning(); expect(rulesOn()).toBe(TODAY);
+      // a fight rated with a set on is filed under the trial that is the same, never under one that turns only some of the same knobs
+      applyOverrides(on); expect(rulesOn()).toBe(s === NEW_COMBAT ? trialNamed('new-combat') : null); resetTuning(); expect(rulesOn()).toBe(TODAY);
       expect(inSet({ ...on, [Object.keys(s.set)[0]]: 0.123 }, s)).toBe(n - 1);
+    }
+  });
+
+  it('can be on together, and turning one off leaves the other whole', () => {
+    for (const a of SETS) for (const b of SETS) {
+      if (a === b) continue;
+      const clash = Object.keys(a.set).filter((id) => id in b.set && a.set[id] !== b.set[id]);
+      expect(clash).toEqual([]);
+      const both = withSet(withSet({ 'casting.concMax': 90 }, a, true), b, true);
+      expect(othersOn(both, a)).toContain(b);
+      expect(withSet(both, a, false)).toEqual({ 'casting.concMax': 90, ...b.set });
+      expect(withSet(withSet(both, a, false), b, false)).toEqual({ 'casting.concMax': 90 });
+      // also where a knob of the one that stays was turned further
+      const own = Object.keys(b.set).find((id) => !(id in a.set))!, further = { ...both, [own]: findTunable(own)!.max };
+      expect(withSet(further, a, false)).toEqual({ 'casting.concMax': 90, ...b.set, [own]: findTunable(own)!.max });
     }
   });
 });

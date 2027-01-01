@@ -4,7 +4,7 @@
  * Everything follows from where the bodies stand and how they move, so it adds nothing to a world's state.
  * why: design/2026-12-26-running-is-not-winning
  */
-import { ARCHETYPES } from './archetypes';
+import { ARCHETYPES, ATTACK } from './archetypes';
 import { bulldozes } from './auras';
 import { BODY, HUNT } from './config';
 import { angleDiff, len } from './geom';
@@ -46,8 +46,11 @@ export function cutSpot(w: World, i: number, t: number, gap: number, speed: numb
 /** How far ahead of wizard t a shot that leaves in `waits` s and flies at `v` u/s is aimed, u: over as much of their walk as it takes to get there. */
 export function leadOf(w: World, i: number, t: number, waits: number, v: number): [number, number] {
   if (!w.mode.hunts || t >= MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return [0, 0];
-  const b = w.bodies, s = HUNT.lead * (waits + len(b.x[t] - b.x[i], b.y[t] - b.y[i]) / v);
-  return walkOf(w, t, s);
+  const b = w.bodies, dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), round = ARCHETYPES[b.arch[i]].attack === ATTACK.bolt ? HUNT.round : 0, s = (HUNT.lead + (1 - HUNT.lead) * round) * (waits + d / v);
+  if (!round) return walkOf(w, t, s);
+  // round the shooter at the speed they cross its view: by the chord of that bow
+  const half = Math.max(-0.25, Math.min(0.25, (round * s * (dx * b.vy[t] - dy * b.vx[t])) / Math.max(4, d * d) / (4 * Math.PI))), sin = sinTurns(half), short = Math.abs(half) < 1e-4 ? 1 : sin / (half * 2 * Math.PI);
+  return walkOf(w, t, s, [cosTurns(half) * short, sin * short]);
 }
 
 /** How fast enemy i goes after body t while it winds up a blow, u/s: at least HUNT.step, or as fast as it runs; `speed` is its pace now. 0: it stands to swing. */

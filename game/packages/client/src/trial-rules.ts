@@ -36,6 +36,7 @@ export const TRIALS: readonly Trial[] = [
   { id: 'blink-charge', name: 'Charging Blinks', says: 'As Both, and the elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 } },
   { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only once you and the enemies haven\'t hit each other for 10 seconds. Enemies are as they are.', set: SHORT },
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
+  { id: 'archers-round', name: 'Archers read a circle', says: 'Archers, shamans and priests aim at where you will be if you go on circling round them. Turn back or stop just before they shoot, and they miss. Fire pots and the ballista aim as today.', set: { 'hunt.round': 1 } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

@@ -5,7 +5,7 @@ topic: Spell grammar and elements
 ---
 # Extra Cold makes the slow last longer
 
-**Decision.** For the user to try, meant for [New combat](2027-01-01-new-combat-as-one-switch.md) at 2; off in the normal game. An enemy's chill can fill to twice a full one (`STATUS.chillMax`). What is over full adds no slow and no longer freeze. It only takes time to drain, so an enemy stays slowed for up to 20 s instead of 10.
+**Decision.** For the user to try, as part of [New combat](2027-01-01-new-combat-as-one-switch.md); off in the normal game. An enemy's chill can fill to twice a full one (`STATUS.chillMax`). What is over full adds no slow and no longer freeze. It only takes time to drain, so an enemy stays slowed for up to 20 s instead of 10.
 
 - **Any Cold counts,** not only extra runes in one spell: a second ring, a held spray, standing in the freezing fog.
 - **Enemies only.** Wizards and allies stop at a full chill, so an enemy's Cold or your own fog holds you no longer than before.

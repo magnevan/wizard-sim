@@ -1,6 +1,7 @@
 /** The goblins' chase on a bare field, for the page beside this file: the game's own rules, drawn as shapes. README.md. */
 import { AI, ARCH, ARCHETYPES, HUNT, KIND, MAX_SEATS, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../../packages/sim/src';
 import { FAN } from '../../packages/sim/src/config';
+import { FOE_STAGE } from '../../packages/sim/src/foes';
 import { charging } from '../../packages/sim/src/enemies';
 import { clearWay } from '../../packages/sim/src/nav';
 import { createTerrain } from '../../packages/sim/src/terrain';
@@ -31,6 +32,7 @@ export const GROUNDS: Record<string, Line[]> = {
 export function field(seed: number, n: number, round: boolean, ground = 'open', who = 'goblins'): World {
   const w = createWorld(seed, 1, { room: 'foes', dummies: false }), b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
+  w.enc.state[1] = FOE_STAGE.cult; // (in the room's first stage, its row to look at, the dead and the cult keep to their places until a wizard is near)
   b.x[0] = b.y[0] = 0;
   if (GROUNDS[ground].length) w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, ...GROUNDS[ground]] });
   for (const [arch, many] of WHO[who]) for (let k = 0; k < many; k++) { const a = Math.PI + (round ? k / many * 2 * Math.PI : (k - (many - 1) / 2) * 0.5) + seed * 0.1; spawnEnemy(w, arch, Math.cos(a) * 12, Math.sin(a) * 12); }
@@ -46,7 +48,7 @@ export function field(seed: number, n: number, round: boolean, ground = 'open', 
 const ran0 = new WeakMap<World, Set<number>>();
 /** One tick with the wizard walking towards (mx, my), at most 1 long: how many blows landed, charges among them, and the health they cost. */
 export function tick(w: World, mx: number, my: number): { blows: number; charges: number; lost: number } {
-  w.bodies.hp[0] = w.bodies.maxHp[0];
+  w.bodies.hp[0] = w.bodies.maxHp[0]; w.enc.state[2] = 0; // (and no next stage comes)
   const inp = { ...NO_INPUT, moveX: Math.round(mx * 127), moveY: Math.round(my * 127), aimX: Math.round(mx * 200), aimY: Math.round(my * 200) };
   step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p ? NO_INPUT : inp)));
   const b = w.bodies, ran = ran0.get(w) ?? new Set<number>(), now = new Set<number>();

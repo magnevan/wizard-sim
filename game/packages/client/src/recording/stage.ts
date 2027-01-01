@@ -28,6 +28,7 @@ import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
+import { PostView } from '../view3d/post';
 import { TwistView } from '../view3d/twists';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
@@ -87,6 +88,7 @@ export class Stage implements Watched {
   private readonly hurls = new HurlView();
   private drums: WarDrums | null = null;
   private twists: TwistView | null = null;
+  private post: PostView | null = null;
   private risen: DeadRise | null = null;
   private magic: EnemyMagicView | null = null;
   private shades: ShadesView | null = null;
@@ -302,6 +304,7 @@ export class Stage implements Watched {
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
+    if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0); else this.post?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
     this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();

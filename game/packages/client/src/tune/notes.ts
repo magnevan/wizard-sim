@@ -140,8 +140,9 @@ add('status', {
   burnFloorRate: { text: 'Burn added per second in a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorTouch status.burn surface.fire' },
   burnContact: { text: 'Burn on whoever melees an Ember targe carrier. Ignores Fire damage.', reach: 'guard:ember', works: 'status.burn' },
   chillPool: { text: 'Chill needed to fill a target, × √max HP. Higher = harder to slow and freeze.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPerRune status.chillDecay status.freezeMin' },
+  chillMax: { text: "How far an enemy's chill can fill, 1 = full. Past full it slows and freezes no more, it only lasts longer: 2 = twice as long. Wizards and allies stop at 1.", reach: '+cold +ice guard:spike guard:rime', works: 'status.chillDecay status.chillPool status.chillPerRune' },
   chillPerRune: { text: 'Chill per Cold rune, per hit or per second of spray.', reach: '+cold +ice guard:spike', works: 'status.chillPool status.chillDecay combat.channelRate combat.sprayFalloff shapes.ringPower' },
-  chillDecay: { text: 'Share of a full chill that thaws each second. Too high and weak Cold never fills tough enemies.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPool status.chillPerRune surface.iceChill' },
+  chillDecay: { text: 'Share of a full chill that thaws each second. Too high and weak Cold never fills tough enemies.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPool status.chillPerRune status.chillMax surface.iceChill' },
   chillSlow: { text: 'Slow at full chill: 0.8 = 80% slower. The first chill slows most: a third of a full one gives two thirds of the slow. Enemies also attack slower; wizards only walk slower.', reach: '+cold +ice guard:spike guard:rime enemy', works: 'status.chillPool status.chillPerRune body.walkSpeed enemy.brute.speed' },
   thawPerRune: { text: 'Chill removed per Fire rune, per hit or per second. Only the Fire left over burns.', reach: '+fire', works: 'status.chillPool status.chillPerRune status.burnShareFire' },
   iceChill: { text: "Chill per Ice rune, as a share of a Cold rune's.", reach: '+ice guard:spike', works: 'status.chillPerRune status.chillPool status.freezeMin' },
@@ -708,6 +709,7 @@ add('front', {
   leapBack: { text: 'How far (u) the Bulwark\'s Retreat hops back. 0 = its own short step.', reach: 'guard', works: 'front.leapRest' },
   leapRest: { text: 'How long (s) until the Bulwark can hop back again. A blow of yours that lands makes it ready at once.', reach: 'guard', works: 'front.leapBack' },
   feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
+  chain: { text: '1 = swings of the Flame sword and the maul one after another make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
 });
 

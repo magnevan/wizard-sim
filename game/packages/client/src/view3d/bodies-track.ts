@@ -9,7 +9,7 @@
 import { wornOf } from '../guard-hits';
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
-  heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
+  chainAt, trialArm, FRONT, heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes, isBellPlace,
@@ -76,7 +76,7 @@ const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   fell: NaN, toUp: 0, fallFace: 0, revived: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, weaponInlay: 0, guardInlay: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, chain: 0, aimed: 0, weapon: 0, guard: 0, weaponInlay: 0, guardInlay: 0, block: 0,
   bare: 0, size: 1,
 });
 
@@ -348,7 +348,7 @@ export class BodyTrack {
       else if (on && !this.timedOn[i]) {
         this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
         const rec = (ARMS.strikeRecovery as Record<string, number>)[blowKey(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
-        this.combo[i] = comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
+        this.combo[i] = FRONT.chain && trialArm(w, i) ? chainAt(w, i) : comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
       }
       this.timedOn[i] = on ? 1 : 0;
       // a Sweep's contact is its spin's start; its spin is the end of blowT
@@ -482,7 +482,7 @@ export class BodyTrack {
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
     s.slug = arch === ARCH.runaway ? underHood(w, i) ?? undefined : w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : chiefOf(w) === i ? CHIEF_MODEL : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
-    s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
+    s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0; s.chain = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
     s.weaponInlay = s.weapon ? packInlay(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)) : 0;
@@ -506,7 +506,7 @@ export class BodyTrack {
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];
     // a seat's swing runs on its drawn clock, held through a hit-stop (hitstop.ts)
-    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i] - this.stops.seatLag(i, t); s.blow = this.blowK[i]; s.combo = this.combo[i]; }
+    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i] - this.stops.seatLag(i, t); s.blow = this.blowK[i]; s.combo = this.combo[i]; s.chain = FRONT.chain && trialArm(w, i) ? 1 : 0; }
     s.charge = kind === 'wizard' && seat && w.seats.handT[i] > TAP ? Math.max(0.01, heavyCharge(w.seats.handT[i])) : 0;
     s.tb = 0; s.tbSince = 0; s.tbTo = NaN; s.stage = 0;
     s.spinFace = seat ? this.spinFace[i] : NaN; s.spin = seat ? this.spinLen[i] : 0;

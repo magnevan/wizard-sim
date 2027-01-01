@@ -319,6 +319,7 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      if (w.post && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
@@ -552,7 +553,7 @@ export class Standins {
       if (!frost && !b.burn[i] && !b.wet[i] && !b.stun[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
       if (frost && b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
-      else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
+      else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * Math.min(1, b.chill[i]));
       if (flames(w, i)) {
         const P = palOf(EL.fire);
         for (let p = 0; p < 5; p++) { const ph = (t * 1.6 + hash(p, i)) % 1, a = hash(p, i, 1) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * r * 0.7, g + h * (0.3 + 0.7 * ph), y + Math.sin(a) * r * 0.7, 0.22 * (1 - ph) + 0.06, ph < 0.4 ? P.light : P.mid, 1 - ph); }

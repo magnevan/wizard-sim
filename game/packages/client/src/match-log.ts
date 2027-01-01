@@ -13,7 +13,7 @@
  * scripts/read-report.mjs reads and replays one. why: code/2026-12-22-match-log
  */
 import {
-  EV, INPUT_BYTES, MAX_SEATS, encodeInput, hashSnapshot, hashWorld, inputsAt, overrides, quantize, snapshot, tickOf, tuningRevision,
+  EV, INPUT_BYTES, MAX_SEATS, encodeInput, hashSnapshot, hashWorld, inputsAt, madeFight, overrides, quantize, snapshot, tickOf, tuningRevision,
   type PartyState, type PlayerInput, type Snapshot, type World,
 } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './net/bus';
@@ -314,7 +314,7 @@ export class MatchLog {
       else if (e.ev === EV.wiped) this.note('wiped');
     }
     const at = w.mode.reached?.(w);
-    if (at && !this.reached.includes(at)) { this.reached.push(at); this.note('checkpoint', { id: at }); }
+    if (at && !this.reached.includes(at)) { this.reached.push(at); this.note('checkpoint', { id: madeFight(at)?.id ?? at }); }
   }
 
   /** Once a frame. `net` while in a match. */

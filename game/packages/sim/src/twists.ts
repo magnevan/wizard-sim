@@ -19,18 +19,19 @@ import { BODY, CASTERS, RUNES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { burstPot } from './jobs';
+import { postWants } from './post';
 import { spawnEnemy } from './spawn';
 import { THORNS, putThorns } from './thorns';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { walkOf } from './walls';
 import { KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from './world';
 
-const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push', 'might'] as const;
-export type TwistKind = (typeof KINDS)[number];
+export const TWISTS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push', 'might'] as const;
+export type TwistKind = (typeof TWISTS)[number];
 /** Has this fight that rule? */
-export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << KINDS.indexOf(kind))) !== 0;
+export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << TWISTS.indexOf(kind))) !== 0;
 /**
- * What `n` holds: which of KINDS, a bit each. The stone's ticks of charge, ticks since the last group once all its own have come, and groups sent. The ring's radius in hundredths of a u, ticks since
+ * What `n` holds: which of TWISTS, a bit each. The stone's ticks of charge, ticks since the last group once all its own have come, and groups sent. The ring's radius in hundredths of a u, ticks since
  * its last step, and the wall slot of its first piece (the others are below it). Ticks until the next volley, and how many there were. The ticks that charge the stone, and hundredths of your regen there. Whether the hedge has nobody left to hold in (1).
  * Ticks until the ring of might goes on (0: it stays), and which of its places it is at.
  */
@@ -104,7 +105,7 @@ export function lay(w: World, kind: number, x: number, y: number, what: number, 
 /** The fight is laid out round (x, y). `slot`: the last wall slot that is free for thorns. */
 export function beginTwist(w: World, kinds: readonly TwistKind[], x: number, y: number, slot: number, stone: { readonly needs: number; readonly runes: number } = TWIST.stone): void {
   const q = w.twist!;
-  q.mid[0] = x; q.mid[1] = y; q.n[N.rules] = kinds.reduce((bits, kind) => bits | (1 << KINDS.indexOf(kind)), 0);
+  q.mid[0] = x; q.mid[1] = y; q.n[N.rules] = kinds.reduce((bits, kind) => bits | (1 << TWISTS.indexOf(kind)), 0);
   q.n[N.needs] = T(stone.needs); q.n[N.runes] = Math.round(stone.runes * 100);
   if (hasTwist(w, 'volleys')) q.n[N.volley] = T(TWIST.volleys.first);
   if (hasTwist(w, 'hedge')) { q.n[N.ring] = Math.round(TWIST.hedge.from * 100); q.n[N.slot] = slot; for (let k = 0; k < PIECES; k++) putThorns(w, slot - k, pieceAt(w, k)); }
@@ -436,6 +437,7 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 /** Where a script that can't read the rule had better be: a place, and how near it is near enough. null: anywhere. */
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
+  if (w.post) return postWants(w, s);
   if (q && hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;

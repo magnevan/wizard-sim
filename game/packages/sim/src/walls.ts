@@ -11,6 +11,7 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
+import { doorAt, hitDoor } from './post';
 import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE, T } from './config';
 import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
@@ -225,10 +226,13 @@ export function spendCoat(w: World, k: number): void {
  */
 export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, disrupt = 0, magic = 0, by = -1): void {
   const wl = w.walls;
-  if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
+  if (k === TERRAIN_HIT) return;
+  const door = w.post ? doorAt(w, k) : -1;
+  if (wl.owner[k] === TERRAIN && door < 0) return; // the room's own rock doesn't break
   metInFight(w, by, wl.owner[k]); // (`by`: the body whose blow it is, or -1)
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
+  if (door >= 0) { hitDoor(w, door, dmg, by); return; }
   if (w.twist && by >= MAX_SEATS && wl.owner[k] === WILD) return; // (the ring that closes on a fight: only a wizard opens it, twists.ts)
   if (w.klass && shieldHit(w, k, dmg, disrupt)) return;
   if (isEnemyGlass(w, k)) { hitGlass(w, k, dmg, disrupt); return; }

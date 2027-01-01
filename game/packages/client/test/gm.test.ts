@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCH, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, RHYTHM, STOPS, STOP_PHASE, T, TRIP, applyCheat, createWorld, hashWorld, markerOf, step, stopPhase, stopsNow, tripSpots, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
+import type { Place } from '../src/gm/link';
 import { met, readMove, refusal, type GmMove } from '../src/gm/moves';
 import { foesText, playersText } from '../src/gm/ask';
 import { FightLine } from '../src/gm/fight-line';
@@ -280,7 +281,7 @@ describe('what the game master reads', () => {
 
 describe('the hub', () => {
   /** A page that answers every ask, and what it was shown last. */
-  const page = (hub: GmHub, seat = 0, isTrip = true, local = true) => {
+  const page = (hub: GmHub, seat = 0, at: Place = 'trip', local = true) => {
     const got = { board: null as GmBoard | null, asked: [] as string[][] };
     const line: PageLine = { local, send: (e, d) => {
       if (e === 'gm:board') { got.board = d as GmBoard; return; }
@@ -288,7 +289,7 @@ describe('the hub', () => {
       got.asked.push(a.words);
       hub.from(line, 'gm:answer', { n: a.n, ok: a.words[0] !== 'no', text: a.what === 'look' ? `trip ${seat}` : 'Done.', says: 'Did it' });
     } };
-    hub.from(line, 'gm:hello', { trip: isTrip, seat });
+    hub.from(line, 'gm:hello', { at, seat });
     return { line, got };
   };
   const start = () => { const log: Record<string, unknown>[] = []; return { log, hub: new GmHub((r) => log.push(r)) }; };
@@ -336,19 +337,19 @@ describe('the hub', () => {
   });
 
   it('asks and believes one page: the lowest seat on a trip', async () => {
-    const { hub } = start(), friend = page(hub, 1), host = page(hub, 0); page(hub, 0, false);
+    const { hub } = start(), friend = page(hub, 1), host = page(hub, 0); page(hub, 0, '');
     expect(await hub.look()).toContain('trip 0');
     hub.from(friend.line, 'gm:news', { news: [{ tick: 1, text: 'from a friend', wake: true }] });
     expect(await hub.look()).not.toContain('from a friend');
     hub.gone(host.line);
     expect(await hub.look()).toContain('trip 1');
     hub.gone(friend.line);
-    expect(await hub.look()).toMatch(/No game is on the trip/);
+    expect(await hub.look()).toMatch(/No game is on a trip/);
   });
 
   it('takes a page elsewhere for a player only: it can write, never answer or bring news', async () => {
-    const { hub } = start(), far = page(hub, 0, true, false);
-    expect(await hub.look()).toMatch(/No game is on the trip/);
+    const { hub } = start(), far = page(hub, 0, 'trip', false);
+    expect(await hub.look()).toMatch(/No game is on a trip/);
     const own = page(hub, 1);
     hub.from(far.line, 'gm:news', { news: [{ tick: 1, text: 'false news', wake: true }] });
     hub.from(far.line, 'gm:message', { seat: -5, text: 'from afar' });

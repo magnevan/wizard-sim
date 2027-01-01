@@ -78,6 +78,7 @@ import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
 import { castsNow } from './lamp-shade';
 import { TownLamps, townLamps } from './town-lamps';
+import { PostView } from './post';
 import { TwistView } from './twists';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
@@ -90,7 +91,7 @@ import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
-import { LobbyView } from './lobby';
+import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
 import { lordAt } from './lord-moves';
 import { Stories } from './stories';
@@ -270,6 +271,7 @@ export class View3D implements GameView {
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private twists: TwistView | null = null;
+  private post: PostView | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
@@ -981,7 +983,8 @@ export class View3D implements GameView {
       // and a friend watched, or the way back from one, can be far off)
       if ((w.mode.id === 'challenge' || this.friendLook.turned) && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
       this.camera.pull += (near.pull - this.camera.pull) * near.k;
-      this.camera.follow([{ x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over }], dt);
+      const spot = { x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over };
+      this.camera.follow([inLobby(w) ? heldInHall(spot, this.camera.halfWidth(), this.camera.span(), (y1 - y0) / 2) : spot], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -1072,7 +1075,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
-      if (onKeepersStone(w, b.x[i], b.y[i])) continue;   // (no grass on it for feet to stand in)
+      if (onKeepersStone(w, b.x[i], b.y[i]) || this.post?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
       tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
@@ -1174,6 +1177,7 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
+      if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt); else this.post?.hide();
       if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)
@@ -1183,7 +1187,8 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
-      if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
+      this.bodies.dummyLight = inLobby(w) ? 1.9 : 1;
+      if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });
       if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);
       // (after the stag's lamps, which say how many lights there are)

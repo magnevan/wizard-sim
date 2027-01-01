@@ -1,4 +1,5 @@
 import type { Element } from '@wizard-sim/rules';
+import type { PostDoor } from '../post';
 import type { TwistKind } from '../twists';
 
 /**
@@ -44,6 +45,8 @@ export interface Group {
   readonly at?: number;
   /** Or, in a push (Challenge.push), once a wizard is this far to the right of the place's middle, u, and not before. */
   readonly past?: number;
+  /** They come up the hatch of the fight's guard post (Challenge.post), wherever it says they stand, after it has rattled for a while. */
+  readonly hatch?: true;
 }
 
 /** How a fight looks, plays and why, on the scales the player answers on (1 to 5). */
@@ -69,6 +72,8 @@ export interface Challenge {
   readonly id: string;
   /** What the player reads before the fight, so it gives nothing of the guess away. */
   readonly name: string;
+  /** The day it was made, of a fight that is in no round (made.ts). */
+  readonly made?: string;
   readonly place: keyof typeof PLACES;
   /** Where the wizards begin (default: the place's middle). */
   readonly start?: readonly [x: number, y: number];
@@ -112,6 +117,11 @@ export interface Challenge {
   };
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
+  /**
+   * A guard post with doors that can be barred (post.ts): the fight is won when `help` comes, so many s after it began, or when everybody who comes is beaten. Each of `doors` is the line across its doorway
+   * and where its bar is, on the side it is barred from; `hatch` is where the groups marked so come up; `bell` is only something to see.
+   */
+  readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
   readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /** Times everybody's health. */

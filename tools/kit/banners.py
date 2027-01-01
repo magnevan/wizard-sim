@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[2]
 TEX = ROOT / 'game/content/generated/textures'
@@ -26,6 +27,12 @@ def main():
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
     # magenta: red and blue high, green well under both (keeps gold, red, violet cloth)
     key = (r > 150) & (b > 150) & (g < np.minimum(r, b) - 90)
+    # (violet cloth in the light is as near to magenta: what the sheet's own ground doesn't reach is cloth, but for the clear
+    # magenta between a banner's loops)
+    part, n = ndimage.label(key)
+    edge = set(np.r_[part[0], part[-1], part[:, 0], part[:, -1]].tolist()) - {0}
+    pure = ndimage.mean((r > 215) & (b > 215) & (g < 60), part, range(n + 1))
+    key = np.isin(part, [k for k in range(1, n + 1) if k in edge or pure[k] > 0.5])
     alpha = np.where(key, 0, 255).astype(np.uint8)
     cols = (alpha > 0).sum(0) > 4
     runs, x = [], 0

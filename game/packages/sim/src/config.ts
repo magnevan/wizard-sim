@@ -351,7 +351,7 @@ export const STATUS = {
    */
   burnFloorTouch: 6, burnFloorRate: 4, burnContact: 30,
   /**
-   * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
+   * Chill is how full a body's frost pool is, 0..1 (an enemy's up to chillMax). The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
    * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow, and the first of it slows most
    * (hit.ts chillSlowOf). Fire takes thawPerRune off a rune, times the hit's scale, and burns with what is left of it. why: design/2026-12-23-chill-is-worth-the-damage
@@ -359,6 +359,8 @@ export const STATUS = {
    * in a hit adds chillPerRune frost, times the hit's scale (a channel's per-tick share, a shard's 0.75).
    */
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
+  /** How full an enemy's pool gets, 1 being full: what is over that slows and freezes no more, it only takes longer to drain. Wizards and allies stop at 1. why: design/2027-01-01-extra-cold-lasts-longer */
+  chillMax: 1,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full, less up to freezeDry of it the drier it is. why: design/2026-12-24-a-one-rune-freeze-pays-off */
@@ -1099,6 +1101,12 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
  * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
  * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
- * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits
+ * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0 };
+/**
+ * The three Strikes of such a chain (FRONT.chain: a cut, the cut back, a finisher), as shares of the weapon's own: how long each winds up and how long
+ * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.
+ */
+export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 1, 1.6], knock: [1, 1, 1.8], gap: 0.6 } as const;

@@ -1,77 +1,77 @@
 /**
- * The lobby of the fights (sim lobby.ts): its walls, vaulted bays and lamps, the seven doors with the place seen through each, their signs and
- * steps, and what lies on the floor. The furniture is the kit's (tools/kit/scenes/lobby.scene.json). It lies in the group in sim u, y up.
- * why: design/2027-01-01-a-lobby-with-doors-to-the-fights
+ * The lobby of the fights (sim lobby.ts) as it lives: the doors with the place seen through each, their signs, steps and lamps, the fires,
+ * and the light of it all. The hall itself is lobby-hall.ts, the doors' frames lobby-doors.ts, and the furniture the kit's
+ * (tools/kit/scenes/lobby.scene.json). It lies in the group in sim u, y up. why: design/2027-01-01-a-lobby-with-doors-to-the-fights
  */
 import * as THREE from 'three';
-import { CELL, LOBBY_DOORS, MAX_SEATS, awaited, doorAt, doorOpening, fightBehind, onStep, stepAt, type Challenge, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LOBBY_DOORS, MAX_SEATS, awaited, doorAt, doorOpening, fightBehind, onStep, stepAt, type Challenge, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { howItBegins, seenThrough, type Seen } from '../fight-doors';
-import { CUT, GLOW, PILLAR, Quads, flame, layWalls } from './indoor-walls';
+import { BodyBurn } from './fx/body-burn';
+import { MAX } from './fx/statuses';
+import { GLOW, flame } from './indoor-walls';
+import { HOLE, PANE, STEP, framesFor, layFrame, layGreat, layLeaves, layStep } from './lobby-doors';
+import { BOWL, HALL, LAID, Masonry, SAND, SHADED, STAR, clothPicture, hangings, layHall, sandPicture, shadePicture, starPicture, stuffs, type Bay } from './lobby-hall';
 
 const PLACES = import.meta.glob<string>('../../../../content/assets/fight-doors/*.webp', { eager: true, query: '?url', import: 'default' });
 const placeUrl = (s: Seen): string => Object.entries(PLACES).find(([at]) => at.endsWith(`/${s}.webp`))![1];
 
-/** u: how high the far wall stands, a bay's arch springs, and how far its band stands out of the wall. */
-const WALL = 4.8, SPRING = 2.5, BAND = 0.4;
-const STONE = 0xb39a80, TRIM = 0xcdb898, NAVY = 0x2a3272, GOLD = 0xe0ac48, WOOD = 0x6e4426, PIER = 0xa48f7c, SEAM = 0x7f6c5d, SHUT = 0x3c3230;
-/** The opening of a door, u wide and high, the great one's first; and the light each place throws. */
-const HOLE = [{ w: 3.6, h: 3.5 }, { w: 2.6, h: 2.8 }] as const;
-const SHINE: Readonly<Record<Seen, number>> = { road: 0xffb648, bows: 0x8fd0ff, dead: 0xa47cff, brutes: 0xff7448, rule: 0x4fe0c4 };
-/** The middle of the star on the floor and the corners of the practice floor, sim u. */
-const STAR = { x: 0, y: -2.9, r: 4.1 }, FLOOR = [14.4, -11, 28.6, 15.6] as const;
+const NAVY = 0x1b2050, GOLD = 0xe0ac48, LAMPLIGHT = 0xff9a4a;
+/** The light each place throws. */
+const SHINE: Readonly<Record<Seen, number>> = { road: 0xffb648, bows: 0x8fd0ff, dead: 0xa47cff, brutes: 0xff7448, rule: 0x4fe0c4, street: 0x6f9cff, crossing: 0xff9cc8 };
+/** A bowl's tongues of flame: u along x, u up, u toward the camera, height, radius. */
+const FIRE = [[0, 0, 0, 1.75, 0.52], [0.36, 0, 0.1, 0.95, 0.32], [-0.36, 0, 0.12, 1.1, 0.34], [0.05, 0, 0.3, 0.8, 0.34]] as const;
+/** How far what should be read from above leans to the eye, rad. */
+const LEAN = -0.5;
 
 const PORTAL = {
-  vertex: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-  // the place, a little astir, brighter at its edge and as the door opens
-  fragment: `uniform sampler2D uPlace; uniform float uT, uOpen, uOn; uniform vec3 uShine; varying vec2 vUv;
+  vertex: `varying vec2 vUv, vLook; void main() { vUv = uv; vec4 at = modelMatrix * vec4(position, 1.); vec3 d = at.xyz - cameraPosition;
+  vLook = d.xy / max(.1, -d.z) + vec2(0., 1.); gl_Position = projectionMatrix * viewMatrix * at; }`,
+  // the place lies well behind the frame, so it slides as you walk past; a little astir, brighter at its edge and as the door opens
+  fragment: `uniform sampler2D uPlace; uniform float uT, uOpen, uOn, uFlip; uniform vec3 uShine; varying vec2 vUv, vLook;
 void main() {
-  vec2 q = vUv; float edge = min(min(q.x, 1. - q.x), 1. - q.y);
-  q += .006 * vec2(sin(q.y * 11. + uT * 1.1), cos(q.x * 9. + uT * .8));
-  vec3 c = texture2D(uPlace, mix(vec2(.5, .4) + (q - vec2(.5, .4)) * .94, q, 0.)).rgb;
-  c = mix(c, uShine, .55 * smoothstep(.1, 0., edge));
-  c = mix(c * 1.08, uShine * 1.5, uOpen * uOpen * .75);
+  vec2 q = vUv; float edge = min(min(q.x, 1. - q.x), min(q.y, 1. - q.y)), stir = sin(q.y * 11. + uT * 1.1) + sin(q.x * 9. - uT * .8);
+  vec2 at = vec2(.5, .44) + (q - vec2(.5, .44)) * .76 + clamp(vLook * .16, -.11, .11) + .005 * vec2(stir, cos(q.x * 9. + uT * .8));
+  if (uFlip > .5) at.x = 1. - at.x;
+  vec3 c = texture2D(uPlace, clamp(at, .005, .995)).rgb;
+  c = mix(c * .8, uShine * .95, .6 * smoothstep(.11 + .02 * stir, 0., edge));
+  c = mix(c, uShine * 1.5, uOpen * uOpen * .75);
   gl_FragColor = vec4(mix(vec3(.05, .04, .06), c, uOn), 1.);
   #include <colorspace_fragment>
 }`,
 } as const;
 
-interface Door { pane: THREE.ShaderMaterial; glow: THREE.MeshBasicMaterial; sign: THREE.CanvasTexture; board: THREE.Mesh; leaves: THREE.Object3D | null; lamps: THREE.Mesh[]; step: { x: number; y: number; r: number }; shown: Challenge | null | undefined }
+/** Joins the pieces that one material covers into one mesh each, but for those in `apart`. */
+function joined(group: THREE.Group, apart: ReadonlySet<THREE.Object3D>): void {
+  const sets = new Map<string, THREE.Mesh[]>();
+  group.updateMatrixWorld(true);
+  const seek = (o: THREE.Object3D): void => {
+    if (apart.has(o)) return;
+    if (o instanceof THREE.Mesh && !Array.isArray(o.material)) { const k = [o.material.uuid, Object.keys(o.geometry.attributes).sort(), o.castShadow, o.receiveShadow, o.renderOrder].join(); sets.set(k, [...(sets.get(k) ?? []), o]); }
+    o.children.forEach(seek);
+  };
+  seek(group);
+  const home = group.matrixWorld.clone().invert();
+  for (const ms of sets.values()) {
+    if (ms.length < 2) continue;
+    const gs = ms.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(home.clone().multiply(m.matrixWorld)); });
+    const one = new THREE.Mesh(mergeGeometries(gs)!, ms[0].material); one.castShadow = ms[0].castShadow; one.receiveShadow = ms[0].receiveShadow; one.renderOrder = ms[0].renderOrder; one.raycast = () => {};
+    for (const g of gs) g.dispose();
+    for (const m of ms) m.removeFromParent();
+    group.add(one);
+  }
+}
+
+interface Door { pane: THREE.ShaderMaterial; glows: THREE.MeshBasicMaterial[]; sign: THREE.CanvasTexture; leaves: THREE.Object3D | null; lamps: THREE.Object3D[]; lit: THREE.MeshStandardMaterial[]; step: { x: number; y: number; r: number }; shown: Challenge | null | undefined }
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 
-/** The academy's star in its ring, laid in the floor. */
-function starTexture(): THREE.CanvasTexture {
-  const [c, g] = canvas(512, 512), navy = '#2f3a7c', gold = '#d9a949';
-  g.translate(256, 256);
-  const ring = (r: number, wide: number, col: string): void => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.lineWidth = wide; g.strokeStyle = col; g.stroke(); };
-  ring(226, 34, navy); ring(246, 5, gold); ring(206, 5, gold);
-  for (const [from, out] of [[1, 132], [0, 196]] as const) {
-    g.beginPath();
-    for (let k = 0; k < 8; k++) { const a = (k / 4) * Math.PI + (from ? Math.PI / 4 : 0) * (k % 2 ? 0 : 1), on = k % 2 ? 52 : out; if (k % 2) { const b = a + (from ? Math.PI / 4 : 0); g.lineTo(Math.cos(b) * on, Math.sin(b) * on); } else g.lineTo(Math.cos(a) * on, Math.sin(a) * on); }
-    g.closePath(); g.fillStyle = navy; g.fill(); g.lineWidth = 5; g.strokeStyle = gold; g.stroke();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-/** How far what should be read from above leans to the eye, rad. */
-const LEAN = -0.62;
-/** A fire as it is painted: tongues from orange to pale yellow. */
-function fireTexture(): THREE.CanvasTexture {
-  const [c, g] = canvas(256, 316);
-  const tongue = (x: number, wide: number, high: number, bend: number, col: string): void => { const b = 292, t = b - high; g.fillStyle = col; g.beginPath(); g.moveTo(x, b); g.bezierCurveTo(x - wide, b, x - wide, b - high * 0.42, x - wide * 0.3 + bend * 0.4, b - high * 0.66); g.quadraticCurveTo(x + bend * 0.5, b - high * 0.82, x + bend, t); g.bezierCurveTo(x + wide * 0.35 + bend, b - high * 0.7, x + wide, b - high * 0.45, x + wide * 0.85, b - high * 0.24); g.quadraticCurveTo(x + wide * 0.6, b, x, b); g.fill(); };
-  for (const [k, col] of ['#f2681c', '#ff9a2e', '#ffc94f', '#fff0b0'].entries()) { const s = 1 - k * 0.21; tongue(78, 50 * s, 150 * s, -20 * s, col); tongue(182, 48 * s, 130 * s, 22 * s, col); tongue(128, 78 * s, 268 * s, 14 * s, col); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-/** Trodden sand, its edge a strip of wood. */
-function sandTexture(wide: number, deep: number): THREE.CanvasTexture {
-  const k = 32, [c, g] = canvas(Math.round(wide * k), Math.round(deep * k));
-  g.fillStyle = '#c29a62'; g.fillRect(0, 0, c.width, c.height);
-  let s = 7; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < 900; n++) { const r = 4 + rnd() * 26; g.fillStyle = rnd() < 0.5 ? 'rgba(226,190,132,0.10)' : 'rgba(112,74,40,0.08)'; g.beginPath(); g.ellipse(rnd() * c.width, rnd() * c.height, r * 1.7, r * 0.7, rnd() * 3, 0, Math.PI * 2); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
+/** Where the view may be aimed so that it stays in the hall (sim u): `half` u of it to each side, `deep` u from top to bottom. Nearer the doors it looks further up, so that their names show from the star, as far as
+ * players `apart` u up and down the screen from their middle stay in it. */
+export function heldInHall(at: { x: number; y: number }, half: number, deep: number, apart = 0): { x: number; y: number } {
+  const side = Math.max(0, HALL.half + 2.5 - half), up = Math.min(3.2 * Math.max(0, Math.min(1, (3 - at.y) / 8)), Math.max(0, deep * 0.36 - apart)), to = (v: number, a: number, b: number): number => Math.max(a, Math.min(Math.max(a, b), v));
+  return { x: to(at.x, -side, side), y: to(at.y - up, HALL.far - 7.5 + deep * 0.5, HALL.near - deep * 0.21) };
 }
 
 export class LobbyView {
@@ -79,14 +79,25 @@ export class LobbyView {
   private doors: Door[] = [];
   private readonly light = flame();
   private readonly places = new Map<Seen, THREE.Texture>();
-  private glows: THREE.MeshBasicMaterial[] = [];
+  private lamplight: THREE.MeshBasicMaterial[] = [];
+  private bowls: { x: number; y: number }[] = [];
+  private readonly gas = { uP: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uS: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uS2: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uClock: { value: 0 } };
+  private readonly burn = new BodyBurn(MAX, this.gas);
   private made = false;
+  private readonly brass = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.4, metalness: 0.4, emissive: GOLD, emissiveIntensity: GLOW });
+  private readonly board = new THREE.MeshStandardMaterial({ color: 0x3a2430, roughness: 0.8 });
+  private readonly bracket = new THREE.MeshStandardMaterial({ color: 0x2b2630, roughness: 0.6, metalness: 0.4 });
+  private readonly mats = stuffs();
+  /** The small doors' frames, and the places they were built for. */
+  private frames = new THREE.Group();
+  private framed = '';
 
-  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'lobby'; }
+  /** `fx`: what the effects are drawn in, for the fires. */
+  constructor(private readonly parent: THREE.Object3D, private readonly fx: THREE.Object3D) { this.group.name = 'lobby'; }
 
   private still(m: THREE.Mesh, shade = true): THREE.Mesh { m.raycast = () => {}; m.receiveShadow = shade; this.group.add(m); return m; }
   private flat(mat: THREE.Material, w: number, d: number, x: number, up: number, y: number): THREE.Mesh {
-    const m = this.still(new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat)); m.rotation.x = -Math.PI / 2; m.position.set(x, up, y); return m;
+    const m = this.still(new THREE.Mesh(new THREE.PlaneGeometry(w, d, Math.ceil(w / 6), Math.ceil(d / 6)), mat)); m.rotation.x = -Math.PI / 2; m.position.set(x, up, y); return m;
   }
   /** Light lying on something, `size` u across. */
   private pool(mat: THREE.Material, size: number, x: number, up: number, y: number, flat: boolean, tall = size): void {
@@ -94,155 +105,168 @@ export class LobbyView {
     if (flat) m.rotation.x = -Math.PI / 2;
     m.position.set(x, up, y); m.renderOrder = 3;
   }
+  private shining(color: number, opacity: number): THREE.MeshBasicMaterial { return new THREE.MeshBasicMaterial({ color, map: this.light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity }); }
   private place(s: Seen): THREE.Texture {
     let t = this.places.get(s);
     if (!t) { t = new THREE.TextureLoader().load(placeUrl(s)); t.colorSpace = THREE.SRGBColorSpace; this.places.set(s, t); }
     return t;
   }
 
-  private build(w: World): void {
-    const lit = (color: number, rough = 1, more: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: rough, emissive: color, emissiveIntensity: GLOW, ...more });
-    const walls = new Quads(), tops = new Quads(), parts = new Map<number, THREE.BufferGeometry[]>();
-    layWalls(w.def, () => walls, tops, undefined, WALL);
-    this.still(new THREE.Mesh(tops.build(), new THREE.MeshBasicMaterial({ color: CUT })), false);
-    this.still(new THREE.Mesh(walls.build(), lit(STONE, 1, { vertexColors: true, emissiveIntensity: GLOW * 0.5 })));
-    // (boxes and the like are gathered by colour, one mesh each)
-    const put = (col: number, g: THREE.BufferGeometry, x: number, up: number, y: number): void => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); q.translate(x, up, y); (parts.get(col) ?? parts.set(col, []).get(col)!).push(q); };
-    const box = (col: number, wide: number, high: number, deep: number, x: number, y: number, up = 0): void => put(col, new THREE.BoxGeometry(wide, high, deep).translate(0, high / 2, 0), x, up, y);
-    const warm = new THREE.MeshBasicMaterial({ color: 0xff9a4a, map: this.light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.4 });
-    this.glows.push(warm);
-
-    // the piers between the bays, with the academy's cloth on each, and the arch over each bay
-    const wallY = doorAt(w, 0).y, rows = w.def.terrain, rock = (x: number, y: number): boolean => rows[Math.floor((y + w.def.h / 2) / CELL)][Math.floor((x + w.def.w / 2) / CELL)] === '#';
-    const bays: [number, number][] = [];
-    for (let x = -w.def.w / 2 + CELL / 2, from = NaN; x < w.def.w / 2; x += CELL) { const shut = rock(x, wallY + 0.75); if (!shut && Number.isNaN(from)) from = x - CELL / 2; if (shut && !Number.isNaN(from)) { bays.push([from, x - CELL / 2]); from = NaN; } }
-    const wide0 = bays[0][0], wide1 = bays.at(-1)![1];
-    box(TRIM, wide1 - wide0 + 3, 0.35, 1.5, (wide0 + wide1) / 2, wallY - 0.55, WALL - 0.05); box(TRIM, wide1 - wide0 + 3, 0.25, 1.9, (wide0 + wide1) / 2, wallY - 1, WALL + 0.3);
-    // (each pier is dressed in straight stone: the rock behind it is cut in cells, and steps)
-    const pier = (from: number, to: number): void => {
-      const mid = (from + to) / 2, thick = to - from, front = wallY + 2, course = 0.95, out = 0.015;
-      box(PIER, thick, WALL + 0.02, 2.05, mid, front - 1.025);
-      for (let c = 0; c * course < WALL; c++) {
-        box(SEAM, thick + 2 * out, 0.05, 2.05, mid, front - 1.025 + out, c * course);
-        for (let x = from + (c % 2 ? 1 : 2); x < to - 0.3; x += 2) box(SEAM, 0.05, Math.min(course, WALL - c * course), 0.03, x, front, c * course);
-      }
-    };
-    pier(wide0 - 1.6, wide0); pier(wide1, wide1 + 1.6);
-    bays.forEach(([x0, x1], k) => {
-      const half = (x1 - x0) / 2, mid = (x0 + x1) / 2, rise = WALL - SPRING - 0.35, arch = new THREE.Shape();
-      arch.moveTo(-half, SPRING); arch.absellipse(0, SPRING, half, rise, Math.PI, 0, true); arch.lineTo(half, SPRING); arch.lineTo(half - 0.45, SPRING); arch.absellipse(0, SPRING, half - 0.45, rise - 0.45, 0, Math.PI, false); arch.closePath();
-      put(TRIM, new THREE.ExtrudeGeometry(arch, { depth: BAND, bevelEnabled: false, curveSegments: 20 }), mid, 0, wallY);
-      if (k === bays.length - 1) return;
-      const px = (x1 + bays[k + 1][0]) / 2, front = wallY + 2;
-      pier(x1, bays[k + 1][0]);
-      box(TRIM, bays[k + 1][0] - x1 + 0.3, 0.45, 0.35, px, front);
-      box(NAVY, 1.15, 2.1, 0.08, px, front + 0.12, 0.95); box(GOLD, 1.35, 0.1, 0.14, px, front + 0.14, 3.02); box(GOLD, 1.15, 0.12, 0.1, px, front + 0.13, 0.95);
-      put(GOLD, new THREE.OctahedronGeometry(0.28).scale(1, 1.25, 0.25), px, 2.1, front + 0.18);
-      this.pool(warm, 5.5, px, 0.07, front + 1.6, true);
-    });
-    // a bowl of fire on each free pillar
-    const fire = new THREE.MeshBasicMaterial({ map: fireTexture(), transparent: true, depthWrite: false, toneMapped: false });
-    for (const m of w.def.markers) if (m.id.startsWith('pillar-')) {
-      box(TRIM, 2.35, 0.4, 2.35, m.x, m.y); box(NAVY, 2.1, 0.34, 2.1, m.x, m.y, 1.9); box(GOLD, 2.14, 0.06, 2.14, m.x, m.y, 1.86); box(TRIM, 2.3, 0.28, 2.3, m.x, m.y, PILLAR - 0.16);
-      put(GOLD, new THREE.CylinderGeometry(0.85, 0.4, 0.5, 18), m.x, PILLAR + 0.37, m.y); put(WOOD, new THREE.CylinderGeometry(0.7, 0.7, 0.06, 18), m.x, PILLAR + 0.61, m.y);
-      const f = this.still(new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1).translate(0, 0.86, 0), fire), false); f.position.set(m.x, PILLAR + 0.66, m.y + 0.1); f.rotation.x = LEAN; f.renderOrder = 2;
-      this.pool(warm, 3.4, m.x, PILLAR + 1.1, m.y + 0.6, false); this.pool(warm, 11, m.x, 0.07, m.y + 1.6, true);
-    }
-
-    // the floor: a star where everybody begins, a runner from there past the book to the great door, and sand under the dummies
-    const star = new THREE.MeshStandardMaterial({ map: starTexture(), transparent: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
-    const cloth = (col: number, wide: number, up: number): void => { const far = stepAt(w, 0), from = far.y + far.r, to = STAR.y - STAR.r; this.flat(lit(col, 1, { polygonOffset: true, polygonOffsetFactor: -1 }), wide, to - from, 0, up, (from + to) / 2); };
-    cloth(GOLD, 2.9, 0.03); cloth(NAVY, 2.6, 0.034);
-    // a rug under the cloaks and the arms: their splayed feet would show as a pale patch on the bare floor (kit-contact.ts)
-    for (const [col, grow, up] of [[GOLD, 0.4, 0.045], [0x6a2f3c, 0, 0.06]]) this.flat(lit(col, 1, { polygonOffset: true, polygonOffsetFactor: -3 }), 7.6 + grow, 3.4 + grow, -24.4, up, -5.6);
-    this.flat(star, STAR.r * 2, STAR.r * 2, STAR.x, 0.04, STAR.y);
-    const [x0, y0, x1, y1] = FLOOR, wide = x1 - x0, deep = y1 - y0, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    this.flat(new THREE.MeshStandardMaterial({ map: sandTexture(wide, deep), color: 0xffffff, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }), wide, deep, cx, 0.035, cy);
-    for (const [bw, bd, bx, by] of [[wide + 0.5, 0.25, cx, y0], [wide + 0.5, 0.25, cx, y1], [0.25, deep, x0, cy], [0.25, deep, x1, cy]]) box(WOOD, bw, 0.1, bd, bx, by);
-
-    for (let d = 0; d < LOBBY_DOORS; d++) this.door(w, d, lit, put, box);
-    for (const [col, gs] of parts) { const g = mergeGeometries(gs)!; for (const q of gs) q.dispose(); const m = this.still(new THREE.Mesh(g, lit(col, col === GOLD ? 0.45 : 1, col === GOLD ? { metalness: 0.35 } : {}))); m.castShadow = true; }
+  /** The place seen through each door: no two alike while another suits the fight, too. */
+  private seen(w: World): (Seen | undefined)[] {
+    const shown = new Set<Seen>();
+    return Array.from({ length: LOBBY_DOORS }, (_, d) => { const f = fightBehind(w, d); if (!f || !d) return f && seenThrough(f)[0]; const all = seenThrough(f), s = all.find((q) => !shown.has(q)) ?? all[0]; shown.add(s); return s; });
   }
 
-  private door(w: World, d: number, lit: (c: number, r?: number, m?: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial, put: (c: number, g: THREE.BufferGeometry, x: number, up: number, y: number) => void, box: (c: number, w: number, h: number, dp: number, x: number, y: number, up?: number) => void): void {
-    const { x, y } = doorAt(w, d), { w: wide, h: high } = HOLE[d ? 1 : 0], at = y + 0.9, s = stepAt(w, d);
-    // a stone frame for the great door, which takes any place; the small ones are strapped to sledges, as they were brought here
-    if (!d) {
-      for (const q of [-1, 1]) { box(TRIM, 0.95, high + 0.2, 1, x + q * (wide / 2 + 0.47), at); box(NAVY, 1.15, 0.3, 1.2, x + q * (wide / 2 + 0.47), at, high + 0.2); put(GOLD, new THREE.SphereGeometry(0.42, 16, 12), x + q * (wide / 2 + 0.47), high + 0.85, at); }
-      box(TRIM, wide, 0.4, 0.8, x, at, high);
-    } else {
-      for (const q of [-1, 1]) { box(WOOD, 0.4, high + 0.35, 0.5, x + q * (wide / 2 + 0.2), at); box(GOLD, 0.48, 0.14, 0.58, x + q * (wide / 2 + 0.2), at, 0.7); box(GOLD, 0.48, 0.14, 0.58, x + q * (wide / 2 + 0.2), at, high - 0.5); }
-      box(WOOD, wide + 1.3, 0.42, 0.6, x, at, high); box(WOOD, wide + 1.5, 0.16, 1.3, x, at + 0.1, 0);
+  private build(w: World): void {
+    const q = new Masonry(), mats = this.mats, pillars = w.def.markers.filter((m) => m.id.startsWith('pillar-')), dummies = w.def.markers.filter((m) => m.id.startsWith('dummy-'));
+    const doors = Array.from({ length: LOBBY_DOORS }, (_, d) => doorAt(w, d)), bays: Bay[] = doors.map((m, d) => ({ x: m.x, half: d ? 3 : 5, rise: d ? 1.75 : 2.3 })).sort((a, b) => a.x - b.x);
+    const lamps = layHall(q, bays, pillars), warm = this.shining(LAMPLIGHT, 0.4), near = this.shining(0xffc27a, 0.55);
+    this.lamplight = [warm, near];
+    hangings(this.group, lamps);
+    for (const l of lamps) { this.pool(warm, 7, l.x, 0.06, l.on === 'pier' ? l.y + 1.1 : l.y, true); this.pool(near, 1.9, l.x, l.up + 0.6, l.on === 'pier' ? HALL.far + 0.44 : l.y + 0.3, false); }
+
+    // the doors
+    const balls = layGreat(q, doors[0].x), shut = new Masonry(); layLeaves(shut, doors[0].x);
+    doors.forEach((_, d) => { const s = stepAt(w, d); layStep(q, s.x, s.y, s.r); });
+    for (const b of balls) { const m = this.still(new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 16), mats.gold)); m.position.set(b.x, b.up, b.y); m.castShadow = true; }
+    for (const m of q.meshes(mats)) this.group.add(m);
+    const leaves = new THREE.Group(); leaves.add(...shut.meshes(mats)); this.group.add(leaves);
+    for (let d = 0; d < LOBBY_DOORS; d++) this.door(w, d, d ? null : leaves);
+
+    // a bowl of fire on each pillar
+    const bronze = new THREE.MeshStandardMaterial({ color: 0x6e4a2c, metalness: 0.5, roughness: 0.5, emissive: 0x3a2212, emissiveIntensity: 0.5 }), coals = new THREE.MeshBasicMaterial({ color: 0xff7a22 });
+    const dish = new THREE.LatheGeometry([[0.24, 0], [0.34, 0.03], [0.42, 0.12], [0.8, 0.34], [0.98, 0.58], [1.04, 0.6], [1.04, 0.68], [0.94, 0.68], [0.84, 0.56]].map(([r, y]) => new THREE.Vector2(r, y)), 28), rim = new THREE.TorusGeometry(1, 0.055, 8, 32);
+    for (const p of pillars) {
+      const b = this.still(new THREE.Mesh(dish, bronze)); b.position.set(p.x, BOWL - 0.55, p.y); b.castShadow = true;
+      const r = this.still(new THREE.Mesh(rim, mats.gold)); r.rotation.x = Math.PI / 2; r.position.set(p.x, BOWL + 0.12, p.y);
+      this.flat(coals, 1.2, 1.2, p.x, BOWL, p.y).geometry = new THREE.CircleGeometry(0.84, 20);
+      this.pool(warm, 12, p.x, 0.065, p.y + 0.6, true); this.pool(near, 3.6, p.x, BOWL + 0.8, p.y + 0.2, false);
+      this.bowls.push({ x: p.x, y: p.y });
     }
-    const pane = new THREE.ShaderMaterial({ uniforms: { uPlace: { value: null }, uT: { value: 0 }, uOpen: { value: 0 }, uOn: { value: 0 }, uShine: { value: new THREE.Color() } }, vertexShader: PORTAL.vertex, fragmentShader: PORTAL.fragment });
-    this.still(new THREE.Mesh(new THREE.PlaneGeometry(wide, high), pane), false).position.set(x, high / 2, at);
-    let leaves: THREE.Object3D | null = null;
-    if (!d) {
-      const g = new THREE.Group(), wood = lit(SHUT), iron = lit(GOLD, 0.45);
-      for (const q of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(wide / 2 - 0.04, high, 0.14).translate(0, high / 2, 0), wood); m.position.set(x + (q * wide) / 4, 0, at + 0.1); g.add(m); for (const up of [0.7, high - 0.8]) { const b = new THREE.Mesh(new THREE.BoxGeometry(wide / 2 - 0.1, 0.16, 0.05), iron); b.position.set(x + (q * wide) / 4, up, at + 0.2); g.add(b); } }
-      for (const m of g.children) m.raycast = () => {};
-      this.group.add(g); leaves = g;
-    }
-    // its step, with a lamp for each who may stand there, and the light from the door on it
-    const ring = new THREE.MeshStandardMaterial({ color: 0xd9c4a0, roughness: 1, emissive: 0xd9c4a0, emissiveIntensity: GLOW, polygonOffset: true, polygonOffsetFactor: -2 });
-    const rim = this.still(new THREE.Mesh(new THREE.RingGeometry(s.r - 0.22, s.r, 48), lit(NAVY, 1, { polygonOffset: true, polygonOffsetFactor: -3 }))), disc = this.still(new THREE.Mesh(new THREE.CircleGeometry(s.r, 48), ring));
-    for (const m of [rim, disc]) { m.rotation.x = -Math.PI / 2; m.position.set(s.x, m === rim ? 0.055 : 0.045, s.y); }
-    const glow = new THREE.MeshBasicMaterial({ color: 0xffffff, map: this.light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
-    this.pool(glow, s.r * 3, x, 0.08, y + 2.8, true);
-    // (gold sockets in the rim's front, as many as there are wizards; sync puts them in the middle)
-    const lamps = Array.from({ length: MAX_SEATS }, () => {
-      const m = this.still(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 18), new THREE.MeshStandardMaterial({ color: 0x1b2050, roughness: 0.7 })), false);
-      const edge = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.06, 8, 20), lit(GOLD, 0.45)); edge.rotation.x = Math.PI / 2; edge.position.y = 0.05; edge.raycast = () => {}; m.add(edge);
-      m.position.y = 0.08;
+    this.fx.add(this.burn.mesh);
+
+    // what lies on the floor: the dark along the walls, the star where everybody begins, a runner on to the great door, rugs, and the sand
+    const round = [...pillars.map((p) => ({ x: p.x, y: p.y, r: 1.5 })), ...w.def.markers.filter((m) => m.id === 'book').map((m) => ({ x: m.x, y: m.y, r: 1.3 }))];
+    const dark = this.flat(new THREE.MeshBasicMaterial({ map: shadePicture(round), transparent: true, depthWrite: false }), HALL.half * 2, SHADED.deep, 0, LAID + 0.006, SHADED.y); dark.renderOrder = -2;
+    this.flat(new THREE.MeshStandardMaterial({ map: starPicture(), transparent: true, roughness: 0.55, depthWrite: false }), STAR.r * 2, STAR.r * 2, STAR.x, LAID + 0.012, STAR.y).renderOrder = -1;
+    const cloth = (wide: number, deep: number, x: number, y: number, field: string, band: string, mark: (g: CanvasRenderingContext2D, px: number) => void): void => {
+      const t = clothPicture(wide, deep, field, band, mark), side = new THREE.MeshStandardMaterial({ color: field, roughness: 1 }), top = new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
+      const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(wide, 0.044, deep), [side, side, top, side, side, side])); m.position.set(x, 0.022, y); m.castShadow = true;
+    };
+    const gem = (g: CanvasRenderingContext2D, x: number, y: number, r: number, col: string): void => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y - r * 1.3); g.lineTo(x + r, y); g.lineTo(x, y + r * 1.3); g.lineTo(x - r, y); g.fill(); };
+    /** A lattice with a flower in every other lozenge. */
+    const lattice = (col: string) => (g: CanvasRenderingContext2D, px: number): void => {
+      const { width: W, height: H } = g.canvas, nx = Math.max(2, Math.round((W / px - 0.9) / 0.95)), ny = Math.max(2, Math.round((H / px - 1.2) / 0.95)), x0 = 0.45 * px, y0 = 0.6 * px, sx = (W - 2 * x0) / nx, sy = (H - 2 * y0) / ny;
+      g.strokeStyle = col; g.lineWidth = px * 0.035;
+      for (let j = 0; j < ny; j++) for (let k = 0; k < nx; k++) {
+        const x = x0 + (k + 0.5) * sx, y = y0 + (j + 0.5) * sy;
+        g.beginPath(); g.moveTo(x, y - sy / 2); g.lineTo(x + sx / 2, y); g.lineTo(x, y + sy / 2); g.lineTo(x - sx / 2, y); g.closePath(); g.stroke();
+        if ((j + k) % 2) { gem(g, x, y, px * 0.1, col); continue; }
+        for (let n = 0; n < 4; n++) gem(g, x + Math.cos(n * 1.5708) * px * 0.15, y + Math.sin(n * 1.5708) * px * 0.15, px * 0.07, col);
+      }
+    };
+    const great = stepAt(w, 0), from = great.y + great.r + 0.1, to = STAR.y - STAR.r - 0.1;
+    cloth(2.9, to - from, 0, (from + to) / 2, '#2c3570', '#cf9f48', lattice('rgba(207,159,72,0.5)'));
+    cloth(8.8, 4, -22.2, -5.9, '#7c2b35', '#d2a04c', lattice('rgba(224,178,96,0.45)'));
+    cloth(8.4, 5.6, -20, 6, '#3d4a35', '#cba258', lattice('rgba(214,180,110,0.4)'));
+    joined(this.group, new Set([leaves, ...this.doors.flatMap((q) => q.lamps)]));
+    const [x0, y0, x1, y1] = SAND;
+    this.flat(new THREE.MeshStandardMaterial({ map: sandPicture(dummies), roughness: 1 }), x1 - x0, y1 - y0, (x0 + x1) / 2, 0.035, (y0 + y1) / 2);
+  }
+
+  private door(w: World, d: number, leaves: THREE.Object3D | null): void {
+    const { x } = doorAt(w, d), { w: wide, h: high, sill } = HOLE[d ? 1 : 0], s = stepAt(w, d), arch = d ? 4.65 : 5.2;
+    const pane = new THREE.ShaderMaterial({ uniforms: { uPlace: { value: null }, uT: { value: 0 }, uOpen: { value: 0 }, uOn: { value: 0 }, uFlip: { value: 0 }, uShine: { value: new THREE.Color() } }, vertexShader: PORTAL.vertex, fragmentShader: PORTAL.fragment });
+    this.still(new THREE.Mesh(new THREE.PlaneGeometry(wide, high), pane), false).position.set(x, sill + high / 2, PANE);
+    // the light from it: on its step, and on the wall of the bay behind it
+    const glows = [this.shining(0xffffff, 0), this.shining(0xffffff, 0)];
+    this.pool(glows[0], s.r * 3.1, x, STEP + 0.03, HALL.far + 1.9, true, s.r * 2.6); this.pool(glows[1], d ? 8 : 11, x, 2.6, HALL.far - 1.85, false, 6.5);
+    // (gold sockets in the step's ring, as many as there are wizards; sync puts them in the middle)
+    const lit = Array.from({ length: MAX_SEATS }, () => new THREE.MeshStandardMaterial({ color: NAVY, roughness: 0.5 }));
+    const lamps = lit.map((mat) => {
+      const m = this.still(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.07, 18), mat), false);
+      const edge = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 8, 20), this.brass); edge.rotation.x = Math.PI / 2; edge.raycast = () => {}; m.add(edge);
+      m.position.y = STEP + 0.02;
       return m;
     });
-    // its sign, leaning to the eye
-    const [c] = canvas(640, 168), sign = new THREE.CanvasTexture(c); sign.colorSpace = THREE.SRGBColorSpace; sign.anisotropy = 4;
-    const sw = d ? 4.6 : 6, board = this.still(new THREE.Mesh(new THREE.PlaneGeometry(sw, (sw * c.height) / c.width), new THREE.MeshBasicMaterial({ map: sign, transparent: true })), false);
-    board.rotation.x = LEAN; board.position.set(x, high + (d ? 1.45 : 1.7), y + 2.3); board.renderOrder = 4;
-    this.doors.push({ pane, glow, sign, board, leaves, lamps, step: s, shown: undefined });
+    // its sign: a board in a gilt frame, hung out from the wall over the arch and leaning to the eye
+    const [c] = canvas(640, 168), sign = new THREE.CanvasTexture(c); sign.colorSpace = THREE.SRGBColorSpace; sign.anisotropy = 8;
+    const sw = d ? 3.8 : 5.4, sh = (sw * c.height) / c.width, hung = new THREE.Group(); hung.position.set(x, arch + (d ? 1.02 : 0.72), HALL.far + 0.56); hung.rotation.x = LEAN; this.group.add(hung);
+    const part = (g: THREE.BufferGeometry, m: THREE.Material, px: number, py: number, pz: number): void => { const o = new THREE.Mesh(g, m); o.position.set(px, py, pz); o.raycast = () => {}; o.castShadow = o.receiveShadow = true; hung.add(o); };
+    part(new THREE.BoxGeometry(sw + 0.1, sh + 0.1, 0.12), this.board, 0, 0, -0.08);
+    for (const e of [-1, 1]) { part(new THREE.BoxGeometry(sw + 0.26, 0.11, 0.18), this.brass, 0, e * (sh / 2 + 0.04), -0.05); part(new THREE.BoxGeometry(0.11, sh + 0.1, 0.18), this.brass, e * (sw / 2 + 0.07), 0, -0.05); part(new THREE.BoxGeometry(0.1, 0.1, 0.8), this.bracket, e * sw * 0.36, sh / 2 - 0.1, -0.5); }
+    part(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: sign }), 0, 0, 0);
+    this.doors.push({ pane, glows, sign, leaves, lamps, lit, step: s, shown: undefined });
+  }
+
+  /** The small doors' frames, built anew when another place is seen through one of them. */
+  private frame(w: World, seen: readonly (Seen | undefined)[]): void {
+    if (this.framed === seen.slice(1).join()) return;
+    this.framed = seen.slice(1).join();
+    this.frames.removeFromParent(); for (const m of this.frames.children) (m as THREE.Mesh).geometry.dispose();
+    const q = new Masonry(); framesFor(seen.slice(1)).forEach((f, d) => layFrame(q, f, doorAt(w, d + 1).x));
+    this.frames = new THREE.Group(); this.frames.add(...q.meshes(this.mats)); this.group.add(this.frames);
   }
 
   /** The door's sign and place, for the fight behind it now. */
-  private hang(q: Door, f: Challenge | undefined): void {
+  private hang(q: Door, f: Challenge | undefined, s: Seen | undefined, flip: boolean): void {
     q.shown = f ?? null;
     const c = q.sign.image as HTMLCanvasElement, g = c.getContext('2d')!, font = (px: number): string => `700 ${px}px 'Palatino Linotype', Palatino, Georgia, serif`;
-    g.clearRect(0, 0, c.width, c.height);
-    g.fillStyle = '#241a2e'; g.strokeStyle = '#d9a949'; g.lineWidth = 7; g.beginPath(); g.roundRect(5, 5, c.width - 10, c.height - 10, 20); g.fill(); g.stroke();
+    g.fillStyle = '#241a2e'; g.fillRect(0, 0, c.width, c.height);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe9bd';
     const name = f?.name ?? 'Any fight in the book';
-    let px = 62; for (g.font = font(px); px > 34 && g.measureText(name).width > c.width - 50; px -= 2) g.font = font(px - 2);
+    let px = 54; for (g.font = font(px); px > 42 && g.measureText(name).width > c.width - 50; px -= 2) g.font = font(px - 2);
     g.fillText(name, c.width / 2, 64, c.width - 40);
     g.fillStyle = '#d3bda0'; g.font = font(36); g.fillText(f ? howItBegins(f) : 'Read it to open this door', c.width / 2, 124, c.width - 40);
     q.sign.needsUpdate = true;
     if (q.leaves) q.leaves.visible = !f;
     const u = q.pane.uniforms;
     u.uOn.value = f ? 1 : 0;
-    if (f) { const s = seenThrough(f); u.uPlace.value = this.place(s); (u.uShine.value as THREE.Color).setHex(SHINE[s]); q.glow.color.setHex(SHINE[s]); }
+    if (!s) return;
+    u.uPlace.value = this.place(s); (u.uShine.value as THREE.Color).setHex(SHINE[s]); for (const m of q.glows) m.color.setHex(SHINE[s]);
+    // (a second door to the same kind of place shows it the other way round)
+    u.uFlip.value = flip ? 1 : 0;
   }
 
   sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.made) { const g = ground(w.starts[0][0], w.starts[0][1]); this.group.position.set(g.x - w.starts[0][0], g.y, g.z - w.starts[0][1]); this.build(w); this.made = true; }
     if (!this.group.parent) this.parent.add(this.group);
+    this.fire(t);
     const opening = doorOpening(w);
+    if (this.doors.some((q, d) => (fightBehind(w, d) ?? null) !== q.shown)) {
+      const seen = this.seen(w);
+      this.frame(w, seen);
+      this.doors.forEach((q, d) => this.hang(q, fightBehind(w, d), seen[d], d > 0 && seen.indexOf(seen[d], 1) < d));
+    }
     this.doors.forEach((q, d) => {
-      const f = fightBehind(w, d), all = awaited(w, d), party = all.length, here = all.filter((s) => onStep(w, s) === d).length, k = opening?.door === d ? opening.k : 0;
-      if ((f ?? null) !== q.shown) this.hang(q, f);
+      const all = awaited(w, d), party = all.length, here = all.filter((s) => onStep(w, s) === d).length, k = opening?.door === d ? opening.k : 0;
       q.pane.uniforms.uT.value = t + d * 3; q.pane.uniforms.uOpen.value = k;
-      q.glow.opacity = f ? 0.34 + 0.04 * Math.sin(t * 1.7 + d * 2) + 0.5 * k : 0;
+      q.glows.forEach((m, n) => { m.opacity = q.shown ? (n ? 0.5 : 0.4) + 0.04 * Math.sin(t * 1.7 + d * 2) + 0.5 * k : 0; });
       q.lamps.forEach((m, n) => {
         m.visible = n < party;
-        const a = (n - (party - 1) / 2) * (0.7 / q.step.r); m.position.x = q.step.x + Math.sin(a) * (q.step.r - 0.11); m.position.z = q.step.y + Math.cos(a) * (q.step.r - 0.11);
-        const mat = m.material as THREE.MeshStandardMaterial, lit = n < here;
-        mat.color.setHex(lit ? 0xffb52e : 0x1b2050); mat.emissive.setHex(lit ? 0xffa21a : 0x000000); mat.emissiveIntensity = lit ? 0.9 : 0;
+        // (the great door's stand to both sides of the book, which hides the middle of its step)
+        const off = n - (party - 1) / 2, a = off * (0.7 / q.step.r) + (d ? 0 : off < 0 ? -0.5 : 0.5); m.position.x = q.step.x + Math.sin(a) * (q.step.r - 0.27); m.position.z = q.step.y + Math.cos(a) * (q.step.r - 0.27);
+        const mat = q.lit[n], on = n < here;
+        mat.color.setHex(on ? 0xffb52e : NAVY); mat.emissive.setHex(on ? 0xffa21a : 0x000000); mat.emissiveIntensity = on ? 0.9 : 0;
       });
     });
-    for (const m of this.glows) m.opacity = 0.4 + 0.03 * Math.sin(t * 7) + 0.02 * Math.sin(t * 17.3);
+    this.lamplight.forEach((m, n) => { m.opacity = (n ? 0.5 : 0.36) + 0.025 * Math.sin(t * 7) + 0.015 * Math.sin(t * 17.3); });
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  /** The flames in the bowls (the effects are drawn in sim u; the world's scene is set off from it). */
+  private fire(t: number): void {
+    this.gas.uClock.value = t;
+    this.bowls.forEach((p, b) => FIRE.forEach(([dx, dy, dz, high, r], k) => {
+      const n = b * FIRE.length + k;
+      this.gas.uP.value[n].set(p.x + dx, this.group.position.y + BOWL + dy, p.y + dz, high); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
+    }));
+    this.burn.count = this.bowls.length * FIRE.length;
+  }
+
+  hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
   dispose(): void {
-    this.hide(); this.light.dispose(); for (const t of this.places.values()) t.dispose(); for (const q of this.doors) q.sign.dispose();
-    this.group.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.hide(); this.burn.mesh.removeFromParent(); this.burn.dispose(); this.light.dispose(); for (const t of this.places.values()) t.dispose(); for (const q of this.doors) q.sign.dispose();
+    this.group.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; o.geometry.dispose(); for (const m of [o.material].flat() as THREE.MeshStandardMaterial[]) { m.map?.dispose(); m.dispose(); } });
   }
 }

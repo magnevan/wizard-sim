@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ARCH, CASTERS, EL, KIND, MAX_SEATS, NO_INPUT, SPOT, SURF, T, TRADE, cloudOf, createWorld, giveElement, paneOf, restore, snapshot, spawnEnemy, step, surfAt, hashWorld, type World } from '../src';
 import { undoCaster } from '../src/casters';
+import { disruptEnemy } from '../src/enemy-magic';
 
 beforeEach(() => { CASTERS.trades = 1; });
 afterEach(() => { CASTERS.trades = 0; });
@@ -50,7 +51,7 @@ describe('what a caster does by his trade', () => {
     run(w, 1); expect(cloudOf(w, c)!.x).toBeCloseTo(from - TRADE.cold.pace, 0);
     expect(run(w, 4, { done: () => w.trades!.stood[0] > 0 })).toBe(true);
     const hp = b.hp[0] = b.maxHp[0];
-    run(w, 0.8, { well: false }); expect(b.hp[0]).toBe(hp); expect(b.chill[0]).toBeGreaterThan(0.1);
+    run(w, 0.7, { well: false }); expect(b.hp[0]).toBe(hp); expect(b.chill[0]).toBeGreaterThan(0.1);
     run(w, 1.5, { well: false }); expect(b.hp[0]).toBeLessThan(hp - 3); expect(b.frozen[0]).toBe(0);
     b.hp[c] = 0; run(w, 0.1); expect(cloudOf(w, c)).toBeNull();
   });
@@ -84,6 +85,38 @@ describe('what a caster does by his trade', () => {
     expect(run(w, 8, { done: () => dead() > 0 })).toBe(true);
     b.hp[c] = 0; run(w, 0.2);
     expect(dead()).toBe(0);
+  });
+
+  it('Frost: whoever walks on gets out of the cloud, and the soaked do not freeze in it', () => {
+    const w = field(), b = w.bodies, c = put(w, ARCH.cultPriest, 8, 0, EL.cold), right = { ...NO_INPUT, moveX: -127 };
+    run(w, 6, { done: () => w.trades!.stood[0] > T(0.9) });
+    b.hp[0] = b.maxHp[0]; b.wet[0] = 1; b.soak[0] = 1;
+    for (let t = 0; t < T(2.5) && w.trades!.stood[0]; t++) { step(w, [right, NO_INPUT, NO_INPUT, NO_INPUT]); expect(b.frozen[0]).toBe(0); }
+    expect(w.trades!.stood[0]).toBe(0); expect(cloudOf(w, c)).not.toBeNull(); expect(b.hp[0]).toBeGreaterThan(b.maxHp[0] - 15);
+  });
+
+  it('Glass: covers the archers on its caster\'s side, not the middle of a ring round the wizard; stands while he is stunned; and is let go once he is alone', () => {
+    const w = field(), b = w.bodies, wl = w.walls, c = put(w, ARCH.cultPriest, 12, 0, EL.shield), bows = [[8, 0], [-8, 0], [0, 8], [0, -8]].map(([x, y]) => put(w, ARCH.caster, x, y));
+    for (const i of bows) b.stun[i] = T(60);
+    expect(run(w, 4, { done: () => paneOf(w, c) >= 0 })).toBe(true);
+    const k = paneOf(w, c), mid = (): [number, number] => [(wl.x1[k] + wl.x2[k]) / 2 - b.x[0], (wl.y1[k] + wl.y2[k]) / 2 - b.y[0]];
+    run(w, 5);
+    const [x, y] = mid(); expect(x).toBeGreaterThan(3.5); expect(x).toBeLessThan(8); expect(Math.abs(y)).toBeLessThan(2);
+    b.stun[c] = T(2); b.x[bows[0]] += 4; run(w, 1); expect(mid()[0]).toBeCloseTo(x, 1);
+    for (const i of bows) b.hp[i] = 0;
+    b.stun[c] = 0; run(w, 0.1); expect(paneOf(w, c)).toBe(-1); expect(run(w, 10, { done: () => w.magic!.el[c] === EL.fire })).toBe(true);
+  });
+
+  it('Bones: a hit or Arcane breaks off a call, more than once, and several who call keep to the most there can be', () => {
+    const w = field(), b = w.bodies, c = put(w, ARCH.necromancer, 12, 0), s = put(w, ARCH.skeleton, 11, 3), calls = (): boolean => w.trades!.of[c] > 0;
+    b.stun[s] = T(1); run(w, 0.1); b.hp[s] = 0;
+    expect(run(w, 8, { done: calls })).toBe(true); b.hp[c] -= 20; run(w, 0.1); expect(calls()).toBe(false);
+    expect(run(w, 8, { done: calls })).toBe(true); expect(disruptEnemy(w, c, 1)).toBe(1); expect(calls()).toBe(false); expect(b.stun[c]).toBeGreaterThan(0);
+    run(w, 4); b.stun[c] = 0; expect(disruptEnemy(w, c, 1)).toBe(1); expect(b.stun[c]).toBeGreaterThan(0);
+    const q = field(), many = [0, 1, 2].map((k) => put(q, ARCH.necromancer, 14, k * 2)); let most = 0;
+    for (let k = 0; k < 12; k++) { const j = put(q, ARCH.skeleton, 9 + (k % 4), -6 + k); run(q, 0.05); q.bodies.hp[j] = 0; run(q, 0.05); }
+    for (let t = 0; t < 60; t++) { run(q, 1); most = Math.max(most, q.bodies.kind.filter((k, i) => i >= MAX_SEATS && k === KIND.enemy && q.bodies.hp[i] > 0 && q.bodies.arch[i] === ARCH.skeleton).length); for (const i of many) q.bodies.hp[i] = q.bodies.maxHp[i]; }
+    expect(most).toBe(TRADE.bones.most);
   });
 
   it('is all in the snapshot, and nothing of it happens with the knob at 0', () => {

@@ -313,7 +313,8 @@ function tickBones(w: World): void {
 export function callUp(w: World, q: Bones, near = Infinity, may: (i: number) => boolean = () => true, o: Calling = TWIST.bones): void {
   const b = w.bodies, stand: number[] = [];
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && b.hp[j] > 0 && isDead(b.arch[j])) stand.push(j);
-  let begun = 0;
+  /** How many are being called up already, there. */
+  const coming = (there: (x: number, y: number) => boolean): number => q.of.reduce((n, k) => n + (k && there(q.x[k - 1], q.y[k - 1]) ? 1 : 0), 0);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!foe(w, i, ARCH.necromancer) || !may(i)) { q.of[i] = 0; continue; }
     const k = q.of[i] - 1, within = (x: number, y: number): boolean => near === Infinity || len(x - b.x[i], y - b.y[i]) <= near;
@@ -322,13 +323,14 @@ export function callUp(w: World, q: Bones, near = Infinity, may: (i: number) => 
       if (q.t[i] < 0) { q.t[i]++; continue; }
       let best = -1;
       for (let j = 0; j < SPOTS; j++) if (q.kind[j] === SPOT.bones && q.st[j] >= T(o.lies) && (best < 0 || q.st[j] > q.st[best]) && !q.of.includes(j + 1) && within(q.x[j], q.y[j])) best = j;
-      if (best >= 0 && begun + stand.filter((j) => within(b.x[j], b.y[j])).length < o.most) { q.of[i] = best + 1; q.t[i] = 0; begun++; }
+      if (best >= 0 && stand.filter((j) => within(b.x[j], b.y[j])).length + coming(within) < o.most) { q.of[i] = best + 1; q.t[i] = 0; }
       continue;
     }
     if (q.kind[k] !== SPOT.bones) { q.of[i] = 0; continue; }
     if (++q.t[i] < T(o.calls)) continue;
-    const j = spawnEnemy(w, q.what[k], q.x[k], q.y[k], { hpMult: o.health, face: b.face[i] });
-    if (j >= 0) { b.down[j] = T(o.climbs); q.kind[k] = SPOT.none; }
+    // (on a road he comes in as one a horn called does: one of that fight, gone when it starts over)
+    const j = w.mode.enemies?.fetch?.(w, i, q.what[k], q.x[k], q.y[k]) ?? spawnEnemy(w, q.what[k], q.x[k], q.y[k]);
+    if (j >= 0) { b.hp[j] = b.maxHp[j] *= o.health; b.face[j] = b.face[i]; b.down[j] = T(o.climbs); q.kind[k] = SPOT.none; stand.push(j); }
     q.of[i] = 0; q.t[i] = -T(o.rests);
   }
 }

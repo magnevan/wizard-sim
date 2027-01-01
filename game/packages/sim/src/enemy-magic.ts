@@ -150,7 +150,7 @@ export function shutRift(w: World, k: number): void {
 }
 
 /** Does body i, an enemy, hold magic Arcane can reach (glass, a portal, or an element to cast), or is it a portal itself? */
-export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0 || !!w.magic?.tear[i] || castsMagic(w, i));
+export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0 || !!w.magic?.tear[i] || castsMagic(w, i) || raises(w, i));
 
 /** Enemy body i has been hit with disruption `d`: a portal it holds shuts and all it held goes, or it is undone (casters.ts undoCaster). Returns the D that met something, as held.ts disruptSeat does. */
 export function disruptEnemy(w: World, i: number, d: number): number {
@@ -249,6 +249,7 @@ export function tickMagic(w: World): void {
     } else m.t[k]++;
   }
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    if (raises(w, i) && m.undone[i] > 0) m.undone[i]--;
     if (!isShaman(w, i) && !(b.kind[i] === KIND.enemy && b.hp[i] > 0 && m.el[i] && (w.mode.enemies?.casts?.(w, i) || plies(w, i)))) continue;
     const holds = riftOf(w, i);
     if (holds < 0 && m.el[i]) { if (m.glassT[i] > 0) m.glassT[i]--; tickCaster(w, i, (of, f) => raiseGlass(w, i, f, of)); continue; }

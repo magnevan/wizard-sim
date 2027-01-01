@@ -13,7 +13,7 @@
  * why: design/2027-01-01-casters-in-new-combat
  */
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
-import { castSpec, nearestWizard, type CastNumbers } from './casters';
+import { CASTER, castSpec, nearestWizard, type CastNumbers } from './casters';
 import { BODY, CASTERS, SURFACE, T } from './config';
 import { EL } from './elements';
 import { angleDiff, len } from './geom';
@@ -30,7 +30,7 @@ import { KIND, MAX_BODIES, MAX_SEATS, SURF, hopSafe, type World } from './world'
 /** When each casts: s of warning, s until he is done with it, s of rest, how near a wizard or friend has to be, and how far off a wizard he keeps, u. */
 const casts: Readonly<Record<number, CastNumbers>> = {
   [EL.fire]: { warns: 1, ends: 1.7, rests: 5, reach: 13, stands: 9 },
-  [EL.cold]: { warns: 0.8, ends: 1.4, rests: 11, reach: 13, stands: 9 },
+  [EL.cold]: { warns: 0.8, ends: 1.4, rests: 9, reach: 13, stands: 9 },
   [EL.life]: { warns: 0.4, ends: 8, rests: 1.4, reach: 13, stands: 10.5 },
   [EL.shield]: { warns: 0.4, ends: 1, rests: 2, reach: 16, stands: 10.5 },
 };
@@ -38,12 +38,15 @@ export const TRADE = {
   casts,
   /** The wall: u ahead of where you will be as it lights, u from end to end, the radius of the bow it stands in, s it burns; the harm of going into it, in Fire runes, on top of the burning floor's, and s until it can do that again. */
   fire: { ahead: 3.2, long: 9, bow: 6, burns: 4.5, bites: 1, again: 1, points: 9, wide: 0.6 },
-  /** The cloud: s it lasts, u/s, its radius; how chilled it keeps you; s in it until it hurts, and how much, health a second. */
-  cold: { lasts: 8, pace: 2.6, r: 2.8, chill: 0.157, grace: 1, harm: 6 },
-  /** The mender: how many times a wizard's beam of one rune; the health from which one is big; the share of it below which he mends one. */
+  /** The cloud: s it lasts, u/s it comes at, and with the wizard it is after inside it (so that they can walk out), its radius; how chilled it keeps you; s in it until it hurts, and how much, health a second. */
+  cold: { lasts: 8, pace: 2.6, drifts: 1.3, r: 2.8, chill: 0.157, grace: 0.8, harm: 9 },
+  /** The mender: how many times a wizard's beam of one rune; the health from which one who fights up close is big; the share of it below which he mends one. */
   life: { power: 1, big: 100, below: 0.95 },
-  /** The pane: how wide, u; how far before the middle of those it covers, and never nearer to a wizard than `off`; u/s and turns a second it comes on at; its pool (HEX.pool is a shaman's). */
-  shield: { wide: 7, ahead: 1.8, behind: 5, off: 1.5, pace: 4, turns: 0.11, pool: 32, covers: 16 },
+  /**
+   * The pane: how wide, u; how far before the middle of those it covers (`ahead`, and up to `most` to come within `behind` of a wizard), never nearer to a wizard than `off`; u/s and turns a second
+   * it comes on at; its pool (HEX.pool is a shaman's); how far from him those he covers may be, and a wizard for it to come on; turns to either side of him, seen from the wizard, within which he covers.
+   */
+  shield: { wide: 7, ahead: 1.8, most: 4, behind: 5, off: 1.5, pace: 4, turns: 0.11, pool: 32, covers: 16, side: 0.17 },
   /** u round a necromancer in which he calls, and in which the dead drop as he falls; the rest as TWIST.bones has it. */
   bones: { near: 30, calls: 2, rests: 4, lies: 2, climbs: 1.5, health: 0.5, most: 7 },
   /** Does somebody big of his stand near mender i? */
@@ -69,7 +72,7 @@ export const newTrades = (): Trades => ({
 
 const foe = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 const ownRules = (w: World, i: number): boolean => !!w.mode.enemies?.casts?.(w, i) || !!w.mode.spares?.(w, i);
-export const isBig = (arch: number): boolean => ARCHETYPES[arch].hp >= TRADE.life.big && !ARCHETYPES[arch].passive;
+export const isBig = (arch: number): boolean => ARCHETYPES[arch].hp >= TRADE.life.big && ARCHETYPES[arch].attack !== ATTACK.bolt && !ARCHETYPES[arch].passive;
 
 /** Does enemy i cast his element by his trade? */
 export const plies = (w: World, i: number): boolean => CASTERS.trades > 0 && !!w.trades && i >= MAX_SEATS && foe(w, i) && !!casts[w.magic!.el[i]] && w.bodies.arch[i] !== ARCH.necromancer && !ownRules(w, i);
@@ -141,7 +144,11 @@ function meets(w: World, s: number): void {
   if (cold < 0) { q.stood[s] = 0; return; }
   if (!warm(w, s)) b.chill[s] = Math.max(b.chill[s], c.chill);
   if (++q.stood[s] <= T(c.grace)) return;
-  const p = spellPayload(castSpec(EL.cold)), dealt = applyHit(w, s, p.counts, p.at, hitOpts(p, cold, c.harm / 5 / 60, 0, 0, 0));
+  const p = spellPayload(castSpec(EL.cold)), chill = b.chill[s], wet = b.wet[s];
+  // (the harm alone: with its chill it would hold whoever it has, and freeze the soaked)
+  b.wet[s] = 0;
+  const dealt = applyHit(w, s, p.counts, p.at, hitOpts(p, cold, c.harm / 5 / 60, 0, 0, 0));
+  b.chill[s] = chill; b.wet[s] = wet;
   if (q.stood[s] % 20 === 0) hitEvent(w, s, dealt * 20, EL.cold, cold);
 }
 
@@ -151,20 +158,32 @@ function setGlass(w: World, k: number, x: number, y: number, f: number): void {
   const wl = w.walls, h = TRADE.shield.wide / 2, dx = cosTurns(f) * h, dy = sinTurns(f) * h;
   wl.x1[k] = x - dy; wl.y1[k] = y + dx; wl.x2[k] = x + dy; wl.y2[k] = y - dx;
 }
-/** Where caster i's pane belongs, and which way it looks: before those of his who shoot, else before all of them, towards the nearest wizard. Null with nobody to cover or nobody to cover them from. */
+/** Does archer j stand behind a pane that a caster by this trade walks before his own? Then it stays there, and surrounds nobody. */
+export function glassed(w: World, j: number): boolean {
+  if (CASTERS.trades <= 0 || !w.trades) return false;
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.magic!.el[i] === EL.shield && plies(w, i) && paneOf(w, i) >= 0 && len(b.x[i] - b.x[j], b.y[i] - b.y[j]) <= TRADE.shield.covers) return true;
+  return false;
+}
+/**
+ * Where caster i's pane belongs, and which way it looks: before those of his who shoot, else before all of them, else before himself, towards the nearest wizard. He covers only who is on his side
+ * of that wizard: the middle of archers who stand all round would be the wizard. Null with no wizard near.
+ */
 function glassSpot(w: World, i: number): [x: number, y: number, face: number, s: number] | null {
-  const b = w.bodies, g = TRADE.shield, [s] = nearestWizard(w, i);
+  const b = w.bodies, g = TRADE.shield, [s, off] = nearestWizard(w, i);
+  if (s < 0 || off > g.covers) return null;
+  const mine = atan2Turns(b.y[i] - b.y[s], b.x[i] - b.x[s]);
   let n = 0, x = 0, y = 0, all = 0, ax = 0, ay = 0;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
     const a = ARCHETYPES[b.arch[j]];
-    if (j === i || !foe(w, j) || a.passive || !a.speed || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > g.covers) continue;
+    if (j === i || !foe(w, j) || a.passive || !a.speed || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > g.covers || Math.abs(angleDiff(atan2Turns(b.y[j] - b.y[s], b.x[j] - b.x[s]), mine)) > g.side) continue;
     all++; ax += b.x[j]; ay += b.y[j];
     if (a.attack === ATTACK.bolt) { n++; x += b.x[j]; y += b.y[j]; }
   }
-  if (s < 0 || !all) return null;
+  if (!all) { all = 1; ax = b.x[i]; ay = b.y[i]; }
   if (!n) { n = all; x = ax; y = ay; }
   x /= n; y /= n;
-  const dx = b.x[s] - x, dy = b.y[s] - y, d = len(dx, dy) || 1, far = Math.min(Math.max(g.ahead, d - g.behind), d - g.off);
+  const dx = b.x[s] - x, dy = b.y[s] - y, d = len(dx, dy) || 1, far = Math.min(Math.max(g.ahead, Math.min(g.most, d - g.behind)), d - g.off);
   return [x + (dx / d) * far, y + (dy / d) * far, d > 1e-6 ? atan2Turns(dy, dx) : 0, s];
 }
 /** The pane that caster i has just raised is one of his trade: wide, and harder to beat down. */
@@ -189,6 +208,8 @@ export function advanceGlass(w: World, i: number): void {
 
 // ---- bones ---------------------------------------------------------------------------------------------------------------
 
+/** Necromancer i stops calling; the next is `rest` s off. */
+export function breakCall(w: World, i: number, rest: number): void { const q = w.trades!; if (q.of[i]) { q.of[i] = 0; q.t[i] = -T(rest); } }
 /** Has (x, y) a necromancer near who calls up the dead? */
 function called(w: World, x: number, y: number): boolean {
   const b = w.bodies;
@@ -216,12 +237,15 @@ export function tickTrades(w: World): void {
     q.cloud[i]--;
     const s = nearestTo(w, q.fx[i], q.fy[i]);
     if (s < 0) continue;
-    const dx = b.x[s] - q.fx[i], dy = b.y[s] - q.fy[i], d = len(dx, dy), by = d > 1e-6 ? Math.min(1, TRADE.cold.pace / 60 / d) : 0;
+    const dx = b.x[s] - q.fx[i], dy = b.y[s] - q.fy[i], d = len(dx, dy), by = d > 1e-6 ? Math.min(1, (d < TRADE.cold.r ? TRADE.cold.drifts : TRADE.cold.pace) / 60 / d) : 0;
     q.fx[i] += dx * by; q.fy[i] += dy * by;
   }
-  if (!on) return;
+  if (!on) { q.kind.fill(0); q.of.fill(0); return; }
   for (let s = 0; s < MAX_SEATS; s++) meets(w, s);
   for (let k = 0; k < SPOTS; k++) if (q.kind[k]) { q.st[k]++; if (!called(w, q.x[k], q.y[k])) q.kind[k] = SPOT.none; }
+  // (a hit breaks off a call as it does any cast: m.was is his health as it began)
+  const m = w.magic!;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (raises(w, i)) { if (!q.of[i]) m.was[i] = b.hp[i]; else if (b.hp[i] < m.was[i] - CASTER.hurt) breakCall(w, i, CASTER.breaks); }
   callUp(w, q, TRADE.bones.near, (i) => raises(w, i), TRADE.bones);
 }
 /** The nearest wizard on their feet to (x, y), or -1. */

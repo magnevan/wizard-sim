@@ -338,7 +338,7 @@ export class EnemyMagicView {
   private any(w: World, bodies: Bodies3D): boolean {
     if (this.ends.items.length || this.casters.busy || w.magic!.st.some((st) => st !== RIFT.none)) return true;
     for (const _ of bodies.drawn(w, ARCH.shaman)) return true;
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.magic!.cast[i] || plies(w, i)) return true; // (the necromancer in his last stand, and the cult's priests, who are no shamans)
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.magic!.cast[i] || w.trades?.of[i] || plies(w, i)) return true; // (the necromancer in his last stand, and the cult's priests, who are no shamans)
     for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) return true;
     return false;
   }
@@ -359,7 +359,7 @@ export class EnemyMagicView {
     }
     this.staffs.count = n; this.staffs.instanceMatrix.needsUpdate = true;
     // (the necromancer casts out of his lantern)
-    for (const d of bodies.drawn(w, ARCH.necromancer)) { const lamp = d.dead < 0 && w.magic!.cast[d.who] ? bodies.heldAt(d.who, 'grave-lantern') : null; if (lamp) tips.set(d.who, lamp.clone()); }
+    for (const d of bodies.drawn(w, ARCH.necromancer)) { const lamp = d.dead < 0 && (w.magic!.cast[d.who] || w.trades?.of[d.who]) ? bodies.heldAt(d.who, 'grave-lantern') : null; if (lamp) tips.set(d.who, lamp.clone()); }
     // (a priest out of his right hand)
     for (const d of bodies.drawn(w, ARCH.cultPriest)) { const hand = d.dead < 0 && plies(w, d.who) ? bodies.fists(d.who)?.[1] : null; if (hand) tips.set(d.who, hand.clone().addScaledVector(UP, 0.12)); }
     return tips;

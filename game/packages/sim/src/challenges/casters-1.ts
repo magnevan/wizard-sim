@@ -17,7 +17,7 @@ export const CASTERS_1: Round = {
       id: 'frost-and-glass', name: 'Frost and glass', place: 'verge', start: [0, 4], sudden: true,
       groups: [{ who: [...row('archer', 4, 0, -12, 3), ...row('goblin', 4, 0, -10, 2.5), ['shaman', -3, -14.5, 'shield'], ['shaman', 4, -14, 'cold']] }],
       aim: { feel: 'Clever', most: 'room', beside: 'far' },
-      guess: { looks: 4, hard: 4, fun: 3, choice: 'Round the glass to the one who walks it, or beat it down, while the frost is after you.', why: 'The scripted wizard won 8 of 8 for 0.7 of a health bar, and 0.4 with the casters as they were. Archers you can\'t hit from where you stand may feel slow, so fun 3.' },
+      guess: { looks: 4, hard: 4, fun: 3, choice: 'Round the glass to the one who walks it, or beat it down, while the frost is after you.', why: 'The scripted wizard won 8 of 8 for 0.5 of a health bar, and 0.4 with the casters as they were. Archers you can\'t hit from where you stand may feel slow, so fun 3.' },
     },
     {
       id: 'who-heals-whom', name: 'Two bruisers and a healer', place: 'verge', start: [0, 4], sudden: true,
@@ -29,7 +29,7 @@ export const CASTERS_1: Round = {
       id: 'the-gravedigger', name: 'The gravedigger', place: 'verge', start: [0, 4], sudden: true,
       groups: [{ who: [['dead knight', 0, -11], ...row('skeleton', 5, 0, -13, 2.5), ['necromancer', 1.2, -14.8]] }],
       aim: { feel: 'Clever', most: 'helped', beside: 'close' },
-      guess: { looks: 4, hard: 4, fun: 4, choice: 'Through the dead to the one who calls them, or keep knocking them down where they stand.', why: 'The scripted wizard won 7 of 8 for 1.2 health bars, and 8 of 8 for 0.8 with a necromancer who only shoots. A player who sees the light from his lantern to the bones goes for him sooner than it does.' },
+      guess: { looks: 4, hard: 4, fun: 4, choice: 'Through the dead to the one who calls them, or keep knocking them down where they stand.', why: 'The scripted wizard won 8 of 8 for 0.7 of a health bar in 48 s, and for 0.8 in 84 s with a necromancer who only shoots: it goes for him, and the dead drop with him.' },
     },
   ],
 };

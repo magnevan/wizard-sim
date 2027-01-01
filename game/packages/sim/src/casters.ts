@@ -21,7 +21,7 @@ import { EL } from './elements';
 import { angleDiff, len } from './geom';
 import { snuffFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { TRADE, advanceGlass, aimWall, isBig, layWall, plies, snuffWall, startCloud, widenGlass } from './trades';
+import { TRADE, advanceGlass, aimWall, breakCall, isBig, layWall, plies, snuffWall, startCloud, widenGlass } from './trades';
 import { breakGlass, paneOf } from './walls';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -146,6 +146,7 @@ export function undoCaster(w: World, i: number): void {
   if (plies(w, i)) snuffWall(w, i);
   else if (m.laid[i] > 0) snuffFloor(w, m.lx[i], m.ly[i], placeRadius(w, i, castSpec(EL.fire)) + 0.3);
   m.laid[i] = 0;
+  if (w.trades) breakCall(w, i, CASTER.breaks);
   if (m.cast[i]) endCast(w, i, CASTER.breaks);
   m.glassT[i] = Math.max(m.glassT[i], T(u.glass));
   if (m.undone[i] > 0) return; // (a beam held on him touches him every tick)
@@ -165,14 +166,20 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   if (m.undone[i] > 0) m.undone[i]--;
   if (m.laid[i] > 0) m.laid[i]--;
   if (!r) return;
-  if (trade && el === EL.shield && paneOf(w, i) >= 0) { m.cast[i] = 0; advanceGlass(w, i); return; }
+  const pane = trade && el === EL.shield ? paneOf(w, i) : -1;
+  if (pane >= 0) {
+    m.cast[i] = 0;
+    if (!canAct(w, i)) return; // (it stands where it is while he can't walk it)
+    if (!alone(w, i)) { advanceGlass(w, i); return; }
+    breakGlass(w, pane, true);
+  }
   if (!m.cast[i]) {
     if (m.rest[i] > 0) { m.rest[i]--; return; }
     if (!canAct(w, i) || (el === EL.shield && m.glassT[i] > 0)) return;
     const aids = el === EL.life || el === EL.shield, t = aids ? friendFor(w, i, r.reach, trade && el === EL.life && TRADE.someBig(w, i)) : markFor(w, i, r.reach);
     if (t < 0) {
-      // (one who mends or covers, with nobody left to do it for, turns to Fire. The shamans of the opening keep to their one trade)
-      if (w.trip && aids && alone(w, i)) { m.el[i] = EL.fire; m.rest[i] = T(CASTER.turns); return; }
+      // (one who mends or covers, with nobody left to do it for, turns to Fire. The shamans of the opening keep to their one element)
+      if ((w.trip || trade) && aids && alone(w, i)) { m.el[i] = EL.fire; m.rest[i] = T(CASTER.turns); return; }
       m.rest[i] = T(0.2); return;
     }
     if (w.trip && b.ai[i] === AI.windup) return; // (the bolt he is at goes first)
@@ -216,11 +223,11 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   } else if (out > 0 && paneOf(w, i) < 0) { m.cast[i] = 0; m.rest[i] = T(r.rests); m.glassT[i] = T(CASTER.undone.glass); }
 }
 
-/** Where a caster walks to between two casts: his own distance from target t, a few steps round it from where he stood. */
+/** Where a caster walks to between two casts: his own distance from target t, a few steps round it from where he stood. By his trade he keeps to the side he is on, behind the others: his rests are long enough to walk all the way round. */
 export function castStand(w: World, i: number, t: number): [number, number] | undefined {
   const m = w.magic!, b = w.bodies, r = (plies(w, i) ? TRADE.casts[m.el[i]] : undefined) ?? ruleOf(m.el[i]);
   if (!r) return undefined;
   if (m.cast[i]) return [b.x[i], b.y[i]];
-  const a = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (m.side[i] ? CASTER.steps : -CASTER.steps);
+  const a = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (plies(w, i) ? 0 : m.side[i] ? CASTER.steps : -CASTER.steps);
   return [b.x[t] + cosTurns(a) * r.stands, b.y[t] + sinTurns(a) * r.stands];
 }

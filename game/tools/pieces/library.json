@@ -2,7 +2,7 @@
   "sure": {"played": ["Played", "you fought it and rated it"], "measured": ["Measured", "scripts played it many times over, nobody has rated it"], "idea": ["Idea", "nobody has tried it"]},
   "found": [
     "Walls make a fight harder only when something survives your first burst. Sixteen goblins or ten skeletons cost next to nothing in every layout, indoors too.",
-    "Against sturdier groups a room with one door costs about two thirds more health than open ground: 0.73 bars against 0.44.",
+    "Against sturdier groups a room with one door costs about two thirds more health than open ground: 0.73 bars against 0.44, by the trial rules in which walls and big enemies stop a Blink.",
     "A gap has to be narrow. At 3 u it costs 0.28 bars, at 8 u it is open ground with a wall in it.",
     "Once enemies surround you, a narrow gap still helps against goblins with shields and bows (0.32 bars against 0.54), but not against dead knights.",
     "A second door, or a way round the wall, cost the scripts nothing extra. Either it matters less than we think, or the scripts never settled at the door in the first place.",
@@ -46,12 +46,12 @@
   ],
   "starts": [
     {"name": "Walk up to it", "does": "They haven't noticed you, so you plan an opener. It is often strong enough to win: in nine fights you spent 13 to 181 seconds preparing.", "suits": "Pillars, a camp, short walls", "sure": "played"},
-    {"name": "Time to make ready", "does": "A count, then they come. Lets you build a defence, so it only makes sense where there is something to defend.", "suits": "One door, a narrow gap, a stone", "sure": "measured"},
+    {"name": "Time to make ready", "does": "A count, then they come. Lets you build a defence, so it only makes sense where there is something to defend. Built into One door; the scripts don't prepare, so nothing is known yet.", "suits": "One door, a narrow gap, a stone", "sure": "idea"},
     {"name": "Straight in", "does": "They are already coming. Tests what you do by reflex.", "suits": "Two doors, shut in, open ground", "sure": "played"},
     {"name": "Low, from another fight", "does": "Spent runes and Concentration. Turns an easy fight into a question of what is left.", "suits": "Somewhere to fall back to", "sure": "measured"}
   ],
   "next": [
-    "Three indoor fights are built to be played: One door (20 seconds to make ready), Two doors (straight in) and Between the pillars (you walk up to it). A script at your level wins 6, 8 and 3 of 8. Your ratings decide whether the three cards above are right.",
+    "Three indoor fights are built to be played: One door (20 seconds to make ready), Two doors (straight in) and Between the pillars (you walk up to it). A script at your level wins 12, 11 and 9 of 12 today, and 8, 10 and 5 of 12 by New combat. Your ratings decide whether the three cards above are right.",
     "After those, a place that makes you stronger: the same choice as the stone, but you can leave it.",
     "Then a way you can open at a cost, in the room with one door, so giving up the door is a plan and not a loss."
   ]

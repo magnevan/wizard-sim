@@ -9,11 +9,11 @@ fights-line: Three new fights between walls that neither spells nor Blinks go th
 
 **Decision.** Layouts are kept as data of their own (`LAYOUTS`, `packages/sim/src/challenges/layouts.ts`), and a bench plays the same seven companies of enemies on each ([`tools/pieces`](../../../game/tools/pieces/README.md)). What each layout, set piece and way of starting does is one short entry in `library.json`, marked played, measured or idea. Three fights to rate come from it, the first between walls: One door, Two doors, Between the pillars.
 
-**Why.** The user asked for "a library, a taxonomy of enemies, terrain and set pieces and reliably understanding how they affect a fight", said we are "weak on set pieces and terrain/map layout", and wants "more indoor combats as well, which will limit movement a lot more" (chat, 2027-01-01). Until now each made fight changed its ground and its enemies together, so a rating couldn't say which of them it was about.
+**Why.** The user asked for "a library, a taxonomy of enemies, terrain and set pieces and reliably understanding how they affect a fight", said we are "weak on set pieces and terrain/map layout", and wants "more indoor combats as well, which will limit movement a lot more" (chat, 2027-01-01). Three pairs of fights had [the same enemies on two grounds](2026-12-31-the-same-enemies-on-two-grounds.md); every other made fight changed both together, so its rating couldn't say which of them it was about.
 
-**What was measured.** Health bars lost by the scripted wizard at the player's level, Blink stopped by walls, 12 tries each with two brutes and goblins, two dead knights and skeletons, and goblins with shields and bows. "Surrounded" is with the trials in which enemies get round you and charges turn.
+**What was measured.** Health bars lost by the scripted wizard at the player's level, 12 tries each with two brutes and goblins, two dead knights and skeletons, and goblins with shields and bows. Both columns are by the trial rules for Blink (walls and big enemies stop it, long ones cost more), not by the game's own, where a Blink indoors stops only at the walls. "Surrounding" adds the trials in which enemies get round you and charges turn.
 
-| Layout | Today | Won of 36 | Surrounded | Won of 36 |
+| Layout | Enemies as they are | Won of 36 | Surrounding | Won of 36 |
 | --- | --- | --- | --- | --- |
 | Open ground | 0.44 | 34 | 0.55 | 35 |
 | A gap of 8 u | 0.43 | 34 | | |
@@ -30,9 +30,9 @@ fights-line: Three new fights between walls that neither spells nor Blinks go th
 
 | Fight | How it starts | Won | Health bars lost | New combat: won | Health bars lost |
 | --- | --- | --- | --- | --- | --- |
-| One door | 20 s to make ready | 6 of 8 | 0.7 | 10 of 12 | 0.9 |
-| Two doors | They are coming already | 8 of 8 | 0.8 | 8 of 11 | 0.9 |
-| Between the pillars | You walk up to them | 3 of 8 | 1.0 | 6 of 12 | 1.4 |
+| One door | 20 s to make ready | 12 of 12 | 0.7 | 8 of 12 | 0.8 |
+| Two doors | They are coming already | 11 of 12 | 0.7 | 10 of 12 | 1.0 |
+| Between the pillars | You walk up to them | 9 of 12 | 1.1 | 5 of 12 | 1.2 |
 
 **What a fight can say of itself now.** `indoors`: its rocks are a building's walls, which spells and Blinks stop at (a rock shorter than 2 u is a pillar's side, which a Blink goes past). `ready`: this many seconds to make ready before they come. With `sudden` and walking up to them, a fight begins in one of three ways, and each of the three new fights begins another way.
 

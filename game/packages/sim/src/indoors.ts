@@ -41,12 +41,21 @@ export const walledOff = (w: World, ax: number, ay: number, bx: number, by: numb
 /** Does a wall of water stand between them (lake.ts)? */
 function waterBetween(w: World, ax: number, ay: number, bx: number, by: number): boolean { const d = w.lake ? len(bx - ax, by - ay) : 0; return d > 1e-6 && waterOn(w, ax, ay, (bx - ax) / d, (by - ay) / d, d) < d; }
 
+/** Does a line end inside a pillar a made fight has? Then it goes through an odd number of such sides. */
+function insideRock(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+  const wl = w.walls, d = len(bx - ax, by - ay); let n = 0;
+  if (d > 1e-6) for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && len(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) < SIDE) {
+    const u = rayHitsSeg(ax, ay, (bx - ax) / d, (by - ay) / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]); if (u >= 0 && u < d) n++;
+  }
+  return n % 2 === 1;
+}
+
 /** How much of the way from (x, y) to (tx, ty) magic that needs no clear line goes, 0 to 1: indoors it ends short of the first wall. */
 export function indoorsClip(w: World, x: number, y: number, tx: number, ty: number): number {
   if (w.lake) { const d = len(tx - x, ty - y); if (d > 1e-6) { const at = waterOn(w, x, y, (tx - x) / d, (ty - y) / d, d); if (at < d) return Math.max(0, at - SHORT) / d; } }
   if (!underRoof(w)) return 1;
   // (what is aimed at a pillar itself ends before it)
   const pillar = w.def.markers.some((m) => m.id.startsWith('pillar-') && Math.abs(tx - m.x) < INSIDE && Math.abs(ty - m.y) < INSIDE);
-  const at = wallOn(w, x, y, tx, ty, !pillar);
+  const at = wallOn(w, x, y, tx, ty, !pillar && !insideRock(w, x, y, tx, ty));
   return at < 0 ? 1 : Math.max(0, at - SHORT) / len(tx - x, ty - y);
 }

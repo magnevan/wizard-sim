@@ -14,7 +14,7 @@ The library of what a fight is made of besides its enemies: the ground, the set 
 3. Add it to `library.json`, run `page.mjs` and look at it.
 4. Make a fight of it for `#challenge` ([how](../challenges/README.md)) when a player should judge it.
 
-The whole set in both ways (`--ways free,holds --n 12`) is 1,848 fights and takes some 20 minutes on four cores. `node tools/pieces/page.mjs --keep <today.jsonl> <surround.jsonl>` makes `measured.json` of two runs, the second with the knobs of the surrounding trials in `--rules` (`packages/client/src/trial-rules.ts`).
+The whole set in both ways (`--ways free,holds --n 12`) is 1,848 fights and takes some 20 minutes on four cores. `node tools/pieces/page.mjs --keep <today.jsonl> <surround.jsonl>` makes `measured.json` of two runs, both with Blink by the trial rules (`run.mjs`'s default `--rules`, not the game's own), the second also with the knobs of the surrounding trials in `--rules` (`packages/client/src/trial-rules.ts`).
 
 ## How far to trust it
 

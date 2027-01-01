@@ -2,7 +2,6 @@
 status: proposed
 date: 2027-01-01
 topic: Weapons and guards
-fights: [weapons]
 ---
 # Swings chain: a cut, a cut back, a heavier finisher
 

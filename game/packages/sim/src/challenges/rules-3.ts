@@ -66,5 +66,30 @@ export const RULES_3: Round = {
       aim: { feel: 'Stretched', most: 'room', beside: 'grows' },
       guess: { looks: 3, hard: 4, fun: 4, choice: 'Go out to the shaman and end it, burn yourself some room for a while, or stand it out in less and less of it.', why: 'The ring comes in from 12.5 u to 4.5 in the first half minute, and after that every group is upon you as it stands up. Of scripted tries, 1 of 16 stood it out at a level like a player\'s and 16 of 16 at an expert\'s. Put outside the ring at the start, 5 of 8 and 8 of 8 won within three minutes, none lost, with a third to a half of the harm. He has five times a shaman\'s health and three guards, so getting out is not yet winning.' },
     },
+    {
+      id: 'light-to-light', name: 'From light to light', place: 'crossroads', start: [-78, 9], twist: ['stone', 'push'], sudden: true, roams: true, stone: { needs: 25, runes: 1 },
+      rule: 'Follow the road to the right, to the stone at its end, and stand by it for 25 s to win. Your runes come back slowly, and goblins keep coming. A light brings runes back faster for a while: small ones lie on the road, great ones off it, with guards.',
+      push: {
+        stone: [80, -11],
+        lights: [[-56, 9, 'small'], [-30, 8, 'small'], [1, 4, 'small'], [31, -8, 'small'], [57, -14, 'small'], [1, 26, 'great'], [-4, -26, 'great'], [75, -33, 'great']],
+        flow: {
+          every: 22, most: 9, groups: [
+            row('goblin', 2, -102, 9, 1.4, true), row('goblin', 3, -102, 9, 1.4, true), row('skeleton', 2, -102, 9, 1.6, true), [...row('goblin', 3, -102, 9, 1.4, true), ['archer', -103, 12]],
+            row('goblin', 4, -102, 9, 1.4, true), row('skeleton', 3, -102, 9, 1.6, true), [...row('shieldbearer', 2, -102, 9, 1.6, true), ...row('goblin', 2, -104, 9, 1.4, true)],
+          ],
+        },
+      },
+      groups: [
+        { who: [...row('goblin', 5, -62, 9, 1.4, true), ['brute', 1, 22], ...row('goblin', 3, 1, 29, 1.3), ...row('archer', 2, -4, -29, 3), ...row('shieldbearer', 2, -4, -23, 2), ['shaman', 75, -36, 'fire'], ...row('archer', 2, 75, -35, 5), ...row('shieldbearer', 2, 75, -30, 2)] },
+        { past: -50, who: [...row('shieldbearer', 2, -54, 9, 2, true), ['archer', -52, 9]] },
+        { past: -25, who: [...row('goblin', 4, -54, 9, 1.4, true), ['archer', -52, 9]] },
+        { past: 2, who: [['brute', -54, 9], ...row('goblin', 2, -52, 9, 1.4, true)] },
+        { past: 28, who: [...row('archer', 3, -53, 9, 4, true), ['shieldbearer', -54, 9]] },
+        { past: 50, who: [['brute', -54, 9], ['shaman', -51, 9, 'cold'], ...row('goblin', 2, -53, 9, 1.4, true)] },
+        { past: 72, who: [...row('goblin', 5, -54, 9, 1.4, true), ...row('archer', 2, -51, 9, 5, true)] },
+      ],
+      aim: { feel: 'Stretched', most: 'grows', beside: 'habit' },
+      guess: { looks: 3, hard: 4, fun: 4, choice: 'Go for the great lights and fight their guards, or keep to the road and make do with fewer runes.', why: 'Scripted, the expert won 5 of 8 clearing the road from light to light, in 3.5 to 4.5 minutes, and 5 of 8 running straight for the stone, in 2 to 3.5. At a level like a player\'s it won none of 8, as in The long stone. Hold the stone and The stone under fire were guessed hard 4 on such numbers and turned out 2, so 4 and not 5.' },
+    },
   ],
 };

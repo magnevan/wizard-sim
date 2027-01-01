@@ -25,7 +25,7 @@ import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
-import { beginTwist, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
+import { beginPush, beginTwist, pushSends, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
 import { atan2Turns } from './trig';
 import { wallAt } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
@@ -115,7 +115,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
-  if (f.twist) beginTwist(w, [f.twist].flat(), px, py, slot, f.stone);
+  if (f.twist) beginTwist(w, [f.twist].flat(), px + (f.push?.stone[0] ?? 0), py + (f.push?.stone[1] ?? 0), slot, f.stone);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -130,6 +130,7 @@ function setOut(w: World, n: number): void {
   forgetFalls(w);
   bring(w, f.groups[0].who, false);
   if (f.outside) postOutside(w);
+  if (f.push) beginPush(w, f.push.lights.map(([x, y, size]) => [px + x, py + y, size === 'great']), sx, sy, 25);
 }
 
 /** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt, gone, or casting at him? */
@@ -144,6 +145,17 @@ function noticed(w: World, sees: number): boolean {
   return false;
 }
 
+/** A push: who comes ahead as the wizards get on, and the flow. */
+function pushOn(w: World, f: Challenge, push: NonNullable<Challenge['push']>): void {
+  const b = w.bodies, st = w.enc.state, [sx] = f.start ?? [0, 0], [px] = PLACES[f.place];
+  let far = -Infinity, about = 0;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s]) far = Math.max(far, b.x[s] - px);
+  f.groups.forEach((g, k) => { if (g.past !== undefined && far >= g.past && !(cameOf(w) & (1 << k))) { st[1] |= 1 << (CAME + k); bring(w, g.who); } });
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !keepsPost(w, i)) about++;
+  const { every, most, groups } = push.flow, nth = pushSends(w, about, every, most);
+  if (nth >= 0) bring(w, groups[nth < groups.length ? nth : groups.length - 3 + ((nth - groups.length) % 3)].map(([who, x, y, el]): Foes => [who, nth % 2 ? 2 * sx - x : x, y, el]));
+}
+
 function director(w: World): void {
   const st = w.enc.state, f = fightOf(w);
   st[0] = 1;
@@ -155,6 +167,7 @@ function director(w: World): void {
   if (!st[2]) { if (f.sudden || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
+  if (f.push) return pushOn(w, f, f.push);
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
   if (k < 0) {
     if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }

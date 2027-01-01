@@ -24,7 +24,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { walkOf } from './walls';
 import { KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from './world';
 
-const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys'] as const;
+const KINDS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push'] as const;
 export type TwistKind = (typeof KINDS)[number];
 /** Has this fight that rule? */
 export const hasTwist = (w: World, kind: TwistKind): boolean => !!w.twist && (w.twist.n[N.rules] & (1 << KINDS.indexOf(kind))) !== 0;
@@ -45,27 +45,32 @@ export const TWIST = {
   hedge: { from: 12.5, to: 4.5, step: 0.5, every: 2.2, again: 14, sings: 5, sees: 9, crawls: 1.1 },
   /** Runes a second that come back by themselves; s a mote lies there; u from which it comes to a wizard; and the health of an enemy for each one it leaves. */
   motes: { regen: 0.15, lies: 12, near: 1.9, per: 70, most: 4 },
+  /** × RUNES.regen of a push without a light; u from which a light is taken; by its size, × RUNES.regen with it, and s it lasts; and u from which who keeps a place at one notices a wizard, and who near him does then. */
+  push: { runes: 0.7, near: 1.9, light: { small: [2, 10], great: [4, 15] }, sees: 9, with: 7 },
   /** s to the first volley, between two, and from the marks to the arrows; how wide a mark is, u; what one does and how hard it shoves. */
   volleys: { first: 2.5, every: 3.6, falls: 1.8, wide: 1.6, damage: 20, knock: 3 },
 } as const;
 
 /** What lies at a place for a while. */
-export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3 } as const;
+export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3, light: 4 } as const;
 export const SPOTS = 64;
 
 /**
- * `n`: numbers of the fight's own (N); `gap`: per piece of the ring, ticks since it was burnt. Per body: `has` a keg (1); `t` ticks of its fuse, or of a necromancer's call (below 0: of his rest); `of` the spot he calls, plus one (of who keeps a place outside the hedge: 1);
- * and who it was a tick ago (`was`: its archetype, 0 for nobody) and where. Per spot: what lies there, its ticks, and of which archetype or element.
+ * `n`: numbers of the fight's own (N); `gap`: per piece of the ring, ticks since it was burnt. Per body: `has` a keg (1); `t` ticks of its fuse, or of a necromancer's call (below 0: of his rest); `of` the spot he calls, plus one (of who keeps a place outside the hedge or along a push: 1; of who has left one outside the hedge: 2);
+ * and who it was a tick ago (`was`: its archetype, 0 for nobody) and where. Per spot: what lies there, its ticks, and of which archetype or element (a light: 1, or 2 for a great one). Per seat: ticks
+ * that `lit` lasts, and which light it is of.
  */
 export interface Twist {
   n: Int32Array; mid: Float64Array; gap: Int32Array;
   has: Uint8Array; t: Int32Array; of: Uint8Array; was: Uint8Array; px: Float64Array; py: Float64Array;
   kind: Uint8Array; st: Int32Array; what: Uint8Array; x: Float64Array; y: Float64Array;
+  lit: Int32Array; glow: Uint8Array;
 }
 export const newTwist = (): Twist => ({
   n: new Int32Array(12), mid: new Float64Array(2), gap: new Int32Array(PIECES),
   has: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), of: new Uint8Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), px: new Float64Array(MAX_BODIES), py: new Float64Array(MAX_BODIES),
   kind: new Uint8Array(SPOTS), st: new Int32Array(SPOTS), what: new Uint8Array(SPOTS), x: new Float64Array(SPOTS), y: new Float64Array(SPOTS),
+  lit: new Int32Array(MAX_SEATS), glow: new Uint8Array(MAX_SEATS),
 });
 
 /** Slot i is somebody else's now (Mode.onSpawn). */
@@ -146,24 +151,60 @@ export function postOutside(w: World): void {
 }
 const posted = (w: World, i: number): boolean => w.twist!.of[i] === 1 && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 /** Does enemy i keep a place outside the hedge? */
-export const keepsPost = (w: World, i: number): boolean => !!w.twist && hasTwist(w, 'hedge') && posted(w, i);
+export const keepsPost = (w: World, i: number): boolean => !!w.twist && (hasTwist(w, 'hedge') || hasTwist(w, 'push')) && posted(w, i);
 /** Once a tick for a hedge whose shaman is outside. `all`: everybody who comes later has come. True: nobody more needs to come, as the shaman is down. */
 export function tickOutside(w: World, all: boolean): boolean {
   const q = w.twist!, b = w.bodies;
-  let wakes = false, inside = 0;
+  const sings = some(w, ARCH.shaman) > 0;
+  let wakes = !sings, inside = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (posted(w, i)) wakes ||= b.hp[i] < b.maxHp[i] || nearestWizard(w, b.x[i], b.y[i])[1] < TWIST.hedge.sees;
-    else if (b.kind[i] === KIND.enemy && b.hp[i] > 0) inside++;
+    else if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && q.of[i] !== 2) inside++;
   }
-  if (wakes) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (posted(w, i)) q.of[i] = 0;
+  if (wakes) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (posted(w, i)) q.of[i] = 2;
   if (all && !inside) q.n[N.open] = 1;
-  return !some(w, ARCH.shaman);
+  return !sings;
 }
-/** Where the k-th of n crawls out of the thorns: across the ring from the nearest wizard, side by side. */
+/** Where the k-th of n crawls out of the thorns, side by side: where the nearest wizard is farthest. */
 export function outOfThorns(w: World, k: number, n: number): [x: number, y: number] {
-  const q = w.twist!, r = q.n[N.ring] / 100 - 1, [s] = nearestWizard(w, q.mid[0], q.mid[1]), b = w.bodies;
-  const a = (s < 0 ? 0 : atan2Turns(q.mid[1] - b.y[s], q.mid[0] - b.x[s])) + ((k - (n - 1) / 2) * 1.5) / (2 * Math.PI * r);
+  const q = w.twist!, r = q.n[N.ring] / 100 - 1;
+  let at = 0, most = -1;
+  for (let e = 0; e < 16; e++) { const d = nearestWizard(w, q.mid[0] + cosTurns(e / 16) * r, q.mid[1] + sinTurns(e / 16) * r)[1]; if (d > most) { most = d; at = e / 16; } }
+  const a = at + ((k - (n - 1) / 2) * 1.5) / (2 * Math.PI * r);
   return [q.mid[0] + cosTurns(a) * r, q.mid[1] + sinTurns(a) * r];
+}
+
+// ---- a push along a road -------------------------------------------------------------------------------------------------
+
+/** The lights lie there, and who stands farther than `far` u from (x, y) keeps a place. */
+export function beginPush(w: World, lights: readonly (readonly [x: number, y: number, great: boolean])[], x: number, y: number, far: number): void {
+  const b = w.bodies;
+  for (const [lx, ly, great] of lights) lay(w, SPOT.light, lx, ly, great ? 2 : 1);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && len(b.x[i] - x, b.y[i] - y) > far) w.twist!.of[i] = 1;
+}
+function tickPush(w: World): void {
+  const q = w.twist!, b = w.bodies, o = TWIST.push;
+  for (let s = 0; s < MAX_SEATS; s++) if (q.lit[s]) q.lit[s]--;
+  for (let k = 0; k < SPOTS; k++) {
+    if (q.kind[k] !== SPOT.light || nearestWizard(w, q.x[k], q.y[k])[1] > o.near) continue;
+    // (whoever takes it, it is for all of them; a small one doesn't dim a great one that still shines)
+    for (let s = 0; s < MAX_SEATS; s++) {
+      if (!w.seats.active[s] || (q.lit[s] && q.glow[s] > q.what[k])) continue;
+      q.glow[s] = q.what[k]; q.lit[s] = T(o.light[q.what[k] === 2 ? 'great' : 'small'][1]);
+    }
+    q.kind[k] = SPOT.none;
+  }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (!posted(w, i) || (b.hp[i] >= b.maxHp[i] && nearestWizard(w, b.x[i], b.y[i])[1] >= o.sees)) continue;
+    for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (posted(w, j) && len(b.x[j] - b.x[i], b.y[j] - b.y[i]) < o.with) q.of[j] = 0;
+  }
+}
+/** Is it time for the next group of its flow, with `about` enemies after the wizards? Which, counted from 0, or -1. */
+export function pushSends(w: World, about: number, every: number, most: number): number {
+  const q = w.twist!;
+  if (++q.n[N.waited] < T(every) || about >= most) return -1;
+  q.n[N.waited] = 0;
+  return q.n[N.sent]++;
 }
 
 // ---- who has fallen ------------------------------------------------------------------------------------------------------
@@ -210,6 +251,7 @@ export function tickTwist(w: World, on: boolean, strike: Strike): boolean {
   if (hasTwist(w, 'bones')) tickBones(w);
   if (hasTwist(w, 'motes')) tickMotes(w);
   if (hasTwist(w, 'volleys')) tickVolleys(w, strike);
+  if (hasTwist(w, 'push')) tickPush(w);
   return hasTwist(w, 'stone') && tickStone(w);
 }
 
@@ -261,6 +303,7 @@ function tickStone(w: World): boolean {
 /** The regen of seat s where the fight has one of its own, runes a second. */
 export function twistRegen(w: World, s: number): number | undefined {
   const q = w.twist;
+  if (hasTwist(w, 'push')) return RUNES.regen * (q!.lit[s] ? TWIST.push.light[q!.glow[s] === 2 ? 'great' : 'small'][0] : TWIST.push.runes);
   if (hasTwist(w, 'motes')) return TWIST.motes.regen;
   return hasTwist(w, 'stone') && len(w.bodies.x[s] - q!.mid[0], w.bodies.y[s] - q!.mid[1]) <= TWIST.stone.near ? (RUNES.regen * q!.n[N.runes]) / 100 : undefined;
 }
@@ -343,6 +386,16 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
   if (!q) return null;
+  if (hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
+    let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;
+    if (about > 4 && at > TWIST.stone.near) return null;
+    for (let k = 0; k < SPOTS; k++) {
+      const d = len(q.x[k] - b.x[s], q.y[k] - b.y[s]);
+      if (q.kind[k] === SPOT.light && q.x[k] > b.x[s] - 12 && d < (q.what[k] === 2 ? Math.min(25, at) : at)) { at = d; best = k; }
+    }
+    return best < 0 ? { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 } : { x: q.x[best], y: q.y[best], near: 1 };
+  }
   if (hasTwist(w, 'stone')) return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
   if (hasTwist(w, 'motes')) { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
   if (hasTwist(w, 'bones')) { let best = -1, bd = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } } return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 }; }

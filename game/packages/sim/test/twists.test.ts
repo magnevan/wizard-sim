@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, PLACES, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
-import { N, PIECES, keepsPost } from '../src/twists';
+import { N, PIECES, keepsPost, mightShare } from '../src/twists';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -53,6 +53,18 @@ describe('fights with a rule of their own', () => {
     expect(run(w, () => of(w, ARCH.skeleton).some((i) => b.down[i] > 0), 8)).toBe(true);
     for (const i of of(w, ARCH.necromancer)) b.hp[i] = 0;
     expect(run(w, () => !of(w, ARCH.skeleton).length, 1)).toBe(true);
+  });
+
+  it('a ring of might makes a wizard within it hit harder, and goes round its places', () => {
+    const w = begun('the-ring-moves-on'), b = w.bodies, q = w.twist!, [x, y] = q.mid, foe = of(w, ARCH.swarmer)[0];
+    b.x[0] = x; b.y[0] = y;
+    expect([mightShare(w, foe, 0), mightShare(w, 0, 0), mightShare(w, 0, foe)]).toEqual([TWIST.might.harm, 1, 1]);
+    b.x[0] = x + TWIST.might.near + 0.1;
+    expect(mightShare(w, foe, 0)).toBe(1);
+    const been = [[x, y]];
+    for (let n = 0; n < T(40); n++) { step(w, idle); if (q.mid[0] !== been.at(-1)![0]) been.push([...q.mid]); }
+    expect(been.length).toBe(4);
+    expect(been[3]).toEqual([x, y]);
   });
 
   it('the stone is won by standing there, whoever is left', () => {

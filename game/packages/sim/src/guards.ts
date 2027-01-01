@@ -36,7 +36,7 @@ import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, GUARD_STOPS, STATUS, T } from './config';
+import { ARMS, CASTING, FRONT, GUARD_STOPS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -281,6 +281,8 @@ export const parrying = (w: World, i: number): boolean => blocking(w, i) && w.se
 const move = (w: World, i: number, text: string, x2?: number, y2?: number, look = GUARD_EL[guardOf(w, i)]) =>
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[i], y: w.bodies.y[i], x2, y2, text, look });
 
+/** A guard's full health. */
+export const guardFull = (w: World, i: number): number => (ARMS.hp as Record<string, number>)[GUARD_NAME[w.seats.guard[i]]] * guardSize(w, i);
 /** The guard soaks `amount`; at 0 it breaks. */
 export function damageGuard(w: World, i: number, amount: number, wear = 1): void {
   const s = w.seats, g = s.guard[i];
@@ -289,6 +291,7 @@ export function damageGuard(w: World, i: number, amount: number, wear = 1): void
   s.guardHp[i] -= amount * (g === GUARD.spark ? ARMS.sparkBlock : 1) * wear;
   if (s.guardHp[i] <= 0) {
     move(w, i, 'guardbreak');
+    if (FRONT.down) { s.guardHp[i] = guardFull(w, i) * 0.5; s.guardCd[i] = Math.round(FRONT.down * 60); s.guardT[i] = 0; return; }
     s.guardCharge[i] = 0;
     s.guard[i] = GUARD.none; s.guardT[i] = 0; s.guardEls.fill(0, i * N_EL, (i + 1) * N_EL);
   }
@@ -442,8 +445,9 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (!g) return 1;
   const b = w.bodies, land = taken(w, t, RES.physical);
   const foe = src >= 0 && alive(w, src);
-  const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || g === GUARD.bulwark || g === GUARD.spike);
+  const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || !!FRONT.stops || g === GUARD.bulwark || g === GUARD.spike);
   if (whole || land < 1) w.tally?.held(w, t, t, whole ? dmg : dmg * (1 - land), front && parry ? 'parry' : 'guard', src);
+  if (whole && FRONT.conc) w.seats.conc[t] = Math.min(CASTING.concMax, w.seats.conc[t] + FRONT.conc * dmg);
   if (!front) { passiveBite(w, t, src, foe, dx, dy); return land; }
   if (parry) { parryEffect(w, t, src, true); biteBack(w, t, src, -dx, -dy); return 0; }
   if (foe) biteBack(w, t, src, -dx, -dy); // the coat bites back
@@ -452,7 +456,7 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (foe && g === GUARD.spike) { const p = one(EL.ice); hit(w, src, p, hitOpts(p, t, ARMS.spikeStab, -dx, -dy)); } // the block's spikes
   if (foe && g === GUARD.rime) { addChill(w, src, ARMS.rimeChill * tideMore(w, t, src)); w.events.push({ tick: w.clock[0], kind: 'move', who: t, x: b.x[src], y: b.y[src], text: 'chill', look: EL.cold }); } // frost bites back
   if (foe && g === GUARD.tide) { applyHit(w, src, one(EL.water).counts, 0, { scale: 1, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 }); const shove = ARMS.tideShove * tideMore(w, t, src); b.kx[src] -= dx * shove; b.ky[src] -= dy * shove; }
-  if (g === GUARD.bulwark || g === GUARD.spike) { damageGuard(w, t, dmg); move(w, t, 'block'); return 0; }
+  if (FRONT.stops || g === GUARD.bulwark || g === GUARD.spike) { damageGuard(w, t, dmg); move(w, t, 'block'); return 0; }
   return land;
 }
 

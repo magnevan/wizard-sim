@@ -2,12 +2,12 @@
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
 import { openPrice } from './auras';
-import { ARMS, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
+import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT } from './config';
 import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { RES, taken } from './guards';
+import { RES, guardFull, taken } from './guards';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
@@ -16,8 +16,8 @@ import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
-import { ARCH } from './archetypes';
-import { AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
+import { ARCH, ARCHETYPES } from './archetypes';
+import { runeMax, AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -115,6 +115,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
       b.ai[i] = AI.cooldown; b.aiT[i] = 0;
     }
+    if (src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) {
+      const a = ARCHETYPES[b.arch[i]];
+      if (FRONT.stagger && a && b.maxHp[i] <= FRONT.stagger && b.ai[i] === AI.windup) { b.ai[i] = AI.cooldown; b.aiT[i] = 0; }
+      if (FRONT.mend && w.seats.guard[src]) w.seats.guardHp[src] = Math.min(guardFull(w, src), w.seats.guardHp[src] + FRONT.mend);
+      if (FRONT.feed) feed(w, src, FRONT.feed);
+    }
     hitEvent(w, i, dealt, o.look, src);
   }
   // its elements reach the harbor's two sources too
@@ -123,6 +129,13 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);
   if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
+}
+
+/** Gives seat `i` runes back: to its emptiest pool. */
+export function feed(w: World, i: number, n: number): void {
+  const r = w.seats.runes; let low = -1, at = 1e9;
+  for (let e = 1; e <= N_EL; e++) { const m = runeMax(w, i, e); if (m > 0 && r[i * N_EL + e - 1] < m && r[i * N_EL + e - 1] / m < at) { low = e; at = r[i * N_EL + e - 1] / m; } }
+  if (low > 0) { r[i * N_EL + low - 1] = Math.min(runeMax(w, i, low), r[i * N_EL + low - 1] + n); FRONT.paid += n; }
 }
 
 /** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */

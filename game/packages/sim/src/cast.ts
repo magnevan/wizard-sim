@@ -18,7 +18,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
-import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
+import { ARMS, CASTING, FRONT, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost, queueFromCounts } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, ringReach, type FireExtra } from './effects';
@@ -808,7 +808,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // bow, the maul) leaves no hand for it: the guard rides on the back.
   const defend = s.guard[i] && held & BTN.self && s.queueLen[i] === 0 && !twoHanded(s.weapon[i]);
   const wasUp = s.guardT[i] > 0;
-  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
+  s.guardT[i] = defend && !s.guardCd[i] && (FRONT.swing ? s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover : s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i]) && canAct(w, i) ? s.guardT[i] + 1 : 0;
   if (wasUp && !s.guardT[i]) guardRelease(w, i); // the Prism's Lance
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast
 

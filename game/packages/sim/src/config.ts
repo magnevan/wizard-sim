@@ -1079,3 +1079,6 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
   const k = Math.max(1, n) - 1, range = base + SHAPES.sprayPerRune * k, rb = range * (SHAPES.sprayBulb + perRune * k), c = range - rb;
   return { range, rb, tanHalf: rb / Math.sqrt(Math.max(1e-6, c * c - rb * rb)) };
 }
+
+/** SCRATCH trial for the weapons and shields overhaul, all off at 0. feed: runes back for each enemy a blow lands on; stagger: blows break the wind-up of enemies with at most this much health; stops: every guard's block stops blows; swing: the guard stays raised while you swing; conc: Concentration back per point blocked; mend: health a blow gives your guard for each enemy it lands on; down: s a beaten guard is down before it can be raised again, instead of being lost; paid: a counter. */
+export const FRONT = { mend: 0, down: 0, feed: 0, stagger: 0, stops: 0, swing: 0, conc: 0, paid: 0 };

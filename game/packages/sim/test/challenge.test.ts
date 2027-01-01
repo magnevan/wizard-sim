@@ -133,7 +133,8 @@ describe('the fights to rate', () => {
   });
 
   it('come at once only where that is the fight', () => {
-    const early = CHALLENGES.filter((f) => { const w = fight(f.id, MAX_SEATS); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
+    // (nobody moves while they wait, so a second shows as much as ten)
+    const early = CHALLENGES.filter((f) => { const w = fight(f.id, MAX_SEATS); run(w, 1); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
     expect(early).toEqual(CHALLENGES.filter((f) => f.sudden).map((f) => f.id));
   });
 

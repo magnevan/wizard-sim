@@ -53,6 +53,7 @@ try {
     if (r.commit.includes('+')) console.log('That build had uncommitted changes, so no commit matches it exactly.\n');
     if (!r.log.legs.length) console.log('Nothing was played before the report.');
     sim.useLands(landRoom);
+    for (const leg of r.log.legs) if (r.rated) leg.checkpoint ??= r.rated.id; // (not every report's leg says which fight it is)
     const legs = r.log.legs, pick = Number(opt('--leg') ?? legs.length) - 1;
     if (opt('--cut')) { await cut(r, legs[pick], opt('--cut')); return; }
     for (const [i, leg] of legs.entries()) {

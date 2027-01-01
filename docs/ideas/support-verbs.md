@@ -18,7 +18,7 @@ Spells that act on *allies and their spells*, so a skilled player can carry a ne
 | Sustained ritual (supporter's ongoing benefit) | promising | A continuous aura or zone maintained by the supporter |
 | Targeted ally shields / enhancements | promising | Shields placed on allies or at arbitrary points, not centered on yourself. Wards and Sigil's buffs from several casters are built: [buffing friends](../explorations/2026-12-23-buffing-friends.md) |
 | Single-target healing | promising | Heal *one* ally without splash |
-| Friendly-fire avoidance shaping | promising | A deliberate way to spare allies; accidental friendly fire stays |
+| Friendly-fire avoidance shaping | built | Spares allies. Since [there is no friendly fire](../decisions/design/2027-01-01-no-friendly-fire.md), all it still does is keep your heals off enemies |
 | Rescue movement (tether, swap, yank) | promising | |
 | Drawing attention (decoys, vortices, taunts) | promising | |
 | Restoring non-health resources | depends | Only if the game has such resources (see casting-rhythm) |

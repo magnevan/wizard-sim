@@ -14,16 +14,33 @@ export interface TuneSet {
   set: Readonly<Record<string, number>>;
 }
 
-export const SETS: readonly TuneSet[] = [{
+/**
+ * The rules of the plan for combat that are ready to play, together: enemies who get round you, and a Blink that costs more to flee with and pays to charge with.
+ * Also a trial of the fights room (trial-rules.ts), whose ratings are kept under its id: once somebody has rated by it, other values need a trial with another id. why: design/2027-01-01-new-combat-as-one-switch
+ */
+export const NEW_COMBAT: TuneSet = {
+  name: 'New combat',
+  says: [
+    'Goblins, skeletons and other small ones get all the way round you before they close in. Archers spread round you too, and read a circle: turn back or stop just before they shoot, and they miss.',
+    'Dead knights and cult bruisers come from different sides. Their charge keeps them coming, turns a little after you and mostly strikes, for half the harm.',
+    'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. Rock, walls and big enemies stop it. One that can\'t go costs nothing, and a ghost of you shows how far you could go.',
+    'The elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most. Until then you walk at 0.7 times your speed.',
+  ],
+  set: {
+    'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-knight.charge.damage': 13, 'enemy.cult-bruiser.charge.damage': 7,
+    'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1, 'casting.blinkLockPace': 0.7,
+  },
+};
+
+export const SETS: readonly TuneSet[] = [NEW_COMBAT, {
   name: 'Side by side',
   says: [
-    'Your spells and blows don\'t hurt, push or slow a friend. Fire and ice on the ground still do, and rain still soaks them.',
     'A Blink costs 40 Concentration up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.',
     'The elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.',
     'On the roads each friend brings two more enemies for every five that wait for one wizard, and gives the big ones and the leaders three quarters more health.',
     'Everybody has a tide stone, a round blue chip over the runes. Click it to be the support: half the damage, but your Water and Cold soak, shove and chill half again as much. It takes 3 seconds to turn on or off.',
   ],
-  set: { 'friendly.damage': 0, 'friendly.push': 0, 'friendly.control': 0, 'casting.blinkPerU': 2.5, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1, 'party.crowd': 0.4, 'party.health': 0.75, 'tide.on': 1 },
+  set: { 'casting.blinkPerU': 2.5, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1, 'party.crowd': 0.4, 'party.health': 0.75, 'tide.on': 1 },
 }];
 
 type Tuning = Readonly<Record<string, number>>;
@@ -31,9 +48,13 @@ type Tuning = Readonly<Record<string, number>>;
 /** How many of the set's knobs stand as it says in the tuning `map`. */
 export const inSet = (map: Tuning, s: TuneSet): number => Object.entries(s.set).filter(([id, v]) => (map[id] ?? findTunable(id)!.def) === v).length;
 
-/** The tuning with the set on, or with its knobs back at the game's own values. The other knobs stay as they are. */
+/** The other sets that are on, also with some of their knobs turned further. Several can be: what they share, they turn alike (a test sees to it). */
+export const othersOn = (map: Tuning, s: TuneSet): TuneSet[] =>
+  SETS.filter((o) => o !== s && Object.keys(o.set).every((id) => (map[id] ?? findTunable(id)!.def) !== findTunable(id)!.def));
+
+/** The tuning with the set on, or with its knobs back at the game's own values, but for those another set that is on has turned too. The other knobs stay as they are. */
 export function withSet(map: Tuning, s: TuneSet, on: boolean): Record<string, number> {
-  const out = { ...map };
-  for (const id of Object.keys(s.set)) delete out[id];
+  const out = { ...map }, kept = on ? [] : othersOn(map, s).flatMap((o) => Object.keys(o.set));
+  for (const id of Object.keys(s.set)) if (!kept.includes(id)) delete out[id];
   return on ? { ...out, ...s.set } : out;
 }

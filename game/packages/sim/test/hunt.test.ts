@@ -1,3 +1,6 @@
+import { lookRound, openTo, wayAt } from '../src/roles';
+import { FOE_STAGE } from '../src/foes';
+import { createTerrain } from '../src/terrain';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AI, ARCH, ARCHETYPES, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
 
@@ -14,6 +17,8 @@ const go = (w: World, turns: number, ticks: number, each?: (w: World) => void, p
   for (let k = 0; k < ticks; k++) { w.bodies.hp[0] = 100; step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p === 0 ? inp : NO_INPUT))); each?.(w); }
 };
 const ring = (n: number, r = 1.1): [number, number][] => Array.from({ length: n }, (_, k) => [r * Math.cos((k / n) * 2 * Math.PI), r * Math.sin((k / n) * 2 * Math.PI)]);
+/** The foes room's first stage keeps the cult and the dead at their posts until a wizard is near: past that one. */
+const awake = (w: World): void => { w.enc.state[1] = FOE_STAGE.cult; w.enc.state[2] = 0; };
 const from0 = (w: World): number => Math.hypot(w.bodies.x[0], w.bodies.y[0]);
 
 describe('running from enemies', () => {
@@ -99,6 +104,118 @@ describe('running from enemies', () => {
     b.x[0] = -14;
     go(w, 0, 60 * 5, () => { for (const i of at) if (far(i, 0) > ARCHETYPES[ARCH.caster].reach) fast = Math.max(fast, Math.hypot(b.vx[i], b.vy[i])); });
     expect([fast > 4.5, fast < BODY.walkSpeed, Math.min(far(at[0], at[1]), far(at[1], at[2]), far(at[0], at[2])) > 3]).toEqual([true, true, true]);
+  });
+
+  it('an arrow misses who runs circles, unless archers read a circle, and then it misses who keeps turning back', () => {
+    const was = HUNT.round, struck = (round: number, back: number): number => {
+      HUNT.round = round;
+      const w = field('foes', ARCH.caster, [[-8, 0]]), b = w.bodies; let hits = 0, side = 1;
+      for (let k = 0; k < 40 * 60; k++) {
+        if (back && k % back === 0) side = -side;
+        const dx = b.x[0] - b.x[MAX_SEATS], dy = b.y[0] - b.y[MAX_SEATS], d = Math.hypot(dx, dy), out = Math.max(-1, Math.min(1, 8 - d));
+        go(w, Math.atan2((dy / d) * out + (dx / d) * side, (dx / d) * out - (dy / d) * side) / (2 * Math.PI), 1, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+      }
+      return hits;
+    };
+    try { const [line, round, back] = [struck(0, 0), struck(1, 0), struck(1, 70)]; expect({ line: line <= 2, round: round >= 8, back: back <= round / 2 }, `${line} ${round} ${back}`).toEqual({ line: true, round: true, back: true }); } finally { HUNT.round = was; }
+  });
+
+  it('archers who surround get all the way round who stands, and stay side by side without the rule', () => {
+    const was = HUNT.ring, widest = (ring: number): number => {
+      HUNT.ring = ring;
+      const w = field('foes', ARCH.caster, [[-9, -3], [-9, -1.5], [-9, 0], [-9, 1.5], [-9, 3]]), b = w.bodies, gaps: number[] = [];
+      for (let k = 0; k < 16 * 60; k++) go(w, 0, 1, () => { if (k > 8 * 60) { const a = [0, 1, 2, 3, 4].map((q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q); gaps.push(Math.max(...a.map((v, q) => (q < 4 ? a[q + 1] : a[0] + 2 * Math.PI) - v)) * 180 / Math.PI); } }, 0);
+      return gaps.reduce((p, q) => p + q, 0) / gaps.length;
+    };
+    try { const [line, half, round] = [widest(0), widest(0.5), widest(1)]; expect({ line: line > 200, half: half > 150 && half < 250, round: round < 120 }, `widest gap between two of them: ${line} ${half} ${round}`).toEqual({ line: true, half: true, round: true }); } finally { HUNT.ring = was; }
+  });
+
+  it('small ones in two ranks get all round who runs circles, and never run on ahead', () => {
+    const was = HUNT.block, run = (block: number, still = false): { side: number; ahead: number; far: number } => {
+      HUNT.block = block;
+      const w = field('foes', ARCH.swarmer, [...ring(8, 1.5), ...ring(8, 3)].map(([x, y]) => [x - 9, y])), b = w.bodies, all = Array.from({ length: 16 }, (_, q) => MAX_SEATS + q); let one = 0, ahead = 0, n = 0;
+      for (let k = 0; k < 20 * 60; k += 10) {
+        go(w, still ? 0 : k / 420, 10, undefined, still ? 0 : 1);
+        if (k < 300) continue;
+        const a = all.map((q) => Math.atan2(b.y[q] - b.y[0], b.x[q] - b.x[0])).sort((p, q) => p - q), gap = Math.max(...a.map((v, q) => (q < 15 ? a[q + 1] : a[0] + 2 * Math.PI) - v));
+        n++; if (gap > Math.PI * 4 / 3) one++;
+        for (const q of all) { const dx = b.x[q] - b.x[0], dy = b.y[q] - b.y[0], v = Math.hypot(b.vx[0], b.vy[0]), u = Math.hypot(b.vx[q], b.vy[q]); if (v > 3 && u > 3 && dx * b.vx[0] + dy * b.vy[0] > 0.5 * v * Math.hypot(dx, dy) && b.vx[q] * b.vx[0] + b.vy[q] * b.vy[0] > 0.7 * u * v) ahead++; }
+      }
+      return { side: one / n, ahead: ahead / n / 16, far: all.filter((q) => Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) > HUNT.back - 2).length };
+    };
+    try {
+      const [ball, round, now, still] = [run(0), run(10), run(0, true), run(10, true)];
+      expect({ ball: ball.side > 0.3, round: round.side < ball.side / 2, ahead: round.ahead < 0.02, now: now.far, back: still.far >= 5 }, JSON.stringify([ball, round, now, still])).toEqual({ ball: true, round: true, ahead: true, now: 0, back: true });
+    } finally { HUNT.block = was; }
+  });
+
+  it('a ring round a wizard with rock on one side leaves that side out', () => {
+    const w = field('foes', ARCH.swarmer, [[9, 9]]); w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, [2, -8, 2, 8]] }); // (a long wall to the right of the middle)
+    w.bodies.x[0] = w.bodies.y[0] = 0; lookRound(w, 0);
+    const share = openTo(0.15) + 1 - openTo(0.85), back = [0, 0.1, 0.26, 0.5, 0.77, 0.99].map((a) => Math.abs(wayAt(openTo(a)) - a));
+    expect({ share: share < 0.12, back: Math.max(...back) < 1e-9 }, `${share} ${back}`).toEqual({ share: true, back: true });
+  });
+
+  it('small ones who surround may change from a wizard who walks to one who stands', () => {
+    const was = HUNT.block; HUNT.block = 12;
+    try {
+      const lost: number[] = [];
+      for (let seed = 0; seed < 12; seed++) {
+        const w = createWorld(seed, 2, { room: 'foes', dummies: false }), b = w.bodies;
+        for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
+        b.x[0] = -3; b.y[0] = 0; b.x[1] = 3; b.y[1] = 0;
+        for (const [x, y] of ring(10, 5 + seed * 0.2)) spawnEnemy(w, ARCH.swarmer, x, y);
+        for (let k = 0; k < 150; k++) {
+          const a = (k / 120 + seed / 12) * 2 * Math.PI, inp = { ...NO_INPUT, moveX: Math.round(127 * Math.cos(a)), moveY: Math.round(127 * Math.sin(a)) };
+          b.hp[0] = b.hp[1] = 100; step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p === 0 ? inp : NO_INPUT)));
+        }
+        if (![...b.x, ...b.y, ...b.vx, ...b.vy].every(Number.isFinite)) lost.push(seed);
+      }
+      expect(lost).toEqual([]);
+    } finally { HUNT.block = was; }
+  });
+
+  it('a charge that turns follows who steps aside, and is over once it is past them', () => {
+    const was = HUNT.bend, run = (bend: number, arch: number): { still: number; off: number; past: number } => {
+      HUNT.bend = bend;
+      const w = field('foes', arch, [[-0.95 * ARCHETYPES[arch].charge!.to, 0]]), b = w.bodies, i = MAX_SEATS; awake(w); b.target[i] = 0; b.aiT[i] = 600;
+      let still = 0, off = 99, past = 0, ran = false;
+      for (let k = 0; k < 240; k++) {
+        const x = b.x[i], y = b.y[i], ai = b.ai[i], dash = ai === AI.dash;
+        if (ran && !dash) break;
+        go(w, 0.25, 1, undefined, dash ? 1 : 0); // (they stand until it sets off, and then step aside)
+        if (ai === AI.windup) still += Math.hypot(b.x[i] - x, b.y[i] - y);
+        if (b.ai[i] === AI.dash) { ran = true; const d = Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]); off = Math.min(off, d); past = b.x[i] - b.x[0]; }
+      }
+      return { still, off, past };
+    };
+    try {
+      for (const arch of [ARCH.deadKnight, ARCH.cultBruiser]) {
+        const [now, turns] = [run(0, arch), run(60, arch)];
+        expect({ stood: now.still < 0.05, walked: turns.still > 0.4, nearer: turns.off < now.off, ends: turns.past < 1.5 }, JSON.stringify([now, turns])).toEqual({ stood: true, walked: true, nearer: true, ends: true });
+      }
+    } finally { HUNT.bend = was; }
+  });
+
+  it('big ones come at who walks from places apart from each other, and straight at who stands', () => {
+    const { block, big, bend } = HUNT, spread = (b0: number): number => {
+      HUNT.block = b0; HUNT.big = b0 ? 2.5 : 0;
+      const w = field('foes', ARCH.cultBruiser, [[-6, -0.8], [-6, 0.8], [-7, 0]]), b = w.bodies;
+      for (let k = 0; k < 360; k++) { awake(w); for (let q = 0; q < 3; q++) if (b.ai[MAX_SEATS + q] === AI.approach) b.aiT[MAX_SEATS + q] = 0; go(w, k / 420, 1); } // (none gets to charge)
+      const a = [0, 1, 2].map((q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q);
+      return 1 - Math.max(a[1] - a[0], a[2] - a[1], a[0] + 2 * Math.PI - a[2]) / 2 / Math.PI;
+    };
+    const met = (arch: number): number => { // at who stands, with goblins about
+      HUNT.block = 12; HUNT.big = 2.5; HUNT.bend = 25;
+      const w = field('foes', arch, [[-9, -1], [-9, 1]]); let hits = 0;
+      for (const [x, y] of ring(8, 5)) spawnEnemy(w, ARCH.swarmer, x, y);
+      for (let k = 0; k < 600; k++) { awake(w); go(w, 0, 1, undefined, 0); hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0 && e.by !== undefined && e.by < MAX_SEATS + 2).length; }
+      return hits;
+    };
+    try {
+      const [round, side, knight, bruiser] = [spread(12), spread(0), met(ARCH.deadKnight), met(ARCH.cultBruiser)];
+      expect({ apart: round > side * 1.5, hit: [knight > 2, bruiser > 2] }, JSON.stringify([round, side, knight, bruiser])).toEqual({ apart: true, hit: [true, true] });
+    } finally { HUNT.block = block; HUNT.big = big; HUNT.bend = bend; }
   });
 
   it('archers walk once they are near', () => {

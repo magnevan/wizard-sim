@@ -10,20 +10,24 @@
 import { ARCH, standsBy } from './archetypes';
 import { clearHands } from './battery';
 import { giveElement } from './casters';
-import { CHALLENGES, PLACES, type Challenge, type Foe } from './challenges';
+import { CHALLENGES, PLACES, type Challenge, type Foe, type Foes } from './challenges';
 import { WALL } from './compile';
 import { T } from './config';
 import { EL, elementName, N_EL } from './elements';
 import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
+import { clearWay } from './nav';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { aloft, forgetHurl, newHurls } from './hurl';
+import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
+import { beginPush, beginTwist, pushSends, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
 import { atan2Turns } from './trig';
+import { wallAt } from './walls';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
 export const CHALLENGE = {
@@ -31,10 +35,12 @@ export const CHALLENGE = {
   seats: [[0, 0], [1.6, 0], [-1.6, 0], [0, -1.6]],
   /** The enemies keep their places until a wizard is this near one of them (u) or hurts one, as on the roads: you walk up to a fight, ready or not. */
   near: 8,
+  /** What a wizard sees, u to either side, up and down the screen, with a body's width to spare: who comes later begins outside it where the fight says so (Challenge.roams). */
+  sees: { side: 23, up: 20, down: 13 },
 } as const;
 
 export const FOE_ARCH: Readonly<Record<Foe, number>> = {
-  goblin: ARCH.swarmer, archer: ARCH.caster, brute: ARCH.brute, shieldbearer: ARCH.shieldbearer, grabber: ARCH.grabber, shaman: ARCH.shaman, 'wheel bearer': ARCH.wheeler,
+  goblin: ARCH.swarmer, 'powder goblin': ARCH.swarmer, archer: ARCH.caster, brute: ARCH.brute, shieldbearer: ARCH.shieldbearer, grabber: ARCH.grabber, shaman: ARCH.shaman, 'wheel bearer': ARCH.wheeler,
   'fire pots': ARCH.firepot, drummer: ARCH.drummer, 'war drum': ARCH.wardrum, ballista: ARCH.boltcart, 'brute with rider': ARCH.carrier, beekeeper: ARCH.beekeeper,
   skeleton: ARCH.skeleton, 'dead knight': ARCH.deadKnight, necromancer: ARCH.necromancer, cultist: ARCH.cultist, 'cult bruiser': ARCH.cultBruiser, 'cult priest': ARCH.cultPriest,
 };
@@ -54,13 +60,43 @@ function left(w: World): number {
   return n;
 }
 
-/** Group k comes, each looking at where the wizards began. */
-function bring(w: World, k: number): void {
-  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place];
-  for (const [who, x, y, el] of f.groups[k].who) {
-    const i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(sy - y, sx - x) });
+/**
+ * Where each of a group comes in, so that no wizard sees them appear: as far out as the fight has them, on their side of whoever is farthest that way, and on open ground with a way to the wizards where there is
+ * any near. Null with no wizard about.
+ */
+function waysIn(w: World, who: readonly Foes[], sx: number, sy: number): [x: number, y: number][] | null {
+  const b = w.bodies, here: number[] = [], rows = w.def.height?.rows, c = CHALLENGE.sees;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard) here.push(s);
+  const up = here.filter((s) => !b.downed[s]), on = up.length ? up : here; // (all down, and one may yet rise)
+  if (!on.length) return null;
+  const xs = on.map((s) => b.x[s]), left = Math.min(...xs), right = Math.max(...xs), mx = (left + right) / 2, my = on.reduce((n, s) => n + b.y[s], 0) / on.length;
+  const level = (x: number, y: number): string | undefined => rows?.[Math.floor((y + w.def.h / 2) * 2)]?.[Math.floor((x + w.def.w / 2) * 2)], floor = level(b.x[on[0]], b.y[on[0]]);
+  let best: [number, number][] = [], least = Infinity;
+  // (the least bad of them: who is seen counts most, then who stands in something, then who has no straight way to the wizards)
+  for (let n = 0; n < 60 && least > 0; n++) {
+    const flip = n % 2 ? -1 : 1, by = [0, -5, 5, -10, 8][(n >> 1) % 5], far = Math.floor(n / 10) * 3;
+    const spots = who.map(([, x, y]): [number, number] => { const out = flip * (x - sx); return [out < 0 ? left + out - far : right + out + far, my + y - sy + by]; });
+    let bad = 0;
+    for (const [x, y] of spots) {
+      if (on.some((s) => Math.abs(x - b.x[s]) < c.side && y - b.y[s] > -c.up && y - b.y[s] < c.down)) bad += 100;
+      if (Math.abs(x) > w.dims.w / 2 - 1 || Math.abs(y) > w.dims.h / 2 - 1 || level(x, y) !== floor || wallAt(w, x, y, 0.7, -1, true) >= 0) bad += 10;
+      else if (!clearWay(w, x, y, mx, my)) bad++;
+    }
+    if (bad < least) { least = bad; best = spots; }
+  }
+  return best;
+}
+
+/** These come, each looking at the wizards. `comes`: later than the fight began. */
+function bring(w: World, they: readonly Foes[], comes = true): void {
+  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place], ways = comes && f.roams ? waysIn(w, they, sx, sy) : null;
+  for (const [k, [who, x, y, el]] of they.entries()) {
+    const [X, Y] = comes && f.outside ? outOfThorns(w, k, they.length) : ways?.[k] ?? [px + x, py + y];
+    const i = spawnEnemy(w, FOE_ARCH[who], X, Y, { face: atan2Turns(sy - y, px + sx - X) });
     if (i < 0) continue;
+    if (comes && f.outside) w.bodies.down[i] = T(TWIST.hedge.crawls);
     if (el) giveElement(w, i, EL[el]);
+    if (w.twist && who === 'powder goblin') w.twist.has[i] = 1;
     if (f.tough) w.bodies.hp[i] = w.bodies.maxHp[i] = w.bodies.maxHp[i] * f.tough;
   }
 }
@@ -79,6 +115,7 @@ function setOut(w: World, n: number): void {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
+  if (f.twist) beginTwist(w, [f.twist].flat(), px + (f.push?.stone[0] ?? 0), py + (f.push?.stone[1] ?? 0), slot, f.stone);
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -91,7 +128,9 @@ function setOut(w: World, n: number): void {
     [b.x[i], b.y[i]] = w.starts[i]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   }
   forgetFalls(w);
-  bring(w, 0);
+  bring(w, f.groups[0].who, false);
+  if (f.outside) postOutside(w);
+  if (f.push) beginPush(w, f.push.lights.map(([x, y, size]) => [px + x, py + y, size === 'great']), sx, sy, 25);
 }
 
 /** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt, gone, or casting at him? */
@@ -106,6 +145,17 @@ function noticed(w: World, sees: number): boolean {
   return false;
 }
 
+/** A push: who comes ahead as the wizards get on, and the flow. */
+function pushOn(w: World, f: Challenge, push: NonNullable<Challenge['push']>): void {
+  const b = w.bodies, st = w.enc.state, [sx] = f.start ?? [0, 0], [px] = PLACES[f.place];
+  let far = -Infinity, about = 0;
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s]) far = Math.max(far, b.x[s] - px);
+  f.groups.forEach((g, k) => { if (g.past !== undefined && far >= g.past && !(cameOf(w) & (1 << k))) { st[1] |= 1 << (CAME + k); bring(w, g.who); } });
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !keepsPost(w, i)) about++;
+  const { every, most, groups } = push.flow, nth = pushSends(w, about, every, most);
+  if (nth >= 0) bring(w, groups[nth < groups.length ? nth : groups.length - 3 + ((nth - groups.length) % 3)].map(([who, x, y, el]): Foes => [who, nth % 2 ? 2 * sx - x : x, y, el]));
+}
+
 function director(w: World): void {
   const st = w.enc.state, f = fightOf(w);
   st[0] = 1;
@@ -113,12 +163,23 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
+  if (w.twist && tickTwist(w, st[2] > 0, strike)) { st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
+  if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
+  if (f.push) return pushOn(w, f, f.push);
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
-  if (k < 0) { if (!still) st[3] = 1; return; }
+  if (k < 0) {
+    if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }
+    else if (!still) st[3] = 1;
+    else if (f.again) {
+      const more = callersSend(w, f.again.every), [sx] = f.start ?? [0, 0];
+      if (more) bring(w, f.again.who.slice(0, more.callers).map(([who, x, y, el]): Foes => [who, more.nth % 2 ? 2 * sx - x : x, y, el]));
+    }
+    return;
+  }
   const g = f.groups[k];
-  if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, k); st[1] |= 1 << (CAME + k); }
+  if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, g.who); st[1] |= 1 << (CAME + k); }
 }
 
 /** The fight that is on, or null on the empty field: how long it has lasted (s), whether it is over, and the s since. */
@@ -130,20 +191,21 @@ export function challengeNow(w: World): { fight: Challenge; secs: number; over?:
 }
 
 /** Before anybody has noticed the wizards, each keeps to where they are. */
-const waits = (w: World, i: number): Rest | undefined => (w.enc.state[2] ? undefined : [w.bodies.x[i], w.bodies.y[i]]);
+const waits = (w: World, i: number): Rest | undefined => (w.enc.state[2] && !keepsPost(w, i) ? undefined : [w.bodies.x[i], w.bodies.y[i]]);
 
 export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
-  state: (w, opts) => { w.wilds = newSinks(); if (CHALLENGES.find((f) => f.id === opts.checkpoint)?.hurls) w.hurls = newHurls(); },
+  state: (w, opts) => { w.wilds = newSinks(); const f = CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => (w.hurls ? [w.wilds!, w.hurls] : [w.wilds!]),
+  pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : [])],
   passes: aloft,
-  onSpawn: forgetHurl,
+  onSpawn: (w, i) => { forgetHurl(w, i); forgetTwist(w, i); },
+  regen: (w, i) => (w.enc.state[2] ? twistRegen(w, i) : undefined),
   enemies: { restAt: waits },
   reached: (w) => fightOf(w)?.id,
 });

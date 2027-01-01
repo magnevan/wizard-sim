@@ -4,7 +4,7 @@
  * Everything follows from where the bodies stand and how they move, so it adds nothing to a world's state.
  * why: design/2026-12-26-running-is-not-winning
  */
-import { ARCHETYPES } from './archetypes';
+import { ARCHETYPES, ATTACK } from './archetypes';
 import { bulldozes } from './auras';
 import { BODY, HUNT } from './config';
 import { angleDiff, len } from './geom';
@@ -27,7 +27,11 @@ export function huntPace(w: World, i: number, t: number, gap: number): number {
   const run = runOf(w, i), walk = ARCHETYPES[w.bodies.arch[i]].speed;
   if (!run) return 1;
   const b = w.bodies, dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
-  if (shoots(w, i)) return 1 + (run / walk - 1) * share((d - nearOf(w, i)) / RUNS_IN); // (nearer than that it walks, so you can catch one)
+  // (nearer than that it walks, so you can catch one, unless its place is on another side of you)
+  if (shoots(w, i)) {
+    const spot = ringSpot(w, i, t, ARCHETYPES[b.arch[i]].bolt?.keepAway ?? 0), far = spot ? len(spot[0] - b.x[i], spot[1] - b.y[i]) : 0;
+    return 1 + (run / walk - 1) * Math.max(share((d - nearOf(w, i)) / RUNS_IN), share(far / STRAY - 1));
+  }
   const off = (b.vx[t] * dx + b.vy[t] * dy) / d / BODY.walkSpeed;
   const k = Math.max(share((gap - HUNT.from) / Math.max(0.1, HUNT.full - HUNT.from)), share(off));
   return 1 + (run / walk - 1) * k;
@@ -46,8 +50,11 @@ export function cutSpot(w: World, i: number, t: number, gap: number, speed: numb
 /** How far ahead of wizard t a shot that leaves in `waits` s and flies at `v` u/s is aimed, u: over as much of their walk as it takes to get there. */
 export function leadOf(w: World, i: number, t: number, waits: number, v: number): [number, number] {
   if (!w.mode.hunts || t >= MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return [0, 0];
-  const b = w.bodies, s = HUNT.lead * (waits + len(b.x[t] - b.x[i], b.y[t] - b.y[i]) / v);
-  return walkOf(w, t, s);
+  const b = w.bodies, dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy), round = ARCHETYPES[b.arch[i]].attack === ATTACK.bolt ? HUNT.round : 0, s = (HUNT.lead + (1 - HUNT.lead) * round) * (waits + d / v);
+  if (!round) return walkOf(w, t, s);
+  // round the shooter at the speed they cross its view: by the chord of that bow
+  const half = Math.max(-0.25, Math.min(0.25, (round * s * (dx * b.vy[t] - dy * b.vx[t])) / Math.max(4, d * d) / (4 * Math.PI))), sin = sinTurns(half), short = Math.abs(half) < 1e-4 ? 1 : sin / (half * 2 * Math.PI);
+  return walkOf(w, t, s, [cosTurns(half) * short, sin * short]);
 }
 
 /** How fast enemy i goes after body t while it winds up a blow, u/s: at least HUNT.step, or as fast as it runs; `speed` is its pace now. 0: it stands to swing. */
@@ -125,6 +132,29 @@ function abreast(w: World, i: number, tx: number, ty: number, r: number): [numbe
   const to = mine + sum / n + (before - (n - 1) / 2) * each;
   return [tx + cosTurns(to) * r, ty + sinTurns(to) * r];
 }
+/** One who surrounds: an archer, who can run to its place. */
+const rings = (w: World, j: number): boolean => shoots(w, j) && ARCHETYPES[w.bodies.arch[j]].attack === ATTACK.bolt && runOf(w, j) > 0;
+/**
+ * Where archer i's place is round wizard t, `r` u off, or the next step on its way round; null where nobody surrounds, or its way is
+ * shut. The places are HUNT.ring of the whole way round, as far from each other as they can be, in the order the archers stand in
+ * now, so nobody crosses another's way. In the middle is where t will be in HUNT.before s.
+ */
+export function ringSpot(w: World, i: number, t: number, r: number): [number, number] | null {
+  if (!HUNT.ring || !w.mode.hunts || t >= MAX_SEATS || !rings(w, i)) return null;
+  const b = w.bodies, [wx, wy] = walkOf(w, t, HUNT.before), cx = b.x[t] + wx, cy = b.y[t] + wy, mine = atan2Turns(b.y[i] - cy, b.x[i] - cx);
+  let n = 1, before = 0, sum = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === i || b.target[j] !== b.target[i] || !rings(w, j)) continue;
+    const off = angleDiff(atan2Turns(b.y[j] - cy, b.x[j] - cx), mine);
+    n++; sum += off;
+    if (off < 0 || (off === 0 && j < i)) before++;
+  }
+  // (no more than a sixth of the way round at a time: straight to the other side leads past the wizard)
+  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * HUNT.ring)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
+  return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
+}
+/** From how far off its place in a ring an archer starts to run there, u; twice that far it is at full pace. */
+const STRAY = 1.5;
 /** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. From further off they come on abreast. Behind rock is no spot: the way round it leads past the wizard. */
 export function keepApart(w: World, i: number, tx: number, ty: number, x: number, y: number): [number, number] {
   if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return [x, y];

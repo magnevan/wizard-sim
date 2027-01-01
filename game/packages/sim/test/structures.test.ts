@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, blinkLocked, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
+  ARCH, BODY, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, blinkLocked, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
 import { TERRAIN } from '../src/world';
 import { strike } from '../src/enemies';
+import { friendlyFire } from './friendly-fire';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -101,7 +102,7 @@ describe('Shield', () => {
     expect(w.bodies.hp[t]).toBe(400);
   });
 
-  it('an ice wall stabs whoever presses against it, and stands shorter than rock', () => {
+  it('an ice wall stabs whoever presses against it, and stands shorter than rock', () => { friendlyFire();
     const { w, d } = arena(2);
     w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0;
     const hp0 = w.bodies.hp[1];
@@ -111,7 +112,7 @@ describe('Shield', () => {
     expect(walls(w, WALL.ice)).toBe(0);
   });
 
-  it("an ice wall's touch is touchPower of an Ice hit twice a second, and leaves the frozen frozen", () => {
+  it("an ice wall's touch is touchPower of an Ice hit twice a second, and leaves the frozen frozen", () => { friendlyFire();
     const { w, d } = arena(2);
     w.bodies.x[1] = ARC + 0.55; w.bodies.y[1] = 0;
     d.aimAt(ARC, 0).queue('shield', 'water', 'cold').cast(BTN.area, 20, 20);
@@ -382,7 +383,7 @@ describe('Shield', () => {
     expect(past).toBe(0);
   });
 
-  it('a barrier is a force field: your team walks and shoots through it, the other team is stopped', () => {
+  it('a barrier is a force field: your team walks and shoots through it, the other team is stopped', () => { friendlyFire();
     const { w, d } = arena(2);
     d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
     // the ally outside throws a rock through it, at you: it lands
@@ -399,7 +400,7 @@ describe('Shield', () => {
     expect(m.w.bodies.x[2]).toBeGreaterThan(1.8);
   });
 
-  it('Shield + Fire on yourself is a ward that resists fire', () => {
+  it('Shield + Fire on yourself is a ward that resists fire', () => { friendlyFire();
     const a = arena(2), b = arena(2);
     a.d.queue('shield', 'fire').cast(BTN.self, 1, 20);
     expect(a.w.seats.ward[0]).toBe(WARD.ward);
@@ -553,6 +554,21 @@ describe('casting styles: Concentration and Bindings', () => {
       const y = w.bodies.y[0], e = spawnEnemy(w, ARCH.brute, w.bodies.x[0] + 9, y); w.bodies.stun[e] = T(30); w.bodies.heldBy[0] = e; w.seats.conc[0] = 100; w.seats.noBlink[0] = w.clock[0] + T(4);
       d.aimAt(w.bodies.x[0] + 7, y).queue('shield', 'fire').tick({ buttons: BTN.force });
       expect(w.bodies.heldBy[0]).toBe(-1); expect(blinkLocked(w, 0)).toBeGreaterThan(T(3));
+    });
+
+    it('with the slow on, you walk at half speed while the lock lasts, hasted or not, and as ever once it ends', () => {
+      const walks = (pace: number, lock: number, haste: boolean): number => {
+        CASTING.blinkLockPace = pace;
+        const { w, d } = arena(), b = w.bodies; w.seats.conc[0] = 100;
+        if (haste) { d.queue('sigil').cast(BTN.self, 1, 20); expect(hasted(w, 0)).toBe(true); }
+        w.seats.noBlink[0] = w.clock[0] + T(lock); d.tick({ moveY: 127 }, 20); // (up to speed)
+        const y = b.y[0]; d.tick({ moveY: 127 }, 15); return (b.y[0] - y) * 4;
+      };
+      const usual = walks(1, 0, false);
+      expect(usual).toBeCloseTo(BODY.walkSpeed, 1); expect(walks(1, 4, false)).toBeCloseTo(usual, 5); expect(walks(0.5, 0, false)).toBeCloseTo(usual, 5);
+      expect(walks(0.5, 4, false)).toBeCloseTo(usual / 2, 1); expect(walks(0.5, 4, true)).toBeCloseTo(usual / 2, 1);
+      expect(walks(0.5, 0, true)).toBeCloseTo(usual * STRUCT.hasteMult, 1);
+      expect(walks(0.5, 0.1, false)).toBeCloseTo(usual, 1); // (it ran out as they got up to speed)
     });
 
     it('only enemies who fight count, only within the ring, and a heal grows no stronger', () => {
@@ -877,7 +893,7 @@ describe('Sigil', () => {
     }
   });
 
-  it('the sculpting wand spares allies from your harm', () => {
+  it('the sculpting wand spares allies from your harm', () => { friendlyFire();
     const lost: number[] = [];
     for (const wand of [true, false]) {
       const { w, d } = arena(2);

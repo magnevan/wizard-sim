@@ -1,13 +1,14 @@
 /**
  * How hard a land story's stop is for one scripted wizard and for two (bench.ts's), with as many enemies as each friend brings (config.ts
  * PARTY.crowd) and as much more health on the big ones (PARTY.health): stories.mjs beside this file plays them with one wizard who thinks ahead.
- * FIGHTS=taken/village,gang/bridge (default: every stop with a list of its own) N=4 ON="1;2;2 0.75;2 0.4 0.75" WAY=person SHARD=0/4 OUT=file.jsonl npx vitest run --config vitest.probe.config.ts tools/wizard/stops.probe.ts
+ * FIGHTS=taken/village,gang/bridge (default: every stop with a list of its own) N=4 ON="1;2;2 0.75;2 0.4 0.75" WAY=person TUNE=hunt.block=12,hunt.ring=1 SHARD=0/4 OUT=file.jsonl npx vitest run --config vitest.probe.config.ts tools/wizard/stops.probe.ts
  */
 import { appendFileSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { it } from 'vitest';
 import { KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, createWorld, markerOf, moment, step, stopPhase, type Room, type RoomDef, type World } from '../../packages/sim/src';
-import { FRIENDLY, PARTY } from '../../packages/sim/src/config';
+import { findTunable } from '../../packages/sim/src/tuning';
+import { PARTY } from '../../packages/sim/src/config';
 import { footNear, wayTo } from '../../packages/sim/src/nav';
 import { registerRoom } from '../../packages/sim/src/world';
 import stories from '../../packages/client/src/land-stories.json';
@@ -15,7 +16,7 @@ import { PILOTS, newMem, pilot } from '../packs/bench';
 
 const N = Number(process.env.N ?? 4), CAP = 150, [shard, of] = (process.env.SHARD ?? '0/1').split('/').map(Number), way = PILOTS[(process.env.WAY ?? 'person') as keyof typeof PILOTS];
 const on = (process.env.ON ?? '1;2;2 0.5;2 0.75').split(';').map((s) => { const [n, crowd, health] = s.trim().split(' ').map(Number); return { players: n, crowd: crowd || 0, health: health || 0 }; });
-if (process.env.SPARED) FRIENDLY.damage = FRIENDLY.push = FRIENDLY.control = 0;
+for (const t of (process.env.TUNE ?? '').split(',').filter(Boolean)) { const [id, v] = t.split('='); findTunable(id)!.set(Number(v)); }
 
 /** Stands the party on foot from the stop, out of its sight. */
 function stand(w: World, m: { x: number; y: number }, players: number, seed: number): boolean {

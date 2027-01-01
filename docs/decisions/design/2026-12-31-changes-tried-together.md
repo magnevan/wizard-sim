@@ -7,7 +7,7 @@ topic: Balance and tuning
 
 **A set, off by default.** The Tune panel (F2) has a page "Try together" with sets of changes, each turned on and off as one. In a match the host turns a set on for everybody, before the match or in the middle of it, in any room. The first is **Side by side**:
 
-- **No friendly fire** (`friendly.damage`, `push` and `control` at 0). Fire and ice on the ground still hurt a friend, and rain soaks and can freeze them.
+- **No friendly fire** (`friendly.damage`, `push` and `control` at 0). Fire and ice on the ground still hurt a friend, and rain soaks and can freeze them. *(Since 2027-01-01 this is [how the game is](2027-01-01-no-friendly-fire.md), and no longer part of the set.)*
 - **Long Blinks cost more** (`casting.blinkPerU` 2.5, [the trial](2026-12-31-a-blink-priced-by-distance.md)).
 - **A Blink to charge with** (`casting.blinkCharge` 2, `blinkBack` 10, `blinkLock` 1, [the trial](2026-12-31-a-blink-to-charge-with.md)): its elements go off where you land, harder the farther you came, and each enemy they hit gives Concentration back and keeps you from the next Blink for a second.
 - **More enemies for each friend on the roads, and sturdier big ones** (`party.crowd` 0.4 and `party.health` 0.75, [the knobs](2026-12-31-more-enemies-for-a-friend.md)).

@@ -307,6 +307,8 @@ const blinkFar = (d: number): number => Math.max(0, d - CASTING.blinkNear) * CAS
 
 /** Ticks until seat i can Blink again (CASTING.blinkLock); 0 while a grabber has it, since a Blink is the way out of its claws. */
 export const blinkLocked = (w: World, i: number): number => (w.bodies.heldBy[i] >= 0 ? 0 : Math.max(0, w.seats.noBlink[i] - w.clock[0]));
+/** The same lock slows seat i's walk now (CASTING.blinkLockPace). */
+export const blinkSlowed = (w: World, i: number): boolean => CASTING.blinkLockPace < 1 && blinkLocked(w, i) > 0;
 
 /**
  * Where a Blink of seat i to its aim would have to end, if where it would land is too far to pay for or something it can't go through

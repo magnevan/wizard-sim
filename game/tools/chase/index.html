@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goblin chase test field</title>
+<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger and goblins drawn as circles chase you. Switch between how they chase today and a new way in which they surround you, choose how many there are and where they start, add dead knights and cult bruisers who charge, burst to clear a hole, and count the health they cost.">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+#top{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;font-weight:700;background:#20301a;color:#f4f7e6}
+#top span{font-variant-numeric:tabular-nums}
+main{flex:1;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#say{position:absolute;left:0;right:0;bottom:10px;text-align:center;pointer-events:none;padding:0 16px}
+footer{background:#f4f7e6;padding:8px 10px 12px;display:grid;gap:8px}
+.row{display:flex;gap:6px}.row button{flex:1}
+#key{font-size:13px;white-space:nowrap;text-align:center}#key b{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 3px 0 6px}
+button{min-height:44px;border:0;border-radius:8px;background:#d3ddb6;color:#20301a;font:inherit;font-weight:600;padding:4px 6px}
+button[aria-pressed=true]{background:#20301a;color:#f4f7e6}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #c2461f}
+summary{min-height:32px;cursor:pointer;font-weight:600}label{display:grid;grid-template-columns:1fr 3em;gap:0 8px;margin-top:6px;font-size:15px}
+label input{grid-column:1/3;width:100%;height:32px;accent-color:#20301a}label output{text-align:right}
+details[open]{max-height:38vh;overflow:auto}
+</style></head><body>
+<div id="top"><span id="blows">0 blows</span><span id="lost"></span><span id="time">0 s</span></div>
+<main><canvas id="c"></canvas><div id="say">Drag anywhere to run</div></main>
+<footer>
+<div class="row" id="rule"><button data-v="today">Today</button><button data-v="small">Small surround</button><button data-v="all">Big ones too</button></div>
+<div id="key"><b style="background:#e08a1e"></b>straight in <b style="background:#c2361f"></b>gets round you <b style="background:#3f8a3a"></b>second rank <b style="background:#7a3fa0"></b>big</div>
+<div class="row" id="who"><button data-v="you">You run</button><button data-v="auto">Runner runs</button><button id="burst">Burst</button></div>
+<div class="row"><button id="n"></button><button id="add"></button></div>
+<div class="row"><button id="from"></button><button id="ground"></button><button id="again">Start over</button></div>
+<details><summary>Adjust</summary><div id="knobs"></div></details>
+</footer>
+<script type="module">
+import { BLAST, SKELETON, GROUNDS, HUNT, blast, chargersRun, field, flee, look, ready, tick } from './chase.js';
+const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
+const s = { rule: 'all', who: 'you', n: 16, round: false, ground: 'open', add: 'bruisers', front: 12, bend: 25, skel: 6 }, NAMES = { goblins: 'Nobody big', knights: '+ 2 dead knights', bruisers: '+ 4 cult bruisers', skeletons: 'Skeletons who leap', mixed: 'Mixed group', open: 'Open field', boulders: 'Boulders', walls: 'Walls' }, next = (list, now) => list[(list.indexOf(now) + 1) % list.length], COUNTS = [8, 16, 24, 40];
+let w, blows, lost, ready6, ticks, seed = 1, go = [0, 0], held = false, from = null, flash = 0, boom = 0, trail = [];
+const KNOBS = [
+  ['How many are in the front rank', 'block', 6, 24, 1], ['How closed the ring is before they close in (degrees open)', 'shut', 60, 240, 6, 360],
+  ['How fast skeletons run with Big ones too (u/s; goblins run 6.4, you 5.5)', 'skeletons', 4, 10, 0.5], ['How sharply a big one\'s charge turns after you (degrees a second; 0: today\'s charge)', 'bend', 0, 120, 5], ['How far off they go round you', 'wide', 3, 9, 0.5], ['How far off the second rank stays', 'back', 5, 14, 0.5], ['How much faster they run to get round you', 'sprint', 1, 1.5, 0.05]];
+const over = () => { w = field(seed++, s.n, s.round, s.ground, s.add); blows = lost = ready6 = ticks = 0; trail = []; show(); };
+function show() {
+  HUNT.block = s.rule === 'today' ? 0 : s.front; HUNT.big = s.rule === 'all' ? 2.5 : 0; chargersRun(s.rule === 'all' ? 6 : 0); HUNT.bend = s.rule === 'all' ? s.bend : 0; HUNT.run.skeleton = s.rule === 'all' ? s.skel : 6;
+  for (const k of ['rule', 'who']) for (const b of $(k).children) if (b.dataset.v) b.setAttribute('aria-pressed', s[k] === b.dataset.v);
+  $('add').textContent = NAMES[s.add]; $('ground').textContent = NAMES[s.ground];
+  $('n').textContent = s.n + (s.add === 'skeletons' ? ' of them' : s.add === 'mixed' ? ' small ones' : ' goblins'); $('from').textContent = s.round ? 'All round' : 'One side';
+  $('key').style.visibility = s.rule === 'today' ? 'hidden' : 'visible';
+  $('say').hidden = s.who === 'auto' || held;
+}
+for (const k of ['rule', 'who']) for (const b of $(k).children) if (b.dataset.v) b.onclick = () => { s[k] = b.dataset.v; over(); };
+$('add').onclick = () => { s.add = next(['goblins', 'knights', 'bruisers', 'mixed', 'skeletons'], s.add); over(); };
+$('ground').onclick = () => { s.ground = next(Object.keys(GROUNDS), s.ground); over(); };
+const burst = () => { if (ticks < ready6) return; blast(w); ready6 = ticks + BLAST.every * 60; boom = 14; };
+$('burst').onclick = burst;
+$('n').onclick = () => { s.n = COUNTS[(COUNTS.indexOf(s.n) + 1) % COUNTS.length]; over(); };
+$('from').onclick = () => { s.round = !s.round; over(); };
+$('again').onclick = over;
+$('knobs').innerHTML = KNOBS.map(([t, k, a, b, st]) => `<label>${t}<output id="o-${k}"></output><input type="range" id="k-${k}" min="${a}" max="${b}" step="${st}"></label>`).join('');
+for (const [, k, , , , per = 1] of KNOBS) {
+  const e = $('k-' + k), now = k === 'block' ? 12 : k === 'bend' ? s.bend : k === 'skeletons' ? s.skel : HUNT[k] * per; e.value = now; $('o-' + k).textContent = +(+e.value).toFixed(2);
+  e.oninput = () => { const v = +e.value; $('o-' + k).textContent = v; if (k === 'skeletons') { s.skel = v; if (s.rule === 'all') HUNT.run.skeleton = v; } else if (k === 'bend') { s.bend = v; if (s.rule === 'all') HUNT.bend = v; } else if (k === 'block') { s.front = v; if (s.rule !== 'today') HUNT.block = v; } else HUNT[k] = v / per; };
+}
+c.onpointerdown = (e) => { held = true; from = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); show(); };
+c.onpointermove = (e) => { if (!held) return; const x = e.clientX - from[0], y = e.clientY - from[1], l = Math.hypot(x, y); go = l < 8 ? [0, 0] : [x / l, y / l]; if (l > 60) from = [e.clientX - x / l * 60, e.clientY - y / l * 60]; };
+c.onpointerup = c.onpointercancel = () => { held = false; go = [0, 0]; show(); };
+const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+onkeydown = (e) => { if (e.code === 'Space' && e.target === document.body) { burst(); e.preventDefault(); } if (KEY[e.code] && e.target.type !== 'range') { keys.add(e.code); e.preventDefault(); } }; onkeyup = (e) => keys.delete(e.code); onblur = () => keys.clear();
+function draw() {
+  const r = Math.min(3, devicePixelRatio), W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
+  const z = Math.max(12, Math.min(W, H) / 24), b = w.bodies, cx = b.x[0], cy = b.y[0];
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z);
+  g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
+  g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40);
+  g.lineCap = g.lineJoin = 'round'; g.fillStyle = '#8d9581'; g.strokeStyle = s.ground === 'walls' ? '#5d6653' : '#6d7562'; g.lineWidth = s.ground === 'walls' ? 0.6 : 0.3;
+  const rock = GROUNDS[s.ground], line = s.ground === 'walls' ? 1 : 6; // (a boulder is six lines)
+  for (let k = 0; k < rock.length; k += line) { g.beginPath(); g.moveTo(rock[k][0], rock[k][1]); for (let q = k; q < k + line; q++) g.lineTo(rock[q][2], rock[q][3]); if (line > 1) g.fill(); g.stroke(); }
+  g.strokeStyle = '#2b6cff55'; g.lineWidth = 0.25; g.beginPath(); trail.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+  if (boom > 0) { g.fillStyle = '#ffffffaa'; g.beginPath(); g.arc(cx, cy, BLAST.r, 0, 7); g.fill(); }
+  for (const d of look(w)) if (d.line && d.hp >= 100) { g.lineCap = 'butt'; g.strokeStyle = d.runs ? '#7a3fa088' : '#7a3fa040'; g.lineWidth = d.r * 2; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(...d.line); g.stroke(); }
+  for (const d of look(w)) if (d.hp >= 100) { g.fillStyle = '#c9b3d6'; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.fill(); g.fillStyle = '#7a3fa0'; g.beginPath(); g.moveTo(d.x, d.y); g.arc(d.x, d.y, d.r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * d.left / d.hp); g.fill(); g.strokeStyle = '#20301a'; g.lineWidth = d.hits ? 0.16 : 0.06; g.beginPath(); g.arc(d.x, d.y, d.r, 0, 7); g.stroke(); } else { g.fillStyle = s.rule !== 'today' ? ['#e08a1e', '#c2361f', '#3f8a3a'][d.rank] : '#e08a1e'; g.beginPath(); g.arc(d.x, d.y, 0.42, 0, 7); g.fill(); if (s.add === 'mixed' && d.arch === SKELETON) { g.fillStyle = '#fff'; g.beginPath(); g.arc(d.x, d.y, 0.16, 0, 7); g.fill(); g.beginPath(); g.arc(d.x, d.y, 0.42, 0, 7); } if (d.hits) { g.strokeStyle = '#20301a'; g.lineWidth = 0.12; g.stroke(); } }
+  g.fillStyle = flash > 0 ? '#fff' : '#2b6cff'; g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.beginPath(); g.arc(cx, cy, 0.5, 0, 7); g.fill(); g.stroke();
+}
+let last = 0, due = 0, lead = [0, 0];
+function frame(now) {
+  due += Math.min(100, now - last); last = now;
+  const begun = s.who === 'auto' || held || keys.size || ticks;
+  while (due >= 1000 / 60) {
+    due -= 1000 / 60; if (!begun) continue;
+    if (s.who === 'auto') { if (ticks % 9 === 0) lead = flee(w); } else if (keys.size) { const v = [...keys].reduce((p, k) => [p[0] + KEY[k][0], p[1] + KEY[k][1]], [0, 0]), l = Math.hypot(...v) || 1; lead = [v[0] / l, v[1] / l]; } else lead = go;
+    const { blows: h, lost: l6 } = tick(w, ...lead); blows += h; lost += l6; boom--; if (h) flash = 6; else flash--; ticks++;
+    if (ticks % 6 === 0) { trail.push([w.bodies.x[0], w.bodies.y[0]]); if (trail.length > 30) trail.shift(); }
+  }
+  $('blows').textContent = blows + (blows === 1 ? ' blow' : ' blows'); $('time').textContent = Math.floor(ticks / 60) + ' s'; $('lost').textContent = Math.round(lost) + ' health lost'; $('burst').textContent = ticks < ready6 ? 'Burst in ' + Math.ceil((ready6 - ticks) / 60) : 'Burst';
+  draw(); requestAnimationFrame(frame);
+}
+await ready; over(); window.chase = { s, over, get w() { return w; } }; requestAnimationFrame((t) => { last = t; frame(t); });
+</script></body></html>

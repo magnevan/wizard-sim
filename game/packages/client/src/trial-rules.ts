@@ -5,7 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
-import { SETS } from './tune/sets';
+import { NEW_COMBAT, SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -17,6 +17,8 @@ export interface Trial {
   set: Readonly<Record<string, number>>;
 }
 
+/** A Blink to charge with. why: design/2026-12-31-a-blink-to-charge-with */
+const CHARGE = { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 };
 /** Two games with less mobility: getting out of a ring without getting out of the fight, and the same at a slower pace for both sides. why: design/2026-12-31-two-trials-with-less-mobility */
 const SHORT = { 'casting.blinkNear': 6, 'casting.blinkPerU': 10, 'structures.hasteMult': 1.4, 'runes.fightFor': 10 };
 /** (`charge.to` 0: no distance is right for a leap) */
@@ -28,14 +30,23 @@ const SLOWER = {
   'enemy.shade.speed': 3.4, 'enemy.bees.speed': 3.3, 'enemy.wolf.speed': 3.5, 'enemy.grey-wolf.speed': 5.3,
 };
 
+const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-knight.charge.damage': 13, 'enemy.cult-bruiser.charge.damage': 7 };
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
+  { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
-  { id: 'blink-charge', name: 'Charging Blinks', says: 'As Both, and the elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2, 'casting.blinkCharge': 2, 'casting.blinkBack': 10, 'casting.blinkLock': 1 } },
+  { id: 'blink-charge', name: 'Charging Blinks', says: 'As Both, and the elements of a Blink go off where you land, harder the farther you came. Each enemy they hit gives you 10 Concentration back, up to what the Blink cost, and keeps you from the next Blink for a second, 4 at most.', set: CHARGE },
+  { id: 'blink-charge-slow', name: 'Charging Blinks, then slow', says: 'As Charging Blinks, and you walk at half speed until you can Blink again. Haste doesn\'t help meanwhile.', set: { ...CHARGE, 'casting.blinkLockPace': 0.5 } },
   { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only once you and the enemies haven\'t hit each other for 10 seconds. Enemies are as they are.', set: SHORT },
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
+  { id: 'archers-round', name: 'Archers read a circle', says: 'Archers, shamans and priests aim at where you will be if you go on circling round them. Turn back or stop just before they shoot, and they miss. Fire pots and the ballista aim as today.', set: { 'hunt.round': 1 } },
+  { id: 'archers-surround', name: 'Archers surround you', says: 'As Archers read a circle, and archers run to places all the way round you instead of standing side by side. If you run straight on you still leave them behind.', set: { 'hunt.round': 1, 'hunt.ring': 1 } },
+  { id: 'small-surround', name: 'Small ones surround you', says: 'The twelve nearest of the small ones after you (goblins, skeletons, cultists, shades, wolves) run to get all the way round you, and close in together once you have no wide way out. The rest make a second ring further off. Rocks and walls count as closed.', set: { 'hunt.block': 12 } },
+  { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
+  { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];
@@ -54,10 +65,10 @@ export function rulesOn(): Trial | null {
 /** The knobs the switch has turned: what each was before, and what it was turned to. */
 const held = new Map<string, { was: number; now: number }>();
 
-/** Turns every knob a trial has to this one's value, or back to the game's own. Other knobs stay as they are. */
+/** Turns every knob a trial has to this one's value, or back to the game's own, and the panel's sets off, so that the rating is filed under these rules. Other knobs stay as they are. */
 export function playBy(t: Trial): void {
   dropTrial();
-  for (const id of KNOBS) {
+  for (const id of [...KNOBS, ...BESIDE]) {
     const k = findTunable(id)!, was = k.get(), now = t.set[id] ?? k.def;
     if (was !== now) { held.set(id, { was, now }); k.set(now); }
   }

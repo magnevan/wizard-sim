@@ -213,7 +213,7 @@ async function boot(): Promise<void> {
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   /** What a report sends of the match (match-log.ts). */
   const log = headless ? null : new MatchLog(world, () => ({
-    room: world.def.id, party: partyOf(world), players, runes: optOn('runes') || benchRunes, sword: swordOn(),
+    room: world.def.id, checkpoint: world.mode.id === 'challenge' ? world.mode.reached?.(world) : undefined, party: partyOf(world), players, runes: optOn('runes') || benchRunes, sword: swordOn(),
   }));
   if (log) {
     addEventListener('error', (e) => log.error(e.error ?? e.message));

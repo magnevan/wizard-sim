@@ -19,6 +19,7 @@ describe('the bars over your own wizard', () => {
     const on: ((w: World) => void)[] = [(w) => { w.bodies.hp[0] -= 1; }, (w) => { w.seats.conc[0] -= 5; }, (w) => { w.seats.lifeHp[0] = 20; w.bodies.maxHp[0] += 20; w.bodies.hp[0] += 20; }, (w) => { w.bodies.chill[0] = 0.3; }];
     for (const change of on) { const w = whole(); change(w); expect(barsOn(w, 0, quiet)).toBe(true); }
     for (const info of [{ mode: 'queue', guard: null }, { mode: 'cast', guard: null }, { mode: 'none', guard: { el: 'earth', k: 1 } }] as const) expect(barsOn(whole(), 0, info)).toBe(true);
+    expect(barsOn(whole(), 0, { ...quiet, slowed: true })).toBe(true);
     expect(barsOn(whole(), 0, { mode: 'fade', guard: null })).toBe(false); // (a spell's name as it fades needs no bars)
   });
 

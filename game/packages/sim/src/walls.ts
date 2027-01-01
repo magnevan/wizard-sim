@@ -229,6 +229,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   metInFight(w, by, wl.owner[k]); // (`by`: the body whose blow it is, or -1)
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
+  if (w.twist && by >= MAX_SEATS && wl.owner[k] === WILD) return; // (the ring that closes on a fight: only a wizard opens it, twists.ts)
   if (w.klass && shieldHit(w, k, dmg, disrupt)) return;
   if (isEnemyGlass(w, k)) { hitGlass(w, k, dmg, disrupt); return; }
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
@@ -267,13 +268,14 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
 }
 
 /** `walkOf`: where it is by then, u a step (far less than any body and wall are thick together, so it skips none). */
-const walker = { x: [0], y: [0] }, STRIDE = 0.4;
+const walker = { x: [0], y: [0] }, STRIDE = 0.4, STRAIGHT = [1, 0] as const;
 /**
  * How far body t gets in `s` seconds if it keeps walking as it does, [x, y] u: rock and barriers stop it, or it slides along them. Who
- * walks against a wall has their full speed in `vx` and `vy` and gets nowhere, so aim ahead by this.
+ * walks against a wall has their full speed in `vx` and `vy` and gets nowhere, so aim ahead by this. `bend` turns and shortens the
+ * straight way they walk, for somebody thought to walk a bow (hunt.ts).
  */
-export function walkOf(w: World, t: number, s: number): [number, number] {
-  const b = w.bodies, wl = w.walls, tr = w.terrain, x = b.x[t], y = b.y[t], mx = b.vx[t] * s, my = b.vy[t] * s, d = len(mx, my), min = b.r[t] + STRUCT.wallThickness;
+export function walkOf(w: World, t: number, s: number, bend: readonly [cos: number, sin: number] = STRAIGHT): [number, number] {
+  const b = w.bodies, wl = w.walls, tr = w.terrain, x = b.x[t], y = b.y[t], mx = (b.vx[t] * bend[0] - b.vy[t] * bend[1]) * s, my = (b.vy[t] * bend[0] + b.vx[t] * bend[1]) * s, d = len(mx, my), min = b.r[t] + STRUCT.wallThickness;
   if (d < 1e-6 || clipRay(w, x, y, mx / d, my / d, d + min, -1, true)[1] < 0) return [mx, my];
   const steps = Math.ceil(d / STRIDE);
   walker.x[0] = x; walker.y[0] = y;

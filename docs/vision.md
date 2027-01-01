@@ -15,14 +15,14 @@ Distilled from the first conversation (2026-11-02) and revised since. Record pil
 2. **Spells are a language, not a menu.**
    Players compose spells from parts and discover combinations nobody told them about. The space should feel wider than Magicka's fixed set of shapes, without becoming unreadable to the caster, to teammates, or in the heat of play.
 
-3. **Co-op is a dance, with friendly fire included.**
-   Accidentally exploding a friend stays in, but players must have deliberate ways to *avoid* friendly fire. Hitting a friend never helps them by accident; empowering an ally is something you set up on purpose. A skilled player should be able to commit fully to a *support* role that is as expressive and skill-based as dealing damage, and that lets them carry less experienced friends.
+3. **Co-op is fighting side by side.**
+   Your spells and blows don't hurt, shove or hold a friend, so the best place to stand can be right beside them. Spells should add up when friends fight close together, and never be a reason to keep apart. Empowering an ally is still something you set up on purpose, not a side effect of hitting them. A skilled player should be able to commit fully to a *support* role that is as expressive and skill-based as dealing damage, and that lets them carry less experienced friends. *(Replaces "a dance, with friendly fire included" on 2027-01-01, [record](decisions/design/2027-01-01-no-friendly-fire.md). Some friendly fire may still be tried at the margins: part of it, or only its effects.)*
 
 4. **Room to think and to play.**
    The pace is slightly slower and more deliberate than Magicka's: choosing the right spell beats twitch reflexes. Casting rhythm is explicit and consistent, not hidden input cooldowns, and a spell isn't strong just because its keys are easy to type. A resource may encourage mindful casting. The campaign has dedicated, low-pressure spaces for experimenting with magic.
 
 5. **Classic fantasy, told through places; an RPG-paced campaign.**
-   A grounded fantasy world with a light touch (warmth, the odd dry joke), not Magicka's slapstick; friendly fire makes its own comedy. Magic runs through the world as fields and veins that shaped where people live (`world/elements.md`). The campaign is long and the character grows across it. The world carries the story more than deep companions do: many characters, met in simple ways. *(Replaces "Cartoony and arcadey" on 2026-11-07.)*
+   A grounded fantasy world with a light touch (warmth, the odd dry joke), not Magicka's slapstick. Magic runs through the world as fields and veins that shaped where people live (`world/elements.md`). The campaign is long and the character grows across it. The world carries the story more than deep companions do: many characters, met in simple ways. *(Replaces "Cartoony and arcadey" on 2026-11-07.)*
 
 6. **A reproducible playstyle.**
    Players should be able to build a personal style that works across the game. Elemental interactions with the battlefield are a given, but levels don't each lean on an environmental gimmick. Occasional gimmicks that force adaptation are fine. Level twists that boost or suppress your existing magic (a place where fire runs hot, a dampening zone) are welcome, and so are devices in the world whose input is your spells (a forge you feed Fire, a coil you charge with Lightning, a sluice you freeze shut). What to avoid is a minigame: a device or level mechanic with its own controls, outside the spell language. *(Clarified 2026-11-03; devices allowed 2026-11-07.)*

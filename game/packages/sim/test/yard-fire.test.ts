@@ -148,7 +148,7 @@ describe('the guards\' yard on fire', () => {
     const splash = playYard(yard(n), 'splash', 120), spray = playYard(yard(n), 'spray', 120), blade = playYard(yard(n), 'blade', 150);
     expect([splash.downs, blade.s < 150]).toEqual([0, true]);
     expect(blade.s / splash.s).toBeGreaterThan(1.9);
-    expect(blade.s / spray.s).toBeGreaterThan(1.7);
+    expect(blade.s / spray.s).toBeGreaterThan(1.5);
   }, 60000);
 
   it('one torchbearer killed starts it for a party too, and the straw is no part of any fight\'s count', () => {

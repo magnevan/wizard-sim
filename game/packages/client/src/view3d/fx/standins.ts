@@ -613,7 +613,7 @@ export class Standins {
 
   /**
    * Where a rock held charging would splash: its true size, on whoever or whatever it would strike. The part the hit reaches is
-   * marked in full, and past it a fainter edge round what only gets the status. Everyone sees it, since a splash hurts friends too.
+   * marked in full, and past it a fainter edge round what only gets the status. Everyone sees it, so that a friend knows what is about to be hit.
    */
   private splashMark(w: World, i: number, own: boolean): void {
     const spec = specOf(w, i), m = heldSplash(w, i, spec, Math.min(1, w.seats.chanTicks[i] / chargeTicks(spec)));

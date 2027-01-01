@@ -5,7 +5,7 @@
 import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
-import { climb, climbText, kindsOf, nextStep, wentAt, type Kind } from './challenge-steps';
+import { climb, climbText, kindsOf, nextStep, offered, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
 import { BUILD_COMMIT } from './build-id';
@@ -13,6 +13,7 @@ import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
+import { SESSION, sessionNext, sessionRated } from './fight-session';
 import { TODAY, TRIALS, dropTrial, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
 
 /** What each feeling means, for who holds the pointer over it. */
@@ -31,6 +32,7 @@ const CSS = `
 .cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
 .cf h3 { margin: 12px 0 4px; font-size: 14px; color: #cdb9a0; font-weight: 400; }
+.cf h3.now { font-size: 17px; color: #ffe2a0; }
 .cf p { margin: 4px 0; }
 .cf .dim { color: #cdb9a0; font-size: 14px; }
 .cf button, .cf-sign button { font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; cursor: pointer; padding: 4px 12px; }
@@ -40,6 +42,7 @@ const CSS = `
 .cf button:disabled { opacity: 0.45; cursor: default; }
 .cf .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 .cf.list .row { justify-content: flex-start; margin: 0; }
+.cf.list .row.session { padding-bottom: 18px; margin-bottom: 6px; border-bottom: 1px solid #574560; }
 .cf .trials { align-items: center; }
 .cf .five { display: flex; gap: 7px; justify-content: center; margin: 3px 0 9px; }
 .cf .five button { min-width: 74px; padding: 4px 6px; }
@@ -71,6 +74,7 @@ const CSS = `
 .cf td:first-child { text-align: right; color: #cdb9a0; }
 .cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; box-sizing: border-box; width: max-content; max-width: 96vw; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
 .cf-sign button { pointer-events: auto; padding: 1px 10px; white-space: nowrap; }
+.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty { display: none; }
 .cf-replay { display: flex; gap: 10px; align-items: center; }
 .cf-replay[hidden] { display: none; }
 .cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
@@ -106,6 +110,8 @@ export class ChallengePanel {
   private card = h('div', 'cf');
   private sign = h('div', 'cf-sign');
   private signText = h('span');
+  /** The fight's own rule, under its name. */
+  private signRule = h('span', 'rule');
   private signButton: HTMLButtonElement;
   /** How far a replay is; a click on its bar goes there. */
   private replay = h('div', 'cf-replay');
@@ -138,7 +144,8 @@ export class ChallengePanel {
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
     this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
-    this.sign.append(this.signText, this.replay, this.signButton);
+    const named = h('span', 'named'); named.append(this.signText, this.signRule);
+    this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
     document.body.append(css, this.card, this.sign);
     addEventListener('keydown', (e) => this.key(e), true);
@@ -184,6 +191,8 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
+      const rule = run.watching ? '' : run.fight?.rule ?? '';
+      if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
     // (a panel over the card only hides it)
@@ -241,6 +250,8 @@ export class ChallengePanel {
   /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
     const all = ratings(), { players } = this.host.who(), every = this.rounds().fit.flatMap((r) => r.fights);
+    const planned = players === 1 && this.trial() === SESSION.rules ? sessionNext(all, this.run.fight) : undefined;
+    if (planned) return planned;
     const step = nextStep(all, every, this.kind(this.run.fight), players, this.trial());
     if (step) return step;
     const fights = every.filter((f) => !f.step), at = this.run.fight ? fights.indexOf(this.run.fight) : -1;
@@ -255,12 +266,13 @@ export class ChallengePanel {
 
   private list(): Node[] {
     const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next(), on = this.run.on && !!this.run.fight;
+    const planned = !on && who.players === 1 ? sessionNext(all, this.run.fight) : undefined; // (one button stands out at a time)
     const top = h('div', 'row'), scroll = h('div', 'scroll');
     if (on) {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
-    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
+    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
     for (const r of [...fit, ...other]) {
-      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more enemies in each: go up when you win and down when you lose, and find the hardest you can win' : ''}`));
+      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more or stronger enemies in each' : ''}`));
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
       for (const f of r.fights.filter((q) => !q.step)) {
         const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), other = byTrial(all, f, who.players), g = f.guess;
@@ -276,15 +288,26 @@ export class ChallengePanel {
       h('h2', '', 'Fights to rate'),
       h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
       ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
-      ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
+      ...this.session(planned), ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
     ];
+  }
+
+  /** The fights chosen for the next sitting, each begun by the rules it is for. Alone only, as the trials are. */
+  private session(next: Challenge | undefined): Node[] {
+    if (this.host.who().players > 1) return [];
+    const all = ratings(), row = h('div', 'row session');
+    row.append(...SESSION.fights.map((f, k) => {
+      const r = sessionRated(all, f);
+      return this.button(`${k + 1}. ${f.name}${r ? `: hard ${r.hard}, fun ${r.fun}` : ''}`, () => { this.rules = trialNamed(SESSION.rules)!; this.play(f); }, f === next ? 'main' : '');
+    }));
+    return [h('h3', 'now', SESSION.name), h('p', 'dim', SESSION.says), row];
   }
 
   /** A kind of fight with a button for each of its steps, and what is known of it so far. */
   private steps(k: Kind): Node {
     const all = ratings(), who = this.host.who(), trial = this.trial(), { next } = climb(all, k, who.players, trial), line = h('div', 'line steps');
     const buttons = k.steps.map((f) => {
-      const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next ? ' next' : ''}`);
+      const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next && offered(k) ? ' next' : ''}`);
       b.disabled = !who.leads;
       b.title = `${f.name}${went ? `: ${went}` : ''}`; b.setAttribute('aria-label', b.title);
       return b;
@@ -358,13 +381,15 @@ export class ChallengePanel {
   private looks(): Node[] {
     const past = h('div', 'row');
     past.append(this.button('Skip (0)', () => this.looked(0)));
-    return [h('h2', '', this.run.fight!.name), ...this.made(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+    return [h('h2', '', this.run.fight!.name), ...this.made(), ...this.ruled(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
   }
   /** Said where a fight is made for another number than play. */
   private made(): Node[] {
     const n = madeFor(this.run.fight!), { players } = this.host.who();
     return n === players ? [] : [h('p', 'dim', `Made for ${n === 1 ? 'one wizard' : 'two wizards'}`)];
   }
+  /** A fight's own rule, told before it begins. */
+  private ruled(): Node[] { const { rule } = this.run.fight!; return rule ? [h('p', 'rule', rule)] : []; }
   private looked(n: number): void { this.run.looked(n); this.letGo(); }
 
   private rate(): Node[] {
@@ -440,14 +465,14 @@ export class ChallengePanel {
       return b;
     });
     met.append(...buttons);
-    const row = h('div', 'row'), kind = this.kind(f), up = kind && climb(ratings(), kind, who.players, this.trial()).next;
+    const row = h('div', 'row'), kind = this.kind(f), up = kind && offered(kind) && climb(ratings(), kind, who.players, this.trial()).next;
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
     row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
       h('h2', '', f.name), ...this.made(), ...(kind ? [h('p', '', `${kind.of}: ${climbText(ratings(), kind, who.players, this.trial())}`)] : []), table,
-      // (the guess says where the edge of the whole kind should lie: told once it is found)
+      // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
       ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),

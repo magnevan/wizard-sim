@@ -35,7 +35,8 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
+import { awaits, blockSpot, cutsOff } from './roles';
+import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -52,6 +53,7 @@ import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
+import { twistWork } from './twists';
 import { boarsWay, runBoar, tickBoarThorns } from './boars';
 import { drawnTo, dropPods, leansTo, planRoots, tickPod, turnRate, turning } from './roots';
 
@@ -60,6 +62,10 @@ const TRACK_SHARE = 0.55;
 export const charging = (w: World, i: number): boolean => { const b = w.bodies; return !!ARCHETYPES[b.arch[i]].charge && b.ai[i] === AI.windup && b.grabHp[i] === 1; };
 /** s that the wind-up body i is in takes. */
 export const windupOf = (w: World, i: number): number => { const a = ARCHETYPES[w.bodies.arch[i]]; return charging(w, i) ? a.charge!.windup : a.windup; };
+/** Does body i's charge turn after who it is for (HUNT.bend)? */
+const bends = (w: World, i: number): boolean => { const c = ARCHETYPES[w.bodies.arch[i]].charge; return HUNT.bend > 0 && !!w.mode.hunts && !!c && !c.leaps && !c.thorns; };
+/** u past its target that a charge which turns still runs. */
+const PAST = 0.8;
 /** Marks the line of body i's charge, through (x, y). */
 function markCharge(w: World, i: number, x: number, y: number): void {
   const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, dx = x - b.x[i], dy = y - b.y[i], k = (c.speed * c.time) / (len(dx, dy) || 1);
@@ -282,6 +288,7 @@ export function tickEnemies(w: World): void {
       continue;
     }
     if (w.hurls && !ally && hurlWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, a.speed * HURL.pace * chillPace(b.chill[i])); })) continue;
+    if (w.twist && !ally && twistWork(w, i, (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * chillPace(b.chill[i])); })) continue;
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
@@ -306,7 +313,8 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
+    const hurry = cutsOff(i, t) ? (runOf(w, i) / a.speed) * HUNT.sprint : huntPace(w, i, t, gap);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
@@ -322,7 +330,7 @@ export function tickEnemies(w: World): void {
         if (!wait.far) continue;
       }
       const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
-      const cut = live && !guards ? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
+      const cut = live && !guards ? blockSpot(w, i, t) ?? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
       const fan = cut ?? (live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null), look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
@@ -331,7 +339,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
@@ -349,14 +357,16 @@ export function tickEnemies(w: World): void {
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       const runs = charging(w, i);
-      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
+      const bent = runs && bends(w, i);
+      if (bent) { const k = (d + PAST) / (d || 1); b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; }
+      else if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
         const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
         markCharge(w, i, sx + ax, sy + ay);
       }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
       // its blow, its leap or its grab goes after who runs on
-      const follows = runs ? !!a.charge!.leaps && gap > a.charge!.from : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
-      if (follows && live) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
+      const follows = runs ? (bent ? gap > a.reach : !!a.charge!.leaps && gap > a.charge!.from) : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
+      if (follows && live) { const pace = bent ? speed : lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) { if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE; setAi(w, i, AI.dash); } else attack(w, i, t); } // (a charge hurts whoever it meets: no shockwave rolls from the last slam's place after it)
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
@@ -546,6 +556,8 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
   if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
+  const ring = ringSpot(w, i, t, keep);
+  if (ring && !rockBetween(w, i, tx, ty, ring[0], ring[1])) return ring;
   const [x, y] = keepSpot(w, i, keep, tx, ty), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy), on = Math.min(1, LOOK_ON / (d || 1));
   if (!rockBetween(w, i, tx, ty, b.x[i] + dx * on, b.y[i] + dy * on) && !rockBetween(w, i, tx, ty, x, y)) return [x, y];
   // going there would put the rock between them again: it shoots from here, or comes nearer
@@ -698,10 +710,23 @@ function slamWave(w: World, i: number): void {
   }
 }
 
+/** Turns body i's charge, which runs along (ux, uy), after its target and marks where it ends now. True: it is past them, and goes on after them on foot. */
+function bend(w: World, i: number, ux: number, uy: number): boolean {
+  const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, t = b.target[i], spot = t >= 0 && isPrey(w, i, t) ? aimSpot(w, i, t) : null;
+  if (!spot) return false;
+  const tx = spot[0] - b.x[i], ty = spot[1] - b.y[i], far = len(tx, ty);
+  if (tx * ux + ty * uy < 0) { setAi(w, i, AI.approach); return true; }
+  const most = HUNT.bend / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - b.aiT[i] / 60));
+  b.lockX[i] = b.x[i] + (ux * cos - uy * sin) * on; b.lockY[i] = b.y[i] + (ux * sin + uy * cos) * on;
+  b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
+  return false;
+}
+
 /** A charge: straight down its line, till it meets a wizard or an ally of theirs, or is through. */
 function runDown(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
   if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
+  if (bends(w, i) && bend(w, i, ux, uy)) return;
   const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
   b.x[i] += ux * step; b.y[i] += uy * step;
   for (let s = 0; s < b.kind.length; s++) {

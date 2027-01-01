@@ -121,6 +121,8 @@ export const CASTING = {
   blinkBack: 0,
   /** With it, off at 0: s in which you can't Blink again, for each enemy hit so, and the most it comes to. It doesn't hold you in a grabber's claws. */
   blinkLock: 0, blinkLockMax: 4,
+  /** With that, off at 1: how fast you walk while it lasts, as a share of your usual speed. Haste doesn't help. why: design/2027-01-01-slow-after-a-charge */
+  blinkLockPace: 1,
   /** A general ward (Shield alone on yourself) drains 1 Concentration a point of damage it turns away: Concentration is about a player's HP, so it trades 1 for 1. */
   wardGeneral: 1,
   /** A specific ward (Shield + elements) drains this much for each point of its own elements that gets through it: at 1, what is left of a hit is split evenly between Concentration and health. why: design/2026-12-23-wards-count-every-rune */
@@ -269,13 +271,14 @@ export const COMBAT = {
 };
 
 /**
- * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy.
+ * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy. The game's
+ * own rule is none (why: design/2027-01-01-no-friendly-fire); the knobs are there to try some of it.
  * `damage`: health, burning, the wear on their wards and guards, and Arcane's disruption. `push`: every shove. `control`:
  * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
  * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
  * why: code/2026-12-28-friendly-fire-in-three
  */
-export const FRIENDLY = { damage: 1, push: 1, control: 1 };
+export const FRIENDLY = { damage: 0, push: 0, control: 0 };
 
 /**
  * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
@@ -570,14 +573,21 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * away, u/s (its own walk up close), from how far off it starts to run (u) and where it is at full pace. `cut` of them make for where you will be,
  * at most `ahead` s of your walk on, instead of for you. A blow follows you until it lands, at `lunge` of a pace that is
  * at least `step` u/s, big ones too; after it whoever is out of reach goes on after you at `after` of its pace. Who shoots
- * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
+ * aims `lead` of the way ahead of a walker, along a straight line; `round` (0 to 1) is how far one with a bolt
+ * or an arrow takes them to keep their distance from it instead, and so finds who runs circles. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
  * `apart`: how far those who shoot stand from each other, u, and `abreast` the same while they come after you from further off.
- * Who shoots runs only to come nearer, never to back off.
- * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast
+ * `ring` (0 to 1): archers spread over that much of the whole way round you, round where you will be in `before` s, and run to their places.
+ * `block`: how many of the small ones are the front rank, who get round a wizard and then close in together (roles.ts): round them `wide` u
+ * off at `sprint` of their pace, until no opening is wider than `shut` turns. The others stay `back` u off, all round. They look `soon` s
+ * ahead at most. 0: all of them go as in the modes without hunters.
+ * `big`: how near those who charge down a marked line come to a walking wizard then, u, from places all round and apart from each other. 0, or who stands: they come straight at you.
+ * `bend`: how far such a charge turns after you as it runs, degrees a second; they then keep coming while they wind up, and once they are past you they go on after you at once. 0: they stand to mark a line ahead of you and run it to its end.
+ * Who shoots runs only to come nearer or to such a place, never to back off.
+ * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, hold: 1, apart: 4, abreast: 5,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, big: 0, bend: 0, hold: 1, apart: 4, abreast: 5,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
@@ -831,7 +841,7 @@ export const STRUCT = {
    */
   auraPower: 0.2,
   /**
-   * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
+   * Damaging auras (Fire, Spike, Lightning) reach friends too where FRIENDLY lets them, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.
    * why: code/2026-12-21-spell-pass-d
    */

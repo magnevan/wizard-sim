@@ -1,4 +1,5 @@
 import type { Element } from '@wizard-sim/rules';
+import type { TwistKind } from '../twists';
 
 /**
  * What a rated fight is (challenge.ts plays it, the client's challenge-panel.ts asks about it): plain data, so that making one
@@ -8,7 +9,7 @@ import type { Element } from '@wizard-sim/rules';
 
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
-  | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
+  | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
 /**
  * Where a fight can be: open, level ground along the first road through the wilds (the trip room, which this one is made from), as the
  * place its fights count from. About 13 u to every side are free but for what stands there; challenge.test.ts holds every fight to what is.
@@ -41,6 +42,8 @@ export interface Group {
    */
   readonly left?: number;
   readonly at?: number;
+  /** Or, in a push (Challenge.push), once a wizard is this far to the right of the place's middle, u, and not before. */
+  readonly past?: number;
 }
 
 /** How a fight looks, plays and why, on the scales the player answers on (1 to 5). */
@@ -81,13 +84,37 @@ export interface Challenge {
   readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */
   readonly hurls?: true;
+  /** A rule of this fight's own (twists.ts), and what the player is told of it, before they fight and over it. */
+  readonly twist?: TwistKind | readonly TwistKind[];
+  readonly rule?: string;
+  /** Those who come later come in beside the screen of where the wizards are by then, on open ground, instead of at the same spots whatever happens. */
+  readonly roams?: true;
+  /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
+  readonly again?: { readonly every: number; readonly who: readonly Foes[] };
+  /**
+   * The shaman of its hedge sings from outside the ring, with more health than others: whoever of the first group stands out there keeps their place until a wizard is near them or hurts one. Who comes later
+   * crawls out of the thorns, across the ring from the wizards, and nobody more does once the shaman is down. With everybody inside beaten the thorns wither too.
+   */
+  readonly outside?: true;
+  /**
+   * A way to go, to the stone at its end, with runes that come back slower than usual: a light lets them come back faster for a while, a great one faster and for longer. Those of the first group who stand
+   * farther than 25 u from where the wizards begin keep their places there, as `outside` has it. `flow`: one of these groups every so many s for as long as it lasts, the last three again and again, and none
+   * while `most` are about.
+   */
+  readonly push?: {
+    readonly stone: readonly [x: number, y: number];
+    readonly lights: readonly (readonly [x: number, y: number, size: 'small' | 'great'])[];
+    readonly flow: { readonly every: number; readonly most: number; readonly groups: readonly (readonly Foes[])[] };
+  };
+  /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
+  readonly stone?: { readonly needs: number; readonly runes: number };
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];
   /** What it is made to feel like, the pressure it is about and the one beside it, to hold against a film of it. */
   readonly aim?: { readonly feel: Feeling; readonly most: Pressure; readonly beside?: Pressure };
-  /** One of several fights of one kind, each with more enemies than the last: which kind, which step (from 1), and whether to begin there. */
-  readonly step?: { readonly of: string; readonly n: number; readonly first?: true };
+  /** One of several fights of one kind, each harder than the last: which kind, which step (from 1), and whether to begin there. `rest`: the kind is no longer offered as the next one, only picked. */
+  readonly step?: { readonly of: string; readonly n: number; readonly first?: true; readonly rest?: true };
   readonly guess: Guess;
 }
 

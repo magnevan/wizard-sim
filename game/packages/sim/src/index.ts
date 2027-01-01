@@ -95,7 +95,7 @@ export * from './wade';
 export { currentOf, flowOf, type Current, type Flow } from './flow';
 export * from './enemy-magic';
 export * from './casters';
-export { TRADE, cloudOf, plies, raises, wallDrawn, type Trades } from './trades';
+export { TRADE, cloudOf, hasTrade, plies, raises, wallDrawn, type Trades } from './trades';
 export * from './court-ring';
 export * from './court-fight';
 export * from './day';

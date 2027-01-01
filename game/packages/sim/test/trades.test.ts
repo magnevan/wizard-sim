@@ -44,6 +44,15 @@ describe('what a caster does by his trade', () => {
     expect(fires(w, w.magic!.lx[c], w.magic!.ly[c], 5)).toBeGreaterThan(10);
   });
 
+  it('Fire: burns none of their own, and a caster waits before it', () => {
+    const w = field(), b = w.bodies, c = put(w, ARCH.shaman, 9, 0, EL.fire), g = put(w, ARCH.swarmer, 9, 6), p = put(w, ARCH.cultPriest, 12, 0, EL.fire);
+    run(w, 4, { done: () => w.magic!.laid[c] > 0 });
+    for (const [i, x, y] of [[g, w.magic!.lx[c], w.magic!.ly[c]], [p, w.magic!.lx[c] - 3, w.magic!.ly[c]]]) { b.x[i] = x; b.y[i] = y; }
+    b.stun[g] = T(1); run(w, 0.5); expect(b.burn[g]).toBe(0); expect(b.hp[g]).toBe(b.maxHp[g]);
+    b.hp[c] = 0; b.stun[g] = T(2); b.x[g] = w.magic!.lx[c]; b.y[g] = w.magic!.ly[c]; run(w, 0.5); expect(surfAt(w, b.x[g], b.y[g])).toBe(SURF.fire); expect(b.burn[g]).toBe(0);
+    for (let t = 0; t < 120; t++) { run(w, 0.02); expect(surfAt(w, b.x[p], b.y[p])).not.toBe(SURF.fire); }
+  });
+
   it('Frost: a cloud that comes to a wizard who stands, slows and then hurts them, and goes with its maker', () => {
     const w = field(), b = w.bodies, c = put(w, ARCH.cultPriest, 8, 0, EL.cold);
     expect(run(w, 3, { done: () => !!cloudOf(w, c) })).toBe(true);
@@ -77,6 +86,14 @@ describe('what a caster does by his trade', () => {
     expect(mid()).toBeLessThan(from - 1); expect(mid()).toBeGreaterThan(b.x[0] + 0.9); expect(wl.type[k]).toBeGreaterThan(0);
   });
 
+  it('Glass: its caster comes on with it from afar, and stays by it when a wizard holds it up', () => {
+    const w = field(), b = w.bodies, c = put(w, ARCH.cultPriest, 10, 0, EL.shield), f = put(w, ARCH.caster, 12, 2); b.stun[f] = T(60);
+    expect(run(w, 4, { done: () => paneOf(w, c) >= 0 })).toBe(true);
+    b.x[c] = b.x[0] + 22; b.x[f] = b.x[0] + 24; run(w, 2); expect(b.x[c] - b.x[0]).toBeLessThan(19);
+    const wl = w.walls, k = paneOf(w, c), off = (): number => Math.hypot((wl.x1[k] + wl.x2[k]) / 2 - b.x[c], (wl.y1[k] + wl.y2[k]) / 2 - b.y[c]);
+    run(w, 8, { at: () => [(wl.x1[k] + wl.x2[k]) / 2 - 0.9, (wl.y1[k] + wl.y2[k]) / 2] }); expect(off()).toBeLessThan(3.5);
+  });
+
   it('Bones: a necromancer calls the fallen up, and with him they all drop', () => {
     const w = field(), b = w.bodies, c = put(w, ARCH.necromancer, 12, 0, EL.cold), s = put(w, ARCH.skeleton, 11, 3);
     const dead = (): number => b.kind.filter((k, i) => i >= MAX_SEATS && k === KIND.enemy && b.hp[i] > 0 && b.arch[i] === ARCH.skeleton).length;
@@ -101,7 +118,7 @@ describe('what a caster does by his trade', () => {
     expect(run(w, 4, { done: () => paneOf(w, c) >= 0 })).toBe(true);
     const k = paneOf(w, c), mid = (): [number, number] => [(wl.x1[k] + wl.x2[k]) / 2 - b.x[0], (wl.y1[k] + wl.y2[k]) / 2 - b.y[0]];
     run(w, 5);
-    const [x, y] = mid(); expect(x).toBeGreaterThan(3.5); expect(x).toBeLessThan(8); expect(Math.abs(y)).toBeLessThan(2);
+    const [x, y] = mid(); expect(Math.hypot(b.x[0] + x - b.x[c], b.y[0] + y - b.y[c])).toBeLessThan(TRADE.shield.held + 0.3); expect(x).toBeGreaterThan(2.5); expect(x).toBeLessThan(8); expect(Math.abs(y)).toBeLessThan(2);
     b.stun[c] = T(2); b.x[bows[0]] += 4; run(w, 1); expect(mid()[0]).toBeCloseTo(x, 1);
     for (const i of bows) b.hp[i] = 0;
     b.stun[c] = 0; run(w, 0.1); expect(paneOf(w, c)).toBe(-1); expect(run(w, 10, { done: () => w.magic!.el[c] === EL.fire })).toBe(true);

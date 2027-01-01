@@ -59,7 +59,7 @@ function instrument() {
   P.shaderSource = function (s, src) {
     if (this.getShaderParameter(s, this.SHADER_TYPE) === this.FRAGMENT_SHADER && src.includes('float cloudShade(')) {
       const off = (part, re, then) => { src = src.replace(re, (all) => { found[part]++; return all + then; }); };
-      off('noise', /float clNt\(vec2 x\) \{/, ' if ((pcOff & 1) != 0) return 0.5;');
+      off('noise', /float clNt?\(vec2 x\) \{/g, ' if ((pcOff & 1) != 0) return 0.5;');
       off('clouds', /float cloudShade\(vec3 wp\) \{/, ' if ((pcOff & 32) != 0) return 0.0;');
       off('clusters', /if \(cb <= 0\.0 && dm <= 0\.0\) return vec2\(0\.0\);/, ' if ((pcOff & 64) != 0) return vec2(cb, dm);');
       off('shadow', /float (?:gr|cl)Shadow\(sampler2DShadow[^{]*\{/g, ' if ((pcOff & 2) != 0) return 1.0;');

@@ -1,7 +1,7 @@
 /**
  * The drift shade: the cast shadows of trees out of view (clDrift), worked out once for a scene and mood into rows below
  * the contact map (lamp-bake.ts bakeContact), because working it out on every lit pixel is dear and it never moves. The
- * two share one picture as the laid stones' shader has no texture unit left. why: code/2026-12-19-bake-drift-shade
+ * two, and the noise's table below, share one picture as the laid stones' shader has no texture unit left. why: code/2026-12-19-bake-drift-shade
  */
 import * as THREE from 'three';
 

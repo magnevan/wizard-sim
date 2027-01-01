@@ -34,6 +34,8 @@ const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-k
 
 /** why: design/2027-01-01-runes-through-the-weapon */
 const FRONT_LINE = { 'front.arms': 1, 'front.swing': 1, 'front.back': 4, 'front.mend': 4 };
+/** Another way for the same arms: they spend the runes they are made with, and your spells stay in your hand. */
+const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25 };
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
@@ -52,6 +54,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
   { id: 'front-line', name: 'Sword, maul and shield', says: 'The Flame sword and the maul take their own runes through the blade: tap for a long blow, hold for a wave. Earth through the maul stops a brute\'s slam. You can strike from behind a raised shield, and one that breaks comes back after 4 seconds, sooner whole if you strike.', set: FRONT_LINE },
   { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name} and as Sword, maul and shield.`, set: { ...NEW_COMBAT.set, ...FRONT_LINE } },
+  { id: 'front-built', name: 'Runes built into the sword', says: 'Sigil and other runes on Weapon make a sword of those runes, or a maul with Earth and no Fire. Every hit that lands spends a quarter of each and carries them: Lightning jumps on, Cold goes all round you, Arcane is a long thin cut, Water shoves, Fire burns. What you lack stays out of the hit. Your spells are cast as ever. You can strike from behind a raised shield, and one that breaks comes back.', set: BUILT },
+  { id: 'built-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name} and as Runes built into the sword.`, set: { ...NEW_COMBAT.set, ...BUILT } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

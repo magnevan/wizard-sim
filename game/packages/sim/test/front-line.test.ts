@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
 import { armMatches } from '../src/cast';
+import { compile } from '../src/compile';
+import type { Element } from '../src/elements';
 import { breakWindup } from '../src/blows';
 import { damageGuard, guardFull, guardMelee, guardOf } from '../src/guards';
 
@@ -144,6 +146,12 @@ describe('runes built into the weapon', () => {
     expect(two.left).toEqual([1.5]); expect(two.lost).toBeGreaterThan(one.lost);
     expect(miss).toEqual({ lost: 0, left: [2], cold: false });
     Object.assign(FRONT, { any: 0, infuse: 0 });
+  });
+  it('makes the sword of any runes, and the maul of Earth without Fire', () => {
+    const made = (...q: Element[]) => compile(['sigil', ...q], 'conjure').sub;
+    expect(made('lightning')).toBe(EL.lightning);
+    FRONT.infuse = 0.25;
+    expect([made('lightning'), made('fire', 'arcane'), made('cold', 'lightning'), made('earth'), made('earth', 'fire'), made('life'), made()]).toEqual([EL.fire, EL.fire, EL.fire, EL.earth, EL.fire, EL.life, EL.sigil]);
   });
   it('asks both halves of an Ice rune', () => {
     const made: [number, number][] = [[EL.ice, 1], [EL.water, 0], [EL.cold, 0]];

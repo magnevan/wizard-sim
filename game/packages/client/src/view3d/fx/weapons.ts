@@ -25,6 +25,7 @@ import {
   sweepTurn,
   type World,
   GUARD_EL,
+  anyRunes, formOf,
 } from '@wizard-sim/sim';
 import { extrasOf } from '../../art/accent';
 import { addedEls, blowEls } from '../../art/infuse';
@@ -963,6 +964,7 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   otherSwing(b, r, k, t, point, arc, socket);
 }
 function frontElement(w: World, j: number) {
+  if (w.waves.alive[j] !== FRONT_KIND.ordinary && anyRunes()) return formOf(w.waves.els, j);
   if (w.waves.alive[j] === FRONT_KIND.crescent) return EL.fire;
   if (w.waves.alive[j] === FRONT_KIND.fissure) return EL.earth;
   const range = w.waves.range[j];

@@ -122,6 +122,7 @@ describe('any runes through the weapon', () => {
     expect(cut(2, EL.cold, ahead, behind).hurt).toEqual([true, true]);
     expect(cut(1, EL.arcane, far).hurt).toEqual([false]); expect(cut(2, EL.arcane, far).hurt).toEqual([true]);
     expect(cut(2, EL.lightning, ahead, far).hurt).toEqual([true, true]); expect(cut(1, EL.lightning, ahead, far).hurt).toEqual([true, false]);
+    expect(cut(2, EL.lightning, [1.2, -0.6], [1.4, 0.6], [3.6, 2.4]).hurt).toEqual([true, true, true]); // on from whoever has somebody near
     FRONT.any = 0;
   });
 });

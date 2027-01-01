@@ -26,6 +26,8 @@ const VIEWS: readonly [HeatView, string][] = [['time', 'Time'], ['paints', 'Over
 const ROUNDS = 7, TRIES = 9;
 /** Squares that get a name. */
 const NAMED = 5;
+/** A picture that takes the card less than this is no reason for a slow frame (60 fps has 16.7). */
+const CHEAP_MS = 10;
 /** ms of a frame spent on asking, and timings left with the card at once: enough that it never idles, which would be timed too. */
 const ASK_MS = 60, MOST_WAITING = 24;
 /** ... but no more of them than about so many ms of the card's work, or the whole computer answers late. */
@@ -288,6 +290,11 @@ export class HeatMap {
     if (v === 'time') {
       if (!f.round) return ['Counting what is in the picture ...'];
       const whole = median(f.whole), none = median(f.none), { why, sum, doubt, rest } = this.sound();
+      // (each square costs the card a little of its own, seen on the laptop: in a cheap picture that is as much as what is in the square)
+      if (why === 'sum' && sum > rest && whole < CHEAP_MS) return f.round < ROUNDS ? [] : [
+        `The picture takes the graphics card only ${whole.toFixed(1)} ms of the 16.7 a frame has at 60 fps, without the sun's shadows. If it is slow here, look at F7 first.`,
+        `No square is tinted: cutting up so cheap a picture costs the card about as much as the picture does (the squares add up to ${sum.toFixed(1)} ms, not ${rest.toFixed(1)}).`,
+      ];
       if (why) return f.round < ROUNDS ? [] : [
         `No square is tinted, because the times can't be trusted: ${why === 'lost' ? 'too few of them came back from the graphics card.' : why === 'sum' ? `the squares add up to ${sum.toFixed(1)} ms, but the picture takes ${rest.toFixed(1)}.` : `each is off by about ${doubt.toFixed(2)} ms, more than most squares take.`}`,
         !this.timers ? 'This browser has no clock on the graphics card, so F8 can only time it roughly.'
@@ -329,7 +336,7 @@ export class HeatMap {
     for (const [v, label] of VIEWS) { if (v === 'tris' && !this.edges) continue; this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...(v === 'draws' ? [this.byKind().map(([k, n]) => `${k} ${n}`).join(', ')] : this.listed().map((l) => l.text))].join(' | ')]); }
     this.look = keep;
     const s = this.sound(), n = (x: number) => x.toFixed(2);
-    out.push(['heat map, clock', `whole ${n(median(this.found.whole))}, empty ${n(median(this.found.none))}, squares together ${n(s.sum)}, one square ± ${n(s.doubt)}, sending a frame ${n(this.found.sending)}, work before each timing ${n(this.found.weighs)} ms`]);
+    out.push(['heat map, clock', `whole ${n(median(this.found.whole))}, empty ${n(median(this.found.none))}, squares together ${n(s.sum)}, one square ± ${n(s.doubt)}, the cheapest tenth up to ${n([...this.found.ms].sort((a, b) => a - b)[Math.floor(this.found.ms.length / 10)] ?? NaN)}, sending a frame ${n(this.found.sending)}, work before each timing ${n(this.found.weighs)} ms`]);
     return out;
   }
 

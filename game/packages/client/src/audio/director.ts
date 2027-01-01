@@ -23,7 +23,7 @@ import { chainAt, FRONT, aurasOn, auraRunes, wearersAbout,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeShieldKnock, composeShieldBreaks, composeRockStops, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
-  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHeavyHit, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
+  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeLeap, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
@@ -36,7 +36,7 @@ import { RoadFights } from './road-fights';
 import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
 import { wornOf } from '../guard-hits';
-import { felled, hefty } from '../view3d/hitstop';
+import { felled, harmedBy, hefty } from '../view3d/hitstop';
 import { OathLandSounds } from './oath-land-sounds';
 import { OathSounds, toldByDoors } from './oath-sounds';
 import { StagSounds } from './stag-sounds';
@@ -56,6 +56,7 @@ import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
+import { composeBlow, composeBlowAir, type BlowWeapon } from './blows';
 import { Weary, vary } from './vary';
 import { LoopTable, Limiter, crosses, envOfRoom, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
@@ -152,6 +153,8 @@ interface Req { group: string; key: string; x: number; y: number; make: () => Pl
 interface Want { plan: () => Plan; x: number; y: number; gain: number; centred?: boolean; /** Too big for a wall to muffle. */ open?: boolean; /** What it sounds like as it ends, if not just a fade. */ tail?: () => Plan | null }
 
 const elOf = (id: number | undefined): ElementName | null => (id !== undefined && id >= 1 && id <= N_EL ? elementName(id) as ElementName : null);
+/** Which weapon a Strike came from: the maul is the one led by Earth. */
+const weaponOf = (move: SimEvent): BlowWeapon => (move.look === EL.earth ? 'maul' : 'sword');
 
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
@@ -452,7 +455,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
-        if (amount > 0 && own && hefty(w, e.src ?? -1)) { this.ask('hit', x, y, () => composeHeavyHit(el, amount, felled(w, e.who), r, FRONT.chain ? chainAt(w, e.src!) : -1)); return; }
+        if (amount > 0 && own && hefty(w, e.src ?? -1)) { this.ask('hit', x, y, () => composeBlow(weaponOf(own), chainAt(w, e.src!), el, amount, felled(w, e.who), r)); return; }
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
@@ -520,7 +523,8 @@ export class SoundDirector {
         return;
       case 'move': {
         const m = e.met === 0 ? 'miss' : MOVES[e.text ?? ''];
-        if (m) this.ask('move', x, y, () => composeMove(m, el, r, m === 'strike' && e.who >= 0 && e.who < MAX_SEATS ? chainAt(w, e.who) : 0));
+        if (e.text === 'strike' && hefty(w, e.who) && harmedBy(w, e.who).length) { this.ask('move', x, y, () => composeBlowAir(weaponOf(e), chainAt(w, e.who), r)); return; }
+        if (m) this.ask('move', x, y, () => composeMove(m, el, r));
         return;
       }
       case 'note':

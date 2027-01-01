@@ -577,7 +577,7 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * `apart`: how far those who shoot stand from each other, u, and `abreast` the same while they come after you from further off.
  * `ring` (0 to 1): archers spread over that much of the whole way round you, round where you will be in `before` s, and run to their places.
  * `flank` (0 to 1): that share of the small ones who come after a wizard on the move run to places all the way round, `wide` u from where
- * they will be in `before` s, and go in once they are as near you.
+ * they will be in `before` s, and go in once they are half as near as that to you.
  * Who shoots runs only to come nearer or to such a place, never to back off.
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-small-ones-get-round-you
  */

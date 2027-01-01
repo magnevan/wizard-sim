@@ -531,7 +531,7 @@ export class ChallengePanel {
       // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
-      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', 'The game master is thinking about your next fight. It comes to this card, and to the great door in the hall.')] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', 'The game master may be making your next fight. It comes to this card, and to the great door in the hall.')] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 

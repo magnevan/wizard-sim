@@ -1,6 +1,6 @@
 /** The game master at the fights to rate: what it reads of a go, how a fight it made gets to the player, and the hub's part in it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, T, checkpointOf, createWorld, fightBehind, loadRoom, replaceWorld, step, turnBook, type Challenge, type World } from '@wizard-sim/sim';
+import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, T, checkpointOf, createWorld, fightBehind, loadRoom, readMade, replaceWorld, step, turnBook, type Challenge, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import type { FightRating } from '../src/challenge-run';
 import { roundOf } from '../src/challenge-run';
@@ -48,7 +48,7 @@ describe('the game master reads a go', () => {
 describe('a fight the game master makes', () => {
   const hall = () => {
     const w = createWorld(3, 1, { room: 'lobby' }), turned: Challenge[] = [], told: string[] = [], rated: FightRating[] = [];
-    return { w, turned, told, rated, next: new NextFight({ world: w, turn: (f) => { turned.push(f); w.enc.state[1] = turnBook(f)[2] + 1; }, ratings: () => rated, tell: (t) => told.push(t) }) };
+    return { w, turned, told, rated, next: new NextFight({ world: w, turn: (f) => { turned.push(f); w.made = f; w.enc.state[1] = turnBook(f)[2] + 1; }, ratings: () => rated, tell: (t) => told.push(t) }) };
   };
   const go = (w: World, next: NextFight, n: number): (string | null)[] => { const out: (string | null)[] = []; for (let t = 0; t < n; t++) { step(w, still); out.push(next.step()); } return out.filter(Boolean); };
 
@@ -79,6 +79,17 @@ describe('a fight the game master makes', () => {
     go(w, next, 5); expect(turned).toEqual([]); expect(fightBehind(w, 0)).toBe(CHALLENGES[2]); expect(next.text(w)).toMatch(/waits\. The great door: turned by them/);
   });
 
+  it('leaves a player in an older one they picked, and waits while they are elsewhere', async () => {
+    const { w, next, turned } = hall(), old = readMade(sketch('older')) as Challenge; go(w, next, 5);
+    w.made = old; w.enc.state[1] = turnBook(old)[2] + 1;
+    expect((await next.take(sketch('pair'), 'm1')).text).toMatch(/in the book/);
+    go(w, next, 5); expect([turned.length, fightBehind(w, 0)?.id]).toEqual([0, 'gm-older']);
+    replaceWorld(w, createWorld(3, 1, { room: 'sanctum' })); go(w, next, 5); expect(next.fight?.id).toBe('gm-pair');
+    replaceWorld(w, createWorld(3, 1, { room: 'lobby' })); go(w, next, 5); expect(fightBehind(w, 0)?.id).toBe('gm-pair');
+    // (and they turn it away from that again)
+    w.made = old; go(w, next, 5); expect(fightBehind(w, 0)?.id).toBe('gm-older');
+  });
+
   it('is not taken with a flaw, under an id they have met, or away from the fights', async () => {
     const { w, next, rated } = hall();
     expect((await next.take('{"id": 1}', 'm')).text).toMatch(/^Not taken: id should be text/);
@@ -100,6 +111,9 @@ it('the hub passes a fight on with its reason, and keeps both from the player un
   expect(boards.at(-1)!.moves).toMatchObject([{ met: false, why: '' }]);
   const first = drops; await hub.make('{}', 'Better'); expect(boards.at(-1)!.moves).toHaveLength(1); expect(boards.at(-1)!.moves[0].id).not.toBe(first);
   hub.from(line, 'gm:met', { id: boards.at(-1)!.moves[0].id }); expect(boards.at(-1)!.moves).toMatchObject([{ met: true, why: 'Better' }]);
-  ok = false; await hub.make('{}', 'Worse'); expect(log.map((r) => r.kind)).toEqual(['fights', 'made', 'made', 'met', 'refused']);
+  const other: PageLine = { local: true, send: (e, d) => { if (e === 'gm:ask') { const q = d as { n: number }; hub.from(other, 'gm:answer', { n: q.n, ok: true, text: 'made', says: 'Made a fight: Y' }); } } };
+  hub.from(other, 'gm:hello', { at: 'fights', seat: 0 }); await hub.make('{}', 'Again'); hub.gone(other);
+  hub.show(); expect(boards.at(-1)!.moves).toHaveLength(1); expect(await hub.wait(5)).toMatch(/Nothing new/);
+  ok = false; await hub.make('{}', 'Worse'); expect(log.map((r) => r.kind)).toEqual(['fights', 'made', 'made', 'met', 'made', 'refused']);
   hub.from(line, 'gm:hello', { at: 'trip', seat: 0 }); expect(await hub.wait(5)).toMatch(/A trip is on/);
 });

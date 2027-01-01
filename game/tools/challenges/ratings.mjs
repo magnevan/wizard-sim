@@ -61,6 +61,8 @@ const [sim, run] = await Promise.all(['/packages/sim/src/index.ts', '/packages/c
 for (const r of all.values()) if (r.made) { const f = sim.readMade(r.made); if (typeof f !== 'string' && f.id === r.id) r.made = f; else delete r.made; }
 const list = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
 // (their words go into the public game with --save: read them first)
+const had = new Set(kept.map((r) => r.report));
+for (const r of list) if (r.made && !had.has(r.report)) console.log(`made fight ${r.id}  ${r.report}\n    its maker's reason: "${r.made.guess.why}"`);
 for (const n of notes.slice(hadNotes)) console.log(`note on ${n.fight}  ${n.report}\n    "${n.words.replace(/\n/g, '\n     ')}"`);
 if (args.includes('--save')) {
   writeFileSync(notesFile, `[\n${notes.map((n) => `  ${JSON.stringify(n)}`).join(',\n')}\n]\n`);
@@ -79,4 +81,7 @@ if (args.includes('--save')) {
     const off = run.guessesOff(list, sim.CHALLENGES, n), who = n === 1 ? 'one' : 'two', all = sim.CHALLENGES.filter((f) => run.madeFor(f) === n).length;
     console.log(off ? `\nMade for ${who} and fought by ${who}, rated blind where there is such a rating: ${off.n} of ${all} fights. The guesses are off by ${off.hard.toFixed(1)} on hard (${off.harder >= 0 ? '+' : ''}${off.harder.toFixed(1)}: above 0 they were harder than guessed) and ${off.fun.toFixed(1)} on fun.` : `\nNo fight made for ${who} rated by ${who} yet.`);
   }
+  // (the game master guesses for the rules that are on, so here a trial counts)
+  const theirs = run.guessesOff(list.map((r) => (r.made ? { ...r, trial: undefined } : r)), [...made.values()], 1);
+  if (theirs) console.log(`\nMade by the game master: ${theirs.n} fights rated. The guesses are off by ${theirs.hard.toFixed(1)} on hard (${theirs.harder >= 0 ? '+' : ''}${theirs.harder.toFixed(1)}) and ${theirs.fun.toFixed(1)} on fun.`);
 } finally { await server.close(); }

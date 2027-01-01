@@ -66,6 +66,7 @@ function build(v: unknown): Challenge {
   only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'tough', 'groups', 'aim', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
+  if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
   if (ground && (has('rocks') || has('indoors'))) no('layout brings its own rocks: leave out rocks and indoors');
   const [dx, dy] = has('shift') ? list(f.shift, 'shift', 2, 2).map((n) => num(n, 'shift', -20, 20)) : [0, 0];
   const rocks = ground?.rocks?.map(([a, b, c, d]): [number, number, number, number] => [a + dx, b + dy, c + dx, d + dy]) ?? (has('rocks') ? lines(f.rocks, 'rocks') : undefined);
@@ -96,8 +97,11 @@ function build(v: unknown): Challenge {
 export function readMade(v: unknown): Challenge | string {
   try {
     if (typeof v === 'string') { if (v.length > MADE_MOST) return `longer than ${MADE_MOST} characters`; v = JSON.parse(v); }
-    const f = build(v);
-    return JSON.stringify(f).length > MADE_MOST ? `longer than ${MADE_MOST} characters` : f;
+    const f = build(v), whole = JSON.stringify({ made: '2000-01-01', ...f });
+    if (whole.length > MADE_MOST) return `longer than ${MADE_MOST} characters as it is kept`;
+    // (what a layout and its shift came to has to pass as well: a fight is read again from its checkpoint)
+    build(JSON.parse(whole));
+    return f;
   } catch (e) { if (e instanceof Flaw) return e.message; if (e instanceof SyntaxError) return `not JSON: ${e.message}`; throw e; }
 }
 
@@ -115,6 +119,8 @@ export function madeFight(checkpoint?: string): Challenge | undefined {
   read.set(checkpoint, f);
   return f;
 }
+/** A checkpoint that can go to friends: a made fight's is too long for the message that starts a match, which would be refused whole. */
+export const forFriends = (checkpoint?: string): string | undefined => (checkpoint?.startsWith(TAG) ? undefined : checkpoint);
 export const isMade = (f: Challenge): boolean => !CHALLENGES.includes(f);
 /** Where the fights' room begins this fight: a listed one by its id, a made one whole. */
 export function checkpointOf(f: Challenge): string {
@@ -157,10 +163,13 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   };
   for (const [x, y] of CHALLENGE.seats) { const what = wrong('a wizard', sx + x, sy + y); if (what) out.push(`a wizard at ${sx + x}, ${sy + y} ${what}: move the start`); }
   f.groups.forEach((g, n) => { for (const [who, x, y] of g.who) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} ${what}${free(who, x, y, n > 0)}`); } });
+  // (these come from either side in turn: challenge.ts)
+  const again = (f.again?.who ?? []).flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
+  for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
     if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && len(x - sx, y - sy) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start, or sudden`);
   }
-  if (!f.roams) for (const g of f.groups.slice(1)) for (const [who, x, y] of g.who) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams`);
+  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => g.who), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams`);
   return out;
 }

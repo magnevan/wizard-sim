@@ -70,7 +70,7 @@ export const LOBBY_MODE: Mode = {
     for (const s of party(w)) {
       const q = inputs[s];
       idle[s] = q && (q.moveX || q.moveY || q.buttons || q.press0 || q.aimX || q.aimY) ? 0 : Math.min(idle[s] + 1, T(LOBBY.awayAfter));
-      if (q && turns(q) && (CHALLENGES[q.aimX] || q.aimX === MADE)) w.enc.state[1] = q.aimX + 1;
+      if (q && turns(q) && (CHALLENGES[q.aimX] || (q.aimX === MADE && party(w).length === 1))) w.enc.state[1] = q.aimX + 1;
     }
   },
   hands: (w, i, given) => (turns(given) ? { ...given, press0: 0, press1: 0, aimX: Math.round(w.seats.aimX[i] / AIM_UNIT), aimY: Math.round(w.seats.aimY[i] / AIM_UNIT) } : given),

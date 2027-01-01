@@ -106,7 +106,7 @@ export { SPOT, SPOTS, TWIST, callsBones, fuseOf, hasTwist, stoneCharged, twistWa
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { challengeNow } from './challenge';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';
-export { MADE, checkpointOf, fightFlaws, isMade, madeFight, readMade } from './made';
+export { MADE, checkpointOf, fightFlaws, forFriends, isMade, madeFight, readMade } from './made';
 export { CHALLENGES, FEELINGS, NEXT_UP, PLACES, ROUNDS, type Challenge, type Feeling, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Pressure, type Round } from './challenges';
 export { LOBBY, LOBBY_DOORS, awaited, byBook, doorAt, doorOpening, fightBehind, inLobby, onStep, stepAt, turnBook, turnedToMade } from './lobby';
 export { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, NICHES, TOMB_GOODS, barrowNow, doorShut, goodsTaken, inBarrow, nicheOpen, roomSeen, startBarrow, type BarrowRoom, type BarrowStage } from './barrow';

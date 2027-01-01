@@ -35,6 +35,7 @@ Stop when they say so, or when three waits in a row bring nothing and nobody is 
 - Every field, place and enemy: `game/packages/sim/src/challenges/challenge.ts`. Layouts: `layouts.ts` beside it. What `twist` can be: `packages/sim/src/twists.ts`. A step, a push or the closing hedge can't be made here.
 - x runs right and y **down** the screen, from the middle of the place. They see about 21 u to the sides, 19 up and 10 down. The first group is in view and 8 u or more away; who comes later begins 23 u or more to a side, or farther than 20 up, and walks in.
 - `layout` brings rocks, walls and the start; `shift` moves all of it. At `verge` a room has to sit low (`[0, 6]`), or later groups start in view.
+- Give an element to shamans only. A cult priest or necromancer with one doesn't cast it, and a priest with one may only stand there (#1265).
 - `sees`, `sudden` or `ready` decide how it begins: they wait for you, they are on you, or you have so many seconds.
 - A new `id` for every fight, also for one you changed after they played it. The name and the rule say what can be seen, never how hard it is.
 

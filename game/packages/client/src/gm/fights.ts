@@ -112,6 +112,9 @@ export class NextFight {
   /** Ids sent from this page. */
   private sent = new Set<string>();
   private turned = false;
+  /** The fight this turned the great door to. */
+  private put: Challenge | null = null;
+  private last = 0;
 
   constructor(private door: FightsDoor) {}
 
@@ -125,42 +128,49 @@ export class NextFight {
     if (flaws.length) return no(`Not taken:\n${flaws.slice(0, 12).map((q) => `- ${q}`).join('\n')}${flaws.length > 12 ? `\nand ${flaws.length - 12} more` : ''}`);
     const w = this.door.world;
     if (!atFights(w)) return no('They have left the fights.');
-    if (inLobby(w) && turnedToMade(w) && doorOpening(w)?.door === 0) return no('They are walking in by the great door. Look again once they are out.');
+    if (this.onIt(w) && doorOpening(w)?.door === 0) return no('They are walking in by the great door. Look again once they are out.');
+    const whole = readMade({ ...f, made: today });
+    if (typeof whole === 'string') return no(`Not taken: ${whole}.`);
     const drops = this.fight ? this.id : undefined, again = this.fight ? ` in place of ${this.fight.name}` : '';
-    this.fight = readMade({ ...f, made: today }) as Challenge; this.id = id; this.turned = false; this.sent.add(f.id);
+    this.fight = whole; this.id = id; this.turned = false; this.sent.add(f.id);
     // (in the fights' room the card after the fight offers it)
     if (inLobby(w)) this.door.tell(`The game master has a fight for you: ${f.name}`);
     this.offer(w);
-    return { ok: true, text: `Taken${again}. It waits for them${inLobby(w) ? (this.free(w) ? ' behind the great door' : ' in the book: they have turned the great door to another') : ', on the card after this fight and behind the great door'}.`, says: `Made a fight: ${f.name}`, drops };
+    return { ok: true, text: `Taken${again}. It waits for them${inLobby(w) ? (this.onIt(w) || this.free(w) ? ' behind the great door' : ' in the book: they have turned the great door to another') : ', on the card after this fight and behind the great door'}.`, says: `Made a fight: ${f.name}`, drops };
   }
 
   /** Is the great door this one's to turn? Not once somebody has turned it to a fight of their own. */
-  private free(w: World): boolean { return !w.enc.state[1] || turnedToMade(w); }
+  private free(w: World): boolean { return !w.enc.state[1] || (turnedToMade(w) && w.made === this.put); }
+  /** Is it on the one that waits? */
+  private onIt(w: World): boolean { return inLobby(w) && turnedToMade(w) && !!w.made && w.made === this.fight; }
 
   /** In the hall the great door turns to it: once for each time they come in, after that the book is theirs. */
   private offer(w: World): void {
-    if (!inLobby(w) || !this.fight) { this.turned = false; return; }
-    if (w.made !== this.fight && doorOpening(w)?.door !== 0) { w.made = this.fight; this.turned = false; }
+    if (!inLobby(w) || !this.fight || w.clock[0] < this.last) this.turned = false;
+    this.last = w.clock[0];
+    if (!inLobby(w) || !this.fight) return;
     if (this.turned || w.clock[0] < 3) return;
     this.turned = true;
-    if (this.free(w)) this.door.turn(this.fight);
+    if (this.free(w)) { this.put = this.fight; this.door.turn(this.fight); }
   }
 
   /** After every step. Gives the id of a move that may be told of: its fight is rated or left. */
   step(): string | null {
     const w = this.door.world, now = challengeNow(w);
-    if (!atFights(w)) { this.fight = this.on = null; return null; }
+    if (!atFights(w)) return this.away();
     this.offer(w);
     const was = this.on;
     if (now && isMade(now.fight) && this.fight && now.fight.id === this.fight.id) { this.on = { id: this.id, fight: now.fight }; this.fight = null; return was?.id ?? null; }
     if (was && now?.fight.id !== was.fight.id) { this.on = null; return was.id; }
     return null;
   }
+  /** They are somewhere else, or with friends. What waits goes on waiting; the one they were in is over with. */
+  away(): string | null { const on = this.on; this.on = null; this.turned = false; return on?.id ?? null; }
   /** They have rated it: its guess is no secret any more. */
   rated(r: FightRating): string | null { const on = this.on; if (on?.fight.id !== r.id) return null; this.on = null; return on.id; }
 
   text(w: World): string {
-    const door = inLobby(w) ? ` The great door: ${turnedToMade(w) ? 'on it' : w.enc.state[1] ? 'turned by them to another fight' : 'shut'}.` : '';
+    const door = inLobby(w) ? ` The great door: ${this.onIt(w) ? 'on it' : w.enc.state[1] ? 'turned by them to another fight' : 'shut'}.` : '';
     return this.fight ? `Your next fight, ${called(this.fight)}, waits.${door}` : `No fight of yours waits.${door}`;
   }
 }

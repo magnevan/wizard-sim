@@ -114,7 +114,7 @@ export class GmLink {
   step(): void {
     const w = this.host.world, t = w.clock[0];
     this.greet();
-    const fought = this.next.step();
+    const fought = this.at === 'fights' ? this.next.step() : this.next.away();
     if (fought) this.send('gm:met', { id: fought });
     if (this.at === 'fights' && !this.host.fights.watching()) { const news = this.goes.step(w); if (news.length) this.send('gm:news', { news }); }
     if (!w.trip) { this.watch = null; this.ahead = []; this.giveBack(); return; }

@@ -68,7 +68,11 @@ export class GmHub {
   gone(line: PageLine): void {
     const was = this.main;
     this.pages.delete(line);
-    if (was?.line === line && !this.main) this.tell(`The game was closed, or left ${PLACES[was.at]}.`, false);
+    if (was?.line !== line) return;
+    // (a fight waits in its page alone, and is gone with it: the same one can be sent again)
+    const lost = was.at === 'fights' ? this.moves.filter((m) => !m.met) : [];
+    this.moves = this.moves.filter((m) => !lost.includes(m));
+    if (!this.main || lost.length) this.tell(`The game was closed, or left ${PLACES[was.at]}.${lost.length ? ' Your waiting fight went with it: make it again once they are back.' : ''}`, false);
   }
 
   from<K extends keyof FromPage>(line: PageLine, event: K, data: FromPage[K]): void {

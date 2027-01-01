@@ -68,6 +68,18 @@ describe('a made fight', () => {
     expect(flaws([{ who: [['goblin', 0, -6]] }, ...Array.from({ length: 4 }, () => ({ who: Array.from({ length: 20 }, (_, k) => ['goblin', k, -21]) }))])).toMatch(/too many/);
   });
 
+  it('can be read again from its checkpoint whenever it was taken at all', () => {
+    const open = { place: 'crossroads', layout: 'open', groups: [{ who: [['goblin', 0, -11]] }] };
+    expect(wrong({ id: 'a'.repeat(48) })).toMatch(/47 characters/); expect(typeof wrong({ id: 'a'.repeat(47) })).toBe('object');
+    expect(wrong({ ...open, shift: [0, 19] })).toMatch(/start should be/); expect(wrong({ layout: 'gap5', shift: [20, 0] })).toMatch(/rocks/);
+    expect(typeof wrong({ ...open, shift: [0, 10] })).toBe('object');
+  });
+
+  it('has those who come again and again on free ground, on both sides', () => {
+    const w = createWorld(1, 1, { room: 'challenge' }), flaws = (x: number, y: number): string => fightFlaws(made({ place: 'crossroads', layout: undefined, shift: undefined, ready: undefined, twist: 'bones', groups: [{ who: [['necromancer', 0, -12]] }], again: { every: 8, who: [['skeleton', x, y]] } }), w).join('\n');
+    expect(flaws(-26, 0)).toMatch(/of again stands in something/); expect(flaws(26, 0)).toMatch(/of again stands in something/); expect(flaws(5, 0)).toMatch(/appear in sight/);
+  });
+
   it('is told a free spot for whoever stands in something, and has no flaw with them there', () => {
     const w = createWorld(1, 1, { room: 'challenge' }), who = [['brute', -26, 0], ['powder goblin', -25, -3]], at = { layout: undefined, shift: undefined, ready: undefined, rule: undefined, place: 'crossroads' };
     const crowd = (later: unknown): Challenge => made({ ...at, groups: [{ who: [['goblin', 0, -11]] }, { who: later }] }), flaws = fightFlaws(crowd(who), w);

@@ -16,7 +16,7 @@ import { disruptDevices, dispel } from './held';
 import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
-import { grounded } from './guards';
+import { grounded, throughFriend } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { behindWheel, coverFor } from './jobs';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
@@ -228,7 +228,7 @@ export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number)
   const x = b.x[i] + dx * (b.r[i] + 0.25), y = b.y[i] + dy * (b.r[i] + 0.25);   // where it leaves the hands (spawnMissile): past whoever stands at your shoulder
   let reach = SHAPES.rockRange, on = -1;
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0)) continue;
+    if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0) || throughFriend(w, i, j, spec.counts, 0, dx, dy)) continue;
     const d = rayCircle(x, y, dx, dy, b.x[j], b.y[j], b.r[j] + r);
     if (d >= 0 && d < reach) { reach = d; on = j; }
   }
@@ -639,7 +639,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const passesFoes = spec.heal && b.kind[src] === KIND.wizard;
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0)) continue;
+      if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0) || (!spec.heal && throughFriend(w, src, i, spec.counts, 0, dx, dy))) continue;
       const d = rayCircle(x, y, dx, dy, b.x[i], b.y[i], b.r[i] + SHAPES.beamWidth / 2);
       if (d >= 0 && d < reach) { reach = d; target = i; }
     }
@@ -686,8 +686,10 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i, b.team[src])) inside.push(i);
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
-    inside.forEach((i, k) => {
-      const share = k === 0 || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
+    let first = true; // (a friend it goes through takes nothing from those behind)
+    inside.forEach((i) => {
+      const share = first || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
+      if (spec.heal || !throughFriend(w, src, i, spec.counts, 0, dx, dy)) first = false;
       const q = fk >= 0 && len(b.x[i] - x, b.y[i] - y) > fd ? pc : p;
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);

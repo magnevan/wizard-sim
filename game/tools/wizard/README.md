@@ -6,7 +6,8 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 | Flag | What it does |
 | --- | --- |
-| `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
+| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `charge` in with a Blink that hits whoever it lands among |
+| `--secs 420` | When a fight is given up as unfinished (180 if left out). Raise it for slow wizards and long fights, or unfinished fights look like lost ones |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--made fight.json,...` | Fights in no list, as the game master writes them ([how](../../../.claude/skills/game-master/fights.md)), instead of `--fights`. Says what is wrong with one that can't be played |
 | `--trial new-combat` | Plays by the rules of a trial (`packages/client/src/trial-rules.ts`) |
@@ -21,7 +22,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 **It plays with a mouse:** there is one cursor, it takes time to get anywhere, and the wizard walks only towards it. So it can't walk sideways while it casts; to dodge, it lets go of the spell.
 
-**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. They share the plans of `player`, the only one measured from a person; how much quicker `good` and `expert` are, and how much slower `fair` and `new`, is a guess. All but `best` know only of enemies the screen shows, where they saw them a moment ago; with nobody in sight they walk towards where the nearest one really is. None knows that more are coming. `player` is fitted by hand to one player's pace and losses, not to which spells they like; `like.mjs` says how close it comes.
+**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. They share the plans of `player`, the only one measured from a person; how much quicker `good` and `expert` are, and how much slower `fair` and `new`, is a guess. `master` is there to find out whether a fight can be won at all and which ways of playing are strong: a person's hands and eyes, any mix of runes, no misjudging ([what it found](../../../docs/explorations/2027-01-01-a-very-strong-wizard.md)). All but `best` know only of enemies the screen shows, where they saw them a moment ago; with nobody in sight they walk towards where the nearest one really is. None knows that more are coming. `player` is fitted by hand to one player's pace and losses, not to which spells they like; `like.mjs` says how close it comes.
 
 **`people.json`** holds what the same watcher (`watch.ts`) counted in that player's replayed fights. Replays only fit the build they came from.
 

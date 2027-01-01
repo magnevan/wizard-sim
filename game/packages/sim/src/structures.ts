@@ -19,7 +19,7 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T, FRONT } from './config';
 import { jarOpen } from './worn';
 import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
@@ -297,7 +297,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
       s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
-      if (trialArm(w, src)) s.weaponEls[src * N_EL + s.weapon[src] - 1] = 1;
+      if (trialArm(w, src) && !FRONT.infuse) s.weaponEls[src * N_EL + s.weapon[src] - 1] = 1;
       break;
     }
     case 'aura':

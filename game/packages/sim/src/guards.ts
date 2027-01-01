@@ -36,7 +36,7 @@ import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, GUARD_STOPS, STATUS, T } from './config';
+import { ARMS, FRIENDLY, GUARD_STOPS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -45,7 +45,7 @@ import { jumpTarget, zap } from './effects';
 import { kindle } from './blazes';
 import { inCone, len } from './geom';
 import { addChill, addKnock, applyHit, ignite, thawsSoon } from './hit';
-import { friendShare } from './friendly';
+import { friendShare, spared } from './friendly';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
@@ -274,6 +274,17 @@ export function fromFront(w: World, i: number, dx: number, dy: number): boolean 
   const d = len(dx, dy);
   if (d < 1e-9) return false;
   return (-dx * cosTurns(w.bodies.face[i]) - dy * sinTurns(w.bodies.face[i])) / d >= cosTurns(blockHalf(guardOf(w, i)));
+}
+/**
+ * Does a shot, beam or dash of `src`'s with elements `els`, going along (dx, dy), pass through body t? One of the party does
+ * that for another (FRIENDLY.through), but not one it would help, by thawing them or putting them out, nor one who holds a guard up to it.
+ * why: design/2027-01-01-shots-go-through-friends
+ */
+export function throughFriend(w: World, src: number, t: number, els: Uint8Array, at: number, dx: number, dy: number): boolean {
+  if (!FRIENDLY.through || !spared(w, src, t)) return false;
+  const b = w.bodies, has = (e: number): number => els[at * N_EL + e - 1];
+  if (has(EL.fire) ? b.frozen[t] || b.chill[t] > 0 : b.burn[t] > 0 && (has(EL.cold) || has(EL.ice) || (has(EL.water) && !b.scald[t]))) return false;
+  return !(t < MAX_SEATS && blocking(w, t) && fromFront(w, t, dx, dy));
 }
 /** Blocking, and the press was recent enough to be a parry. */
 export const parrying = (w: World, i: number): boolean => blocking(w, i) && w.seats.guardT[i] <= parryTicks(guardOf(w, i));

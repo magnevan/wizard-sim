@@ -32,7 +32,7 @@ import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, douse, soakOf } from './hit';
 import { friendShare, spared, sparedBy } from './friendly';
-import { grounded, guardRetreat } from './guards';
+import { grounded, guardRetreat, throughFriend } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
@@ -162,7 +162,7 @@ function dash(w: World, i: number, face: number, k: number): void {
   // bodies along the lane, nearest first
   const lane: number[] = [];
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || passesTear(w, j, w.seats.weaponEls, i)) continue;
+    if (j === i || !alive(w, j) || passesTear(w, j, w.seats.weaponEls, i) || throughFriend(w, i, j, w.seats.weaponEls, i, dx, dy)) continue;
     const rx = b.x[j] - x, ry = b.y[j] - y, along = rx * dx + ry * dy, side = Math.abs(-rx * dy + ry * dx);
     if (along > 0 && along < reach + b.r[j] && side < b.r[j] + 0.5) lane.push(j);
   }

@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-01
 topic: Enemies
 ---
 # Each enemy caster gets one clear job, seen from across the field
 
-**Decision.** Proposed to the user on [a page of dots](../../../game/tools/casters/README.md); nothing in the game has changed. Every caster has an element, goblin shaman, cult priest and necromancer alike, and each element asks one thing of you:
+**Decision.** The user tried it on [a page of dots](../../../game/tools/casters/README.md) and picked all five to be built into New combat (card, 2027-01-01). Goblin shamans and cult priests have an element, and each element asks one thing of you; a necromancer has a job of his own:
 
 | Caster | What he does | What it takes from you | Your answer |
 |---|---|---|---|
@@ -19,8 +19,8 @@ They run to keep up with the fight, which none of them does today.
 
 **Why.** The user: "casters, I don't feel they do very much right now. It's kind of hard to tell what they do or if they have much impact" (chat, 2026-12-31). Measured on 2027-01-01, a scripted wizard at the user's level, 8 fights a group, by the New combat rules:
 
-- **Priests and necromancers never cast their element** ([issue 1265](https://github.com/magnevan/wizard-sim/issues/1265)). On the roads they throw bolts. In the fights room one with an element does nothing at all: two priests with Fire stood there for 40 s each.
-- **Shamans cast, and it hardly matters.** Two with Fire cost 0.10 health bars in a fight of 66 s, two with Cold nothing, two archers in their place 0.15.
+- **Priests and ordinary necromancers never cast their element** ([issue 1265](https://github.com/magnevan/wizard-sim/issues/1265)); only the roads' warded necromancers do, by rules of their own (`trip.ts`). The others throw bolts on the roads, and in the fights room one with an element does nothing at all: two priests with Fire stood there for 40 s each.
+- **Shamans cast, and it hardly matters.** Two with Fire cost 0.14 health bars in a fight of 66 s, burns included, two with Cold nothing, two archers in their place 0.15 (and the fight itself cost 0.51 bars with the archers, 0.37 with Fire and 0.35 with neither).
 - **A mender does change a fight:** two gave back 746 health and made it 99 s long instead of 60.
 - **They walk at 2 to 2.4 u/s and have no run**, while the wizard walks 5.5, so whoever moves leaves them behind.
 

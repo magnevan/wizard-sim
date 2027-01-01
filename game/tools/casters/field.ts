@@ -31,7 +31,7 @@ export const SCENES: Record<string, Scene> = {
 };
 export type Shape = { k: 'mark' | 'fire'; line: [number, number][]; u: number } | { k: 'pool' | 'ring'; x: number; y: number; r: number; u: number } | { k: 'cloud'; x: number; y: number; r: number; u: number } | { k: 'mend' | 'frost' | 'glass' | 'call'; x: number; y: number; x2: number; y2: number; u: number } | { k: 'bones'; x: number; y: number; u: number };
 interface Caster { i: number; kind: Kind; t: number; on: number; at: number; line: [number, number][]; x: number; y: number; x2: number; y2: number; hp: number; in: number }
-export interface Field { w: World; idea: boolean; casters: Caster[]; bones: { x: number; y: number; t: number; by: number }[]; up: Map<number, [number, number]>; hp: number; secs: number; over: '' | 'won' | 'down'; shotT: number; burstT: number; blinkT: number; took: Record<string, number>; raised: number; mended: number }
+export interface Field { w: World; idea: boolean; casters: Caster[]; bones: { x: number; y: number; t: number; by: number }[]; up: Map<number, [number, number]>; hp: number; secs: number; over: '' | 'won' | 'down'; shotT: number; burstT: number; blinkT: number; took: Record<string, number>; raised: number; mended: number; /** What today's casters have dealt that hasn't been taken off the health yet. */ due: number }
 const S = 60, body = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 const E: Record<Kind, number> = { fire: EL.fire, cold: EL.cold, life: EL.life, shield: EL.shield, bones: 0 };
 
@@ -45,7 +45,7 @@ export function begin(seed: number, scene: string, idea: boolean): Field {
     if (E[kind]) giveElement(w, i, E[kind]);
     return { i, kind, t: -S, on: 0, at: -1, line: [], x: 0, y: 0, x2: 0, y2: 0, hp: 0, in: 0 };
   });
-  return { w, idea, casters, bones: [], up: new Map(), hp: HANDS.health, secs: 0, over: '', shotT: 0, burstT: 0, blinkT: 0, took: {}, raised: 0, mended: 0 };
+  return { w, idea, casters, bones: [], up: new Map(), hp: HANDS.health, secs: 0, over: '', shotT: 0, burstT: 0, blinkT: 0, took: {}, raised: 0, mended: 0, due: 0 };
 }
 
 /** u from (x, y) to the line a-b, and how far along it, 0..1. */
@@ -66,7 +66,7 @@ function stopped(f: Field, x: number, y: number, dmg: number): boolean {
 }
 function hurt(f: Field, i: number, dmg: number): void {
   const b = f.w.bodies; b.hp[i] -= dmg; b.lastHit[i] = f.w.clock[0];
-  const c = f.casters.find((q) => q.i === i); if (c && b.hp[i] > 0) { c.on = 0; c.t = -S * 1.2; } // (any hit breaks his spell off)
+  const c = f.casters.find((q) => q.i === i); if (c && b.hp[i] > 0 && c.kind !== 'shield' && !(c.on === 2)) { c.on = 0; c.t = -S * 1.2; } // (any hit breaks off what he is casting; what he has laid stays)
 }
 /** A shot towards (x, y): the first enemy near that line, as far as it reaches. */
 export function shoot(f: Field, x: number, y: number): [number, number] | null {
@@ -101,9 +101,11 @@ export function play(f: Field, mx: number, my: number): number {
   const { w } = f, b = w.bodies, was = f.hp, x0 = b.x[0], y0 = b.y[0];
   const cloud = f.casters.find((c) => c.kind === 'cold' && c.on === 2 && Math.hypot(b.x[0] - c.x, b.y[0] - c.y) < IDEA.cold.r), k = cloud ? IDEA.cold.slow : 1;
   const caster = f.casters.map((c) => c.i);
-  const { lost } = tick(w, mx * k, my * k); let own = 0;
-  for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && caster.includes(e.by ?? e.src ?? -1)) own += e.amount ?? 0;
-  lose(f, 'casters', Math.min(own, lost)); lose(f, 'the rest', lost - Math.min(own, lost));
+  const { lost } = tick(w, mx * k, my * k);
+  // (a spray tells its harm in lumps, and the ground's fire names nobody: here only the casters light any)
+  for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && (caster.includes(e.by ?? e.src ?? -1) || (e.dot && e.look === EL.fire))) f.due += e.amount ?? 0;
+  const own = Math.min(f.due, lost); f.due -= own;
+  lose(f, 'casters', own); lose(f, 'the rest', lost - own);
   f.secs += 1 / S; for (const q of ['shotT', 'burstT', 'blinkT'] as const) if (f[q] > 0) f[q]--;
   if (f.idea) for (const c of f.casters) { if (body(w, c.i)) cast(f, c); else { c.on = c.kind === 'fire' || c.kind === 'cold' ? c.on : 0; lingers(f, c); } }
   for (const p of panes(f)) if (cross([x0, y0, b.x[0], b.y[0]], p.at) || off(b.x[0], b.y[0], ...p.at)[0] < Math.min(0.6, off(x0, y0, ...p.at)[0])) { b.x[0] = x0; b.y[0] = y0; }

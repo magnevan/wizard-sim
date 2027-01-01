@@ -8,9 +8,9 @@ fights-line: New fight, a push along the road with lights that bring runes back 
 # From light to light: a push along a road
 
 **Decision.** From light to light goes 165 u along the road to a stone that has to be held for 25 s.
-- **Regen:** 0.7 of the usual by itself. A small light makes it twice the usual for 10 s, a great one four times for 15 s. Whoever takes one, it is for the whole party. A ring round the wizard shows how long it lasts.
-- **The safe way and the risky one:** the five small lights lie on the road, 25 to 30 u apart. The three great ones lie off it, each with four or five guards who keep to their place until somebody comes near.
-- **What drives you on:** nothing that kills. A group comes every 22 s, the later ones larger, and with the slow regen your runes run dry while they pile up. Others meet you as you get on.
+- **Regen:** 0.7 of the usual by itself. A small light makes it twice the usual for 10 s, a great one four times for 15 s. Whoever takes one, it is for the whole party; a small one is left lying while a great one still shines. A ring round the wizard shows how long it lasts.
+- **The safe way and the risky one:** the five small lights lie on the road, some 30 u apart. The three great ones lie off it, each with four or five guards who keep to their place until somebody comes near.
+- **What drives you on:** nothing that kills. A group comes every 22 s, the later ones larger, unless nine or more are after you already, and with the slow regen your runes run dry while they pile up. Others meet you as you get on.
 - **The stone at the end** is there so that running past everybody isn't all there is to it: whoever was left standing on the way has caught up by then.
 
 **Why.** The user on Empty hands in the ring (2027-01-01): "some sort of long fight with constant pressure being applied. Maybe one where you keep moving forward towards a goal." ... "these "regeneration pickups" you get that boost your regen for some time. You keep having to move (and maybe take risks) to pick these up" ... "safer paths with your base (or reduced) regen, or more risky paths with more rewards". Runes of one element dropped on the ground were "very annoying more than fun", so a light is for all elements.

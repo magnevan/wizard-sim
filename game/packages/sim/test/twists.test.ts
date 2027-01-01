@@ -164,6 +164,8 @@ describe('fights with a rule of their own', () => {
     posts.forEach((i, k) => expect(Math.hypot(b.x[i] - at[k][0], b.y[i] - at[k][1])).toBeLessThan(0.5));
     const before = foes(); b.x[0] = px + f.groups[1].past! + 1; step(w, idle);
     expect(foes()).toBeGreaterThanOrEqual(before + f.groups[1].who.length);
+    w.twist!.glow[0] = 2; w.twist!.lit[0] = 99; b.x[0] = px + push.lights[1][0]; b.y[0] = py + push.lights[1][1]; const lie = (): number => spots(w, SPOT.light), n = lie(); step(w, idle); expect(lie()).toBe(n);
+    w.twist!.lit[0] = 0; step(w, idle); expect(lie()).toBe(n - 1);
     const stay = (): void => { b.x[0] = px + push.stone[0]; b.y[0] = py + push.stone[1] + 2; b.hp[0] = 1e6; };
     stay(); expect(run(w, () => { stay(); return challengeNow(w)!.over === 'won'; }, f.stone!.needs + 1)).toBe(true);
   });

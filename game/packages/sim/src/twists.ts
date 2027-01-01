@@ -46,7 +46,7 @@ export const TWIST = {
   /** Runes a second that come back by themselves; s a mote lies there; u from which it comes to a wizard; and the health of an enemy for each one it leaves. */
   motes: { regen: 0.15, lies: 12, near: 1.9, per: 70, most: 4 },
   /** × RUNES.regen of a push without a light; u from which a light is taken; by its size, × RUNES.regen with it, and s it lasts; and u from which who keeps a place at one notices a wizard, and who near him does then. */
-  push: { runes: 0.7, near: 1.9, light: { small: [2, 10], great: [4, 15] }, sees: 9, with: 7 },
+  push: { runes: 0.7, near: 1.9, light: { small: [2, 10], great: [4, 15] }, sees: 9, with: 8 },
   /** s to the first volley, between two, and from the marks to the arrows; how wide a mark is, u; what one does and how hard it shoves. */
   volleys: { first: 2.5, every: 3.6, falls: 1.8, wide: 1.6, damage: 20, knock: 3 },
 } as const;
@@ -187,12 +187,14 @@ function tickPush(w: World): void {
   for (let s = 0; s < MAX_SEATS; s++) if (q.lit[s]) q.lit[s]--;
   for (let k = 0; k < SPOTS; k++) {
     if (q.kind[k] !== SPOT.light || nearestWizard(w, q.x[k], q.y[k])[1] > o.near) continue;
-    // (whoever takes it, it is for all of them; a small one doesn't dim a great one that still shines)
+    // (whoever takes it, it is for all of them; a small one that would only dim a great one is left lying)
+    let taken = false;
     for (let s = 0; s < MAX_SEATS; s++) {
       if (!w.seats.active[s] || (q.lit[s] && q.glow[s] > q.what[k])) continue;
+      taken = true;
       q.glow[s] = q.what[k]; q.lit[s] = T(o.light[q.what[k] === 2 ? 'great' : 'small'][1]);
     }
-    q.kind[k] = SPOT.none;
+    if (taken) q.kind[k] = SPOT.none;
   }
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (!posted(w, i) || (b.hp[i] >= b.maxHp[i] && nearestWizard(w, b.x[i], b.y[i])[1] >= o.sees)) continue;

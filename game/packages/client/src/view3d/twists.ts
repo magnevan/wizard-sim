@@ -1,6 +1,7 @@
 /**
  * What a rated fight with a rule of its own shows of it (sim twists.ts): the kegs goblins run with and how near one is to going off, the
- * stone and how far it is charged, the ground the next arrows come down on, runes that lie there, and bones that are being called up.
+ * stone and how far it is charged, the ground the next arrows come down on, runes that lie there, bones that are being called up, and the lights of a push, how long one still
+ * shines on a wizard and which way the stone is.
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
@@ -17,7 +18,9 @@ const RINGS = 96, LIFT = 0.07;
 const KEG_UP = 2.0, HIGH = 15, FALLS = 0.28, ARROWS = 5;
 /** s before a rune on the ground is gone that it begins to flicker. */
 const GOING = 3.5;
-const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff');
+const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a');
+/** u from a wizard to the mark that shows the way to a push's stone, and how near the stone it is no longer shown. */
+const WAY = 2.1, THERE = 20;
 
 /** A barrel lying across, with iron round it. */
 function kegShape(): THREE.BufferGeometry {
@@ -29,6 +32,12 @@ function kegShape(): THREE.BufferGeometry {
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
   return g.rotateX(Math.PI / 2);
+}
+/** A shaft of light, 1 high, that fades out at its top. */
+function beamShape(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1, 0.8, 1, 14, 4, true).translate(0, 0.5, 0), p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) col.fill((1 - p.getY(i)) ** 1.5, i * 3, i * 3 + 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 /** A standing stone, taller than a wizard, no two of its sides alike. */
 function stoneShape(): THREE.BufferGeometry {
@@ -61,6 +70,7 @@ export class TwistView {
   private readonly group = tag(new THREE.Group(), 'effects');
   private readonly rings: THREE.InstancedMesh; private readonly col: THREE.InstancedBufferAttribute; private readonly look: THREE.InstancedBufferAttribute;
   private readonly kegs: THREE.InstancedMesh; private readonly sparks: THREE.InstancedMesh; private readonly motes: THREE.InstancedMesh; private readonly arrows: THREE.InstancedMesh; private readonly bones: THREE.InstancedMesh; private readonly calls: THREE.InstancedMesh;
+  private readonly beams: THREE.InstancedMesh; private readonly ways: THREE.InstancedMesh;
   private readonly stone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   private readonly o = new THREE.Object3D(); private readonly c = new THREE.Color();
   private n = 0;
@@ -84,6 +94,8 @@ export class TwistView {
     this.arrows = make(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 5), new THREE.MeshStandardMaterial({ color: '#d9c39a', roughness: 0.9 }), SPOTS * ARROWS, true);
     this.bones = make(new THREE.CapsuleGeometry(0.05, 0.34, 2, 6).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e6dcc4', roughness: 0.9 }), SPOTS * 6, true);
     this.calls = make(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2), glow(0.7), 24);
+    this.beams = make(beamShape(), glow(0.3), 24); (this.beams.material as THREE.MeshBasicMaterial).vertexColors = true;
+    this.ways = make(new THREE.ConeGeometry(0.32, 0.8, 3).rotateX(Math.PI / 2).scale(1, 0.15, 1), glow(0.75), MAX_SEATS);
     this.stone = new THREE.Mesh(stoneShape(), new THREE.MeshStandardMaterial({ color: '#565b66', roughness: 0.95, flatShading: true, emissive: STONE, emissiveIntensity: 0 }));
     this.stone.castShadow = this.stone.receiveShadow = true; this.group.add(this.stone);
   }
@@ -104,7 +116,7 @@ export class TwistView {
     const q = w.twist!, b = w.bodies, stone = hasTwist(w, 'stone');
     if (!this.group.parent) this.parent.add(this.group);
     this.n = 0;
-    let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, calls = 0;
+    let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, calls = 0, beams = 0, ways = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
       if (q.has[i]) {
@@ -131,6 +143,13 @@ export class TwistView {
         this.ring(p, 0.75, this.c, dim * up, 1, 0.25, 1, 0.16);
         this.put(this.motes, motes++, p.x, p.y + 0.7 + 0.1 * Math.sin(now * 3 + k), p.z, 0.46 * up * (0.4 + 0.6 * dim), [0, now * 2 + k, 0], this.c);
       }
+      if (q.kind[k] === SPOT.light) {
+        const great = q.what[k] === 2, size = great ? 1.5 : 1, beat = 0.5 + 0.5 * Math.sin(now * 2.4 + k), o = this.o;
+        this.ring(p, TWIST.push.near * (great ? 1 : 0.7), LIGHT, 0.9, 1, 0.08 + 0.1 * beat, 1, 0.08);
+        this.put(this.motes, motes++, p.x, p.y + 1 * size + 0.12 * beat, p.z, 0.42 * size, [0, now * 1.2 + k, 0], LIGHT);
+        for (let e = 0; e < (great ? 6 : 2); e++) { const a = now * 1.7 + (e * Math.PI * 2) / (great ? 6 : 2); this.put(this.sparks, sparks++, p.x + Math.cos(a) * 0.95 * size, p.y + 0.9 * size + 0.25 * Math.sin(a * 2 + k), p.z + Math.sin(a) * 0.95 * size, 0.1 * size, [a, a, 0], LIGHT); }
+        o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.set(0.5 * size, great ? 9 : 4, 0.5 * size); o.updateMatrix(); this.beams.setMatrixAt(beams, o.matrix); this.beams.setColorAt(beams++, LIGHT);
+      }
       if (q.kind[k] === SPOT.mark) {
         const v = TWIST.volleys, u = Math.min(1, s / v.falls);
         if (u < 1) this.ring(p, v.wide, RED, 0.9, u, 0.5, 1, 0.07);
@@ -140,6 +159,16 @@ export class TwistView {
         }
       }
     }
+    if (hasTwist(w, 'push')) for (let s = 0; s < MAX_SEATS; s++) {
+      if (!w.seats.active[s] || b.downed[s]) continue;
+      const [x, y] = at(s), p = ground(x, y), dx = q.mid[0] - x, dy = q.mid[1] - y, d = Math.hypot(dx, dy) || 1, great = q.glow[s] === 2;
+      if (q.lit[s]) {
+        const k = q.lit[s] / (TWIST.push.light[great ? 'great' : 'small'][1] * SIM_HZ);
+        this.ring(p, great ? 1.35 : 1.1, LIGHT, 1, 1, great ? 0.3 : 0.15, k, 0.14);
+        for (let e = 0; e < (great ? 6 : 3); e++) { const u = (now * 0.9 + e / (great ? 6 : 3)) % 1, a = e * 2.4 + now; this.put(this.sparks, sparks++, p.x + Math.cos(a) * 0.7, p.y + 2.2 * u, p.z + Math.sin(a) * 0.7, 0.1 * (1 - u), [a, a, 0], LIGHT); }
+      }
+      if (d > THERE) this.put(this.ways, ways++, p.x + (dx / d) * WAY, p.y + 0.15, p.z + (dy / d) * WAY, 1, [0, Math.atan2(dx, dy), 0], STONE);
+    }
     this.stone.visible = stone;
     if (stone) {
       const p = ground(q.mid[0], q.mid[1]), k = stoneCharged(w), held = Array.from({ length: MAX_SEATS }, (_, s) => s).some((s) => w.seats.active[s] && !b.downed[s] && Math.hypot(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= TWIST.stone.near);
@@ -147,7 +176,7 @@ export class TwistView {
       this.ring(p, TWIST.stone.near, held ? GOLD : STONE, 1, 0, 0, k, 0.08);
       for (let e = 0; e < (held ? 10 : 0); e++) { const s = (now * 0.8 + e * 0.1) % 1, a = e * 2.4, r = TWIST.stone.near * (1 - s) + 0.4; this.put(this.sparks, sparks++, p.x + Math.cos(a + s) * r, p.y + 0.3 + 2 * s, p.z + Math.sin(a + s) * r, 0.09, [s * 5, 0, 0], STONE); }
     }
-    for (const [m, n] of [[this.rings, this.n], [this.kegs, kegs], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.calls, calls]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const [m, n] of [[this.rings, this.n], [this.kegs, kegs], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.calls, calls], [this.beams, beams], [this.ways, ways]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.col.needsUpdate = this.look.needsUpdate = true;
   }
 

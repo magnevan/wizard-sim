@@ -164,9 +164,9 @@ function command(cmd, args, { minutes, shell = false }) {
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
     let tick = from, heard = from, back = 0; // (after a sleep the watch gets time to say something first)
     const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t;
-      const beside = along() || finishing();
-      if (beside) { if (back) { back = 0; show(said); } } else if (!back && cameBack(samples, from)) { back = t; show('You\'re back, so this test stops in half a minute and is made again later. "Off after this test" lets it finish.'); }
-      if ((back && t - back > GRACE_MS) || existsSync(at('paused'))) stop(GONE); else if (beside && playing(samples, from)) stop(PLAYING); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+      const ready = !shell, beside = along() || (ready && finishing()); // (a build isn't the test: with "off after this test" it stops at once)
+      if (beside) { if (back) { back = 0; show(said); } } else if (!back && cameBack(samples, from)) { back = t; show(ready ? 'You\'re back, so this test stops in half a minute and is made again later. "Off after this test" lets it finish.' : 'You\'re back, so this stops in half a minute. The test hadn\'t begun yet.'); }
+      if ((back && t - back > GRACE_MS) || existsSync(at('paused')) || (!ready && finishing())) stop(GONE); else if (beside && playing(samples, from)) stop(PLAYING); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -290,6 +290,7 @@ try {
       const was = chosen(), why = await work(id);
       if (finishing()) sync(); // (what was finished is sent before it goes off)
       if (off()) break;
+      if (why === 'paused') continue; // (taken back meanwhile)
       if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
       if (!why) continue;

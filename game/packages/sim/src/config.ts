@@ -576,14 +576,14 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * or an arrow takes them to keep their distance from it instead, and so finds who runs circles. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
  * `apart`: how far those who shoot stand from each other, u, and `abreast` the same while they come after you from further off.
  * `ring` (0 to 1): archers spread over that much of the whole way round you, round where you will be in `before` s, and run to their places.
- * `flank` (0 to 1): that share of the small ones who come after a wizard on the move run to places all the way round, `wide` u from where
- * they will be in `before` s, and go in once they are half as near as that to you.
+ * `block`: how many of the small ones run to get in a walking wizard's way, those who can within `soon` s; of the others FAN.fit go in,
+ * and the rest hang back `back` u off (roles.ts); 0: all of them prowl at FAN.ring, as in the modes without hunters.
  * Who shoots runs only to come nearer or to such a place, never to back off.
- * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-small-ones-get-round-you
+ * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-chase-cut-off-hold-back
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, flank: 0, wide: 6, hold: 1, apart: 4, abreast: 5,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 3.5, back: 8, hold: 1, apart: 4, abreast: 5,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */

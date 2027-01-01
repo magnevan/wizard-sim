@@ -1184,6 +1184,7 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
+      this.bodies.dummyLight = inLobby(w) ? 1.9 : 1;
       if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });
       if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);

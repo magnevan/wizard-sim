@@ -13,12 +13,12 @@ export const HOLE = [{ w: 3.9, h: 3.5, sill: 0.1 }, { w: 2.7, h: 2.7, sill: 0.34
 /** Where the place is seen, and the front of a frame (y): behind the arch's face, so that nobody walks into it. */
 export const PANE = HALL.far - 0.85, FRONT = HALL.far - 0.2;
 export type Frame = 'barn' | 'temple' | 'chapel' | 'palisade' | 'arch' | 'scaffold';
-/** The frames that suit a place, the best first: no two doors wear the same while there is another. */
-const SUITS: Readonly<Record<Seen, readonly Frame[]>> = { road: ['barn', 'scaffold'], bows: ['scaffold', 'barn'], dead: ['chapel', 'temple'], brutes: ['palisade', 'scaffold'], rule: ['temple', 'arch'] };
-const ALL: readonly Frame[] = ['barn', 'temple', 'chapel', 'palisade', 'arch', 'scaffold'];
+/** The frames that suit a place, the best first. */
+const SUITS: Readonly<Record<Seen, readonly Frame[]>> = { road: ['barn', 'scaffold', 'temple'], bows: ['scaffold', 'palisade', 'barn'], dead: ['chapel', 'temple'], brutes: ['palisade', 'scaffold', 'barn'], rule: ['temple', 'arch'], street: ['arch', 'temple'], crossing: ['barn', 'arch', 'scaffold'] };
+/** One for each place, no two alike while another suits it. */
 export function framesFor(seen: readonly (Seen | undefined)[]): Frame[] {
-  const free = new Set(ALL);
-  return seen.map((s) => { const f = (s ? SUITS[s] : []).find((q) => free.has(q)) ?? [...free][0] ?? 'scaffold'; free.delete(f); return f; });
+  const used = new Set<Frame>();
+  return seen.map((s) => { const suits = SUITS[s ?? 'road'], f = suits.find((q) => !used.has(q)) ?? suits[suits.length - 1]; used.add(f); return f; });
 }
 
 const UP: V3 = [0, 0, 1], OUT: V3 = [0, 1, 0];
@@ -49,7 +49,7 @@ export function layFrame(q: Masonry, f: Frame, x: number): void {
   if (f === 'barn') {
     post(0.2, 0.4, '#a8683a'); strap(q, x - half - 0.2, 0.46, 0.8, 2.3); strap(q, x + half + 0.2, 0.46, 0.8, 2.3);
     q.timber([x - half - 0.5, mid, top + 0.16], [x + half + 0.5, mid, top + 0.16], deep + 0.06, 0.32, UP, '#a8683a', rnd);
-    for (let k = -3; k <= 3; k++) { const e = Math.abs(k) * 0.42; q.timber([x + k * 0.42, mid + 0.02, top + 0.3], [x + k * 0.42, mid + 0.02, top + 1.28 - e * 0.62], 0.4, 0.3, OUT, '#b98a54', rnd); }
+    for (let k = -3; k <= 3; k++) { const e = Math.abs(k) * 0.42; q.timber([x + k * 0.42, mid + 0.02, top + 0.3], [x + k * 0.42, mid + 0.02, top + 1.28 - e * 0.62], 0.43, 0.3, OUT, '#b98a54', rnd); }
     gable(q, x, half + 0.72, top + 0.28, top + 1.32, '#b3402c', rnd);
     // its leaves stand open, folded back against the wall
     for (const s of [-1, 1]) {
@@ -80,15 +80,12 @@ export function layFrame(q: Masonry, f: Frame, x: number): void {
     const spring = top - 1.05, rise = 1.0;
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = sill + (k * (spring - sill)) / 4, e = k % 2 ? 0.62 : 0.5; q.box('ice', Math.min(x + s * (half - 0.14), x + s * (half + e)), Math.max(x + s * (half - 0.14), x + s * (half + e)), PANE - 0.1, FRONT, z + 0.015, z + (spring - sill) / 4 - 0.015); }
     q.arch('ice', x, spring, half - 0.14, rise + 0.02, 0.66, PANE + 0.02, FRONT - PANE - 0.02, 9);
-    // (crystal grown at its feet)
-    for (const s of [-1, 1]) for (const [o, t, lean, r] of [[0.75, 1.1, 0.16, 0.2], [1.02, 0.7, 0.3, 0.16], [0.52, 0.55, -0.08, 0.14]]) {
-      const cx = x + s * (half + o), cy = FRONT + 0.16, c = (k: number): [number, number, number] => [cx + r * Math.cos((k / 5) * 6.283), cy + r * Math.sin((k / 5) * 6.283), 0.05], m = (k: number): [number, number, number] => [c(k)[0] + s * lean * 0.7, c(k)[1], t * 0.72];
-      for (let k = 0; k < 5; k++) { const a = ((k + 0.5) / 5) * 6.283, o2: V3 = [Math.cos(a), Math.sin(a), 0.2]; q.face('crystal', o2, c(k), c(k + 1), m(k + 1), m(k)); q.face('crystal', o2, m(k), m(k + 1), [cx + s * lean, cy, t]); }
-    }
+    // (and a ring behind it, its joints elsewhere, so that no light comes through)
+    q.arch('ice', x, spring, half - 0.1, rise + 0.06, 0.56, PANE + 0.02, FRONT - PANE - 0.12, 8, false);
   } else {
     post(0.16, 0.32, '#c08a50', top + 0.3);
     q.timber([x - half - 0.66, mid + 0.06, top + 0.2], [x + half + 0.66, mid + 0.06, top + 0.2], deep * 0.7, 0.34, UP, '#b47c44', rnd);
-    for (const s of [-1, 1]) { q.timber([x + s * (half + 0.9), mid, sill], [x + s * (half + 0.3), mid, top - 0.5], 0.22, 0.22, OUT, '#a87040', rnd); q.timber([x + s * (half - 0.02), mid + 0.18, top - 0.7], [x + s * (half - 0.78), mid + 0.18, top + 0.1], 0.18, 0.18, OUT, '#a87040', rnd); q.timber([x + s * (half + 0.45), mid, top + 0.36], [x, mid, top + 1.24], 0.5, 0.24, UP, '#c08a50', rnd); }
+    for (const s of [-1, 1]) { q.timber([x + s * (half + 0.9), mid, 0.02], [x + s * (half + 0.3), mid, top - 0.5], 0.22, 0.22, OUT, '#a87040', rnd); q.timber([x + s * (half - 0.02), mid + 0.18, top - 0.7], [x + s * (half - 0.78), mid + 0.18, top + 0.1], 0.18, 0.18, OUT, '#a87040', rnd); q.timber([x + s * (half + 0.45), mid, top + 0.36], [x, mid, top + 1.24], 0.5, 0.24, UP, '#c08a50', rnd); }
     q.timber([x, mid, top + 0.36], [x, mid, top + 1.1], 0.24, 0.24, OUT, '#a87040', rnd); strap(q, x - half - 0.16, 0.38, 1, 2.2); strap(q, x + half + 0.16, 0.38, 1, 2.2);
   }
 }

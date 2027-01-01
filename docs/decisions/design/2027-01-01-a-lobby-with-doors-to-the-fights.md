@@ -21,6 +21,6 @@ topic: Rooms, Survive, death
 
 **What it's built of.** The first version was drawn in plain boxes and flat pictures, and the user wrote after playing it (chat, 2027-01-01): "Lots of visual issues. Can you identify and resolve them?" Since then the hall is laid in the same stone, timber and slate as the game's buildings (`world/building`), with an arch over each bay, cut roof beams along the side walls so that it reads as indoors, the eight runes' banners on the piers, and a lamp wherever light lies on the floor. Each small door wears a frame built as they build where it leads. Its walls are their own (`lobby-hall.ts`), not the barrow's, which are laid cell by cell for rooms cut out of rock.
 
-**Not in it yet.** Swapping items (the racks and chests are only dressing), a door that the live game master turns, and more painted places behind the doors: there are five, so the sixth door shows one of them mirrored.
+**Not in it yet.** Swapping items (the racks and chests are only dressing), and a door that the live game master turns. Seven places are painted for behind the doors; a door shows only one that suits its fight, so two fights alike can show the same place, the second mirrored.
 
 **Rejected.** A stack of fights behind each door, turned at the door: the fights are too unevenly spread over places and enemies (49 of 76 stand at one place), so some doors would hold a handful and one most of them.

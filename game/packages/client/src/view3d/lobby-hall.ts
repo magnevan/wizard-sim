@@ -14,9 +14,9 @@ import { ironLantern, lanternIron } from '../world/kit-lights';
 /** The hall's floor, sim u: half its width, its far wall (the doors') and its near one. */
 export const HALL = { half: 29, far: -16, near: 18 } as const;
 /** u: how high the walls stand, and the near one, which would hide the floor; how thick they are; how deep a bay goes in behind its arch; where an arch springs. */
-const HIGH = 6.6, NEAR = 0.7, THICK = 1.5, DEEP = 1.9, SPRING = 2.9;
+const HIGH = 6.6, NEAR = 0.45, THICK = 1.5, DEEP = 1.9, SPRING = 2.9;
 /** The practice floor's corners, and the star's middle and reach. */
-export const SAND = [14.4, -10.6, 28.2, 15.6] as const, STAR = { x: 0, y: -2.9, r: 4.1 };
+export const SAND = [14.4, -10.6, 28.85, 15.6] as const, STAR = { x: 0, y: -2.9, r: 4.1 };
 /** How high the pillars' bowls stand, and the floor lies over the kit's own. */
 export const BOWL = 2.15, LAID = 0.02;
 
@@ -24,16 +24,15 @@ const BANNERS = import.meta.glob<string>('../../../../content/generated/textures
 /** The cloth on each pier, from the left: the eight runes. */
 const CLOTHS = ['water', 'life', 'shield', 'cold', 'star', 'arcane', 'fire', 'earth'];
 
-export type Stuff = 'wall' | 'shade' | 'trim' | 'floor' | 'wood' | 'slate' | 'gold' | 'iron' | 'grey' | 'ice' | 'crystal';
+export type Stuff = 'wall' | 'shade' | 'trim' | 'floor' | 'wood' | 'slate' | 'gold' | 'iron' | 'grey' | 'ice' | 'cope';
 /** What the hall and its doors are made of: one material each, so that every part of one joins one mesh. */
 export function stuffs(): Record<Stuff, THREE.Material> {
   const dry = { moss: 0, foot: 0.3 };
   return {
     wall: wallStone({ ...dry, color: 0xd6b9a6, blocks: { l: 1.05, h: 0.55, joint: 0.009, shoulder: 0.035, tone: 0.3 } }), shade: wallStone({ ...dry, color: 0x7d6a78, blocks: { l: 1.05, h: 0.55, joint: 0.009, shoulder: 0.035, tone: 0.3 } }),
-    trim: trimStone({ ...dry, color: 0xf2dcc0, alt: undefined }), grey: trimStone({ ...dry, color: 0xb9bcc6, alt: undefined }), ice: trimStone({ ...dry, color: 0xa6d4ff, alt: undefined }),
+    trim: trimStone({ ...dry, color: 0xf2dcc0, alt: undefined }), grey: trimStone({ ...dry, color: 0xb9bcc6, alt: undefined }), ice: trimStone({ ...dry, color: 0x93a9d2, alt: undefined }), cope: trimStone({ ...dry, color: 0x8c96b4, alt: undefined }),
     floor: surface('sandstone-plain', { color: 0x8f86a6, relief: 1.1, mottle: 2, blocks: { l: 1.3, h: 0.85, joint: 0.012, shoulder: 0.03, tone: 0.36, dark: 0.55 } }),
     wood: leafless(lookMats().wood), slate: leafless(roofSlate()), gold: gilt(), iron: lanternIron(),
-    crystal: new THREE.MeshStandardMaterial({ color: 0x9fd6ff, roughness: 0.25, emissive: 0x3a8fd8, emissiveIntensity: 0.55, flatShading: true }),
   };
 }
 const v = (x: number, y: number, z: number): V3 => [x / M, y / M, z / M];
@@ -51,7 +50,9 @@ export class Masonry {
   }
   /** A run of blocks about `long` u each along x or y, with open joints between them. */
   course(of: Stuff, along: 'x' | 'y', from: number, to: number, side0: number, side1: number, z0: number, z1: number, long = 2): void {
-    const n = Math.max(1, Math.round((to - from) / long)), each = (to - from) / n, gap = 0.025;
+    const n = Math.max(1, Math.round((to - from) / long)), each = (to - from) / n, gap = 0.02, sunk = 0.035;
+    // (one long block a little within them closes the joints)
+    if (along === 'x') this.box(of, from + sunk, to - sunk, side0 + sunk, side1 - sunk, z0, z1 - sunk); else this.box(of, side0 + sunk, side1 - sunk, from + sunk, to - sunk, z0, z1 - sunk);
     for (let k = 0; k < n; k++) { const a = from + k * each + gap, b = from + (k + 1) * each - gap; if (along === 'x') this.box(of, a, b, side0, side1, z0, z1); else this.box(of, side0, side1, a, b, z0, z1); }
   }
   /** Timber from p to q (u), `wide` across and `deep` along `up`. */
@@ -132,13 +133,13 @@ export function layHall(q: Masonry, bays: readonly Bay[], pillars: readonly { x:
     for (let k = 0; k < 6; k++) {
       const y = far + 6.6 + k * 5, x = (u: number): number => s * (half - u);
       q.box('trim', Math.min(x(0), x(0.62)), Math.max(x(0), x(0.62)), y - 0.4, y + 0.4, 3.5, 3.95); q.box('wall', Math.min(x(0), x(0.28)), Math.max(x(0), x(0.28)), y - 0.55, y + 0.55, 0.5, 3.5);
-      q.timber([x(0.3), y, 3.95], [x(0.3), y, HIGH - 0.1], 0.42, 0.42, [0, 1, 0], '#8a5e40', rnd); q.timber([x(0.45), y, 4.3], [x(1.75), y, HIGH - 0.35], 0.34, 0.34, [0, 1, 0], '#8a5e40', rnd); q.timber([x(-0.9), y, HIGH + 0.1], [x(2.6), y, HIGH + 0.1], 0.56, 0.62, [0, 0, 1], '#9a6c48', rnd);
-      if (k % 2) lamps.push({ x: x(2.2), y, up: 4.55, on: 'beam' });
+      q.timber([x(0.3), y, 3.95], [x(0.3), y, HIGH - 0.1], 0.42, 0.42, [0, 1, 0], '#8a5e40', rnd); q.timber([x(0.45), y, 4.3], [x(1.3), y, HIGH - 0.35], 0.34, 0.34, [0, 1, 0], '#8a5e40', rnd); q.timber([x(-0.9), y, HIGH + 0.1], [x(2), y, HIGH + 0.1], 0.56, 0.62, [0, 0, 1], '#9a6c48', rnd);
+      if (k % 2) lamps.push({ x: x(1.5), y, up: 4.55, on: 'beam' });
     }
   }
   // the near wall, low, with a coping of long stones
   q.face('wall', [0, 1, 0], [-half, near + THICK, -2], [half, near + THICK, -2], [half, near + THICK, NEAR], [-half, near + THICK, NEAR]); q.face('wall', [0, -1, 0], [-half, near, 0], [half, near, 0], [half, near, NEAR], [-half, near, NEAR]);
-  q.course('trim', 'x', -half + 0.5, half - 0.5, near - 0.14, near + THICK + 0.2, NEAR, NEAR + 0.3, 2.3);
+  q.course('cope', 'x', -half + 0.5, half - 0.5, near - 0.14, near + THICK + 0.2, NEAR, NEAR + 0.25, 2.3);
 
   // the roofs of the aisles outside, falling away into the dark
   const falls = 12, drop = 6.5;
@@ -157,13 +158,13 @@ export function layHall(q: Masonry, bays: readonly Bay[], pillars: readonly { x:
     q.face(of, [0, 0, 1], ...Array.from({ length: 8 }, (_, k): [number, number, number] => [...c(r1, k), z1]));
   };
   for (const p of pillars) {
-    q.box('trim', p.x - 1, p.x + 1, p.y - 1, p.y + 1, 0, 0.26); eight('trim', p.x, p.y, 0.98, 0.9, 0.26, 0.42); eight('wall', p.x, p.y, 0.74, 0.64, 0.42, 1.3); eight('trim', p.x, p.y, 0.66, 0.92, 1.3, 1.46); eight('trim', p.x, p.y, 0.92, 0.92, 1.46, 1.62);
+    q.box('trim', p.x - 0.78, p.x + 0.78, p.y - 0.78, p.y + 0.78, 0, 0.2); eight('trim', p.x, p.y, 0.8, 0.74, 0.2, 0.36); eight('wall', p.x, p.y, 0.62, 0.56, 0.36, 1.3); eight('trim', p.x, p.y, 0.58, 0.86, 1.3, 1.46); eight('trim', p.x, p.y, 0.86, 0.86, 1.46, 1.62);
   }
 
-  // the sand's kerb
+  // the sand's kerb: on three sides, for it runs to the wall
   const [x0, y0, x1, y1] = SAND, kerb = 0.42;
-  for (const y of [y0 - kerb, y1]) q.course('trim', 'x', x0 - kerb, x1 + kerb, y, y + kerb, 0, 0.2, 1.7);
-  for (const x of [x0 - kerb, x1]) q.course('trim', 'y', y0, y1, x, x + kerb, 0, 0.2, 1.7);
+  for (const y of [y0 - kerb, y1]) q.course('trim', 'x', x0 - kerb, x1 + 0.1, y, y + kerb, 0, 0.2, 1.7);
+  q.course('trim', 'y', y0, y1, x0 - kerb, x0, 0, 0.2, 1.7);
   return lamps;
 }
 

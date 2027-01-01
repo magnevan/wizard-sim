@@ -5,7 +5,7 @@
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
 import { findTunable } from '@wizard-sim/sim';
-import { SETS } from './tune/sets';
+import { NEW_COMBAT, SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -37,6 +37,7 @@ const FRONT_LINE = { 'front.arms': 1, 'front.swing': 1, 'front.back': 4, 'front.
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
+  { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
@@ -50,7 +51,7 @@ export const TRIALS: readonly Trial[] = [
   { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
   { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
   { id: 'front-line', name: 'Sword, maul and shield', says: 'The Flame sword and the maul take their own runes through the blade: tap for a long blow, hold for a wave. Earth through the maul stops a brute\'s slam. You can strike from behind a raised shield, and one that breaks comes back after 4 seconds, sooner whole if you strike.', set: FRONT_LINE },
-  { id: 'front-surround', name: 'Sword, maul and shield, surrounded', says: 'As Sword, maul and shield, and Small ones surround you.', set: { ...FRONT_LINE, 'hunt.block': 12 } },
+  { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name} and as Sword, maul and shield.`, set: { ...NEW_COMBAT.set, ...FRONT_LINE } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];
@@ -69,10 +70,10 @@ export function rulesOn(): Trial | null {
 /** The knobs the switch has turned: what each was before, and what it was turned to. */
 const held = new Map<string, { was: number; now: number }>();
 
-/** Turns every knob a trial has to this one's value, or back to the game's own. Other knobs stay as they are. */
+/** Turns every knob a trial has to this one's value, or back to the game's own, and the panel's sets off, so that the rating is filed under these rules. Other knobs stay as they are. */
 export function playBy(t: Trial): void {
   dropTrial();
-  for (const id of KNOBS) {
+  for (const id of [...KNOBS, ...BESIDE]) {
     const k = findTunable(id)!, was = k.get(), now = t.set[id] ?? k.def;
     if (was !== now) { held.set(id, { was, now }); k.set(now); }
   }

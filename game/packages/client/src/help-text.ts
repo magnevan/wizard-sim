@@ -331,10 +331,10 @@ const SKY: Partial<Record<Element, [title: string, line: string, more: string]>>
   water: ['Rain', 'Keeps everyone in the fight wet.', 'It puts out fires too.'],
   cold: ['The Stillness', 'Slows time for everyone, so you can think.', 'Runes, burns and timers slow just as much. Arcane in it brings your runes back faster.'],
   fire: ['Drought', 'Whoever burns sets alight whoever they touch.', 'It dries everyone.'],
-  lightning: ['Storm', 'Lightning strikes all over the fight.', 'It likes the wet and the tall.'],
-  earth: ['Rockfall', 'Rocks fall all over the fight.', 'They usually knock down whoever they hit.'],
+  lightning: ['Storm', 'Lightning strikes all over the fight.', 'It likes the wet and the tall, and doesn\'t hurt your friends.'],
+  earth: ['Rockfall', 'Rocks fall all over the fight.', 'They usually knock down whoever they hit, but not your friends.'],
   life: ['Bloom', 'Everyone in the fight heals slowly.', 'Enemies too, and friends who are down.'],
-  ice: ['Hail', 'Hurts everyone in the fight, little by little.', 'Nobody can dodge it, but wards work.'],
+  ice: ['Hail', 'Hurts every enemy in the fight, little by little.', 'Nobody can dodge it, and it hurts you as well. Wards work.'],
   steam: ['Fog', "Enemies can't see anyone more than a few steps away.", 'Nor can you see them.'],
   arcane: ['Clear sky', 'Weakens every weather and wears down held magic.', 'Your own wards and turrets too.'],
 };

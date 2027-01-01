@@ -584,7 +584,7 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     expect(regen[1] / regen[0]).toBeLessThan(1.7);
   });
 
-  it('Siphon on a wizard holding magic strips it into your regen, and you can still walk', () => {
+  it('Siphon on a wizard holding magic strips it into your regen, and you can still walk', () => { friendlyFire();
     const run = (aim: boolean) => {
       const { w, d } = arena(2);
       d.aimAt(5, 0).conjure('sigil', 'arcane');

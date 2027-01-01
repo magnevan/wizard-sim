@@ -214,7 +214,7 @@ try {
   console.log(`after the move to ${moveTo}: A`, ma, 'B', mb);
   if (ma.desyncs || mb.desyncs) fail('desync after the scenario switch');
   if (ma.tick < 60 || Math.abs(ma.tick - mb.tick) > 90) fail(`the moved match did not run in step (${ma.tick} vs ${mb.tick})`);
-  if ((await together(a)) !== 0 || (await together(b)) !== 0) fail('the changes to try together did not come along to the next room');
+  if ((await together(a)) !== 1 || (await together(b)) !== 1) fail('the changes to try together did not come along to the next room');
   const roomB = await b.evaluate(() => window.wizardSim.net.roomName);
   if (roomB !== moveTo) fail(`B's page plays ${roomB}, not ${moveTo}`);
 

@@ -99,4 +99,26 @@ describe('friendly fire', () => {
     resetTuning();
     expect(touched()).toEqual(['fire/tap', 'fire/hold', 'sigil+cold/weapon']); // the floor they light or frost (the javelin's), underfoot for the one tick it lasts here
   });
+
+  it('lightning passes friends by and jumps between enemies only, whoever it jumped from', () => {
+    const ways: [string, Element[], (k: number) => number][] = [
+      ['spray', ['lightning'], FORCE], ['burst', ['lightning'], (k) => (k < 30 ? BTN.weapon : 0)], ['beam', ['arcane', 'lightning'], FORCE], ['rock', ['earth', 'lightning'], FORCE],
+      ['whip', ['sigil', 'lightning'], (k) => (k < 2 ? BTN.weapon : k < 60 ? 0 : k < 120 ? BTN.force : 0)],
+    ];
+    /** An enemy 1.6 u ahead, and the friend 1.5 u past it (or, `first`, nearer than it): the health each lost. */
+    const lost = (els: Element[], way: (k: number) => number, first: boolean): [number, number] => {
+      const w = pair(), b = w.bodies, g = spawnEnemy(w, ARCH.brute, first ? 2.4 : 1.6, 0.2);
+      b.speedMult[g] = 0; b.stun[g] = 9999; b.x[1] = first ? 1.2 : 3.1; b.y[1] = first ? 0.5 : 0;
+      return [cast(w, els, way, 1, 200).hurt, b.maxHp[g] - b.hp[g]];
+    };
+    const bad: string[] = [];
+    let chained = 0;
+    for (const first of [false, true]) for (const [name, els, way] of ways) {
+      const [friend, foe] = lost(els, way, first);
+      if (friend > 1e-6 || (!first && foe <= 0) || (first && name !== 'beam' && name !== 'rock' && foe <= 0)) bad.push(`${name}${first ? ', friend nearer' : ''}: friend ${friend}, enemy ${foe}`);
+    }
+    friendlyFire(); for (const [, els, way] of ways) if (lost(els, way, false)[0] > 0) chained++;
+    expect(bad).toEqual([]);
+    expect(chained).toBeGreaterThanOrEqual(3); // (at full shares it jumps on to them)
+  });
 });

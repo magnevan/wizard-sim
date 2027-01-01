@@ -20,7 +20,7 @@ export const MADE = 254;
 /** The longest a fight may be, as text. */
 export const MADE_MOST = 12000;
 /** What a made fight can't have: these need a field laid out by hand. */
-const BY_HAND = ['push', 'outside', 'step', 'hedge'];
+const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch'];
 
 /** Thrown while a fight is read, and caught there. */
 class Flaw extends Error {}
@@ -180,6 +180,6 @@ export function fightFlaws(f: Challenge, w: World): string[] {
     if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && len(x - sx, y - sy) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start, or sudden`);
   }
-  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => g.who), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams`);
+  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, or roams`);
   return out;
 }

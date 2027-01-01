@@ -4,6 +4,7 @@
  * and a fog in veil.ts, where what they change is read.
  * why: design/2026-12-30-weather-over-the-fight
  */
+import { underRoof } from './indoors';
 import { ARCHETYPES, standsBy } from './archetypes';
 import { compile } from './compile';
 import { CELL, COMBAT, DAMAGE, STATUS, T, WEATHER } from './config';
@@ -55,7 +56,7 @@ export function tickWeather(w: World): void {
   for (let k = 0; k < MAX_SKIES; k++) {
     const by = y.owner[k];
     if (by < 0) continue;
-    if (!w.seats.active[by] || b.kind[by] !== KIND.wizard || w.mode.indoors) endSky(w, k);
+    if (!w.seats.active[by] || b.kind[by] !== KIND.wizard || underRoof(w)) endSky(w, k);
     else if (!skyRunes(w, k, EL.cold) && --y.left[k] <= 0) endSky(w, k);
   }
   workAdd('weather bodies', n * MAX_SKIES);

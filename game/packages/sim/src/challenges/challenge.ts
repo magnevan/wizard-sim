@@ -74,12 +74,16 @@ export interface Challenge {
   readonly start?: readonly [x: number, y: number];
   /** Rock walls, each a line from one point to the other: they stop feet and shots, and nothing breaks them. A Blink goes past them. */
   readonly rocks?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
+  /** Its rocks are a building's walls: nothing anybody casts goes through them, a Blink neither. One shorter than 2 u is a pillar's side, which a Blink goes past. */
+  readonly indoors?: true;
   /** Hedges of thorns, drawn the same way: they stop feet, shots and a Blink, and can be burnt or cut through as a ring of thorns can (thorns.ts), but what is gone stays gone. */
   readonly thorns?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
   /** Those of the first group keep their places until a wizard is this near one of them, u, or hurts one (default CHALLENGE.near, as on the roads). */
   readonly sees?: number;
   /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
   readonly sudden?: true;
+  /** Or you have this many s to make ready, and then they come, or sooner if a wizard goes near them or hurts one. */
+  readonly ready?: number;
   /** You come from another fight: what is left of your Concentration, and the elements whose runes are spent (they come back as usual). */
   readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */

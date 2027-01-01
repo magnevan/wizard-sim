@@ -8,6 +8,7 @@
 import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
+import { takesRunes } from '../../packages/sim/src/world';
 import { elementName } from '../../packages/sim/src/elements';
 import { rules } from '@wizard-sim/rules';
 import { twistWants } from '../../packages/sim/src/twists';
@@ -145,8 +146,8 @@ export class Mind {
     const s = this.w.seats, me = this.me, n = me * N_EL;
     for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', s.weapon[me] || s.wand[me], this.k.weapon], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
-      // (stone armour holds a Binding too)
-      if ((name === 'ward' && !els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
+      // (stone armour holds a Binding too; the trial's sword and maul hold none)
+      if ((name === 'ward' && !els.includes(earth) || (name === 'weapon' && els.some((e) => takesRunes(this.w, e))) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
         const b = this.w.bodies, f = foesOf(this.w).sort((p, q) => Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) - Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]))[0], dx = f === undefined ? 0 : b.x[f] - b.x[me], dy = f === undefined ? 1 : b.y[f] - b.y[me], d = Math.hypot(dx, dy) || 1;
         return { name, els, button: name === 'weapon' ? BTN.weapon : name === 'turret' ? BTN.force : BTN.self, hold: name === 'turret' ? 12 : 3, at: -1, ox: dx / d * 3, oy: dy / d * 3 };
       }

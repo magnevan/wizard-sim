@@ -14,7 +14,7 @@ type At = (i: number) => readonly [number, number];
 /** Rings and discs on the ground drawn at once; u they lie over it. */
 const RINGS = 96, LIFT = 0.07;
 /** u from a goblin's feet to the keg over its head; u an arrow falls from, s before its mark's time that it is seen, and how many to a mark. */
-const KEG_UP = 2.1, HIGH = 15, FALLS = 0.28, ARROWS = 5;
+const KEG_UP = 2.0, HIGH = 15, FALLS = 0.28, ARROWS = 5;
 /** s before a rune on the ground is gone that it begins to flicker. */
 const GOING = 3.5;
 const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff');
@@ -52,7 +52,7 @@ void main() {
   float r = length(vP), e = fwidth(r) * 1.5, in1 = 1.0 - smoothstep(1.0 - e, 1.0, r); if (in1 <= 0.0) discard;
   float rim = smoothstep(1.0 - vLook.w - e, 1.0 - vLook.w, r), turn = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0), lit = step(turn, vLook.z);
   float fill = (1.0 - smoothstep(vLook.x - e, vLook.x + e, r)) * vLook.y + 0.10;
-  float a = max(rim * mix(0.28, 0.95, lit), fill) * in1 * vCol.a;
+  float a = max(rim * mix(0.16, 0.95, lit), fill) * in1 * vCol.a;
   gl_FragColor = vec4(vCol.rgb, a);
   #include <colorspace_fragment>
 }`;
@@ -129,7 +129,7 @@ export class TwistView {
         const left = TWIST.motes.lies - s, dim = left < GOING && Math.sin(now * (14 - left * 2)) < -0.1 ? 0.25 : 1, up = Math.min(1, s / 0.3);
         this.c.set(FILL_COLOR[elementName(q.what[k])]);
         this.ring(p, 0.75, this.c, dim * up, 1, 0.25, 1, 0.16);
-        this.put(this.motes, motes++, p.x, p.y + 0.7 + 0.1 * Math.sin(now * 3 + k), p.z, 0.4 * up * (0.4 + 0.6 * dim), [0, now * 2 + k, 0], this.c);
+        this.put(this.motes, motes++, p.x, p.y + 0.7 + 0.1 * Math.sin(now * 3 + k), p.z, 0.46 * up * (0.4 + 0.6 * dim), [0, now * 2 + k, 0], this.c);
       }
       if (q.kind[k] === SPOT.mark) {
         const v = TWIST.volleys, u = Math.min(1, s / v.falls);

@@ -49,7 +49,7 @@ export const SPOT = { none: 0, mote: 1, bones: 2, mark: 3 } as const;
 export const SPOTS = 64;
 
 /**
- * `n`: numbers of the fight's own (stone: [0] ticks of charge, [1] ticks since the last group, [2] groups sent. hedge: [0] the ring's radius in hundredths of a u, [1] ticks since its last step.
+ * `n`: numbers of the fight's own (stone: [0] ticks of charge, [1] ticks since the last group once all its own have come, [2] groups sent. hedge: [0] the ring's radius in hundredths of a u, [1] ticks since its last step.
  * volleys: [0] ticks until the next, [1] how many there were. All: [3] which of KINDS). Per body: `has` a keg (1); `t` ticks of its fuse, or of a necromancer's call (below 0: of his rest); `of` the spot he calls, plus one;
  * and who it was a tick ago (`was`: its archetype, 0 for nobody) and where. Per spot: what lies there, its ticks, and of which archetype or element.
  */
@@ -70,9 +70,10 @@ export function forgetTwist(w: World, i: number): void { const q = w.twist; if (
 const foe = (w: World, i: number, arch: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0;
 const isDead = (arch: number): boolean => arch === ARCH.skeleton || arch === ARCH.deadKnight;
 const standing = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
-function nearestWizard(w: World, x: number, y: number): [seat: number, d: number] {
+/** The nearest wizard on their feet; `e`: with room for a rune of that element. */
+function nearestWizard(w: World, x: number, y: number, e = 0): [seat: number, d: number] {
   let best = -1, bd = Infinity;
-  for (let s = 0; s < MAX_SEATS; s++) { const d = standing(w, s) ? len(w.bodies.x[s] - x, w.bodies.y[s] - y) : Infinity; if (d < bd) { bd = d; best = s; } }
+  for (let s = 0; s < MAX_SEATS; s++) { const d = standing(w, s) && (!e || w.seats.runes[s * N_EL + e - 1] < runeMax(w, s, e)) ? len(w.bodies.x[s] - x, w.bodies.y[s] - y) : Infinity; if (d < bd) { bd = d; best = s; } }
   return [best, bd];
 }
 function some(w: World, arch: number): number { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i, arch)) n++; return n; }
@@ -120,12 +121,12 @@ function tickHedge(w: World): void {
   if (q.n[0] <= h.to * 100 || ++q.n[1] < T(h.every)) return;
   q.n[1] = 0; q.n[0] -= Math.round(h.step * 100);
   for (let k = 0; k < PIECES; k++) { const slot = q.n[2] - k; if (grows(w, slot)) { const p = pieceAt(w, k); wl.x1[slot] = p.x1; wl.y1[slot] = p.y1; wl.x2[slot] = p.x2; wl.y2[slot] = p.y2; } }
-  // (whoever stood at it is carried in with it)
+  // (whoever stood at a piece of it is carried in with that)
   const r = q.n[0] / 100;
   for (let i = 0; i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.none) continue;
     const dx = b.x[i] - q.mid[0], dy = b.y[i] - q.mid[1], d = len(dx, dy), most = r * cosTurns(0.5 / PIECES) - b.r[i] - 0.45;
-    if (d > most && d < r + h.step) { b.x[i] = q.mid[0] + (dx / d) * most; b.y[i] = q.mid[1] + (dy / d) * most; }
+    if (d > most && d < r + h.step && grows(w, q.n[2] - (Math.floor(atan2Turns(dy, dx) * PIECES + PIECES) % PIECES))) { b.x[i] = q.mid[0] + (dx / d) * most; b.y[i] = q.mid[1] + (dy / d) * most; }
   }
 }
 
@@ -187,7 +188,7 @@ function tickBones(w: World): void {
   }
   let up = some(w, ARCH.skeleton) + some(w, ARCH.deadKnight);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!foe(w, i, ARCH.necromancer)) continue;
+    if (!foe(w, i, ARCH.necromancer)) { q.of[i] = 0; continue; }
     const k = q.of[i] - 1;
     if (!canAct(w, i)) { q.of[i] = 0; q.t[i] = -T(o.rests); continue; }
     if (k < 0) {
@@ -215,7 +216,6 @@ export function callsBones(w: World, i: number): { x: number; y: number; k: numb
 
 function tickStone(w: World): boolean {
   const q = w.twist!, b = w.bodies, o = TWIST.stone;
-  q.n[1]++;
   for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= o.near) { q.n[0]++; break; }
   if (q.n[0] < T(o.needs)) return false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
@@ -233,7 +233,7 @@ export const stoneCharged = (w: World): number => Math.min(1, w.twist!.n[0] / T(
 /** All of the fight's own groups are there: is it time for one more, from which side, and the how manieth? */
 export function stoneSends(w: World, left: number): number {
   const q = w.twist!;
-  if (q.n[1] < T(TWIST.stone.every) && left > 2) return -1;
+  if (++q.n[1] < T(TWIST.stone.every) && left > 2) return -1;
   if (left >= TWIST.stone.most) return -1;
   q.n[1] = 0;
   return q.n[2]++;
@@ -246,8 +246,8 @@ function tickMotes(w: World): void {
   for (let k = 0; k < SPOTS; k++) {
     if (q.kind[k] !== SPOT.mote) continue;
     if (q.st[k] >= T(TWIST.motes.lies)) { q.kind[k] = SPOT.none; continue; }
-    const [s, d] = nearestWizard(w, q.x[k], q.y[k]), e = q.what[k], at = s * N_EL + e - 1;
-    if (s < 0 || d > TWIST.motes.near || r[at] >= runeMax(w, s, e)) continue;
+    const [s, d] = nearestWizard(w, q.x[k], q.y[k], q.what[k]), e = q.what[k], at = s * N_EL + e - 1;
+    if (s < 0 || d > TWIST.motes.near) continue;
     if (d > 0.6) { q.x[k] += ((b.x[s] - q.x[k]) / d) * (9 / 60); q.y[k] += ((b.y[s] - q.y[k]) / d) * (9 / 60); continue; }
     r[at] = Math.min(runeMax(w, s, e), r[at] + 1);
     q.kind[k] = SPOT.none;

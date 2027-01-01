@@ -250,7 +250,7 @@ export class Stage implements Watched {
     const b = w.bodies, t = w.clock[0] / 60, s = w.seats;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && (this.prevKind[i] !== b.kind[i] || (i < MAX_SEATS && Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]) > JUMP))) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    if (twistOf(w) === 'bones') (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
+    if (twistOf(w) === 'bones' || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
     this.spells.afterStep(w);
@@ -289,7 +289,7 @@ export class Stage implements Watched {
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? momentBodyFx(w, i, more) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? momentBodyFx(w, i, more) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {

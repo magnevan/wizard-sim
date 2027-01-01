@@ -229,6 +229,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   metInFight(w, by, wl.owner[k]); // (`by`: the body whose blow it is, or -1)
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
+  if (w.twist && by >= MAX_SEATS && wl.owner[k] === WILD) return; // (the ring that closes on a fight: only a wizard opens it, twists.ts)
   if (w.klass && shieldHit(w, k, dmg, disrupt)) return;
   if (isEnemyGlass(w, k)) { hitGlass(w, k, dmg, disrupt); return; }
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives

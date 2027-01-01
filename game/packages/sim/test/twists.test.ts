@@ -72,6 +72,12 @@ describe('fights with a rule of their own', () => {
     expect(run(w, () => standing() === 0, 1)).toBe(true);
   });
 
+  it('the hedge holds against the blows of those inside it', () => {
+    const w = begun('closing-hedge'), b = w.bodies, [x, y] = w.twist!.mid;
+    b.hp[0] = b.maxHp[0] = 1e6;
+    expect(run(w, () => b.kind.some((k, i) => k !== KIND.none && Math.hypot(b.x[i] - x, b.y[i] - y) > w.twist!.n[0] / 100 + 0.5), 40)).toBe(false);
+  });
+
   it('whoever falls leaves a rune, which the wizard has back by going there', () => {
     const w = begun('runes-on-the-ground'), b = w.bodies, r = w.seats.runes, q = w.twist!;
     step(w, idle); r[EL.fire - 1] = 0;

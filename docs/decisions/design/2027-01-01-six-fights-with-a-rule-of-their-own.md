@@ -7,14 +7,14 @@ fights-line: Six new fights, each with a rule that only it has
 ---
 # Six fights, each with one rule of its own
 
-**Decision.** A round of six fights to rate, each about one rule that no other fight has. The rules are trials: nothing outside these six changes. The player reads the rule on the card before the fight.
+**Decision.** A round of six fights to rate, each about one rule that no other fight has. The rules are trials: nothing outside these six changes. The player reads the rule on the card before the fight, and under its name while it goes on.
 
 | Fight | Its rule | Why circling and bursting the ball isn't enough |
 | --- | --- | --- |
 | Powder runners | Some goblins carry a lit keg and run faster than a wizard walks. Killed, or close to you, the keg goes off, on goblins too. | Distance doesn't hold them. Shot in the crowd they are your bomb. |
 | Two callers | Two necromancers far apart call the dead up again where they fell. With the last caller gone, all their dead drop. | Beating the nearest never ends, and there is nobody to clean up afterwards. |
 | Hold the stone | Stand near a stone for 30 s in all and it beats everybody. They never stop coming. Your runes come back twice as fast there. | Running away wins nothing. |
-| The closing hedge | A ring of thorns closes in until its shaman falls. Fire burns a way through for a while. | The room to run in gets smaller. |
+| The closing hedge | A ring of thorns closes in until its shaman falls. You can burn a way through for a while; enemies can't break it. | The room to run in gets smaller. |
 | Runes where they fall | Runes hardly come back by themselves. Whoever falls leaves some on the ground for 12 s. | You have to go where they fell. |
 | Volleys | The archers shoot together, high up, at marked ground: across your way, round you, or on you. | Running on in the same curve takes you into the marks. |
 
@@ -25,8 +25,8 @@ fights-line: Six new fights, each with a rule that only it has
 | Fight | Won of 32 | Health bars lost | Seconds (middle) | A wizard who only circles loses in 10 s |
 | --- | --- | --- | --- | --- |
 | Powder runners | 22 | 1.3 | 43 | 0.65 |
-| Two callers | 23 | 1.4 | 62 | 0.57 |
-| Hold the stone | 18 | 1.6 | 51 | 0.41 |
+| Two callers | 24 | 1.4 | 66 | 0.57 |
+| Hold the stone | 23 | 1.3 | 53 | 0.41 |
 | The closing hedge | 26 | 0.8 | 41 | 0.98 |
 | Runes where they fall | 32 | 0.6 | 97 | 0.46 |
 | Volleys | 31 | 0.7 | 57 | 1.01 |
@@ -37,7 +37,7 @@ The fights rated 1 for fun cost a circling wizard 0.3 to 0.45, those rated 4 cos
 
 **Rejected.**
 - More enemies: tedious, in the user's words.
-- A dead knight among those who get up again, and one among those who leave runes: the script won 1 of 12 and 6 of 11, and most of the harm was the knight's.
+- A dead knight among those who get up again, and one among those who leave runes: the script won 1 of 12 and 6 of 11 (with more enemies than now), and most of the harm was the knight's.
 - A keg goblin one has to chase: they come at you, so the choice is when to shoot and who is beside it.
 - Marks that follow you: dodging shouldn't be what the whole fight is about.
 

@@ -82,7 +82,7 @@ export interface Challenge {
   readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */
   readonly hurls?: true;
-  /** A rule of this fight's own (twists.ts), and what the player is told of it before and while they fight. */
+  /** A rule of this fight's own (twists.ts), and what the player is told of it, before they fight and over it. */
   readonly twist?: TwistKind;
   readonly rule?: string;
   /** Times everybody's health. */

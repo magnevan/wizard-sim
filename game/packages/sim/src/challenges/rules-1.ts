@@ -26,7 +26,7 @@ export const RULES_1: Round = {
       rule: 'The necromancers call the dead up again where they fell. With the last of them gone, every one of their dead drops.',
       groups: [{ who: [['necromancer', -15, -5], ['necromancer', 15, -5], ...row('skeleton', 3, -12, -4, 1.4, true), ...row('skeleton', 3, 12, -4, 1.4, true), ...row('archer', 2, 0, -13, 5)] }],
       aim: { feel: 'Tested', most: 'grows', beside: 'habit' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'Go through the dead at one caller and then the other, or keep beating the dead where they can\'t be called for a while.', why: 'Fighting whoever is nearest never ends. The script won 23 of 32 for 1.4 health bars. The callers stand far apart, so one Blink doesn\'t settle it.' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'Go through the dead at one caller and then the other, or keep beating the dead where they can\'t be called for a while.', why: 'Fighting whoever is nearest never ends. The script won 24 of 32 for 1.4 health bars. The callers stand far apart, so one Blink doesn\'t settle it.' },
     },
     {
       id: 'hold-the-stone', name: 'Hold the stone', place: 'crossroads', start: [0, 3], twist: 'stone', sudden: true, rocks: [[-0.3, 0, 0.3, 0]],
@@ -38,7 +38,7 @@ export const RULES_1: Round = {
         { at: 21, who: [...row('goblin', 4, -24, 3, 1.3, true), ...row('fire pots', 2, 26, 0, 4, true)] },
       ],
       aim: { feel: 'Stretched', most: 'room', beside: 'close' },
-      guess: { looks: 2, hard: 4, fun: 4, choice: 'Stand there and take it for the runes, or leave the ring to breathe while more of them come.', why: 'The one where running away costs something every second. The script won 18 of 32 for 1.6 health bars, the fewest of the round.' },
+      guess: { looks: 2, hard: 4, fun: 4, choice: 'Stand there and take it for the runes, or leave the ring to breathe while more of them come.', why: 'The one where running away costs something every second. The script won 23 of 32 for 1.3 health bars.' },
     },
     {
       id: 'closing-hedge', name: 'The closing hedge', place: 'crossroads', start: [0, 5], twist: 'hedge', sudden: true,
@@ -49,7 +49,7 @@ export const RULES_1: Round = {
     },
     {
       id: 'runes-on-the-ground', name: 'Runes where they fall', place: 'verge', start: [0, 4], twist: 'motes', sudden: true,
-      rule: 'Your runes don\'t come back by themselves. Whoever falls leaves some on the ground for 12 seconds: go and fetch them.',
+      rule: 'Your runes hardly come back by themselves. Whoever falls leaves some on the ground for 12 seconds: go and fetch them.',
       groups: [
         { who: [...row('goblin', 6, 0, -9, 1.3), ...row('skeleton', 3, 0, -11, 1.6)] },
         { at: 9, left: 3, who: [...row('goblin', 4, 24, 0, 1.3, true), ...row('archer', 2, 26, 0, 4, true)] },

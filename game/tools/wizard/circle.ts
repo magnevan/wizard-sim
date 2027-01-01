@@ -1,0 +1,35 @@
+/** One process's share of the circle test (circle.mjs starts them): a line of JSON for each fight, way of moving and seed. */
+import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import * as config from '../../packages/sim/src/config';
+import { plainInput } from '../../packages/client/src/match-log';
+import { watcher } from './watch';
+
+const o = JSON.parse(process.argv[2]) as { fights: string[]; n: number; secs: number; /** Somebody falls every so many s, whoever it is, so that the next wave comes. */ falls: number; rules: Record<string, number>; shard: number; of: number };
+for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], config as unknown) as Record<string, number> | undefined; if (typeof t?.[last] !== 'number') throw new Error(`no number ${path} in config.ts`); t[last] = v; }
+await loadRoom('challenge');
+/** How far from the middle of the enemies it runs, u; 0: it stands still. */
+const ROUNDS = [0, 5, 8, 11, 14];
+let k = 0;
+for (let s = 0; s < o.n; s++) for (const id of o.fights) for (const round of ROUNDS) if (k++ % o.of === o.shard) {
+  const seed = 11 + s * 7, side = s % 2 ? 1 : -1, w = createWorld(seed, 1, { room: 'challenge', checkpoint: id }), b = w.bodies;
+  b.x[0] += ((seed * 7) % 5) * 0.4 - 0.8; b.y[0] += ((seed * 3) % 5) * 0.3 - 0.6;
+  const seen = watcher(w); let on = 0, one = 0, looks = 0;
+  for (let t = 0; t < 120 * 60 && on < o.secs * 60 && !challengeNow(w)!.over; t++) {
+    const foes: number[] = []; let cx = 0, cy = 0;
+    for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) { foes.push(q); cx += b.x[q]; cy += b.y[q]; }
+    let input = NO_INPUT;
+    if (foes.length && (round || !challengeNow(w)!.secs)) {
+      const dx = b.x[0] - cx / foes.length, dy = b.y[0] - cy / foes.length, d = Math.hypot(dx, dy) || 1, go = challengeNow(w)!.secs > 0, out = go ? Math.max(-1, Math.min(1, (round - d) / 2)) : -1, turn = go ? side * Math.sqrt(1 - out * out * 0.8) : 0, x = (dx / d) * out - (dy / d) * turn, y = (dy / d) * out + (dx / d) * turn, l = Math.hypot(x, y) || 1;
+      input = { ...NO_INPUT, moveX: Math.round((x / l) * 127), moveY: Math.round((y / l) * 127) };
+    }
+    step(w, [plainInput(input), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); seen.tick(input);
+    if (challengeNow(w)!.secs > 0) on++;
+    if (on && on % 30 === 0 && foes.length > 3) { // do all the threats come from one side?
+      const a = foes.filter((q) => Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) < 18).map((q) => Math.atan2(b.y[q] - b.y[0], b.x[q] - b.x[0])).sort((p, q) => p - q);
+      if (a.length > 3) { looks++; if (Math.max(...a.map((v, q) => (q + 1 < a.length ? a[q + 1] : a[0] + 2 * Math.PI) - v)) > 4 * Math.PI / 3) one++; }
+    }
+    if (on && foes.length > 1 && on % Math.round(o.falls * 60) === 0) b.hp[foes[(on * 7 + seed) % foes.length]] = 0;
+    b.hp[0] = b.maxHp[0]; // it can't fall
+  }
+  const e = seen.end(); console.log(JSON.stringify({ id, round, seed, lost: e.lost, per10: +(e.lost / Math.max(1, e.secs) * 10).toFixed(3), secs: e.secs, falls: e.falls, near: e.near, oneSide: looks ? +(one / looks).toFixed(2) : null, speed: e.speed, by: e.by }));
+}

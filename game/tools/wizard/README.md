@@ -24,3 +24,5 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 **`people.json`** holds what the same watcher (`watch.ts`) counted in that player's replayed fights. Replays only fit the build they came from.
 
 **How far to trust it:** the page linked above. In short: levels come out in order and the average of `player` is near the player's, but it can't be trusted yet to say which fight is harder than which. What it is better at is saying what a fight asks for: take a kind of spell away with `ban` and see in which fights it is missed.
+
+**A wizard who only runs.** `node tools/wizard/circle.mjs --fights two-stones,pack-around` plays one who never casts and can't fall, running circles round the enemies at four distances, and standing still. It prints the health lost in 10 s at the distance that costs least, and the share of the time in which all enemies within 18 u are inside a third of a circle. `--rules` as above, `--falls 2.5` lets an enemy drop every 2.5 s so that later groups come.

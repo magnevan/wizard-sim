@@ -101,6 +101,30 @@ describe('running from enemies', () => {
     expect([fast > 4.5, fast < BODY.walkSpeed, Math.min(far(at[0], at[1]), far(at[1], at[2]), far(at[0], at[2])) > 3]).toEqual([true, true, true]);
   });
 
+  it('an arrow misses who runs circles, unless archers read a circle, and then it misses who keeps turning back', () => {
+    const was = HUNT.round, struck = (round: number, back: number): number => {
+      HUNT.round = round;
+      const w = field('foes', ARCH.caster, [[-8, 0]]), b = w.bodies; let hits = 0, side = 1;
+      for (let k = 0; k < 40 * 60; k++) {
+        if (back && k % back === 0) side = -side;
+        const dx = b.x[0] - b.x[MAX_SEATS], dy = b.y[0] - b.y[MAX_SEATS], d = Math.hypot(dx, dy), out = Math.max(-1, Math.min(1, 8 - d));
+        go(w, Math.atan2((dy / d) * out + (dx / d) * side, (dx / d) * out - (dy / d) * side) / (2 * Math.PI), 1, () => { hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+      }
+      return hits;
+    };
+    try { const [line, round, back] = [struck(0, 0), struck(1, 0), struck(1, 70)]; expect({ line: line <= 2, round: round >= 8, back: back <= round / 2 }, `${line} ${round} ${back}`).toEqual({ line: true, round: true, back: true }); } finally { HUNT.round = was; }
+  });
+
+  it('archers who surround get all the way round who stands, and stay side by side without the rule', () => {
+    const was = HUNT.ring, widest = (ring: number): number => {
+      HUNT.ring = ring;
+      const w = field('foes', ARCH.caster, [[-9, -3], [-9, -1.5], [-9, 0], [-9, 1.5], [-9, 3]]), b = w.bodies, gaps: number[] = [];
+      for (let k = 0; k < 16 * 60; k++) go(w, 0, 1, () => { if (k > 8 * 60) { const a = [0, 1, 2, 3, 4].map((q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q); gaps.push(Math.max(...a.map((v, q) => (q < 4 ? a[q + 1] : a[0] + 2 * Math.PI) - v)) * 180 / Math.PI); } }, 0);
+      return gaps.reduce((p, q) => p + q, 0) / gaps.length;
+    };
+    try { const [line, half, round] = [widest(0), widest(0.5), widest(1)]; expect({ line: line > 200, half: half > 150 && half < 250, round: round < 120 }, `widest gap between two of them: ${line} ${half} ${round}`).toEqual({ line: true, half: true, round: true }); } finally { HUNT.ring = was; }
+  });
+
   it('archers walk once they are near', () => {
     const w = field('foes', ARCH.caster, [[-16, 0]]), b = w.bodies, i = MAX_SEATS, paces: number[] = [];
     go(w, 0, 60 * 8, () => { const d = Math.hypot(b.x[i], b.y[i]); if (d < 9.2) paces.push(Math.hypot(b.vx[i], b.vy[i])); }, 0);

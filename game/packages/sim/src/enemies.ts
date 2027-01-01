@@ -35,7 +35,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
+import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -546,6 +546,8 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
   if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
+  const ring = ringSpot(w, i, t, keep);
+  if (ring && !rockBetween(w, i, tx, ty, ring[0], ring[1])) return ring;
   const [x, y] = keepSpot(w, i, keep, tx, ty), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy), on = Math.min(1, LOOK_ON / (d || 1));
   if (!rockBetween(w, i, tx, ty, b.x[i] + dx * on, b.y[i] + dy * on) && !rockBetween(w, i, tx, ty, x, y)) return [x, y];
   // going there would put the rock between them again: it shoots from here, or comes nearer

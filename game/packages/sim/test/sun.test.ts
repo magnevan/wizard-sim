@@ -176,5 +176,5 @@ it('plays the same from a snapshot in the middle of it', () => {
 
 it.each([1, 2, 4])('%i can win it', (n) => {
   const w = createWorld(5, n, { room: 'pit' }), s = plays(w, party(), 420, (v) => now(v).phase === SUN_PHASE.won);
-  expect(s).toBeGreaterThan(80);
+  expect(s).toBeGreaterThan(n > 2 ? 55 : 80); // (four don't stop each other's shots. why: design/2027-01-01-shots-go-through-friends)
 }, 60000);

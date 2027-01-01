@@ -277,8 +277,9 @@ export const COMBAT = {
  * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
  * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
  * why: code/2026-12-28-friendly-fire-in-three
+ * `through` (1 = on): while those three are 0, your shots and beams go through a friend in their way. why: design/2027-01-01-shots-go-through-friends
  */
-export const FRIENDLY = { damage: 0, push: 0, control: 0 };
+export const FRIENDLY = { damage: 0, push: 0, control: 0, through: 1 };
 
 /**
  * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as

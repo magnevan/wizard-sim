@@ -138,6 +138,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (w.sledge && hitsIce(w, t, els, at, o)) return 0; // (all of it: his share below is of what goes on through)
   if (w.bell && hitsBell(w, t, els, at, o)) return 0;
+  const given = o; // (what leaks through a guard is hit for again, and takes the mode's share then)
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
@@ -158,7 +159,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (covered || (arch.guard && (o.frontal || b.arch[t] === ARCH.wheeler) && guardMeets(w, t, o.dirX, o.dirY))) {
       if (tick % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked', shape: hitKind, src, by: covered ? by : t, look: deepest(els, at, 0), ...metAt(w, covered ? by : t, t, o.dirX, o.dirY) });
       if (covered || o.heal) return 0;
-      const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...o, scale: o.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
+      const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...given, scale: given.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
       wearGuard(w, t, dealt * (1 / leaks - 1));
       leaked = t;
       return dealt;

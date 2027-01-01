@@ -8,7 +8,7 @@
  *   hedge    a ring of thorns that closes in on everybody until the shaman who sings to it is beaten.
  *   motes    runes hardly come back by themselves: whoever falls leaves some on the ground for a while, to be fetched.
  *   volleys  the archers shoot together, high, at marked places: where you are, where you are going, or all round you.
- *   might    what a wizard casts from within a ring on the ground hits harder. In some fights the ring goes on to the next of its places every so often.
+ *   might    the spells and blows of a wizard within a ring on the ground hit harder. In some fights the ring goes on to the next of its places every so often.
  *
  * All of its state is in w.twist. The drawing of it is view3d/twists.ts. why: design/2027-01-01-six-fights-with-a-rule-of-their-own
  */
@@ -50,7 +50,7 @@ export const TWIST = {
   /** × RUNES.regen of a push without a light; u from which a light is taken; by its size, × RUNES.regen with it, and s it lasts; and u from which who keeps a place at one notices a wizard, and who near him does then. */
   push: { runes: 0.7, near: 1.9, light: { small: [2, 10], great: [4, 15] }, sees: 9, with: 8 },
   /** u from the middle of a ring of might that are within it; × the harm an enemy takes from a wizard there; and s before it goes on that its next place shows. */
-  might: { near: 3, harm: 2, shows: 4 },
+  might: { near: 3, harm: 2.5, shows: 4 },
   /** s to the first volley, between two, and from the marks to the arrows; how wide a mark is, u; what one does and how hard it shoves. */
   volleys: { first: 2.5, every: 3.6, falls: 1.8, wide: 1.6, damage: 20, knock: 3 },
 } as const;
@@ -236,8 +236,8 @@ function tickMight(w: World, stays: number): void {
 }
 /** Is (x, y) within the ring? */
 export const inMight = (w: World, x: number, y: number): boolean => hasTwist(w, 'might') && len(x - w.twist!.mid[0], y - w.twist!.mid[1]) <= TWIST.might.near;
-/** × the harm that body t takes from `src`. */
-export const mightShare = (w: World, t: number, src: number): number => (src >= 0 && src < MAX_SEATS && w.bodies.kind[t] === KIND.enemy && inMight(w, w.bodies.x[src], w.bodies.y[src]) ? TWIST.might.harm : 1);
+/** × the harm that body t takes from `src`, by where that wizard is as it lands. */
+export const mightShare = (w: World, t: number, src: number): number => (src >= 0 && src < MAX_SEATS && w.bodies.kind[t] === KIND.enemy && !w.bodies.downed[src] && inMight(w, w.bodies.x[src], w.bodies.y[src]) ? TWIST.might.harm : 1);
 /** Where the ring goes next, and s until then; null while that doesn't show. */
 export function mightNext(w: World): { x: number; y: number; secs: number } | null {
   const q = w.twist!, secs = q.n[N.goes] / T(1);

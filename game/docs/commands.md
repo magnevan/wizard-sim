@@ -96,6 +96,7 @@ node tools/pieces/page.mjs # the library of fight pieces as a page (the same REA
 node tools/wizard/like.mjs shots/tmp/now                              # does it fight, lose and find fights hard as the player did? (films from run.mjs --film; tools/wizard/README.md)
 node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)
 node tools/chase/build.mjs # a page with goblins as dots that chase you by the game's rules; try.mjs beside it measures a rule on a runner (tools/chase/README.md)
+node tools/casters/build.mjs # a page of small fights with a caster in each, as it is today and as proposed (tools/casters/README.md)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
 npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/

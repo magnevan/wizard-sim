@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Enemy caster test field</title>
+<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger, tap to shoot, and fight goblins, skeletons and archers drawn as circles who have a spellcaster with them. Six small fights, one for each caster's job, each played with the caster as it is today or as proposed.">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+#top{display:flex;align-items:center;gap:12px;padding:8px 12px;font-weight:700;background:#20301a;color:#f4f7e6;font-variant-numeric:tabular-nums}
+#bar{flex:1;height:12px;border-radius:6px;background:#4b5a42;overflow:hidden}#bar i{display:block;height:100%;background:#8fd05a}
+main{flex:1;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#say{position:absolute;left:0;right:0;top:12px;text-align:center;pointer-events:none;padding:0 16px;font-weight:700}
+footer{background:#f4f7e6;padding:8px 10px 12px;display:grid;gap:8px}
+.row{display:flex;gap:6px}.row button{flex:1}
+#scene{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#scene button{padding:4px 0;font-size:14px}
+button{min-height:44px;border:0;border-radius:8px;background:#d3ddb6;color:#20301a;font:inherit;font-weight:600;padding:4px 6px}
+button[aria-pressed=true]{background:#20301a;color:#f4f7e6}button:focus-visible{outline:3px solid #c2461f}
+#act button{background:#2b5fd0;color:#fff}#act button:disabled{background:#a9b6cf;color:#20301a}#act #again{background:#d3ddb6;color:#20301a}
+#job{margin:0;font-size:15px;min-height:5.4em}#job b{font-weight:800}
+</style></head><body>
+<div id="top"><span id="hp"></span><div id="bar"><i></i></div><span id="time">0 s</span></div>
+<main><canvas id="c"></canvas><div id="say"></div></main>
+<footer>
+<div id="scene"></div>
+<div class="row" id="rule"><button data-v="today">Today</button><button data-v="idea">Idea</button></div>
+<p id="job"></p>
+<div class="row" id="act"><button id="burst">Burst</button><button id="blink">Blink</button><button id="again">Start over</button></div>
+</footer>
+<script type="module">
+import { GROUNDS, HANDS, SCENES, begin, blink, burst, isCaster, look, play, ready, shapes, shoot } from './casters.js';
+const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
+const COLOUR = { fire: '#d9480f', cold: '#2a8fc7', life: '#2f9e44', shield: '#3aa18f', bones: '#5f3dc4' };
+const TEXT = {
+  fire: ['Fire', 'Burns the spot you stood on a second ago. If you are walking, you never notice.', 'Lays a wall of fire across the way you are running. <b>Your answer:</b> turn, Blink over it, or kill him first. In the game, Water puts it out.'],
+  cold: ['Frost', 'Sprays frost from close by. It turns slowly, so it seldom reaches you.', 'Sends a freezing cloud that creeps after you. It slows you at once and hurts after a second. <b>Your answer:</b> don’t settle in one place. Lead it away from where you want to stand.'],
+  life: ['Mender', 'Mends whoever is hurt, but is soon left behind when the fight moves.', 'Keeps up, and mends only the big ones, along a green line. <b>Your answer:</b> go for him, or step into the line: then it heals you instead.'],
+  shield: ['Glass', 'Holds a small pane before one friend. It breaks at the first hard blow.', 'Carries a wide pane in front of the archers as they come on. Their arrows pass, your spells don’t. <b>Your answer:</b> get round it, or break it with about five shots.'],
+  bones: ['Bones', 'The necromancer throws a slow bolt now and then.', 'Calls the fallen back up, one at a time, for as long as he stands. When he falls, they all drop. <b>Your answer:</b> push through to him, or hold out and pay for it.'],
+  two: ['Two', 'Fire and Frost together, as they are today.', 'Fire punishes running and Frost punishes standing still, so together they keep asking you for the other.'],
+};
+const s = { scene: 'fire', rule: 'idea' }; let f, seed = 1, go = [0, 0], begun = false, flash = 0, boom = 0, bolt = null, trail = [];
+$('scene').innerHTML = Object.keys(SCENES).map((k) => `<button data-v="${k}">${TEXT[k][0]}</button>`).join('');
+function over() {
+  f = begin(seed++, s.scene, s.rule === 'idea'); begun = false; boom = flash = 0; bolt = null; trail = [];
+  for (const k of ['scene', 'rule']) for (const b of $(k).children) b.setAttribute('aria-pressed', s[k] === b.dataset.v);
+  $('job').innerHTML = TEXT[s.scene][s.rule === 'idea' ? 2 : 1]; $('say').textContent = 'Drag to run, tap to shoot';
+}
+for (const k of ['scene', 'rule']) for (const b of $(k).children) b.onclick = () => { s[k] = b.dataset.v; over(); };
+const bursts = () => { begun = true; if (burst(f)) boom = 14; }, blinks = () => { begun = true; const v = f.w.bodies, l = Math.hypot(...go) || Math.hypot(v.vx[0], v.vy[0]); if (l > 0.1) { const d = Math.hypot(...go) ? go : [v.vx[0] / l, v.vy[0] / l]; blink(f, ...d); } };
+$('burst').onclick = bursts; $('blink').onclick = blinks; $('again').onclick = over;
+const view = () => { const W = c.clientWidth, H = c.clientHeight; return [W, H, Math.max(11, Math.min(W, H) / 27)]; };
+const shot = (e) => { const q = c.getBoundingClientRect(), [W, H, z] = view(), b = f.w.bodies; begun = true; const at = shoot(f, b.x[0] + (e.clientX - q.left - W / 2) / z, b.y[0] + (e.clientY - q.top - H / 2) / z); if (at) bolt = { x: b.x[0], y: b.y[0], x2: at[0], y2: at[1], t: 9 }; };
+const held = new Map(); let run = -1;
+c.onpointerdown = (e) => { held.set(e.pointerId, { from: [e.clientX, e.clientY], at: [e.clientX, e.clientY], moved: false }); c.setPointerCapture(e.pointerId); };
+c.onpointermove = (e) => { const h = held.get(e.pointerId); if (!h) return; const x = e.clientX - h.from[0], y = e.clientY - h.from[1], l = Math.hypot(x, y); if (!h.moved && l < 10) return; h.moved = true; if (run < 0) run = e.pointerId; if (run !== e.pointerId) return; begun = true; if (l > 1) go = [x / l, y / l]; if (l > 60) h.from = [e.clientX - x / l * 60, e.clientY - y / l * 60]; };
+c.onpointerup = c.onpointercancel = (e) => { const h = held.get(e.pointerId); held.delete(e.pointerId); if (run === e.pointerId) { run = -1; go = [0, 0]; } else if (h && !h.moved && e.type === 'pointerup') shot(e); };
+const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+const steer = () => { const v = [...keys].reduce((p, k) => [p[0] + KEY[k][0], p[1] + KEY[k][1]], [0, 0]), l = Math.hypot(...v); go = l ? [v[0] / l, v[1] / l] : [0, 0]; };
+onkeydown = (e) => { if (e.code === 'Space' && e.target === document.body) { bursts(); e.preventDefault(); } if (e.code === 'ShiftLeft') blinks(); if (KEY[e.code]) { keys.add(e.code); begun = true; steer(); e.preventDefault(); } }; onkeyup = (e) => { if (keys.delete(e.code)) steer(); }; onblur = () => { keys.clear(); go = [0, 0]; };
+const path = (pts) => { g.beginPath(); pts.forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); }, dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+function draw() {
+  const r = Math.min(3, devicePixelRatio), [W, H, z] = view(); if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
+  const b = f.w.bodies, cx = b.x[0], cy = b.y[0], time = f.secs;
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z);
+  g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
+  g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40); g.lineCap = g.lineJoin = 'round';
+  const ground = SCENES[s.scene].ground, rock = GROUNDS[ground], line = ground === 'walls' ? 1 : 6; g.fillStyle = '#8d9581'; g.strokeStyle = line === 1 ? '#5d6653' : '#6d7562'; g.lineWidth = line === 1 ? 0.6 : 0.3;
+  for (let k = 0; k < rock.length; k += line) { path([[rock[k][0], rock[k][1]], ...rock.slice(k, k + line).map((q) => [q[2], q[3]])]); if (line > 1) g.fill(); g.stroke(); }
+  const all = shapes(f);
+  for (const q of all) {
+    if (q.k === 'mark') { path(q.line); g.strokeStyle = '#d9480f'; g.setLineDash([0.3, 0.6]); g.lineWidth = 0.15 + 0.3 * q.u; g.stroke(); g.setLineDash([]); }
+    if (q.k === 'fire') { path(q.line); g.globalAlpha = Math.min(1, 0.35 + q.u * 2); g.strokeStyle = '#d9480f'; g.lineWidth = 1.3; g.stroke(); g.strokeStyle = '#ffb02e'; g.lineWidth = 0.55 + 0.15 * Math.sin(time * 14); g.stroke(); g.globalAlpha = 1; }
+    if (q.k === 'pool') dot(q.x, q.y, q.r, '#f0803acc'); if (q.k === 'ring') { g.strokeStyle = '#d9480f'; g.lineWidth = 0.12; g.beginPath(); g.arc(q.x, q.y, q.r, 0, 7); g.stroke(); dot(q.x, q.y, q.r * Math.min(1, q.u), '#f0803a55'); }
+    if (q.k === 'cloud') { g.globalAlpha = Math.max(0, q.u); dot(q.x, q.y, q.r, '#9fd6f2b0'); g.strokeStyle = '#2a8fc7'; g.lineWidth = 0.12; g.stroke(); for (let k = 0; k < 5; k++) { const a = k * 1.257 + time * 0.8; dot(q.x + Math.cos(a) * q.r * 0.55, q.y + Math.sin(a) * q.r * 0.55, q.r * 0.28, '#ffffff66'); } g.globalAlpha = 1; }
+    if (q.k === 'mend' || q.k === 'frost' || q.k === 'call') { path([[q.x, q.y], [q.x2, q.y2]]); g.strokeStyle = { mend: '#2f9e44aa', frost: '#2a8fc7aa', call: '#5f3dc4aa' }[q.k]; g.lineWidth = q.k === 'call' ? 0.12 : 0.4 + 0.1 * Math.sin(time * 10); g.stroke(); if (q.k === 'call') { g.beginPath(); g.arc(q.x2, q.y2, 0.9, -1.57, -1.57 + 6.28 * q.u); g.stroke(); } }
+    if (q.k === 'bones') { g.strokeStyle = '#77806a'; g.lineWidth = 0.16; path([[q.x - 0.35, q.y - 0.25], [q.x + 0.35, q.y + 0.25]]); g.stroke(); path([[q.x - 0.35, q.y + 0.25], [q.x + 0.35, q.y - 0.25]]); g.stroke(); }
+  }
+  g.strokeStyle = '#2b6cff55'; g.lineWidth = 0.25; path(trail); g.stroke(); if (boom > 0) dot(cx, cy, HANDS.r, '#ffffffaa');
+  const dots = look(f.w); g.lineCap = 'butt';
+  for (const d of dots) if (d.line && d.hp >= 100) { g.strokeStyle = d.runs ? '#8a6a5088' : '#8a6a5040'; g.lineWidth = d.r * 2; path([[d.x, d.y], d.line]); g.stroke(); }
+  g.lineCap = 'round';
+  for (const d of dots) {
+    const who = isCaster(f, d), r2 = who ? 0.6 : Math.max(0.42, d.r), archer = !who && d.hp === 68, col = who ? COLOUR[who] : d.hp >= 100 ? '#6d5140' : archer ? '#8a7a1e' : '#e08a1e';
+    dot(d.x, d.y, r2, d.hp >= 100 || who ? '#f4f7e6' : col);
+    if (d.hp >= 100 || who) { g.fillStyle = col; g.beginPath(); g.moveTo(d.x, d.y); g.arc(d.x, d.y, r2, -1.5708, -1.5708 + 6.2832 * d.left / d.hp); g.fill(); g.strokeStyle = col; g.lineWidth = 0.1; g.beginPath(); g.arc(d.x, d.y, r2, 0, 7); g.stroke(); }
+    if (who) { g.strokeStyle = '#20301a'; g.lineWidth = 0.14; path([[d.x + 0.75, d.y + 0.6], [d.x + 0.75, d.y - 0.9]]); g.stroke(); dot(d.x + 0.75, d.y - 1, 0.26, col); }
+    if (archer) { g.strokeStyle = '#20301a'; g.lineWidth = 0.1; g.beginPath(); g.arc(d.x, d.y, 0.62, -0.9, 0.9); g.stroke(); }
+    if (d.hits) { g.strokeStyle = '#20301a'; g.lineWidth = 0.14; g.beginPath(); g.arc(d.x, d.y, r2, 0, 7); g.stroke(); }
+  }
+  for (const m = f.w.missiles, n = m.x.length; ;) { for (let k = 0; k < n; k++) if (m.life[k] > 0 && (m.vx[k] || m.vy[k])) { const v = Math.hypot(m.vx[k], m.vy[k]); g.strokeStyle = '#20301a'; g.lineWidth = 0.12; path([[m.x[k], m.y[k]], [m.x[k] - m.vx[k] / v * 0.9, m.y[k] - m.vy[k] / v * 0.9]]); g.stroke(); } break; }
+  for (const q of all) if (q.k === 'glass') { path([[q.x, q.y], [q.x2, q.y2]]); g.strokeStyle = '#3aa18f'; g.lineWidth = 0.45; g.stroke(); g.strokeStyle = '#e6fff8'; g.lineWidth = 0.1 + 0.25 * q.u; g.stroke(); }
+  if (bolt?.t > 0) { path([[bolt.x, bolt.y], [bolt.x2, bolt.y2]]); g.strokeStyle = '#2b6cff'; g.lineWidth = bolt.t / 9 * 0.3; g.stroke(); bolt.t--; }
+  dot(cx, cy, 0.5, flash > 0 ? '#fff' : '#2b6cff'); g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.stroke();
+}
+let last = 0, due = 0;
+function frame(now) {
+  due += Math.min(100, now - last); last = now;
+  while (due >= 1000 / 60) { due -= 1000 / 60; if (!begun || f.over) continue; if (play(f, ...go) > 1) flash = 6; else flash--; boom--; if (Math.round(f.secs * 60) % 6 === 0) { trail.push([f.w.bodies.x[0], f.w.bodies.y[0]]); if (trail.length > 30) trail.shift(); } }
+  const hp = Math.max(0, Math.round(f.hp / HANDS.health * 100)); $('hp').textContent = hp + ' health'; $('bar').firstElementChild.style.width = hp + '%'; $('time').textContent = Math.floor(f.secs) + ' s';
+  for (const [k, t, n] of [['burst', f.burstT, 'Burst'], ['blink', f.blinkT, 'Blink']]) { $(k).disabled = t > 0; $(k).textContent = t > 0 ? `${n} in ${Math.ceil(t / 60)}` : n; }
+  if (begun) $('say').textContent = f.over === 'won' ? 'Won. Try it the other way?' : f.over ? 'You fell. Start over?' : '';
+  draw(); requestAnimationFrame(frame);
+}
+await ready; over(); window.field = { s, over, get f() { return f; }, start() { begun = true; }, steer(v) { go = v; } }; requestAnimationFrame((t) => { last = t; frame(t); });
+</script></body></html>

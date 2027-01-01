@@ -197,15 +197,25 @@ describe('running from enemies', () => {
     } finally { HUNT.bend = was; }
   });
 
-  it('big ones who surround take places apart from each other, and come straight in without small ones who do', () => {
-    const { block, big } = HUNT, spread = (b0: number): number => {
-      HUNT.block = b0; HUNT.big = 2.5;
+  it('big ones come at who walks from places apart from each other, and straight at who stands', () => {
+    const { block, big, bend } = HUNT, spread = (b0: number): number => {
+      HUNT.block = b0; HUNT.big = b0 ? 2.5 : 0;
       const w = field('foes', ARCH.cultBruiser, [[-6, -0.8], [-6, 0.8], [-7, 0]]), b = w.bodies;
-      for (let k = 0; k < 360; k++) { awake(w); for (let q = 0; q < 3; q++) if (b.ai[MAX_SEATS + q] === AI.approach) b.aiT[MAX_SEATS + q] = 0; go(w, 0, 1, undefined, 0); } // (none gets to charge)
-      const a = [0, 1, 2].map((q) => Math.atan2(b.y[MAX_SEATS + q], b.x[MAX_SEATS + q])).sort((p, q) => p - q);
+      for (let k = 0; k < 360; k++) { awake(w); for (let q = 0; q < 3; q++) if (b.ai[MAX_SEATS + q] === AI.approach) b.aiT[MAX_SEATS + q] = 0; go(w, k / 420, 1); } // (none gets to charge)
+      const a = [0, 1, 2].map((q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q);
       return 1 - Math.max(a[1] - a[0], a[2] - a[1], a[0] + 2 * Math.PI - a[2]) / 2 / Math.PI;
     };
-    try { const [round, side] = [spread(12), spread(0)]; expect([round > 0.5, side < round], `${round} ${side}`).toEqual([true, true]); } finally { HUNT.block = block; HUNT.big = big; }
+    const met = (arch: number): number => { // at who stands, with goblins about
+      HUNT.block = 12; HUNT.big = 2.5; HUNT.bend = 25;
+      const w = field('foes', arch, [[-9, -1], [-9, 1]]); let hits = 0;
+      for (const [x, y] of ring(8, 5)) spawnEnemy(w, ARCH.swarmer, x, y);
+      for (let k = 0; k < 600; k++) { awake(w); go(w, 0, 1, undefined, 0); hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0 && e.by !== undefined && e.by < MAX_SEATS + 2).length; }
+      return hits;
+    };
+    try {
+      const [round, side, knight, bruiser] = [spread(12), spread(0), met(ARCH.deadKnight), met(ARCH.cultBruiser)];
+      expect({ apart: round > side * 1.5, hit: [knight > 2, bruiser > 2] }, JSON.stringify([round, side, knight, bruiser])).toEqual({ apart: true, hit: [true, true] });
+    } finally { HUNT.block = block; HUNT.big = big; HUNT.bend = bend; }
   });
 
   it('archers walk once they are near', () => {

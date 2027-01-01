@@ -3,7 +3,7 @@ import { AI } from '../../packages/sim/src';
 import { BLAST, HUNT, FAN, blast, chargeFrom, chargersRun, field, flee, look, ready, tick } from './chase';
 
 const o = JSON.parse(process.argv[2]) as { rules: Record<string, number>; secs: number; n: number; ground: string; who: string; blast: boolean; far: number; pace: number };
-for (const [k, v] of Object.entries(o.rules)) { const [t, f] = k.split('.'); (({ HUNT, FAN }) as unknown as Record<string, Record<string, number>>)[t][f] = v; }
+for (const [k, v] of Object.entries(o.rules)) { const [t, f, g] = k.split('.'), on = ({ HUNT, FAN } as unknown as Record<string, Record<string, unknown>>)[t]; if (g) (on[f] as Record<string, number>)[g] = v; else on[f] = v; }
 await ready; chargeFrom(o.far); chargersRun(o.pace);
 const mean = (a: number[]): number => a.reduce((p, q) => p + q, 0) / a.length;
 for (const [n, round] of [[16, false], [40, false], [16, true]] as const) {

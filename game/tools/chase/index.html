@@ -31,14 +31,14 @@ details[open]{max-height:38vh;overflow:auto}
 <script type="module">
 import { BLAST, SKELETON, GROUNDS, HUNT, blast, chargersRun, field, flee, look, ready, tick } from './chase.js';
 const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
-const s = { rule: 'all', who: 'you', n: 16, round: false, ground: 'open', add: 'bruisers', front: 12, bend: 25 }, NAMES = { goblins: 'Nobody big', knights: '+ 2 dead knights', bruisers: '+ 4 cult bruisers', skeletons: 'Skeletons who leap', mixed: 'Mixed group', open: 'Open field', boulders: 'Boulders', walls: 'Walls' }, next = (list, now) => list[(list.indexOf(now) + 1) % list.length], COUNTS = [8, 16, 24, 40];
+const s = { rule: 'all', who: 'you', n: 16, round: false, ground: 'open', add: 'bruisers', front: 12, bend: 25, skel: 6 }, NAMES = { goblins: 'Nobody big', knights: '+ 2 dead knights', bruisers: '+ 4 cult bruisers', skeletons: 'Skeletons who leap', mixed: 'Mixed group', open: 'Open field', boulders: 'Boulders', walls: 'Walls' }, next = (list, now) => list[(list.indexOf(now) + 1) % list.length], COUNTS = [8, 16, 24, 40];
 let w, blows, lost, ready6, ticks, seed = 1, go = [0, 0], held = false, from = null, flash = 0, boom = 0, trail = [];
 const KNOBS = [
   ['How many are in the front rank', 'block', 6, 24, 1], ['How closed the ring is before they close in (degrees open)', 'shut', 60, 240, 6, 360],
-  ['How fast skeletons run (u/s; goblins run 6.4, you 5.5)', 'skeletons', 4, 10, 0.5], ['How sharply a big one\'s charge turns after you (degrees a second; 0: today\'s charge)', 'bend', 0, 120, 5], ['How far off they go round you', 'wide', 3, 9, 0.5], ['How far off the second rank stays', 'back', 5, 14, 0.5], ['How much faster they run to get round you', 'sprint', 1, 1.5, 0.05]];
+  ['How fast skeletons run with Big ones too (u/s; goblins run 6.4, you 5.5)', 'skeletons', 4, 10, 0.5], ['How sharply a big one\'s charge turns after you (degrees a second; 0: today\'s charge)', 'bend', 0, 120, 5], ['How far off they go round you', 'wide', 3, 9, 0.5], ['How far off the second rank stays', 'back', 5, 14, 0.5], ['How much faster they run to get round you', 'sprint', 1, 1.5, 0.05]];
 const over = () => { w = field(seed++, s.n, s.round, s.ground, s.add); blows = lost = ready6 = ticks = 0; trail = []; show(); };
 function show() {
-  HUNT.block = s.rule === 'today' ? 0 : s.front; HUNT.big = s.rule === 'all' ? 2.5 : 0; chargersRun(s.rule === 'all' ? 6 : 0); HUNT.bend = s.rule === 'all' ? s.bend : 0;
+  HUNT.block = s.rule === 'today' ? 0 : s.front; HUNT.big = s.rule === 'all' ? 2.5 : 0; chargersRun(s.rule === 'all' ? 6 : 0); HUNT.bend = s.rule === 'all' ? s.bend : 0; HUNT.run.skeleton = s.rule === 'all' ? s.skel : 6;
   for (const k of ['rule', 'who']) for (const b of $(k).children) if (b.dataset.v) b.setAttribute('aria-pressed', s[k] === b.dataset.v);
   $('add').textContent = NAMES[s.add]; $('ground').textContent = NAMES[s.ground];
   $('n').textContent = s.n + (s.add === 'skeletons' ? ' of them' : s.add === 'mixed' ? ' small ones' : ' goblins'); $('from').textContent = s.round ? 'All round' : 'One side';
@@ -55,8 +55,8 @@ $('from').onclick = () => { s.round = !s.round; over(); };
 $('again').onclick = over;
 $('knobs').innerHTML = KNOBS.map(([t, k, a, b, st]) => `<label>${t}<output id="o-${k}"></output><input type="range" id="k-${k}" min="${a}" max="${b}" step="${st}"></label>`).join('');
 for (const [, k, , , , per = 1] of KNOBS) {
-  const e = $('k-' + k), now = k === 'block' ? 12 : k === 'bend' ? s.bend : k === 'skeletons' ? HUNT.run.skeleton : HUNT[k] * per; e.value = now; $('o-' + k).textContent = +(+e.value).toFixed(2);
-  e.oninput = () => { const v = +e.value; $('o-' + k).textContent = v; if (k === 'skeletons') HUNT.run.skeleton = v; else if (k === 'bend') { s.bend = v; if (s.rule === 'all') HUNT.bend = v; } else if (k === 'block') { s.front = v; if (s.rule !== 'today') HUNT.block = v; } else HUNT[k] = v / per; };
+  const e = $('k-' + k), now = k === 'block' ? 12 : k === 'bend' ? s.bend : k === 'skeletons' ? s.skel : HUNT[k] * per; e.value = now; $('o-' + k).textContent = +(+e.value).toFixed(2);
+  e.oninput = () => { const v = +e.value; $('o-' + k).textContent = v; if (k === 'skeletons') { s.skel = v; if (s.rule === 'all') HUNT.run.skeleton = v; } else if (k === 'bend') { s.bend = v; if (s.rule === 'all') HUNT.bend = v; } else if (k === 'block') { s.front = v; if (s.rule !== 'today') HUNT.block = v; } else HUNT[k] = v / per; };
 }
 c.onpointerdown = (e) => { held = true; from = [e.clientX, e.clientY]; c.setPointerCapture(e.pointerId); show(); };
 c.onpointermove = (e) => { if (!held) return; const x = e.clientX - from[0], y = e.clientY - from[1], l = Math.hypot(x, y); go = l < 8 ? [0, 0] : [x / l, y / l]; if (l > 60) from = [e.clientX - x / l * 60, e.clientY - y / l * 60]; };

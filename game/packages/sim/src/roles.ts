@@ -17,7 +17,7 @@ import { cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
 import { MAX_BODIES, MAX_SEATS, type World } from './world';
 
-/** Each body's part (0: it goes straight in, 1: front rank, 2: second rank, 3: stands off to charge), and the spot it runs to. */
+/** Each body's part (0: it goes straight in, 1: front rank, 2: second rank, 3: one who charges, at its place), and the spot it runs to. */
 const meets = new Uint8Array(MAX_BODIES), meetX = new Float64Array(MAX_BODIES), meetY = new Float64Array(MAX_BODIES);
 /** The wizard each was given its work for: one who goes for another since then (enemies.ts picks after planFan) has none this tick. */
 const whose = new Int32Array(MAX_BODIES);
@@ -35,7 +35,7 @@ export function clearRoles(): void { meets.fill(0); }
 /** Do those round body t who have no room share out what else there is to do? */
 export const sharesOut = (w: World, t: number): boolean => HUNT.block > 0 && !!w.mode.hunts && t < MAX_SEATS;
 
-/** Does body i keep its distance from a wizard whom small ones surround, to charge from there? */
+/** Is body i one of those who charge down a marked line, who come at a walking wizard from places apart from each other? */
 export const standsOff = (w: World, i: number): boolean => { const c = ARCHETYPES[w.bodies.arch[i]].charge; return HUNT.big > 0 && !!c && !c.leaps && !c.thorns; };
 
 /** Is wizard t on the move? */
@@ -89,9 +89,11 @@ export function surround(w: World, t: number, pack: number[], front: number, gap
   }
 }
 
-/** Sends those who charge to their places round wizard t, HUNT.big u off. `toGo` as for surround, which has looked where t is going. */
+/** Sends those who charge to their places round wizard t, HUNT.big u off; at one who stands they come straight in, and charge on their way. `toGo` as for surround. */
 export function standOff(w: World, t: number, big: readonly number[], toGo: Float64Array): void {
+  if (!walks(w, t)) return;
   const b = w.bodies, n = foresee(w, t, big);
+  workAdd('roles places', big.length);
   for (const i of big) {
     const ox = b.x[i] - b.x[t], oy = b.y[i] - b.y[t], d = len(ox, oy) || 1, turn = Math.max(-TURN, Math.min(TURN, toGo[i])), c = cosTurns(turn), s = sinTurns(turn);
     send(w, i, t, ((ox * c - oy * s) / d) * HUNT.big, ((ox * s + oy * c) / d) * HUNT.big, n, 3);
@@ -140,5 +142,5 @@ export function awaits(w: World, i: number, t: number, windup: number): number {
   return Math.max(0, (b.vx[t] * dx + b.vy[t] * dy) / (len(dx, dy) || 1)) * windup * 0.8;
 }
 
-/** Body i's part, for a picture of it (tools/chase): 0 goes straight in, 1 is of the front rank, 2 of the second, 3 stands off to charge. */
+/** Body i's part, for a picture of it (tools/chase): 0 goes straight in, 1 is of the front rank, 2 of the second, 3 is one who charges, at its place. */
 export const rankOf = (i: number): number => meets[i];

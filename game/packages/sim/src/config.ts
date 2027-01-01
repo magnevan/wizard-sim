@@ -579,8 +579,8 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * `block`: how many of the small ones are the front rank, who get round a wizard and then close in together (roles.ts): round them `wide` u
  * off at `sprint` of their pace, until no opening is wider than `shut` turns. The others stay `back` u off, all round. They look `soon` s
  * ahead at most. 0: all of them go as in the modes without hunters.
- * `big`: how far off those who charge down a marked line keep then, u, all round and apart from each other, to charge from there. 0: they come straight at you.
- * `bend`: how far such a charge turns after you as it runs, degrees a second; they then walk on while they wind up, and stop once they are past you. 0: they stand to mark a line ahead of you and run it to its end.
+ * `big`: how near those who charge down a marked line come to a walking wizard then, u, from places all round and apart from each other. 0, or who stands: they come straight at you.
+ * `bend`: how far such a charge turns after you as it runs, degrees a second; they then keep coming while they wind up, and once they are past you they go on after you at once. 0: they stand to mark a line ahead of you and run it to its end.
  * Who shoots runs only to come nearer or to such a place, never to back off.
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */

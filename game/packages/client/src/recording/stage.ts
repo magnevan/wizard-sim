@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, chiefOf, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, challengeNow, chiefOf, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { Captions } from '../captions';
@@ -29,6 +29,8 @@ import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
 import { PostView } from '../view3d/post';
+import { skyOf } from '../world/mood';
+import { SetPieceView } from '../view3d/set-piece';
 import { TwistView } from '../view3d/twists';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
@@ -89,6 +91,9 @@ export class Stage implements Watched {
   private drums: WarDrums | null = null;
   private twists: TwistView | null = null;
   private post: PostView | null = null;
+  private piece: SetPieceView | null = null;
+  /** Is it dimmed for a fight under ground, and the sun and sky as they are without. */
+  private under = false; private was: [number, number] | null = null;
   private risen: DeadRise | null = null;
   private magic: EnemyMagicView | null = null;
   private shades: ShadesView | null = null;
@@ -287,6 +292,8 @@ export class Stage implements Watched {
     this.camera.follow([{ x: mx + (near.x - mx) * near.over, y: my + (near.y - my) * near.over }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);
     cam.far = dist * 4; cam.updateProjectionMatrix();
+    const under = !!(w.piece && challengeNow(w)?.fight.dark);
+    if (under !== this.under) { this.under = under; const sky = skyOf(this.scene)!; this.was ??= [this.sun.intensity, sky.intensity]; this.sun.intensity = this.was[0] * (under ? 0.6 : 1); sky.intensity = this.was[1] * (under ? 0.7 : 1); }
     this.sun.position.copy(target).add(new THREE.Vector3(-30, 40, 22)); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
 
     const drawn = this.spells.statusView(w, t), infT = now;
@@ -304,7 +311,9 @@ export class Stage implements Watched {
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
+    if (!w.piece) this.piece?.hide();
     if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0); else this.post?.hide();
+    if (w.piece) (this.piece ??= new SetPieceView(this.scene)).sync(w, now, at, ground, 0); else this.piece?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
     this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();

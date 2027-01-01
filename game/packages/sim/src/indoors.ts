@@ -7,6 +7,7 @@ import { WALL } from './compile';
 import { len } from './geom';
 import { waterOn } from './lake';
 import { terrainAlong } from './terrain';
+import { roomWall } from './set-piece';
 import { rayHitsSeg } from './walls';
 import { MAX_WALLS, TERRAIN, type World } from './world';
 
@@ -32,7 +33,7 @@ function wallOn(w: World, ax: number, ay: number, bx: number, by: number, over: 
   let best = d + 0.02, hit = false;   // (a line that ends on a wall meets it)
   const meets = (x1: number, y1: number, x2: number, y2: number): void => { const u = rayHitsSeg(ax, ay, dx, dy, x1, y1, x2, y2); if (u >= 0 && u < best) { best = u; hit = true; } };
   for (let q = 0, n = terrainAlong(t, ax, ay, bx, by, 0); q < n; q++) { const k = t.out[q]; if (!over || !ofPillar(w, k)) meets(t.x1[k], t.y1[k], t.x2[k], t.y2[k]); }
-  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && !(over && len(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) < SIDE)) meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && !(over && len(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) < SIDE && !roomWall(w, k))) meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   return hit ? best : -1;
 }
 
@@ -44,7 +45,7 @@ function waterBetween(w: World, ax: number, ay: number, bx: number, by: number):
 /** Does a line end inside a pillar a made fight has? Then it goes through an odd number of such sides. */
 function insideRock(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const wl = w.walls, d = len(bx - ax, by - ay); let n = 0;
-  if (d > 1e-6) for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && len(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) < SIDE) {
+  if (d > 1e-6) for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && len(wl.x2[k] - wl.x1[k], wl.y2[k] - wl.y1[k]) < SIDE && !roomWall(w, k)) {
     const u = rayHitsSeg(ax, ay, (bx - ax) / d, (by - ay) / d, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]); if (u >= 0 && u < d) n++;
   }
   return n % 2 === 1;

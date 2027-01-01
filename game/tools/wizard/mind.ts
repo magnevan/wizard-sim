@@ -11,7 +11,9 @@ import {
 import { takesRunes } from '../../packages/sim/src/world';
 import { elementName } from '../../packages/sim/src/elements';
 import { rules } from '@wizard-sim/rules';
+import { pieceWants } from '../../packages/sim/src/set-piece';
 import { twistWants } from '../../packages/sim/src/twists';
+import { walledOff } from '../../packages/sim/src/indoors';
 import { clearWay } from '../../packages/sim/src/nav';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
 
@@ -130,7 +132,7 @@ const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst'
 const small: ReadonlySet<number> = new Set<number>([ARCH.swarmer, ARCH.skeleton]);
 
 export class Mind {
-  private top: number[] = []; private wasAt = [0, 0];
+  private top: number[] = []; private wasAt = [0, 0]; private held = 0;
   private copy: World; private r: number; private past: { at: number; snap: Snapshot }[] = []; private free: Snapshot[] = []; private did: PlayerInput[] = []; private base: Snapshot | null = null; private half: Snapshot[] = [];
   private s: Doing; private wx = 0; private wy = 0; private saw = new Map<number, [number, number]>(); private readied = 0; private aura: boolean; private seen: Map<number, [number, number, number, number]>[] = []; private stuck = 0;
   /** Ticks of the copy it has run, to see what a thought costs. */
@@ -193,7 +195,7 @@ export class Mind {
     if (near < 99) v += k.guard && w.seats.ward[me] ? k.guard : 0;
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
-    const goal = this.k.deaf ? null : twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
+    const goal = this.k.deaf ? null : twistWants(w, me) ?? (w.piece ? pieceWants(w, challengeNow(w)!.fight, me) : null); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }
@@ -291,6 +293,15 @@ export class Mind {
     if (k.react) { this.seen.push(new Map(foes.map((i) => [i, [b.x[i], b.y[i], b.vx[i], b.vy[i]]]))); if (this.seen.length > k.react + 1) this.seen.shift(); }
     if (k.react) { while (this.past.length > 1 && this.past[1].at <= t - k.react) this.free.push(this.past.shift()!.snap); if (t % 4 === 0) this.past.push({ at: t, snap: snapshotInto(w, this.free.pop() ?? null) }); }
     let input: PlayerInput = NO_INPUT;
+    // (a fight with things to do or rooms to find the way through: with nobody near, straight there)
+    const way = w.piece && !k.deaf && !b.downed[me] && !this.s.act && !s.queueLen[me] && s.phase[me] === PHASE.idle && !foes.some((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < 12 && !walledOff(w, b.x[i], b.y[i], b.x[me], b.y[me])) ? pieceWants(w, challengeNow(w)!.fight, me) : null;
+    if (way) {
+      const dx = way.x - b.x[me], dy = way.y - b.y[me], d = Math.hypot(dx, dy);
+      if (t % 30 === 0) { this.held = d > way.near && Math.hypot(b.x[me] - this.wasAt[0], b.y[me] - this.wasAt[1]) < 0.5 ? (this.rnd() - 0.5) * Math.PI : 0; this.wasAt = [b.x[me], b.y[me]]; }
+      const a = Math.atan2(dy, dx) + this.held;
+      input = quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32, ...(d > way.near ? { moveX: Math.cos(a) * 127, moveY: Math.sin(a) * 127 } : {}) });
+      this.done(input); return input;
+    }
     if (foes.length && !b.downed[me]) {
       const wait = this.ground ? this.ground.waits() : challengeNow(w)?.secs === 0, idle = !this.s.act && this.s.rest <= 0 && s.phase[me] === PHASE.idle && !s.queueLen[me];
       if (!this.s.act && s.queueLen[me] && s.phase[me] === PHASE.idle && ++this.stuck > 45) { this.stuck = 0; input = quantize({ ...NO_INPUT, buttons: BTN.clear }); this.done(input); return input; }

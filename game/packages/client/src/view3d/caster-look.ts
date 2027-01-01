@@ -6,7 +6,7 @@
  * why: design/2026-12-24-casters-that-cast
  */
 import * as THREE from 'three';
-import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, TRADE, callsBones, castRule, castSpec, castTime, cloudOf, elementOf, placeRadius, riftHeldBy, wallDrawn, type World } from '@wizard-sim/sim';
+import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, TRADE, callsBones, castRule, castSpec, castTime, cloudOf, elementOf, paneOf, placeRadius, plies, riftHeldBy, wallDrawn, type World } from '@wizard-sim/sim';
 import { CALL } from '../call-times';
 import { crooks } from './fx/foe-casts';
 import type { BodyFx } from './fx/infusion';
@@ -182,6 +182,8 @@ export function casting(w: World, i: number, alpha = 0): { el: number; warns: nu
 /** How a goblin who casts stands: Fire's both arms up, then flung out; Cold's staff levelled at you; Life's and Shield's held out to a friend. */
 export function castPose(w: World, i: number, base: BodyFx, alpha: number): BodyFx | null {
   const c = casting(w, i, alpha);
+  // he carries his glass: bent to it, both arms out, its weight in them
+  if (!c && plies(w, i) && paneOf(w, i) >= 0) return { ...base, stoop: 0.3, reach: [1, 1, 0.3 + 0.05 * Math.sin((w.clock[0] + alpha) * 0.13 + i), 0.7] };
   if (!c) return null;
   const k = c.warns * (2 - c.warns), shake = 0.04 * Math.sin((w.clock[0] + alpha) * 0.9 + i);
   if (c.el === EL.fire) return { ...base, stoop: -0.12 * k + 0.5 * c.out, reach: [k, 1, 0.45 + 0.95 * k - 1.15 * c.out + shake, 0.8] };

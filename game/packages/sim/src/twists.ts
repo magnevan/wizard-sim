@@ -437,7 +437,7 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 /** Where a script that can't read the rule had better be: a place, and how near it is near enough. null: anywhere. */
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
-  if (w.post) return postWants(w, s);
+  if (w.post && !w.piece) return postWants(w, s);
   if (q && hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;

@@ -1113,6 +1113,7 @@ function wizardFallen(w: World, m: Spot): number {
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
   settle(w, k); watchAnew(w, k);
+  if (w.trades) { w.trades.kind.fill(0); w.trades.of.fill(0); } // (nobody's bones lie there, if it starts over)
   if (k === STONES) dropThorns(w);
   if (k === GATED) darkGate(w);
   if (k === CARRIED) layHaul(w, midOf(w, k)!, WITH + k);

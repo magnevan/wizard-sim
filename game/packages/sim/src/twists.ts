@@ -15,7 +15,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { canAct } from './cast';
 import { WALL } from './compile';
-import { BODY, RUNES, T } from './config';
+import { BODY, CASTERS, RUNES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { burstPot } from './jobs';
@@ -82,7 +82,7 @@ export const newTwist = (): Twist => ({
 export function forgetTwist(w: World, i: number): void { const q = w.twist; if (q) q.has[i] = q.t[i] = q.of[i] = q.was[i] = 0; }
 
 const foe = (w: World, i: number, arch: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0;
-const isDead = (arch: number): boolean => arch === ARCH.skeleton || arch === ARCH.deadKnight;
+export const isDead = (arch: number): boolean => arch === ARCH.skeleton || arch === ARCH.deadKnight;
 const standing = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
 /** The nearest wizard on their feet; `e`: with room for a rune of that element. */
 function nearestWizard(w: World, x: number, y: number, e = 0): [seat: number, d: number] {
@@ -92,9 +92,11 @@ function nearestWizard(w: World, x: number, y: number, e = 0): [seat: number, d:
 }
 function some(w: World, arch: number): number { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i, arch)) n++; return n; }
 
+/** The dead who can be called up, as a fight's rule (Twist) or a caster's trade (trades.ts) keeps them: what lies where, and per body its ticks and the spot it calls. */
+export type Calling = { readonly [k in keyof typeof TWIST.bones]: number };
+export type Bones = Pick<Twist, 'kind' | 'st' | 'what' | 'x' | 'y' | 't' | 'of'>;
 /** Something at (x, y) from now on; the oldest makes way when there is no room. */
-function lay(w: World, kind: number, x: number, y: number, what: number): void {
-  const q = w.twist!;
+export function lay(w: World, kind: number, x: number, y: number, what: number, q: Omit<Bones, 't' | 'of'> = w.twist!): void {
   let k = q.kind.indexOf(0);
   if (k < 0) { k = 0; for (let j = 1; j < SPOTS; j++) if (q.st[j] > q.st[k]) k = j; }
   q.kind[k] = kind; q.st[k] = 0; q.what[k] = what; q.x[k] = x; q.y[k] = y;
@@ -299,36 +301,45 @@ export function tickTwist(w: World, on: boolean, strike: Strike, stays = 0): boo
 // ---- the dead who get up -------------------------------------------------------------------------------------------------
 
 function tickBones(w: World): void {
-  const q = w.twist!, b = w.bodies, o = TWIST.bones;
+  const q = w.twist!, b = w.bodies;
   if (!some(w, ARCH.necromancer)) {
     for (let k = 0; k < SPOTS; k++) if (q.kind[k] === SPOT.bones) q.kind[k] = SPOT.none;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && isDead(b.arch[i])) b.hp[i] = 0;
     return;
   }
-  let up = some(w, ARCH.skeleton) + some(w, ARCH.deadKnight);
+  callUp(w, q);
+}
+
+/** Every necromancer calls up the dead that lie within `near` u of him, one at a time; `may`: which of them do it at all; `o`: the numbers they do it by. */
+export function callUp(w: World, q: Bones, near = Infinity, may: (i: number) => boolean = () => true, o: Calling = TWIST.bones): void {
+  const b = w.bodies, stand: number[] = [];
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && b.hp[j] > 0 && isDead(b.arch[j])) stand.push(j);
+  /** How many are being called up already, there. */
+  const coming = (there: (x: number, y: number) => boolean): number => q.of.reduce((n, k) => n + (k && there(q.x[k - 1], q.y[k - 1]) ? 1 : 0), 0);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!foe(w, i, ARCH.necromancer)) { q.of[i] = 0; continue; }
-    const k = q.of[i] - 1;
+    if (!foe(w, i, ARCH.necromancer) || !may(i)) { q.of[i] = 0; continue; }
+    const k = q.of[i] - 1, within = (x: number, y: number): boolean => near === Infinity || len(x - b.x[i], y - b.y[i]) <= near;
     if (!canAct(w, i)) { q.of[i] = 0; q.t[i] = -T(o.rests); continue; }
     if (k < 0) {
       if (q.t[i] < 0) { q.t[i]++; continue; }
       let best = -1;
-      for (let j = 0; j < SPOTS; j++) if (q.kind[j] === SPOT.bones && q.st[j] >= T(o.lies) && (best < 0 || q.st[j] > q.st[best]) && !q.of.includes(j + 1)) best = j;
-      if (best >= 0 && up < o.most) { q.of[i] = best + 1; q.t[i] = 0; up++; }
+      for (let j = 0; j < SPOTS; j++) if (q.kind[j] === SPOT.bones && q.st[j] >= T(o.lies) && (best < 0 || q.st[j] > q.st[best]) && !q.of.includes(j + 1) && within(q.x[j], q.y[j])) best = j;
+      if (best >= 0 && stand.filter((j) => within(b.x[j], b.y[j])).length + coming(within) < o.most) { q.of[i] = best + 1; q.t[i] = 0; }
       continue;
     }
     if (q.kind[k] !== SPOT.bones) { q.of[i] = 0; continue; }
     if (++q.t[i] < T(o.calls)) continue;
-    const j = spawnEnemy(w, q.what[k], q.x[k], q.y[k], { hpMult: o.health, face: b.face[i] });
-    if (j >= 0) { b.down[j] = T(o.climbs); q.kind[k] = SPOT.none; }
+    // (on a road he comes in as one a horn called does: one of that fight, gone when it starts over)
+    const j = w.mode.enemies?.fetch?.(w, i, q.what[k], q.x[k], q.y[k]) ?? spawnEnemy(w, q.what[k], q.x[k], q.y[k]);
+    if (j >= 0) { b.hp[j] = b.maxHp[j] *= o.health; b.face[j] = b.face[i]; b.down[j] = T(o.climbs); q.kind[k] = SPOT.none; stand.push(j); }
     q.of[i] = 0; q.t[i] = -T(o.rests);
   }
 }
 
 /** Whom necromancer i is calling up: where, and how far he is (0 to 1); null when he isn't. */
-export function callsBones(w: World, i: number): { x: number; y: number; k: number } | null {
-  const q = w.twist, k = q ? q.of[i] - 1 : -1;
-  return q && k >= 0 && foe(w, i, ARCH.necromancer) ? { x: q.x[k], y: q.y[k], k: Math.min(1, q.t[i] / T(TWIST.bones.calls)) } : null;
+export function callsBones(w: World, i: number, q: Bones | null = w.twist, calls: number = TWIST.bones.calls): { x: number; y: number; k: number } | null {
+  const k = q ? q.of[i] - 1 : -1;
+  return q && k >= 0 && foe(w, i, ARCH.necromancer) ? { x: q.x[k], y: q.y[k], k: Math.min(1, q.t[i] / T(calls)) } : null;
 }
 
 // ---- the stone -----------------------------------------------------------------------------------------------------------
@@ -427,8 +438,7 @@ export const fuseOf = (w: World, i: number): number => (w.twist?.has[i] ? Math.m
 export function twistWants(w: World, s: number): { x: number; y: number; near: number } | null {
   const q = w.twist, b = w.bodies;
   if (w.post && !w.piece) return postWants(w, s);
-  if (!q) return null;
-  if (hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
+  if (q && hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;
     if (about > 4 && at > TWIST.stone.near) return null;
@@ -438,9 +448,11 @@ export function twistWants(w: World, s: number): { x: number; y: number; near: n
     }
     return best < 0 ? { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 } : { x: q.x[best], y: q.y[best], near: 1 };
   }
-  if (hasTwist(w, 'might')) return { x: q.mid[0], y: q.mid[1], near: TWIST.might.near - 1 };
-  if (hasTwist(w, 'stone')) return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
-  if (hasTwist(w, 'motes')) { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
-  if (hasTwist(w, 'bones')) { let best = -1, bd = Infinity; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } } return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 }; }
-  return null;
+  if (q && hasTwist(w, 'might')) return { x: q.mid[0], y: q.mid[1], near: TWIST.might.near - 1 };
+  if (q && hasTwist(w, 'stone')) return { x: q.mid[0], y: q.mid[1], near: TWIST.stone.near - 1 };
+  if (q && hasTwist(w, 'motes')) { let best = -1, bd = 14; for (let k = 0; k < SPOTS; k++) { const d = q.kind[k] === SPOT.mote ? len(q.x[k] - b.x[s], q.y[k] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = k; } } return best < 0 ? null : { x: q.x[best], y: q.y[best], near: 0.5 }; }
+  if (!hasTwist(w, 'bones') && !(CASTERS.trades > 0 && w.trades)) return null;
+  let best = -1, bd = Infinity;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = foe(w, i, ARCH.necromancer) ? len(b.x[i] - b.x[s], b.y[i] - b.y[s]) : Infinity; if (d < bd) { bd = d; best = i; } }
+  return best < 0 ? null : { x: b.x[best], y: b.y[best], near: 8 };
 }

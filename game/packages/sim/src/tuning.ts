@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, FRONT, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
+import { ARMS, BODY, CAMPAIGN, CAMPING, CASTERS, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, FRONT, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -117,6 +117,7 @@ table('fan', 'Enemy nav', T(FAN));
 table('hunt', 'Running from enemies', T(HUNT), Object.keys(HUNT).filter((k) => !['round', 'ring', 'shut', 'bend'].includes(k)));
 table('hunt', 'Running from enemies', T(HUNT), ['round', 'ring', 'shut'], [0, 1, 0.05]);
 table('hunt', 'Running from enemies', T(HUNT), ['bend'], [0, 180, 5]);
+table('casters', 'Enemy casters', T(CASTERS), undefined, [0, 1, 1]);
 table('jobs', 'Goblins with a job', T(JOBS));
 table('lengths', 'Toll gate in three lengths', T(LENGTHS), ['regen', 'few', 'perFriend']);
 table('waves', 'Waves', T(WAVE_TIMES));

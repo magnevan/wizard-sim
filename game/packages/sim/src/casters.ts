@@ -10,6 +10,7 @@
  * his spell, puts out his ground and bursts his glass, he reels, and the goblins beside him go down. Any other hit only
  * breaks off the cast. Fire and Cold never go for the same wizard at once: water against the one is what the other freezes.
  * A shaman with no element (`el` 0) keeps to his own glass and his bolts (enemy-magic.ts).
+ * With CASTERS.trades each does something else with it, which asks more of you, and priests cast too: trades.ts.
  * why: design/2026-12-24-casters-that-cast
  */
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
@@ -20,6 +21,7 @@ import { EL } from './elements';
 import { angleDiff, len } from './geom';
 import { snuffFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { TRADE, advanceGlass, aimWall, isBig, layWall, plies, snuffWall, startCloud, widenGlass } from './trades';
 import { breakGlass, paneOf } from './walls';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -46,7 +48,7 @@ export interface OwnCasts { readonly again: number; /** s of rest once undone, i
 export type CastNumbers = { warns: number; ends: number; rests: number; reach: number; stands: number };
 
 const ruleOf = (el: number): CastNumbers | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
-const ruleFor = (w: World, i: number, el: number): CastNumbers | undefined => w.mode.enemies?.casts?.(w, i)?.rule ?? ruleOf(el);
+const ruleFor = (w: World, i: number, el: number): CastNumbers | undefined => w.mode.enemies?.casts?.(w, i)?.rule ?? (plies(w, i) ? TRADE.casts[el] : undefined) ?? ruleOf(el);
 const specs: SpellSpec[] = [];
 /** The spell a shaman of element `el` casts: one rune of it, as a wizard's. */
 export const castSpec = (el: number): SpellSpec => (specs[el] ??= el === EL.fire ? compile(['fire'], 'place') : el === EL.cold ? compile(['cold'], 'force') : compile(['life'], 'force'));
@@ -75,8 +77,9 @@ export const castHeld = (w: World, i: number): boolean => { const r = castRule(w
 /** Has shaman i magic about him that Arcane can undo: a spell, or ground of his that burns? */
 export const castsMagic = (w: World, i: number): boolean => !!w.magic?.el[i] && standing(w, i);
 
-/** Has a caster of the other of Fire and Cold his mind on wizard t? */
+/** Has a caster of the other of Fire and Cold his mind on wizard t? (By their trades both may: a fire you go round and a cold you can't wait out.) */
 function claimed(w: World, i: number, t: number): boolean {
+  if (plies(w, i)) return false;
   const m = w.magic!, other = m.el[i] === EL.fire ? EL.cold : m.el[i] === EL.cold ? EL.fire : 0;
   if (!other) return false;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (m.el[j] === other && ((m.cast[j] > 0 && m.onto[j] === t) || (m.laid[j] > 0 && m.lonto[j] === t)) && standing(w, j)) return true;
@@ -96,11 +99,11 @@ function markFor(w: World, i: number, reach: number): number {
 }
 
 /** Whom caster i helps: with Life the one with the least of their health left (a brute first), with Shield a friend who is casting, else whoever is nearest to a wizard. -1 for nobody. */
-function friendFor(w: World, i: number, reach: number): number {
-  const b = w.bodies, m = w.magic!, mends = m.el[i] === EL.life;
+function friendFor(w: World, i: number, reach: number, big = false): number {
+  const b = w.bodies, m = w.magic!, mends = m.el[i] === EL.life, below = big ? TRADE.life.below : CASTER.life.below;
   let best = -1, bv = Infinity;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
-    if (j === i || !standing(w, j) || ARCHETYPES[b.arch[j]].passive || (mends && b.hp[j] >= b.maxHp[j] * CASTER.life.below) || (!mends && paneOf(w, j) >= 0)) continue;
+    if (j === i || !standing(w, j) || ARCHETYPES[b.arch[j]].passive || (big && !isBig(w.bodies.arch[j])) || (mends && b.hp[j] >= b.maxHp[j] * below) || (!mends && paneOf(w, j) >= 0)) continue;
     if (len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > reach || !clearLine(w, b.x[i], b.y[i], b.x[j], b.y[j], b.team[i])) continue;
     let v = mends ? b.hp[j] / b.maxHp[j] - (b.arch[j] === ARCH.brute ? 1 : 0) : m.cast[j] > 0 ? -1000 : 0;
     if (!mends) { const [s, d] = nearestWizard(w, j); if (s < 0) continue; v += d; }
@@ -116,7 +119,7 @@ function alone(w: World, i: number): boolean {
   return true;
 }
 
-function nearestWizard(w: World, i: number): [number, number] {
+export function nearestWizard(w: World, i: number): [number, number] {
   const b = w.bodies;
   let best = -1, bd = Infinity;
   for (let s = 0; s < MAX_SEATS; s++) {
@@ -140,7 +143,9 @@ export function undoCaster(w: World, i: number): void {
   const m = w.magic!, b = w.bodies, u = CASTER.undone, pane = paneOf(w, i), own = w.mode.enemies?.casts?.(w, i);
   if (own && m.undone[i] > 0) return; // (it steels itself: only the first touch undoes it)
   if (pane >= 0) breakGlass(w, pane);
-  if (m.laid[i] > 0) { snuffFloor(w, m.lx[i], m.ly[i], placeRadius(w, i, castSpec(EL.fire)) + 0.3); m.laid[i] = 0; }
+  if (plies(w, i)) snuffWall(w, i);
+  else if (m.laid[i] > 0) snuffFloor(w, m.lx[i], m.ly[i], placeRadius(w, i, castSpec(EL.fire)) + 0.3);
+  m.laid[i] = 0;
   if (m.cast[i]) endCast(w, i, CASTER.breaks);
   m.glassT[i] = Math.max(m.glassT[i], T(u.glass));
   if (m.undone[i] > 0) return; // (a beam held on him touches him every tick)
@@ -156,14 +161,15 @@ export function undoCaster(w: World, i: number): void {
 
 /** One tick of caster i. `glass`: puts a pane in front of body `of`, towards `face`, owned by him; false when there is no room for one. */
 export function tickCaster(w: World, i: number, glass: (of: number, face: number) => boolean): void {
-  const m = w.magic!, b = w.bodies, el = m.el[i], own = w.mode.enemies?.casts?.(w, i), r = own?.rule ?? ruleOf(el);
+  const m = w.magic!, b = w.bodies, el = m.el[i], own = w.mode.enemies?.casts?.(w, i), trade = plies(w, i), r = ruleFor(w, i, el);
   if (m.undone[i] > 0) m.undone[i]--;
   if (m.laid[i] > 0) m.laid[i]--;
   if (!r) return;
+  if (trade && el === EL.shield && paneOf(w, i) >= 0) { m.cast[i] = 0; advanceGlass(w, i); return; }
   if (!m.cast[i]) {
     if (m.rest[i] > 0) { m.rest[i]--; return; }
     if (!canAct(w, i) || (el === EL.shield && m.glassT[i] > 0)) return;
-    const aids = el === EL.life || el === EL.shield, t = aids ? friendFor(w, i, r.reach) : markFor(w, i, r.reach);
+    const aids = el === EL.life || el === EL.shield, t = aids ? friendFor(w, i, r.reach, trade && el === EL.life && TRADE.someBig(w, i)) : markFor(w, i, r.reach);
     if (t < 0) {
       // (one who mends or covers, with nobody left to do it for, turns to Fire. The shamans of the opening keep to their one trade)
       if (w.trip && aids && alone(w, i)) { m.el[i] = EL.fire; m.rest[i] = T(CASTER.turns); return; }
@@ -172,6 +178,7 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
     if (w.trip && b.ai[i] === AI.windup) return; // (the bolt he is at goes first)
     m.onto[i] = t; m.cast[i] = 1; m.was[i] = b.hp[i];
     m.cx[i] = b.x[t]; m.cy[i] = b.y[t];
+    if (trade && el === EL.fire) aimWall(w, i, t);
     b.face[i] = m.face0[i] = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]);
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.castBegins, who: i, x: b.x[i], y: b.y[i], x2: m.cx[i], y2: m.cy[i], amount: r.warns, look: el });
     return;
@@ -182,11 +189,13 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   b.face[i] = m.face0[i];
   if (el === EL.fire) {
     if (out !== 0) return;
+    if (trade) { layWall(w, i); m.laid[i] = T(TRADE.fire.burns); m.lx[i] = m.cx[i]; m.ly[i] = m.cy[i]; m.lonto[i] = t; return; }
     fireSpell(w, i, castSpec(el), m.face0[i], m.cx[i], m.cy[i], 0, { lasts: CASTER.fire.lasts });
     m.laid[i] = T(CASTER.fire.lasts * SURFACE.fire); m.lx[i] = m.cx[i]; m.ly[i] = m.cy[i]; m.lonto[i] = t;
     return;
   }
   const there = t >= 0 && b.hp[t] > 0 && b.kind[t] !== KIND.none && !b.downed[t], at = there ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : m.face0[i];
+  if (el === EL.cold && trade) { if (out === 0) startCloud(w, i); return; }
   if (el === EL.cold) {
     const off = angleDiff(at, m.face0[i]), step = CASTER.cold.turns / 60;
     m.face0[i] += Math.max(-step, Math.min(step, off));
@@ -196,19 +205,20 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   if (el === EL.life) {
     if (!there || b.hp[t] >= b.maxHp[t] || len(b.x[t] - b.x[i], b.y[t] - b.y[i]) > r.reach + 2) { endCast(w, i, r.rests); return; }
     m.face0[i] = at;
-    if (out >= 0) channelTick(w, i, castSpec(el), at, { x: b.x[i], y: b.y[i], t: out, power: own?.mends, end: (x, y) => { m.cx[i] = x; m.cy[i] = y; } });
+    if (out >= 0) channelTick(w, i, castSpec(el), at, { x: b.x[i], y: b.y[i], t: out, power: own?.mends ?? (trade ? TRADE.life.power : undefined), end: (x, y) => { m.cx[i] = x; m.cy[i] = y; } });
     return;
   }
   // Shield: the pane stands where he put it, before a friend who may walk on; it goes with the cast
   if (out === 0) {
     const [s] = there ? nearestWizard(w, t) : [-1];
     if (s < 0 || !glass(t, atan2Turns(b.y[s] - b.y[t], b.x[s] - b.x[t]))) endCast(w, i, r.rests);
+    else if (trade) { widenGlass(w, i); m.cast[i] = 0; } // (it stays up by itself from here on, and he walks with it)
   } else if (out > 0 && paneOf(w, i) < 0) { m.cast[i] = 0; m.rest[i] = T(r.rests); m.glassT[i] = T(CASTER.undone.glass); }
 }
 
 /** Where a caster walks to between two casts: his own distance from target t, a few steps round it from where he stood. */
 export function castStand(w: World, i: number, t: number): [number, number] | undefined {
-  const m = w.magic!, b = w.bodies, r = ruleOf(m.el[i]);
+  const m = w.magic!, b = w.bodies, r = (plies(w, i) ? TRADE.casts[m.el[i]] : undefined) ?? ruleOf(m.el[i]);
   if (!r) return undefined;
   if (m.cast[i]) return [b.x[i], b.y[i]];
   const a = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (m.side[i] ? CASTER.steps : -CASTER.steps);

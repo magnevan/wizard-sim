@@ -15,7 +15,7 @@ topic: Enemies
 | Glass | a wide pane that advances before the archers | shooting from afar | get round it, or break it |
 | Necromancer | calls the fallen back up while he stands | time | push through to him |
 
-They run to keep up with the fight, which none of them does today.
+They run to keep up with the fight, which none of them does today. Built, with what it came to: [the five jobs in New combat](2027-01-01-casters-in-new-combat.md).
 
 **Why.** The user: "casters, I don't feel they do very much right now. It's kind of hard to tell what they do or if they have much impact" (chat, 2026-12-31). Measured on 2027-01-01, a scripted wizard at the user's level, 8 fights a group, by the New combat rules:
 

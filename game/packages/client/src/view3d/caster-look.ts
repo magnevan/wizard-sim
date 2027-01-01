@@ -1,11 +1,12 @@
 /**
  * The goblins who cast, as seen (sim casters.ts): each one's element glowing in the crook of his staff, brighter as he
  * casts; the ground that Fire has marked, until it burns; and the violet ring that Arcane leaves round one it has undone.
+ * By their trades (sim trades.ts) Fire marks a line instead, where his wall will stand, and Cold lets go of a cloud of frost.
  * His frost and his mending are the wizards' own effects (fx/foe-casts.ts), his glass is a shaman's (enemy-magic.ts).
  * why: design/2026-12-24-casters-that-cast
  */
 import * as THREE from 'three';
-import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castRule, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, TRADE, callsBones, castRule, castSpec, castTime, cloudOf, elementOf, placeRadius, riftHeldBy, wallDrawn, type World } from '@wizard-sim/sim';
 import { CALL } from '../call-times';
 import { crooks } from './fx/foe-casts';
 import type { BodyFx } from './fx/infusion';
@@ -16,7 +17,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 
 /** What glows in his staff, by element: strong enough to tell the four apart on pale stone. Violet as he is undone. */
 const GLOW: Readonly<Record<number, readonly [number, number, number]>> = { [EL.fire]: [1, 0.3, 0.03], [EL.cold]: [0.2, 0.66, 1], [EL.life]: [0.22, 0.92, 0.2], [EL.shield]: [0.62, 1, 0.84], [EL.arcane]: [0.62, 0.18, 1] };
-const MANY = 16, MARKS = 4, RINGS = 4;
+const MANY = 16, MARKS = 4, RINGS = 4, CLOUDS = 4, PUFFS = 16;
 /** s the violet ring takes to be gone. */
 const UNDONE = 0.75;
 
@@ -75,12 +76,52 @@ void main() {
   float k = ring * (1. - uK) * (1. - smoothstep(uR * 1.05, uR * 1.22, r));
   gl_FragColor = vec4(mix(vec3(.45, .12, 1.), vec3(.95, .75, 1.), clamp(ring - .6, 0., 1.)) * k * 1.3, k * .55);${OUT}`;
 
+/** Where a wall of fire will stand, by a trade: the stone darkens along its line, and embers run along it from the middle out. Across uWay (radians), bowed as sim trades.ts has it. */
+const WALL_FRAG = /* glsl */ `
+varying vec2 vAt; uniform float uK, uT, uSeed, uWay;
+${HASH}
+void main() {
+  vec2 dir = vec2(cos(uWay), sin(uWay)), q = vAt + dir * ${TRADE.fire.bow.toFixed(1)}; float r = length(q), a = atan(dir.x * q.y - dir.y * q.x, dot(dir, q)) * ${TRADE.fire.bow.toFixed(1)};
+  float n = vnoise(vAt * 2.1 + uSeed), d = abs(r - ${TRADE.fire.bow.toFixed(1)}) + (n - .5) * .35, end = ${(TRADE.fire.long / 2).toFixed(2)};
+  float line = (1. - smoothstep(.25, .75, d)) * (1. - smoothstep(end - .5, end + .4, abs(a)));
+  float run = end * smoothstep(0., .85, uK), lit = line * (1. - smoothstep(run - .3, run + .1, abs(a)));
+  float vein = abs(vnoise(vec2(a * 2.6 + uSeed, r * 3.2 + uT * .5)) - .5), ember = (1. - smoothstep(.02, .09, vein)) * (.65 + .35 * sin(uT * 9. + a * 4.));
+  vec3 col = vec3(.03, .010, .006) * line * .5 + mix(vec3(1., .13, .005), vec3(1., .36, .03), uK) * lit * (.10 * uK + ember * (.5 + .8 * uK));
+  gl_FragColor = vec4(col, line * (.42 + .22 * uK) + lit * ember * .3) * smoothstep(0., .15, uK);${OUT}`;
+
+/** The ground under a cloud of frost: rime that fades out towards its rim, with no line round it. uK: how much of it there is. */
+const RIME_FRAG = /* glsl */ `
+varying vec2 vAt; uniform float uR, uK, uT, uSeed;
+${HASH}
+void main() {
+  float r = length(vAt) / uR, n = vnoise(vAt * 1.7 + uSeed) * .6 + vnoise(vAt * 5.3 - uSeed) * .4;
+  float k = (1. - smoothstep(.55, 1.05, r + (n - .5) * .35)) * (.45 + .55 * smoothstep(.35, .7, n)) * uK;
+  gl_FragColor = vec4(vec3(.34, .62, .86) * k * .5, k * .55);${OUT}`;
+
+const PUFF_VERT = /* glsl */ `
+attribute vec2 aWho; varying vec2 vUv; varying float vSeed, vMuch;
+uniform vec4 uAt[${CLOUDS}]; uniform float uT;   // the middle of a cloud on the ground and how much of it there is, 0..1
+void main() {
+  vec4 at = uAt[int(aWho.x)]; float k = aWho.y, s = fract(k * .618 + aWho.x * .37); vUv = uv * 2. - 1.; vSeed = k + aWho.x * 17.; vMuch = at.w;
+  float a = k * 2.4 + uT * (.25 + .3 * s), r = ${TRADE.cold.r.toFixed(1)} * .82 * sqrt((k + .5) / ${PUFFS}.) * (.35 + .65 * at.w);
+  vec3 p = at.xyz + vec3(cos(a) * r, .45 + .75 * s + .15 * sin(uT * 1.3 + k), sin(a) * r);
+  vec4 m = viewMatrix * vec4(p, 1.); m.xy += vUv * (1.15 + .5 * s); gl_Position = projectionMatrix * m;
+}`;
+const PUFF_FRAG = /* glsl */ `
+varying vec2 vUv; varying float vSeed, vMuch; uniform float uT;
+${HASH}
+void main() {
+  float r = length(vUv), n = vnoise(vUv * 1.6 + vec2(vSeed * 3.1, uT * .5)) * .65 + vnoise(vUv * 3.9 - vec2(uT * .7, vSeed)) * .35;
+  float k = pow(max(0., 1. - r), 1.3) * smoothstep(.3, .8, n) * vMuch * .42;
+  float glint = smoothstep(.93, .97, vnoise(vUv * 13. + vec2(vSeed, uT * 1.1))) * k * 1.5;
+  gl_FragColor = vec4(mix(vec3(.16, .42, .74), vec3(.60, .84, 1.), n) * k + glint, k);${OUT}`;
+
 /** How many squares a patch is across, and how much wider than its circle. */
 const CLOTH = { n: 14, wide: 1.25 } as const;
 /** A pool of light or scorched ground that lies on the floor like a cloth: on a slope a flat one is half under it. */
 class Patch {
   readonly mesh: THREE.Mesh;
-  private readonly u = { uR: { value: 1 }, uK: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } };
+  private readonly u = { uR: { value: 1 }, uK: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 }, uWay: { value: 0 } };
   private readonly at: THREE.BufferAttribute;
   private laid = '';
   constructor(frag: string) {
@@ -89,7 +130,7 @@ class Patch {
     this.mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({ vertexShader: MARK_VERT, fragmentShader: frag, uniforms: this.u, ...OVER }));
     this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
-  show(x: number, y: number, ground: Ground, r: number, k: number, t: number, seed: number): void {
+  show(x: number, y: number, ground: Ground, r: number, k: number, t: number, seed: number, way = 0): void {
     const at = ground(x, y).clone(), key = `${x}/${y}/${r}/${at.y}`;
     this.mesh.visible = true; this.mesh.position.set(at.x, at.y + 0.06, at.z);
     if (key !== this.laid) {
@@ -97,7 +138,7 @@ class Patch {
       for (let n = 0; n < this.at.count; n++) this.at.setY(n, ground(x + this.at.getX(n) * r * CLOTH.wide, y + this.at.getZ(n) * r * CLOTH.wide).y - at.y);
       this.at.needsUpdate = true;
     }
-    this.u.uR.value = r; this.u.uK.value = k; this.u.uT.value = t; this.u.uSeed.value = seed;
+    this.u.uR.value = r; this.u.uK.value = k; this.u.uT.value = t; this.u.uSeed.value = seed; this.u.uWay.value = way;
   }
 }
 
@@ -126,13 +167,15 @@ const CALLS = { from: 1, up: 1.75, held: 2.45, level: 2.84, done: 3.15 } as cons
 /** How far he turns for that, radians. */
 const LANTERN_SIDE = 0.8;
 export function lanternPose(w: World, i: number, base: BodyFx, alpha: number): BodyFx | null {
+  const raised = w.trades && callsBones(w, i, w.trades, TRADE.bones.calls);
+  if (raised) return { ...base, move: 'call', t: CALLS.from + (CALLS.held - CALLS.from) * Math.min(1, raised.k * 2), soft: 0.07 };
   const c = casting(w, i, alpha), s = castTime(w, i, alpha) ?? 0, warns = castRule(w, i)?.warns ?? 1;
   if (!c) return null;
   const k = c.warns * c.warns * (3 - 2 * c.warns), after = s - warns, { from, up, held, level, done } = CALLS;
-  const raised = from + (held - from) * Math.min(1, k * 1.25);
+  const up1 = from + (held - from) * Math.min(1, k * 1.25);
   const t = c.el === EL.life ? (after < 0 ? from + (up - from) * k : up + (held - up) * (0.5 - 0.5 * Math.cos(after * 1.6)))
-    : c.el === EL.fire ? (after < 0 ? raised + (CALL.down - held) * Math.max(0, c.warns - 0.8) * 5 : Math.min(done, CALL.down + after))
-    : after < 0 ? raised + (level - held) * Math.max(0, k - 0.8) * 5 : level + 0.012 * Math.sin((w.clock[0] + alpha) * 0.9);
+    : c.el === EL.fire ? (after < 0 ? up1 + (CALL.down - held) * Math.max(0, c.warns - 0.8) * 5 : Math.min(done, CALL.down + after))
+    : after < 0 ? up1 + (level - held) * Math.max(0, k - 0.8) * 5 : level + 0.012 * Math.sin((w.clock[0] + alpha) * 0.9);
   // (for Cold he turns his lantern's side to whoever he freezes: the frost comes out in front of him)
   return { ...base, move: 'call', t, soft: 0.07, ...(c.el === EL.cold && { turn: LANTERN_SIDE * k }) };
 }
@@ -146,6 +189,10 @@ export class CasterLook {
   private readonly glows: THREE.Mesh;
   private readonly marks: Patch[];
   private readonly rings: Patch[];
+  private readonly walls: Patch[];
+  private readonly rimes: Patch[];
+  private readonly p = { uAt: { value: Array.from({ length: CLOUDS }, () => new THREE.Vector4()) }, uT: { value: 0 } };
+  private readonly puffs: THREE.Mesh;
   private readonly undone = new TickList<{ tick: number; who: number; x: number; y: number; r: number }>((r) => r, () => UNDONE);
 
   constructor() {
@@ -156,7 +203,13 @@ export class CasterLook {
     this.glows = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG, uniforms: this.g, ...OVER }));
     this.glows.frustumCulled = false; this.glows.renderOrder = 5;
     this.marks = Array.from({ length: MARKS }, () => new Patch(MARK_FRAG)); this.rings = Array.from({ length: RINGS }, () => new Patch(RING_FRAG));
-    this.group.add(this.glows, ...[...this.marks, ...this.rings].map((p) => p.mesh));
+    this.walls = Array.from({ length: MARKS }, () => new Patch(WALL_FRAG)); this.rimes = Array.from({ length: CLOUDS }, () => new Patch(RIME_FRAG));
+    const mist = new THREE.BufferGeometry(), V: number[] = [], K: number[] = [];
+    for (let c = 0; c < CLOUDS; c++) for (let k = 0; k < PUFFS; k++) for (let j = 0; j < index.count; j++) { const v = index.getX(j); V.push(uv.getX(v), uv.getY(v)); K.push(c, k); }
+    mist.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(K.length / 2 * 3), 3)); mist.setAttribute('uv', new THREE.Float32BufferAttribute(V, 2)); mist.setAttribute('aWho', new THREE.Float32BufferAttribute(K, 2));
+    this.puffs = new THREE.Mesh(mist, new THREE.ShaderMaterial({ vertexShader: PUFF_VERT, fragmentShader: PUFF_FRAG, uniforms: this.p, ...OVER }));
+    this.puffs.frustumCulled = false; this.puffs.visible = false; this.puffs.renderOrder = 4;
+    this.group.add(this.glows, this.puffs, ...[...this.marks, ...this.rings, ...this.walls, ...this.rimes].map((p) => p.mesh));
   }
 
   afterStep(w: World): void {
@@ -173,7 +226,7 @@ export class CasterLook {
   sync(w: World, t: number, tips: ReadonlyMap<number, THREE.Vector3>, ground: Ground): void {
     const alpha = Math.max(0, t * 60 - w.clock[0]), b = w.bodies, m = w.magic!;
     crooks.clear();
-    let n = 0, k = 0;
+    let n = 0, k = 0, lines = 0, clouds = 0;
     this.g.uT.value = t;
     for (const [i, tip] of tips) {
       const el = elementOf(w, i);
@@ -189,9 +242,20 @@ export class CasterLook {
     for (let i = MAX_SEATS; i < MAX_BODIES && k < MARKS; i++) {
       const c = m.el[i] === EL.fire ? casting(w, i, alpha) : null;
       if (!c || c.warns >= 1) continue;
+      if (wallDrawn(w, i)) { if (lines < MARKS) this.walls[lines++].show(m.cx[i], m.cy[i], ground, TRADE.fire.long / 2 + 0.6, c.warns, t, i * 1.7, w.trades!.way[i] * Math.PI * 2); continue; }
       this.marks[k++].show(m.cx[i], m.cy[i], ground, placeRadius(w, i, castSpec(EL.fire)), c.warns, t, i * 1.7);
     }
     for (; k < MARKS; k++) this.marks[k].mesh.visible = false;
+    for (; lines < MARKS; lines++) this.walls[lines].mesh.visible = false;
+    for (let i = MAX_SEATS; i < MAX_BODIES && clouds < CLOUDS; i++) {
+      const c = cloudOf(w, i);
+      if (!c) continue;
+      const much = Math.min(1, c.left / 0.8, (TRADE.cold.lasts - c.left + alpha / 60) / 0.6), at = ground(c.x, c.y);
+      this.p.uAt.value[clouds].set(at.x, at.y, at.z, much);
+      this.rimes[clouds++].show(c.x, c.y, ground, TRADE.cold.r, much, t, i * 1.7);
+    }
+    this.puffs.visible = clouds > 0; this.p.uT.value = t;
+    for (; clouds < CLOUDS; clouds++) { this.p.uAt.value[clouds].set(0, -999, 0, 0); this.rimes[clouds].mesh.visible = false; }
     k = 0;
     for (const u of this.undone.items) { const s = t - u.tick / 60; if (s >= 0 && s < UNDONE && k < RINGS) this.rings[k++].show(u.x, u.y, ground, u.r, s / UNDONE, t, u.who); }
     for (; k < RINGS; k++) this.rings[k].mesh.visible = false;

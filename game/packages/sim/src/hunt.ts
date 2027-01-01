@@ -132,8 +132,8 @@ function abreast(w: World, i: number, tx: number, ty: number, r: number): [numbe
   const to = mine + sum / n + (before - (n - 1) / 2) * each;
   return [tx + cosTurns(to) * r, ty + sinTurns(to) * r];
 }
-/** One who surrounds: an archer, who can run to its place. */
-const rings = (w: World, j: number): boolean => shoots(w, j) && ARCHETYPES[w.bodies.arch[j]].attack === ATTACK.bolt && runOf(w, j) > 0;
+/** One who surrounds: an archer, who can run to its place. (Not one who casts: he stays behind the others.) */
+const rings = (w: World, j: number): boolean => shoots(w, j) && ARCHETYPES[w.bodies.arch[j]].attack === ATTACK.bolt && !ARCHETYPES[w.bodies.arch[j]].bolt?.magic && runOf(w, j) > 0;
 /**
  * Where archer i's place is round wizard t, `r` u off, or the next step on its way round; null where nobody surrounds, or its way is
  * shut. The places are HUNT.ring of the whole way round, as far from each other as they can be, in the order the archers stand in

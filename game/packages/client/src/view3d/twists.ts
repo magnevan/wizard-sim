@@ -5,7 +5,7 @@
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TRADE, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
 
@@ -113,28 +113,28 @@ export class TwistView {
 
   /** `now`: s of the world. `at`: where a body is drawn. */
   sync(w: World, now: number, alpha: number, at: At, ground: Ground): void {
-    const q = w.twist!, b = w.bodies, stone = hasTwist(w, 'stone'), might = hasTwist(w, 'might');
+    const q = w.twist, b = w.bodies, stone = hasTwist(w, 'stone'), might = hasTwist(w, 'might');
     if (!this.group.parent) this.parent.add(this.group);
     this.n = 0;
     let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, calls = 0, beams = 0, ways = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
-      if (q.has[i]) {
+      if (q?.has[i]) {
         const [x, y] = at(i), p = ground(x, y), k = fuseOf(w, i), swell = 1 + 0.3 * k * (0.5 + 0.5 * Math.sin(now * 45)), run = Math.abs(Math.sin(now * 11 + i)), f = b.face[i] * Math.PI * 2;
         this.put(this.kegs, kegs++, p.x, p.y + KEG_UP + 0.07 * run, p.z, 1.4 * swell, [0, -f, 0.1 * Math.sin(now * 11 + i)], k > 0 ? this.c.setRGB(1 + 2 * k, 1, 1) : this.c.setRGB(1, 1, 1));
         for (let e = 0; e < 3; e++) { const s = (now * 3 + e / 3 + i * 0.37) % 1; this.put(this.sparks, sparks++, p.x + 0.16 * Math.sin(e * 2.1 + i + now * 9) * s, p.y + KEG_UP + 0.34 + 0.5 * s, p.z + 0.16 * Math.cos(e * 2.1 + now * 9) * s, 0.11 * (1 - s) * (1 + k), [s * 6, s * 5, 0], this.c.copy(s < 0.4 ? GOLD : RED)); }
         this.ring(p, TWIST.keg.reach, RED, k > 0 ? 0.9 : 0.35, k, 0.45);
       }
-      const call = callsBones(w, i);
+      const called = callsBones(w, i), call = called ?? (w.trades && callsBones(w, i, w.trades, TRADE.bones.calls));
       if (call) {
         const [x, y] = at(i), p = ground(x, y), t = ground(call.x, call.y), d = Math.hypot(t.x - p.x, t.z - p.z) || 1, o = this.o;
         o.position.set((p.x + t.x) / 2, (p.y + 1.7 + t.y + 0.2) / 2, (p.z + t.z) / 2); o.lookAt(t.x, t.y + 0.2, t.z); o.scale.set(0.05 + 0.05 * call.k, 0.05 + 0.05 * call.k, Math.hypot(d, 1.5)); o.updateMatrix();
         if (calls < 24) { this.calls.setMatrixAt(calls, o.matrix); this.calls.setColorAt(calls++, BONE); }
-        this.ring(t, 1.15, BONE, 0.95, call.k, 0.55, call.k, 0.12);
+        if (called) this.ring(t, 1.15, BONE, 0.95, call.k, 0.55, call.k, 0.12); else this.ring(t, 1, BONE, 0.35, call.k, 0.5, 0, 0.04);
       }
     }
-    for (let k = 0; k < SPOTS; k++) {
-      if (!q.kind[k]) continue;
+    for (const q of [w.twist, w.trades]) for (let k = 0; k < SPOTS; k++) {
+      if (!q?.kind[k]) continue;
       const p = ground(q.x[k], q.y[k]), s = (q.st[k] + alpha) / SIM_HZ;
       if (q.kind[k] === SPOT.bones) for (let e = 0; e < 6; e++) { const a = e * 2.4 + k; this.put(this.bones, bones++, p.x + Math.cos(a) * 0.3 * (0.4 + (e % 3) * 0.35), p.y + 0.06 + 0.04 * (e % 2), p.z + Math.sin(a) * 0.3 * (0.4 + (e % 3) * 0.35), 1, [0, a * 1.7, 0.2]); }
       if (q.kind[k] === SPOT.mote) {
@@ -159,7 +159,7 @@ export class TwistView {
         }
       }
     }
-    if (hasTwist(w, 'push')) for (let s = 0; s < MAX_SEATS; s++) {
+    if (q && hasTwist(w, 'push')) for (let s = 0; s < MAX_SEATS; s++) {
       if (!w.seats.active[s] || b.downed[s]) continue;
       const [x, y] = at(s), p = ground(x, y), dx = q.mid[0] - x, dy = q.mid[1] - y, d = Math.hypot(dx, dy) || 1, great = q.glow[s] === 2;
       if (q.lit[s]) {
@@ -170,13 +170,13 @@ export class TwistView {
       if (d > THERE) this.put(this.ways, ways++, p.x + (dx / d) * WAY, p.y + 0.15, p.z + (dy / d) * WAY, 1, [0, Math.atan2(dx, dy), 0], STONE);
     }
     this.stone.visible = stone;
-    if (stone) {
+    if (q && stone) {
       const p = ground(q.mid[0], q.mid[1]), k = stoneCharged(w), held = Array.from({ length: MAX_SEATS }, (_, s) => s).some((s) => w.seats.active[s] && !b.downed[s] && Math.hypot(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= TWIST.stone.near);
       this.stone.position.copy(p); this.stone.material.emissiveIntensity = 0.03 + 0.3 * k + (held ? 0.07 + 0.05 * Math.sin(now * 5) : 0);
       this.ring(p, TWIST.stone.near, held ? GOLD : STONE, 1, 0, 0, k, 0.08);
       for (let e = 0; e < (held ? 10 : 0); e++) { const s = (now * 0.8 + e * 0.1) % 1, a = e * 2.4, r = TWIST.stone.near * (1 - s) + 0.4; this.put(this.sparks, sparks++, p.x + Math.cos(a + s) * r, p.y + 0.3 + 2 * s, p.z + Math.sin(a + s) * r, 0.09, [s * 5, 0, 0], STONE); }
     }
-    if (might) {
+    if (q && might) {
       const p = ground(q.mid[0], q.mid[1]), near = TWIST.might.near, in1 = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && !b.downed[s] && inMight(w, b.x[s], b.y[s])), next = mightNext(w), left = next ? next.secs / TWIST.might.shows : 1;
       this.ring(p, near, MIGHT, 1, 1, in1.length ? 0.07 : 0.03 + 0.02 * Math.sin(now * 2.5), left, 0.09);
       if (next) this.ring(ground(next.x, next.y), near, MIGHT, 0.55 + 0.3 * Math.sin(now * 8), 1 - left, 0.18, 1, 0.05);
@@ -188,4 +188,6 @@ export class TwistView {
   }
 
   hide(): void { this.group.removeFromParent(); }
+  /** Is there anything of it in this world: a fight's rule, or bones that a necromancer may call up? */
+  static shows(w: World): boolean { return !!w.twist || !!w.trades?.kind.some((k) => k > 0); }
 }

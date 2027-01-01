@@ -260,7 +260,7 @@ export class ChallengePanel {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
     } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     for (const r of [...fit, ...other]) {
-      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, every one harder: go up when you win and down when you lose, and find the hardest you can win' : ''}`));
+      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more or stronger enemies in each' : ''}`));
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
       for (const f of r.fights.filter((q) => !q.step)) {
         const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), other = byTrial(all, f, who.players), g = f.guess;
@@ -447,7 +447,7 @@ export class ChallengePanel {
     row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
       h('h2', '', f.name), ...this.made(), ...(kind ? [h('p', '', `${kind.of}: ${climbText(ratings(), kind, who.players, this.trial())}`)] : []), table,
-      // (the guess says where the edge of the whole kind should lie: told once it is found)
+      // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
       ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),

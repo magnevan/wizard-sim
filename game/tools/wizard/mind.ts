@@ -61,7 +61,7 @@ export const SKILLS = {
   new: { react: 27, press: 14, hand: 22, pause: 170, aim: 1.5, ideas: 3, ways: 3, ahead: 90, feet: 60, doubt: 0.8, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0, beam: 110, habit: 1 },
   /** Fitted to one player's replayed fights (people.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
   player: PLAYER,
-  /** The same with one attack, the biggest it knows: a fight it wins as often as `player` is solved by that alone. why: design/2027-01-01-a-fight-one-spell-solves */
+  /** The same with one attack, the biggest it knows, its plain ward, Haste, heal and Blink, and nothing else: a fight it wins as often as `player` is solved by that alone. why: design/2027-01-01-a-fight-one-spell-solves */
   one: { ...PLAYER, only: ['burst LAF', 'shoot FLA', 'heal', 'ward', 'blink', 'aura G', 'blows'] },
 } as const satisfies Record<string, Skill>;
 

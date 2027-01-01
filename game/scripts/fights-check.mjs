@@ -210,7 +210,7 @@ async function alone() {
   await p.close();
 }
 
-/** One kind of fight in rising steps: up two after a win, down after a loss, which is asked about, then the step between. */
+/** Two steps of one kind, picked by hand: one won, one lost, which is asked about. The kind is laid to rest, so none of it is offered. */
 async function steps() {
   const p = await browser.newPage(), posted = [];
   p.on('pageerror', (e) => fail('page error: ' + e.message));
@@ -245,6 +245,9 @@ async function steps() {
   await still('step-lost');
   await p.keyboard.press('Enter');
   await until('won step 3, lost step 5');
+  const card = await p.evaluate(() => document.querySelector('.cf').innerText);
+  if (/Next: A goblin crowd/.test(card)) fail('a kind laid to rest is offered after a fight of it');
+  if (!/The choice it was meant to force/.test(card)) fail('the guess of a kind laid to rest is kept back');
   await still('step-guess');
   await press('List'); await until('Fights to rate');
   await still('step-list');

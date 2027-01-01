@@ -37,7 +37,7 @@ const WAVES = kind('Four waves', 'edge-waves', [2, 3, 3, 4, 4, 5], { choice: 'Fi
 
 /**
  * Four kinds of fight, each in six steps with more enemies in each, to find the hardest one a player can win. The ground, the start
- * and the kinds of enemy stay the same; the crowd's later steps have more of the strong among them. The room offers the next step by how the last one went (client challenge-steps.ts).
+ * and the kinds of enemy stay the same; the crowd's later steps have more of the strong among them. Any step can be picked; the room offers none of them any more.
  * The names say the step, unlike those of other fights: the player climbs on purpose.
  * why: design/2026-12-31-find-the-edge-in-steps
  */

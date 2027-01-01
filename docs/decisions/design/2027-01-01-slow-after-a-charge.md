@@ -23,6 +23,18 @@ It is a choice of its own in the fights to rate ("Charging Blinks, then slow"). 
 - A charge that kills everybody near it costs 1 to 3 to walk out of in the goblin fights, slow or not. That is about one in five.
 - "Small ones surround you" (`hunt.block` 12) doesn't do the slow's job: with the lock alone walking out costs 10 against goblins and 6 against the sturdier ones.
 
+**With everybody round you.** The same fights with small ones, archers and big ones who surround you (the trial of PR 1362: `hunt.block` 12, `round` and `ring` 1, `big` 2.5, `bend` 25, the big ones' charge half as hard), and big enemies stopping a Blink. Walks straight out, then keeps fighting up close; 8 tries a fight against goblins, 12 against the sturdier ones:
+
+| | Goblins | Sturdier |
+|---|---|---|
+| Lock only | 6, 9 | 8, 15 |
+| 0.7 times speed | 10, 14 | 17, 19 |
+| Half speed | 16, 14 | 26, 21 |
+
+- Being surrounded doesn't do the slow's job either. At 0.7 leaving costs about what staying does against the sturdier ones; at half speed it is the worse choice. So 0.7 is what we suggest for rules that go together with these.
+- When dead knights and bruisers ran at 6 u/s, faster than you walk, and hit as hard as today, leaving cost 14 and staying 17 with the lock alone. If they get that pace, the slow isn't needed.
+- Big enemies who stop a Blink didn't trap anybody: in about 900 moments with enemies on all sides there was always a free place to Blink to. Concentration was short in about 3 of 10 of them, and the lock was on in about 3 of 10.
+
 *Corrected on 2027-01-01.* The first table here counted missiles and burning and left out every blow up close (a blow's event names the enemy in `by`, not in `src`), so its numbers were too low.
 
 **Costs.**
@@ -32,7 +44,7 @@ It is a choice of its own in the fights to rate ("Charging Blinks, then slow"). 
 - One more rule on a spell that got three.
 
 **Rejected.**
-- 0.7 times speed, or half speed for 1.5 s only: in the goblin fights leaving cost no more than with the lock alone, or hardly (by the first count, without blows up close; not run again).
+- Half speed for 1.5 s only: in the goblin fights leaving cost hardly more than with the lock alone (by the first count, without blows up close; not run again). 0.7 times speed was rejected on that count too, wrongly: see the table above.
 - Less Concentration back: with half of it charges came as often, with none about 15 % fewer, and leaving cost the same (by that first count too).
 - Letting Haste add up with it: 2 times half is your usual speed, so a Haste before the charge would undo the slow.
 

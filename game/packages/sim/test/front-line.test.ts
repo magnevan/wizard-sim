@@ -153,6 +153,11 @@ describe('runes built into the weapon', () => {
     FRONT.infuse = 0.25;
     expect([made('lightning'), made('fire', 'arcane'), made('cold', 'lightning'), made('earth'), made('earth', 'fire'), made('life'), made()]).toEqual([EL.fire, EL.fire, EL.fire, EL.earth, EL.fire, EL.life, EL.sigil]);
   });
+  it('spins as bare steel, and keeps its runes', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25 }); const w = armed(EL.fire), i = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 1.4, w.bodies.y[0], { face: 0.5 }); w.bodies.hp[i] = w.bodies.maxHp[i] = 900; w.mode = { ...w.mode, regen: () => 0 };
+    expect(run(w, 3, { buttons: BTN.area }).concat(run(w, 60)).some((e) => e.text === 'sweep' && e.el === 0)).toBe(true);
+    expect(w.bodies.hp[i]).toBeLessThan(900); expect(w.bodies.burn[i]).toBe(0); expect(w.seats.runes[EL.fire - 1]).toBe(3);
+  });
   it('asks both halves of an Ice rune', () => {
     const made: [number, number][] = [[EL.ice, 1], [EL.water, 0], [EL.cold, 0]];
     expect(swing(made, 2).left.slice(1)).toEqual([1.75, 1.75]); expect(swing(made, 0).left.slice(1)).toEqual([0, 0]);

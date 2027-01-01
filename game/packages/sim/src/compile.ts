@@ -163,7 +163,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
-      else { spec.shape = 'weapon'; spec.sub = d.sub ? madeInto(has, spec.sub) : EL.sigil; } // Sigil alone: the plain blade
+      else { spec.shape = 'weapon'; spec.sub = d.sub ? madeInto(has, spec.sub) : EL.sigil; if (FRONT.arms && FRONT.infuse && (spec.sub === EL.fire || spec.sub === EL.earth)) spec.title = spec.sub === EL.fire ? 'Runed sword' : 'Runed maul'; } // Sigil alone: the plain blade
       return spec;
     case 'shield':
       // Shield on Force is Blink (it's defensive, and every Sigil spell binds a rune); with elements

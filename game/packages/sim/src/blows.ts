@@ -19,7 +19,7 @@ import { batterWall } from './wallblow';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
 import { breakCall } from './jobs';
 import { NOWHERE } from './enemies';
-import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
+import { AI, EV, KIND, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, trialArm, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -202,10 +202,11 @@ function inArc(ox: number, oy: number, face: number, arc: readonly [number, numb
  */
 export function heldBlow(w: World, i: number, face: number, move: string, o: { half?: number; scale?: number; reach?: number; knock?: number; arc?: readonly [number, number]; heavy?: boolean } = {}): number {
   const s = w.seats, el = s.weapon[i] && s.weaponUses[i] > 0 ? s.weapon[i] : 0, n = blowOf(el ? blowKey(el) : 'staff');
-  const p = el ? weaponPayload(s.weaponEls, i) : null;
+  const steel = !!FRONT.infuse && trialArm(w, i); // such a weapon pays for its runes blow by blow (hands.ts armBlow): a spin is bare steel
+  const p = el && !steel ? weaponPayload(s.weaponEls, i) : null;
   return weaponBlow(w, i, face, {
     half: o.half ?? n.half, reach: n.reach * (o.reach ?? 1), dmg: n.dmg, knock: n.knock * (o.knock ?? 1),
-    scale: o.scale ?? 1, look: el, p, move, arc: o.arc, heavy: o.heavy,
+    scale: o.scale ?? 1, look: el, p, lead: steel ? 0 : undefined, move, arc: o.arc, heavy: o.heavy,
     swing: el && o.half === undefined ? ARMS.swingHalf[blowKey(el)] : undefined,
   });
 }

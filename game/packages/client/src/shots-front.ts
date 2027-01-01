@@ -11,7 +11,7 @@ export type FrontMoment = (typeof FRONT_MOMENTS)[number];
 
 export function stageFront(w: World, view: View3D, to: FrontMoment, ticks: number): () => void {
   Object.assign(FRONT, { arms: 1, swing: 1, back: 4, mend: 4 });
-  const b = w.bodies, s = w.seats, maul = to === 'smash' || to === 'fissure', own = maul ? EL.earth : EL.fire, home = [b.x[0], b.y[0]];
+  const b = w.bodies, s = w.seats, maul = to === 'smash' || to === 'fissure' || to === 'made-earth', own = maul ? EL.earth : EL.fire, home = [b.x[0], b.y[0]];
   const next = (input: Partial<PlayerInput> = {}): void => {
     b.hp[0] = b.maxHp[0]; b.x[0] = home[0]; b.y[0] = home[1];
     view.beforeStep(w); step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : quantize({ ...NO_INPUT, aimX: 150, aimY: 130, ...input })))); view.afterStep(w);

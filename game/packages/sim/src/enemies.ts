@@ -35,9 +35,9 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { blockSpot, cutsOff, hangsBack } from './roles';
+import { awaits, blockSpot, cutsOff } from './roles';
 import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
-import { crowdedOut, fanEdge, fanFace, fanSpot, hangBack, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
+import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -309,7 +309,7 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
-    const hurry = cutsOff(i, t) ? runOf(w, i) / a.speed : huntPace(w, i, t, gap);
+    const hurry = cutsOff(i, t) ? (runOf(w, i) / a.speed) * HUNT.sprint : huntPace(w, i, t, gap);
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
@@ -321,17 +321,12 @@ export function tickEnemies(w: World): void {
       const c = a.charge;
       if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && (c.thorns ? boarsWay(w, i, b.x[i], b.y[i], sx, sy) : clearWay(w, b.x[i], b.y[i], sx, sy))) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
-        if (hangsBack(i, t)) {
-          const wait = hangBack(w, i, t, sx, sy, walked);
-          if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, (speed / hurry) * (0.7 + (hurry - 0.7) * wait.hurry)); }
-          continue;
-        }
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
         if (!wait.far) continue;
       }
       const guards = live && b.arch[i] === ARCH.wheeler ? guardSpot(w, i, sx, sy) : null;
-      const cut = live && !guards ? blockSpot(w, i, t, gap) ?? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
+      const cut = live && !guards ? blockSpot(w, i, t) ?? cutSpot(w, i, t, gap, speed) : null; // (ahead of who runs, not after them)
       const fan = cut ?? (live && !guards ? fanSpot(w, i, sx, sy, gap - a.reach) : null), look = fan && fanFace(w, i, fan, d);
       if (look !== null) lookFrom(w, i, faced, look);
       // (blind, it walks straight at the spot: no path field to the wizard)
@@ -340,7 +335,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];

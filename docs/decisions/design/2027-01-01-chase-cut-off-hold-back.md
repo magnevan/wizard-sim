@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: superseded
+superseded-by: design/2027-01-01-goblins-who-surround-you
 date: 2027-01-01
 topic: Enemies
 ---

@@ -16,7 +16,7 @@ import { angleDiff, len } from './geom';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { keepOut } from './body-ticks';
 import { clearWay } from './nav';
-import { clearRoles, holdBack, sharesOut, takeCutters, walks } from './roles';
+import { clearRoles, cutsOff, lookRound, openTo, wayAt, sharesOut, surround } from './roles';
 import { workAdd } from './work';
 import { AI, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -68,18 +68,33 @@ export function planFan(w: World): void {
       pack.push(i);
     }
     goingIn[t] = FAN.fit ? Math.min(pack.length, FAN.fit) : pack.length; // whoever skulks counts: it is still after this one
-    if (shares && walks(w, t)) takeCutters(w, t, pack); // (nobody skulks after who walks on)
-    else lurk(w, t);
+    if (shares) { shareOut(w, t); continue; }
+    lurk(w, t);
     if (FAN.fit && pack.length > FAN.fit) {
       pack.sort(byNear);
       const rest = pack.splice(FAN.fit);
-      if (shares) { holdBack(t, rest); places(w, t, rest, 1); }
-      for (const i of rest) { waits[i] = 1; if (!shares) out.push(i); }
+      for (const i of rest) { waits[i] = 1; out.push(i); }
     }
     places(w, t, pack);
     places(w, t, out);
   }
   workAdd('fan bodies', asked);
+}
+
+/** Body t's pack by roles.ts: the front rank's places all round it, the second rank's behind them, and the fan for who goes straight in. */
+function shareOut(w: World, t: number): void {
+  pack.sort(byNear);
+  const front = pack.slice(0, HUNT.block), second = pack.slice(HUNT.block), b = w.bodies;
+  lookRound(w, t);
+  for (const i of pack) bearing[i] = openTo(bearing[i]); // (so that evenly round means evenly over the ways that are open)
+  let gap = 1;
+  if (front.length > 1) { front.sort(byBearing); gap = bearing[front[0]] - bearing[front[front.length - 1]] + 1; for (let k = 1; k < front.length; k++) gap = Math.max(gap, bearing[front[k]] - bearing[front[k - 1]]); }
+  places(w, t, front, 1); places(w, t, second, 1);
+  for (const i of pack) { const to = wayAt(bearing[i] + toGo[i]); bearing[i] = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]); toGo[i] = angleDiff(to, bearing[i]); }
+  surround(w, t, pack, front.length, gap, toGo);
+  const inside = pack.filter((i) => !cutsOff(i, t));
+  for (const i of inside) toGo[i] = toEdge[i] = 0;
+  places(w, t, inside);
 }
 
 /** How far slot i is into its round of FAN.turns, s: it skulks for the first FAN.lurk of them. */
@@ -168,19 +183,6 @@ export function prowl(w: World, i: number, tx: number, ty: number, walked: boole
   const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
   const go = len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y);
   return { spot: go ? [x, y] : null, far: false };
-}
-
-/**
- * Where body i, who hangs back (roles.ts), goes while its target is at (tx, ty), and at what share of its hurry: a place at its own
- * distance, HUNT.back or a little more, as far from the others there as can be. It stands its ground before a target
- * who comes at it, gives any other room, and follows one who leaves faster the further they get. null: it stays where it is.
- */
-export function hangBack(w: World, i: number, t: number, tx: number, ty: number, walked: boolean): { spot: [number, number] | null; hurry: number } {
-  const b = w.bodies, dx = b.x[i] - tx, dy = b.y[i] - ty, d = len(dx, dy) || 1, r = HUNT.back + 2 * own(i, 3);
-  if (d < r && (d > r - 1.5 || b.vx[t] * dx + b.vy[t] * dy > 0.3 * d)) return { spot: null, hurry: 0 };
-  const turn = Math.max(-0.06, Math.min(0.06, toGo[i])), c = cosTurns(turn), s = sinTurns(turn);
-  const x = tx + ((dx * c - dy * s) / d) * r, y = ty + ((dx * s + dy * c) / d) * r;
-  return { spot: len(x - b.x[i], y - b.y[i]) > (walked ? 0.3 : 1) && clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null, hurry: Math.max(0, Math.min(1, (d - r) / 3)) };
 }
 
 /** Which way body i looks as it prowls to `spot`: along its path, turned as far towards its target at (tx, ty) as its walk allows (it has no side step). */

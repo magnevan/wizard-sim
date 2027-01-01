@@ -5,7 +5,7 @@
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, stoneCharged, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
 import { GroundRings } from './ground-rings';
@@ -19,7 +19,7 @@ const RINGS = 96;
 const KEG_UP = 2.0, HIGH = 15, FALLS = 0.28, ARROWS = 5;
 /** s before a rune on the ground is gone that it begins to flicker. */
 const GOING = 3.5;
-const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a');
+const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
 /** u from a wizard to the mark that shows the way to a push's stone, and how near the stone it is no longer shown. */
 const WAY = 2.1, THERE = 20;
 
@@ -88,7 +88,7 @@ export class TwistView {
 
   /** `now`: s of the world. `at`: where a body is drawn. */
   sync(w: World, now: number, alpha: number, at: At, ground: Ground): void {
-    const q = w.twist!, b = w.bodies, stone = hasTwist(w, 'stone');
+    const q = w.twist!, b = w.bodies, stone = hasTwist(w, 'stone'), might = hasTwist(w, 'might');
     if (!this.group.parent) this.parent.add(this.group);
     this.rings.begin();
     let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, calls = 0, beams = 0, ways = 0;
@@ -150,6 +150,13 @@ export class TwistView {
       this.stone.position.copy(p); this.stone.material.emissiveIntensity = 0.03 + 0.3 * k + (held ? 0.07 + 0.05 * Math.sin(now * 5) : 0);
       this.rings.add(p, TWIST.stone.near, held ? GOLD : STONE, 1, 0, 0, k, 0.08);
       for (let e = 0; e < (held ? 10 : 0); e++) { const s = (now * 0.8 + e * 0.1) % 1, a = e * 2.4, r = TWIST.stone.near * (1 - s) + 0.4; this.put(this.sparks, sparks++, p.x + Math.cos(a + s) * r, p.y + 0.3 + 2 * s, p.z + Math.sin(a + s) * r, 0.09, [s * 5, 0, 0], STONE); }
+    }
+    if (might) {
+      const p = ground(q.mid[0], q.mid[1]), near = TWIST.might.near, in1 = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && !b.downed[s] && inMight(w, b.x[s], b.y[s])), next = mightNext(w), left = next ? next.secs / TWIST.might.shows : 1;
+      this.rings.add(p, near, MIGHT, 1, 1, in1.length ? 0.07 : 0.03 + 0.02 * Math.sin(now * 2.5), left, 0.09);
+      if (next) this.rings.add(ground(next.x, next.y), near, MIGHT, 0.55 + 0.3 * Math.sin(now * 8), 1 - left, 0.18, 1, 0.05);
+      for (let e = 0; e < 24; e++) { const u = (now * 0.5 + e * 0.381966) % 1, a = (e * Math.PI * 2) / 24, out = near * (e % 2 ? 1 : 0.35 + 0.05 * (e % 11)); this.put(this.sparks, sparks++, p.x + Math.cos(a) * out, p.y + 2 * u, p.z + Math.sin(a) * out, 0.15 * (1 - u), [a, a, 0], MIGHT); }
+      for (const s of in1) { const [x, y] = at(s), f = ground(x, y); for (let e = 0; e < 5; e++) { const u = (now * 1.3 + e / 5) % 1, a = e * 2.4 + now * 2; this.put(this.sparks, sparks++, f.x + Math.cos(a) * 0.65, f.y + 2.3 * u, f.z + Math.sin(a) * 0.65, 0.14 * (1 - u), [a, a, 0], MIGHT); } }
     }
     for (const [m, n] of [[this.kegs, kegs], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.calls, calls], [this.beams, beams], [this.ways, ways]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.rings.end();

@@ -120,6 +120,8 @@ export interface Challenge {
    * and where its bar is, on the side it is barred from; `hatch` is where the groups marked so come up; `bell` is only something to see.
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
+  /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
+  readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];

@@ -134,7 +134,7 @@ export function armBlow(w: World, i: number, face: number, charge: number | null
     move: 'strike', look: el, heavy, dmg: a.dmg, knock: (heavy ? a.heavyKnock : a.knock) * (shape.knock ?? 1),
     half: shape.half ?? (heavy ? 0.22 : blade.half), swing: (ARMS.swingHalf as Record<string, number>)[blowKey(el)],
     reach,
-    scale, power: own ? FRONT.infuse * scale * 1.6 : undefined,
+    scale, power: own ? FRONT.infuse * scale * 1.6 : undefined, lead: !spell && FRONT.infuse ? (own ? lead : 0) : undefined,
     p, breaks: quake && spell ? 'all' : 'goblins', each: (j) => harmed.push(j),
   });
   if (!harmed.length) return;

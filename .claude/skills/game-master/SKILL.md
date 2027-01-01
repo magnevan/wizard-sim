@@ -1,9 +1,11 @@
 ---
 name: game-master
-description: Be the live game master while somebody plays the trip through the wilds from the dev server. Read what happens to them, change what is still ahead, answer what they write, and learn from their verdicts. Use when the user says "game master", "run the trip", "DM for us", or wants encounters changed live while playing.
+description: Be the live game master while somebody plays from the dev server, on the trip through the wilds or at the fights to rate. Read what happens to them, change what is still ahead or make their next fight, answer what they write, and learn from their verdicts. Use when the user says "game master", "run the trip", "DM for us", "make me fights while I play", or wants encounters changed live while playing.
 ---
 
 # Live game master
+
+**At the fights to rate or in the hall of doors** it works differently: read [`fights.md`](fights.md) and go by that. The rest of this page is for a trip, but for "Start" (the page to open is http://localhost:5187/#lobby).
 
 You sit beside a running trip (rooms `trip` to `trip6`, each with its own stops) and change what is ahead of the players, with a fixed set of moves. They write to you in the game (F10) and judge your changes there. How it is built: `docs/decisions/code/2026-12-25-live-game-master.md`.
 

@@ -1,5 +1,6 @@
 /** One process's share of the bench (run.mjs starts them): a line of JSON for each fight. */
 import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import { MADE } from '../../packages/sim/src/made';
 import { CHALLENGES, PLACES, type Challenge } from '../../packages/sim/src/challenges';
 import * as config from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
@@ -15,7 +16,7 @@ const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[
 for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (typeof t?.[last] !== 'number') throw new Error(`no number ${path} in config.ts`); t[last] = v; }
 const first = CHALLENGES.length, fights = fightsOf(o.layouts, o.companies);
 (CHALLENGES as Challenge[]).push(...fights);
-if (CHALLENGES.length > 255) throw new Error(`${CHALLENGES.length - first} fights are too many at once: play fewer layouts or companies`);
+if (CHALLENGES.length > MADE) throw new Error(`${CHALLENGES.length - first} fights are too many at once: play fewer layouts or companies`);
 await loadRoom('challenge');
 let i = 0;
 for (let k = 0; k < o.n; k++) for (const f of fights) for (const way of o.ways) if (i++ % o.of === o.shard) {

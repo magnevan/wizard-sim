@@ -60,7 +60,7 @@ export function tick(w: World, mx: number, my: number): { blows: number; charges
 }
 /** The end of the line enemy i marks for a charge or runs down. */
 const lineOf = (w: World, i: number): [number, number] | null => (charging(w, i) || (ARCHETYPES[w.bodies.arch[i]].charge && w.bodies.ai[i] === AI.dash) ? [w.bodies.lockX[i], w.bodies.lockY[i]] : null);
-/** About a big spell of the user's: what it takes from everybody within so many u of the wizard, and s until the next. A goblin has 30 health, a cult bruiser 130, a dead knight 345. */
+/** About a big spell of a player's: what it takes from everybody within so many u of the wizard, and s until the next. A goblin has 30 health, a cult bruiser 130, a dead knight 345. */
 export const BLAST = { hurts: 100, r: 4, every: 6 };
 /** The wizard bursts. How many fell. */
 export function blast(w: World): number {

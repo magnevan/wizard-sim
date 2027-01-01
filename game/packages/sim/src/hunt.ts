@@ -153,6 +153,26 @@ export function ringSpot(w: World, i: number, t: number, r: number): [number, nu
   const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * HUNT.ring)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
 }
+/** One of those who run to a runner's sides: of the kinds that open out round you (fan.ts), and by its slot among the HUNT.flank who do. */
+const flanks = (w: World, j: number): boolean => { const b = w.bodies; return b.kind[j] === KIND.enemy && b.hp[j] > 0 && !!ARCHETYPES[b.arch[j]].fans && (j * 0.618034) % 1 < HUNT.flank; };
+/**
+ * Where enemy i runs to get to a side of wizard t, who is on the move, instead of after them; null: it goes in (it is
+ * within HUNT.wide of them, or at its place). The places are as far from each other as they can be round where t will be in HUNT.before s, in the order they come in.
+ */
+export function flankSpot(w: World, i: number, t: number, gap: number): [number, number] | null {
+  if (!HUNT.flank || !w.mode.hunts || t >= MAX_SEATS || gap < HUNT.wide || !flanks(w, i)) return null;
+  const b = w.bodies; if (len(b.vx[t], b.vy[t]) < BODY.walkSpeed * 0.4) return null;
+  const [wx, wy] = walkOf(w, t, HUNT.before), cx = b.x[t] + wx, cy = b.y[t] + wy, mine = atan2Turns(b.y[i] - cy, b.x[i] - cx);
+  let n = 1, before = 0, sum = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === i || b.target[j] !== t || !flanks(w, j)) continue;
+    const off = angleDiff(atan2Turns(b.y[j] - cy, b.x[j] - cx), mine);
+    n++; sum += off;
+    if (off < 0 || (off === 0 && j < i)) before++;
+  }
+  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + (before - (n - 1) / 2) / n)), x = cx + cosTurns(to) * HUNT.wide, y = cy + sinTurns(to) * HUNT.wide;
+  return len(x - b.x[i], y - b.y[i]) > 1 && clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
+}
 /** From how far off its place in a ring an archer starts to run there, u; twice that far it is at full pace. */
 const STRAY = 1.5;
 /** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. From further off they come on abreast. Behind rock is no spot: the way round it leads past the wizard. */

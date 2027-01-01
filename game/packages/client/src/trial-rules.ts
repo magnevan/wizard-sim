@@ -41,6 +41,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
   { id: 'archers-round', name: 'Archers read a circle', says: 'Archers, shamans and priests aim at where you will be if you go on circling round them. Turn back or stop just before they shoot, and they miss. Fire pots and the ballista aim as today.', set: { 'hunt.round': 1 } },
   { id: 'archers-surround', name: 'Archers surround you', says: 'As Archers read a circle, and archers run to places all the way round you instead of standing side by side. If you run straight on you still leave them behind.', set: { 'hunt.round': 1, 'hunt.ring': 1 } },
+  { id: 'small-round', name: 'Small ones get round you', says: 'While you walk, half of the small ones who come after you (goblins, skeletons, cultists, wolves) run to your sides and ahead of you, and close in from there. The rest chase you as today.', set: { 'hunt.flank': 0.5 } },
+  { id: 'all-round', name: 'Everyone gets round you', says: 'Small ones get round you and Archers surround you, together.', set: { 'hunt.flank': 0.5, 'hunt.round': 1, 'hunt.ring': 1 } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

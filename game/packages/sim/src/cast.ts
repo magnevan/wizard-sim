@@ -940,7 +940,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c === CAST_ID.self) return; // Space with nothing queued: Defend, when you hold a guard (guardT above)
     if (s.handT[i] > 0) return;
   }
-  if (!act) { s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0; } // a stun breaks a blow's wind-up, as it does a spell's
+  if (!act) { s.handT[i] = 0; s.blowT[i] = 0; s.blowK[i] = 0; chainEnds(w, i); } // a stun breaks a blow's wind-up, as it does a spell's
   if (!act || !(held & BTN.area)) s.specT[i] = 0;
   if (!s.handT[i]) s.linkTo[i] = -1;
   switch (s.phase[i]) {

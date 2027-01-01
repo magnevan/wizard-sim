@@ -452,7 +452,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
-        if (amount > 0 && own && hefty(w, e.src ?? -1)) { this.ask('hit', x, y, () => composeHeavyHit(el, amount, felled(w, e.who), r, chainAt(w, e.src!))); return; }
+        if (amount > 0 && own && hefty(w, e.src ?? -1)) { this.ask('hit', x, y, () => composeHeavyHit(el, amount, felled(w, e.who), r, FRONT.chain ? chainAt(w, e.src!) : -1)); return; }
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);

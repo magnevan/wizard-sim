@@ -85,7 +85,7 @@ export function chainOn(w: World, i: number): void {
 }
 /** Free to strike and not striking, the chain's time runs out. */
 export function chainWanes(w: World, i: number): void { const t = w.seats.linkT; if (t[i] % CHAINED && --t[i] % CHAINED === 0) t[i] = 0; }
-export const chainEnds = (w: World, i: number): void => { if (trialArm(w, i)) w.seats.linkT[i] = 0; };
+export const chainEnds = (w: World, i: number): void => { if (FRONT.chain) w.seats.linkT[i] = 0; };
 
 const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; rest: number; kind: number; text: string }> = {
   [EL.fire]: { dmg: 7, knock: 4, heavyKnock: 9, rest: 0.62, kind: FRONT_KIND.crescent, text: 'firewave' },

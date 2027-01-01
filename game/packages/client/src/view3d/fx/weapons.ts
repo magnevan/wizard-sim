@@ -169,7 +169,7 @@ export class WeaponFx {
           if ((hit.kind === 'hit' || hit.kind === 'heal') && hit.src === e.who && !hit.dot && hit.look === e.look) {
             this.contact(tick, hit.x, hit.y, el, tint);
             if (heft && hit.kind === 'hit') {
-              this.traces.push({ tick, x: hit.x, y: hit.y, el, tint, move: 'crash', face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: Math.min(2.2, 0.9 + (hit.amount ?? 0) / 30) * (felled(w, hit.who) ? 1.4 : 1), life: 0.26 });
+              this.traces.push({ tick, x: hit.x, y: hit.y, el, tint, move: 'crash', face: Math.atan2(hit.y - e.y, hit.x - e.x), reach: Math.min(2.2, 0.9 + (hit.amount ?? 0) / 30) * (felled(w, hit.who) ? 1.4 : 1) * (chainAt(w, e.who) === 2 ? 1.35 : 1), life: 0.26 });
             }
             struck = true;
           }
@@ -961,7 +961,7 @@ function breaker(
   }
 }
 /** A finisher's path (Trace.at 2): from this far up and back (rad), this high as a share of its reach, and leaning this far to the side that turns its flat to the camera. */
-const CHOP = { from: 1.8, high: 0.7, slant: 0.75 };
+const CHOP = { from: 1.6, high: 0.9, slant: 0.45 };
 function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, socket?: Point) {
   const { x, y, face, reach, move, tint: p } = r, el = r.as ?? r.el,
     fade = (r.missed ? MISSED : 1) * (r.spin ? Math.min(1, ((1 - k) * r.life) / SWEEP_TAIL) : 1 - k),

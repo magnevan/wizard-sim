@@ -145,8 +145,8 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
     // the cut from right to left stays wound up at the left (0.7), the same way back cuts from there and ends high at the right (0.36), and from
     // there the blade goes up for the chop (smash, 55° left of the facing, so turned by that)
     chain: [
-      { clip: 'attack0', start: 0.2, cocked: 0.36, contact: 0.56, path: [[0, 0.56], [0.1, 0.68], [0.42, 0.7]] },
-      { clip: 'attack0', start: 0.69, cocked: 0.72, contact: 0.54, path: [[0, 0.54], [0.1, 0.42], [0.42, 0.36]] },
+      { clip: 'attack0', start: 0.2, cocked: 0.36, contact: 0.6, path: [[0, 0.6], [0.1, 0.69], [0.42, 0.7]] },
+      { clip: 'attack0', start: 0.69, cocked: 0.72, contact: 0.59, path: [[0, 0.59], [0.1, 0.42], [0.42, 0.36]] },
       { clip: 'smash', start: 0.45, cocked: 0.7, contact: 0.89, side: 55, arc: CHOP_ARC, path: [[0, 0.89], [0.14, 1], [0.3, 1.05], [0.57, 1.7]] },
     ],
     heavy: { clip: 'attack0', start: 0, cocked: 0.2, contact: 0.56 },
@@ -390,8 +390,8 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     const swordSweep = !!sw?.path && (s.blow !== 2 || s.spin > 0) && !!meta.clips[sw.clip];
     if (sw?.path && swordSweep && s.shotT >= 0) {
       const end = sw.path[sw.path.length - 1], spin = s.blow === 2 ? s.spin : 0;
-      // a Sweep's coil (the blade along the game's) eases back to the facing over the follow-through
-      const turn = spin ? (sw.turn ?? 0) * (1 - smooth01((s.shotT - spin) / (end[0] - spin))) : sw.side ?? 0;
+      // a Sweep's coil (the blade along the game's) eases back to the facing over the follow-through, a `side` over its last 0.25 s
+      const turn = spin ? (sw.turn ?? 0) * (1 - smooth01((s.shotT - spin) / (end[0] - spin))) : (sw.side ?? 0) * (1 - smooth01((s.shotT - end[0] + 0.25) / 0.25));
       if (s.shotT < end[0]) return { move: sw.clip, t: pathTime(sw.path, s.shotT), face: spin ? spunBy(spin) : face, flash, seat, grip: 1, ...(sw.arc ? { arc: arcAt(sw.arc, pathTime(sw.path, s.shotT)) } : {}), props, turn, ...under };
       const out = after(sw.clip, end[1], s.shotT - end[0], { seat, grip: 1, props, ...under });
       if (out) return out;

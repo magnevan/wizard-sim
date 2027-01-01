@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { AI, ARCH, BTN, EL, GUARD, chainAt, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
 import { armMatches } from '../src/cast';
 import { compile } from '../src/compile';
@@ -243,4 +243,13 @@ describe('a chain of swings', () => {
     }
   });
   it('starts over after a pause', () => { const all = chained(EL.fire, 3, 50); expect(all[2].harm).toBeCloseTo(all[0].harm, 0); });
+  it('starts over after a Heavy, a stun or a new weapon, and goes on over a spell', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25, chain: 1 });
+    const swing = (w: ReturnType<typeof armed>) => { run(w, 2, { buttons: BTN.force }); run(w, 1); for (let t = 0; t < 200 && (w.seats.blowT[0] || w.seats.phase[0]); t++) run(w, 1); return chainAt(w, 0); };
+    const w = armed(EL.fire); expect([swing(w), swing(w), swing(w), swing(w)]).toEqual([0, 1, 2, 0]);
+    w.bodies.stun[0] = 5; run(w, 6); expect(swing(w)).toBe(0);
+    w.seats.runes.fill(3, 0, N_EL); run(w, 1, { press0: EL.fire }); run(w, 2, { buttons: BTN.force }); for (let t = 0; t < 200 && w.seats.phase[0]; t++) run(w, 1); expect(swing(w)).toBeGreaterThan(0);
+    w.seats.linkT[0] = 700; run(w, 1, { press0: EL.sigil, press1: EL.fire }); run(w, 2, { buttons: BTN.weapon }); run(w, 60); expect(swing(w)).toBe(0);
+    FRONT.chain = 0; w.seats.linkT[0] = 0; swing(w); expect(w.seats.linkT[0]).toBe(0);
+  });
 });

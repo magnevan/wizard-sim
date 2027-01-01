@@ -8,7 +8,7 @@ fights: [weapons]
 
 **A trial, off by default** (`FRONT.chain`), part of ["Runes built into the sword"](2027-01-01-runes-through-the-weapon.md) in the fights room, alone or with New combat. The sword and the maul only.
 
-- **Nothing to learn.** Each click that comes while the last blow is still fresh is the next of three, then it begins again. It waits for 0.6 s after you are free to strike. A spell in between uses up that time and nothing else. A Heavy or a spin starts it over.
+- **Nothing to learn.** Each click that comes while the last blow is still fresh is the next of three, then it begins again. It waits for 0.6 s after you are free to strike. A spell in between doesn't break it, and the time stands still while you cast. A Heavy, a spin, a stun or a new weapon starts it over.
 - **The first two** are as strong as a blow was. The sword cuts one way and then back the other way, the maul comes down and then goes across.
 - **The third** comes down from overhead. It hits for 1.6 times as much, spends 1.6 times as much of the weapon's runes, and throws farther. It winds up for nearly twice as long and leaves you open a third longer, so there's a reason to stay for it and a reason to leave before it.
 - **Each sounds its own way.** The cut back is higher and the finisher deeper, over the takes that were there, and two hits in a row never have the same pitch.

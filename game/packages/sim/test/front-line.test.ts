@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
 import { breakWindup } from '../src/blows';
@@ -107,6 +107,24 @@ it('sends no shockwave from a slam broken off, and the fissure spares who can\'t
   const v = armed(EL.earth), j = striker(v, ARCH.brute);
   v.mode = { ...v.mode, unhurt: (_w, k) => k === j };
   run(v, 1, { press0: EL.earth }); run(v, 20, { buttons: BTN.force }); run(v, 20); expect(v.bodies.down[j]).toBe(0);
+});
+
+describe('any runes through the weapon', () => {
+  const cut = (any: number, rune: number, ...at: [number, number][]) => {
+    FRONT.any = any; const w = armed(EL.fire), b = w.bodies;
+    const ids = at.map(([dx, dy]) => { const i = spawnEnemy(w, ARCH.swarmer, b.x[0] + dx, b.y[0] + dy, { face: 0.5 }); b.hp[i] = b.maxHp[i] = 900; return i; });
+    run(w, 1, { press0: rune }); run(w, 2, { buttons: BTN.force }); run(w, 30);
+    return { w, hurt: ids.map((i) => b.hp[i] < 900), ids };
+  };
+  it('takes another element through the blade only when asked to, and gives each lead its own shape', () => {
+    const ahead: [number, number] = [1.4, 0], behind: [number, number] = [-1.4, 0], far: [number, number] = [4.6, 0];
+    expect(cut(1, EL.cold, ahead, behind).hurt).toEqual([true, false]);
+    expect(cut(2, EL.cold, ahead, behind).hurt).toEqual([true, true]);
+    expect(cut(1, EL.arcane, far).hurt).toEqual([false]); expect(cut(2, EL.arcane, far).hurt).toEqual([true]);
+    expect(cut(2, EL.lightning, ahead, far).hurt).toEqual([true, true]); expect(cut(1, EL.lightning, ahead, far).hurt).toEqual([true, false]);
+    expect(cut(2, EL.lightning, [1.2, -0.6], [1.4, 0.6], [3.6, 2.4]).hurt).toEqual([true, true, true]); // on from whoever has somebody near
+    FRONT.any = 0;
+  });
 });
 
 it('is today\'s game while it is off', () => {

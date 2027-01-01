@@ -47,6 +47,8 @@ export interface Blow {
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
   breaks?: 'goblins' | 'all';
+  /** Told of every enemy it harmed. */
+  each?: (i: number) => void;
 }
 
 /** The most a nudged friend is pushed (u/s). */
@@ -115,6 +117,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
+    if (o.each && dealt > 0 && b.kind[i] === KIND.enemy) o.each(i);
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }

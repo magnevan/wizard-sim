@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import './dark-lights';
-import { DRIFT_MARGIN } from './drift-shade';
+import { DRIFT_MARGIN, noiseTable } from './drift-shade';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
 import { programKey } from './program-key';
@@ -170,11 +170,11 @@ export const MOOD_U = {
   mdDapPave: { value: new THREE.Vector3(1, 0, 0) },
   /** How much sky upright faces in shade lose (Mood.uprightShade). */
   mdUpright: { value: 0 },
-  /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
-  mdHeight: { value: null as THREE.Texture | null },
+  /** The scene's heights seen from above (lamp-bake.ts bakeContact; without a bake, the noise's table alone) and their box: x0, z0, 1 / width, 1 / depth (u). */
+  mdHeight: { value: noiseTable() as THREE.Texture },
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-  /** How far down its picture the contact map reaches (the drift shade has the rest), and half a row (lamp-bake.ts useContact). */
-  mdHtK: { value: new THREE.Vector2(1, 0) },
+  /** How far down its picture the contact map reaches (0 to 1), half a row, how far down the drift shade reaches, and the row where the noise's table begins (lamp-bake.ts useContact). */
+  mdHtK: { value: new THREE.Vector4(1, 0, 1, 0) },
   /** The sun's soft far-cast shadow (kit-ground.ts clShadow): x the widest edge's radius in the shadow map's uv (0: the
    * stock filter), y the map's depth per u. */
   mdSoft: { value: new THREE.Vector2(0, 0) },
@@ -270,7 +270,7 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 export const HEIGHT_PARS = `
 #ifndef CL_HEIGHT
 #define CL_HEIGHT
-uniform sampler2D clHt; uniform vec2 clHtK; uniform vec4 clHBox;
+uniform sampler2D clHt; uniform vec4 clHtK; uniform vec4 clHBox;
 #endif
 `;
 export const LAMP_COLOR = 0xffb060;
@@ -303,7 +303,7 @@ vec3 lampLight(vec3 wp, vec3 nW) {
   if (mdGlows > 0.0) fire += glowLight(wp, nW);
   if (mdLampOn <= 0.0) return fire;
   vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
-  vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;
+  vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, clHtK.z, t.y), clHtK.x + clHtK.y, clHtK.z - clHtK.y)), 0.0).gba;
   float k = l.x * mdStreet + l.y * smoothstep(-0.5, 0.5, mdWayLit - l.z / max(l.y, 1e-4) - 0.5);
   k *= mix(0.4, 1.5, min(k, 1.0));   // (a pool under each lamp rather than a warm wash between them)
   return fire + k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;

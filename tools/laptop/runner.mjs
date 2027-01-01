@@ -286,7 +286,8 @@ try {
       // (it goes on at once with the next job, or after a minute with this one again; the laptop is free, and its screen stays on)
       if (aside.has(id) && why === resultOf(id)?.trouble?.split('\n')[0]) { if (waiting().every((i) => aside.has(i))) { aside.clear(); await wait(LOOK_S * 6e3); } continue; }
       rmSync(at('testing'), { force: true }); current = null;
-      log(`not now: ${why}${why.includes('graphics card') && samples.at(-1)?.top ? ` (most: ${samples.at(-1).top})` : ''}`); say(`${was === 'along' && !alone ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
+      const top = why.includes('graphics card') && samples.slice(-4).sort((a, b) => b.gpu - a.gpu)[0]?.top;
+      log(`not now: ${why}${top ? ` (most: ${top})` : ''}`); say(`${was === 'along' && !alone ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
       const over = () => (stale && !WAIT) || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;

@@ -164,7 +164,7 @@ function director(w: World): void {
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
   if (w.twist && tickTwist(w, st[2] > 0, strike)) { st[3] = 1; return; }
-  if (!st[2]) { if (f.sudden || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
+  if (!st[2]) { if (f.sudden || (f.ready !== undefined && w.clock[0] >= T(f.ready)) || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
@@ -197,6 +197,7 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
+  indoors: (w) => !!fightOf(w)?.indoors,
   state: (w, opts) => { w.wilds = newSinks(); const f = CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },

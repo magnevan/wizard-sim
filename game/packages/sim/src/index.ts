@@ -107,7 +107,7 @@ export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { CHALLENGE, FOE_ARCH, challengeNow } from './challenge';
 export { CHALLENGES, FEELINGS, PLACES, ROUNDS, type Challenge, type Feeling, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Pressure, type Round } from './challenges';
 export { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, NICHES, TOMB_GOODS, barrowNow, doorShut, goodsTaken, inBarrow, nicheOpen, roomSeen, startBarrow, type BarrowRoom, type BarrowStage } from './barrow';
-export { indoorsClip, walledOff } from './indoors';
+export { indoorsClip, underRoof, walledOff } from './indoors';
 export { FIGHTS, groupFor, lengthsNow, startFight, type Fight } from './lengths';
 export * from './wilds';
 export { THORNS, thornPieces, thornsGone, thornsStand, thornsUp } from './thorns';

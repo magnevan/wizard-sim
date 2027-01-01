@@ -2,6 +2,7 @@
 import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
 import * as config from '../../packages/sim/src/config';
 import { plainInput } from '../../packages/client/src/match-log';
+import { clearWay } from '../../packages/sim/src/nav';
 import { watcher } from './watch';
 
 const o = JSON.parse(process.argv[2]) as { fights: string[]; n: number; secs: number; /** Somebody falls every so many s, whoever it is, so that the next wave comes. */ falls: number; rules: Record<string, number>; shard: number; of: number };
@@ -9,6 +10,8 @@ for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), l
 await loadRoom('challenge');
 /** How far from the middle of the enemies it runs, u; 0: it stands still. */
 const ROUNDS = [0, 5, 8, 11, 14];
+/** Turns off its way that it tries, nearest first, rad. */
+const TURNS = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6].map((q) => q * Math.PI / 8);
 let k = 0;
 for (let s = 0; s < o.n; s++) for (const id of o.fights) for (const round of ROUNDS) if (k++ % o.of === o.shard) {
   const seed = 11 + s * 7, side = s % 2 ? 1 : -1, w = createWorld(seed, 1, { room: 'challenge', checkpoint: id }), b = w.bodies;
@@ -20,7 +23,9 @@ for (let s = 0; s < o.n; s++) for (const id of o.fights) for (const round of ROU
     let input = NO_INPUT;
     if (foes.length && (round || !challengeNow(w)!.secs)) {
       const dx = b.x[0] - cx / foes.length, dy = b.y[0] - cy / foes.length, d = Math.hypot(dx, dy) || 1, go = challengeNow(w)!.secs > 0, out = go ? Math.max(-1, Math.min(1, (round - d) / 2)) : -1, turn = go ? side * Math.sqrt(1 - out * out * 0.8) : 0, x = (dx / d) * out - (dy / d) * turn, y = (dy / d) * out + (dx / d) * turn, l = Math.hypot(x, y) || 1;
-      input = { ...NO_INPUT, moveX: Math.round((x / l) * 127), moveY: Math.round((y / l) * 127) };
+      // (round what is in the way, by the smallest turn that has 3 u free: one who ran on against a rock would measure the rock)
+      const free = TURNS.find((a) => clearWay(w, b.x[0], b.y[0], b.x[0] + 3 * (x * Math.cos(a) - y * Math.sin(a)) / l, b.y[0] + 3 * (x * Math.sin(a) + y * Math.cos(a)) / l)) ?? 0, c = Math.cos(free) / l * 127, n = Math.sin(free) / l * 127;
+      input = { ...NO_INPUT, moveX: Math.round(x * c - y * n), moveY: Math.round(x * n + y * c) };
     }
     step(w, [plainInput(input), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); seen.tick(input);
     if (challengeNow(w)!.secs > 0) on++;

@@ -21,7 +21,7 @@ export const SIDES_1: Round = {
       id: 'pack-around', name: 'Bones all round', place: 'verge', start: [0, 0], sudden: true,
       groups: [{ who: [...[30, 150, 270].flatMap((a) => bow('skeleton', 4, a, 12, 8)), ['dead knight', 0, 8.5], ...bow('dead knight', 1, 210, 13, 0), ...bow('archer', 3, 330, 13, 16)] }],
       aim: { feel: 'Stretched', most: 'escape', beside: 'room' },
-      guess: { looks: 4, hard: 4, fun: 3, choice: 'Burn a way out through the skeletons, or stand and ward while they leap and the knights charge.', why: 'A wizard who only ran circles here lost 1.5 health bars in 10 s, against 0.3 to 0.8 in most of the fights the user won, and skeletons leap at who runs. The wizard at their level won 24 of 32.' },
+      guess: { looks: 4, hard: 4, fun: 3, choice: 'Burn a way out through the skeletons, or stand and ward while they leap and the knights charge.', why: 'A wizard who only ran circles here lost 0.7 health bars in 10 s, against 0.2 to 0.6 in the big fights the user won, and skeletons leap at who runs. The wizard at their level won 24 of 32.' },
     },
     {
       id: 'front-and-sides', name: 'Two knights and their bows', place: 'verge', start: [0, 5.5], sudden: true,

@@ -23,13 +23,13 @@ topic: Enemies
 
 | | Today | Surrounding | Surrounding, and reading the circle |
 |---|---|---|---|
-| bows-open | 0.27 | 0.82 | 0.84 |
-| The bows at step 3 | 0.78 | 3.48 | 2.80 |
-| Five bows, with its start 2 u nearer than now | 0.45 | 0.79 | 0.92 |
+| bows-open | 0.26 | 0.22 | 0.46 |
+| The bows at step 3 | 0.30 | 1.80 | 2.02 |
+| Five bows | 0.44 | 0.57 | 0.60 |
 
-So the ring does most of it. Somebody who runs straight on still leaves archers behind: they run at 5.2 u/s and you walk 5.5.
+So with many archers the ring does most of it, and with six it takes both. Somebody who runs straight on still leaves archers behind: they run at 5.2 u/s and you walk 5.5. (Measured again the same day with a runner that goes round rocks; the first one ran on against them, which made the ring look up to three times as strong in the small fights.)
 
-Over the 22 fights with a rating, it goes a little with the health the user lost, how hard they called it and how fun (rank correlations 0.52, 0.46 and 0.43). The harm to somebody who stands still goes with fun the other way (-0.31): more enemies, less fun. The three fights with fun 4 cost a runner 0.6 to 1, the three with fun 1 cost 0.3 to 0.45. Two tries aren't enough: one knight moved by 4 u seemed to halve a fight's number, and six tries gave most of it back. Enemies placed all round on open turf cost next to nothing when they are only archers: who runs is outside the ring in a moment. Skeletons from several sides, who leap at a runner, and little room cost the most.
+Over the 22 fights with a rating, the older runner's loss went a little with the health the user lost, how hard they called it and how fun (rank correlations 0.52, 0.46 and 0.43), and the harm to somebody who stands still went with fun the other way (-0.31): more enemies, less fun. Enemies placed all round on open turf cost next to nothing when they are only archers: who runs is outside the ring in a moment. Skeletons from several sides, who leap at a runner, and little room cost the most.
 
 **Speed decides.** The wizard at the user's level won 31 of 48 tries at six fights, 24 without Blink, 11 walking 3.5 u/s instead of 5.5, and none at 1.5, with the same spells.
 

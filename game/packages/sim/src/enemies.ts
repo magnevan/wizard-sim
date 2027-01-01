@@ -62,6 +62,10 @@ const TRACK_SHARE = 0.55;
 export const charging = (w: World, i: number): boolean => { const b = w.bodies; return !!ARCHETYPES[b.arch[i]].charge && b.ai[i] === AI.windup && b.grabHp[i] === 1; };
 /** s that the wind-up body i is in takes. */
 export const windupOf = (w: World, i: number): number => { const a = ARCHETYPES[w.bodies.arch[i]]; return charging(w, i) ? a.charge!.windup : a.windup; };
+/** Does body i's charge turn after who it is for (HUNT.bend)? */
+const bends = (w: World, i: number): boolean => { const c = ARCHETYPES[w.bodies.arch[i]].charge; return HUNT.bend > 0 && !!w.mode.hunts && !!c && !c.leaps && !c.thorns; };
+/** u past its target that a charge which turns still runs. */
+const PAST = 0.8;
 /** Marks the line of body i's charge, through (x, y). */
 function markCharge(w: World, i: number, x: number, y: number): void {
   const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, dx = x - b.x[i], dy = y - b.y[i], k = (c.speed * c.time) / (len(dx, dy) || 1);
@@ -353,14 +357,16 @@ export function tickEnemies(w: World): void {
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       const runs = charging(w, i);
-      if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
+      const bent = runs && bends(w, i);
+      if (bent) { const k = (d + PAST) / (d || 1); b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; }
+      else if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
         const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
         markCharge(w, i, sx + ax, sy + ay);
       }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
       // its blow, its leap or its grab goes after who runs on
-      const follows = runs ? !!a.charge!.leaps && gap > a.charge!.from : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
-      if (follows && live) { const pace = lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
+      const follows = runs ? (bent ? gap > a.reach : !!a.charge!.leaps && gap > a.charge!.from) : a.attack === ATTACK.grab ? d > a.reach / 2 : a.attack === ATTACK.melee && gap > a.reach;
+      if (follows && live) { const pace = bent ? speed : lungeOf(w, i, t, gap, speed); if (pace) move(w, i, [sx, sy], t, pace); }
       if (b.aiT[i] >= T(windupOf(w, i))) { if (runs) { if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE; setAi(w, i, AI.dash); } else attack(w, i, t); } // (a charge hurts whoever it meets: no shockwave rolls from the last slam's place after it)
     } else if (b.ai[i] === AI.cooldown) {
       if (planted) { /* its arms are still in the blow */ } else if (a.attack === ATTACK.bolt || a.keeps) move(w, i, approachSpot(w, i, t, sx, sy), live ? t : -1, speed);
@@ -704,10 +710,23 @@ function slamWave(w: World, i: number): void {
   }
 }
 
+/** Turns body i's charge, which runs along (ux, uy), after its target and marks where it ends now. True: it is past them, and goes on after them on foot. */
+function bend(w: World, i: number, ux: number, uy: number): boolean {
+  const b = w.bodies, c = ARCHETYPES[b.arch[i]].charge!, t = b.target[i], spot = t >= 0 && isPrey(w, i, t) ? aimSpot(w, i, t) : null;
+  if (!spot) return false;
+  const tx = spot[0] - b.x[i], ty = spot[1] - b.y[i], far = len(tx, ty);
+  if (tx * ux + ty * uy < 0) { setAi(w, i, AI.approach); return true; }
+  const most = HUNT.bend / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - b.aiT[i] / 60));
+  b.lockX[i] = b.x[i] + (ux * cos - uy * sin) * on; b.lockY[i] = b.y[i] + (ux * sin + uy * cos) * on;
+  b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
+  return false;
+}
+
 /** A charge: straight down its line, till it meets a wizard or an ally of theirs, or is through. */
 function runDown(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
   if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
+  if (bends(w, i) && bend(w, i, ux, uy)) return;
   const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
   b.x[i] += ux * step; b.y[i] += uy * step;
   for (let s = 0; s < b.kind.length; s++) {

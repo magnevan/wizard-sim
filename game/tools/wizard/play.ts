@@ -3,6 +3,7 @@ import { EL, NO_INPUT, MAX_SEATS, KIND, challengeNow, createWorld, loadRoom, ove
 import { CHALLENGE_MODE } from '../../packages/sim/src/challenge';
 import { CHALLENGES } from '../../packages/sim/src/challenges';
 import * as config from '../../packages/sim/src/config';
+import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { PILOTS, fight, newMem, pilot, type Pilot } from '../packs/bench';
 import { REAL } from '../packs/real';
 import { Mind, SKILLS, type Learned, type Skill } from './mind';
@@ -15,7 +16,7 @@ import { watcher } from './watch';
 const o = JSON.parse(process.argv[2]) as { fights: string[]; skills: string[]; n: number; /** How many times each player plays each fight, keeping what it has found out. */ again?: number; rules?: Record<string, number>; shard: number; of: number; set?: Partial<Skill>; packs?: boolean; /** A folder to write each fight's film to (tools/fights/film.ts). */ film?: string; /** A folder to write each fight's recording to, as a match log's leg: replayLeg (packages/client/src/match-replay.ts) plays it again on the same build. */ tape?: string };
 // other rules for this run: any number of config.ts by its path, how many runes of each element the wizard has, how tough everybody is
 const { runes, tough, ...numbers } = o.rules ?? {};
-for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], config as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables`); t[last] = v; }
+for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables`); t[last] = v; }
 if (o.tape && Object.keys(overrides()).length !== Object.keys(numbers).length) throw new Error('a recording keeps only numbers that Tune has (F2), changed from what they are');
 if (tough) for (const f of CHALLENGES) (f as { tough?: number }).tough = (f.tough ?? 1) * tough;
 if (runes) { const was = CHALLENGE_MODE.runeMax!; (CHALLENGE_MODE as { runeMax: typeof was }).runeMax = (w, i, id) => (id !== EL.sigil && id !== EL.shield && was(w, i, id)! > 0 ? runes : was(w, i, id)); }

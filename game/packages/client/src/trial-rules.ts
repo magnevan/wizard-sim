@@ -30,6 +30,8 @@ const SLOWER = {
   'enemy.shade.speed': 3.4, 'enemy.bees.speed': 3.3, 'enemy.wolf.speed': 3.5, 'enemy.grey-wolf.speed': 5.3,
 };
 
+const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-knight.charge.damage': 13, 'enemy.cult-bruiser.charge.damage': 7 };
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
@@ -43,6 +45,7 @@ export const TRIALS: readonly Trial[] = [
   { id: 'archers-surround', name: 'Archers surround you', says: 'As Archers read a circle, and archers run to places all the way round you instead of standing side by side. If you run straight on you still leave them behind.', set: { 'hunt.round': 1, 'hunt.ring': 1 } },
   { id: 'small-surround', name: 'Small ones surround you', says: 'The twelve nearest of the small ones after you (goblins, skeletons, cultists, shades, wolves) run to get all the way round you, and close in together once you have no wide way out. The rest make a second ring further off. Rocks and walls count as closed.', set: { 'hunt.block': 12 } },
   { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
+  { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

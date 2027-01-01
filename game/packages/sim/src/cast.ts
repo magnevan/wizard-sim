@@ -33,7 +33,7 @@ import { tickTide, turnTide } from './tide';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, TIDE_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
-import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, armBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, armBlow, strike, strikeRecovery, strikeStartup, stepIn, stepOn, steppingIn, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
@@ -670,7 +670,7 @@ function strikeFrom(w: World, i: number, face: number, t: number): void {
   const st = strikeStartup(w, i);
   if (st > 0) {
     w.seats.blowK[i] = 1; w.seats.blowQ[i] = st; // the startup it took (the bow's depends on its draw at the press)
-    w.seats.blowT[i] = Math.max(Math.round(T(st) / hasteOf(w, i)) - t, snapTicks(w, i, false));
+    w.seats.blowT[i] = Math.max(Math.round(T(st) / hasteOf(w, i)) - t, snapTicks(w, i, false), FRONT.step && trialArm(w, i) ? stepIn(w, i, face, null, w.seats.castLen[i] ? specOf(w, i) : null) : 0);
     return;
   }
   const r = strikeRecovery(w, i); strike(w, i, face); toRecovery(w, i, r, true);
@@ -890,6 +890,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   }
 
   const act = canAct(w, i);
+  if (steppingIn(w, i)) stepOn(w, i, !act || b.root[i] > 0 || b.heldBy[i] >= 0);
   const hand = s.bufHand[i] && s.bufCast[i];   // a gesture pressed before runes were queued
   // Your hands (hands.ts): with no runes queued, the gestures are weapon moves.
   if (s.phase[i] === PHASE.idle && act && (s.queueLen[i] === 0 || s.handT[i] > 0 || s.blowT[i] > 0 || hand)) {
@@ -915,7 +916,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
       const t = s.handT[i];
       s.handT[i] = 0; s.linkTo[i] = -1;
       if (t <= TAP) strikeFrom(w, i, face, t);
-      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = snapTicks(w, i, true); }
+      else if (strikeStartup(w, i) > 0 && s.weapon[i] !== EL.life) { s.blowK[i] = 2; s.blowQ[i] = stagedCharge(t); s.blowT[i] = Math.max(FRONT.step && trialArm(w, i) ? stepIn(w, i, face, s.blowQ[i], s.castLen[i] ? specOf(w, i) : null) : 0, snapTicks(w, i, true)); }
       else { heavy(w, i, face, heavyCharge(t)); toRecovery(w, i); }
       return;
     }
@@ -933,7 +934,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     }
     // Shift+LMB held: the wand's Siphon and the hands' Mend channel while it's down.
     if (held & BTN.area && s.areaHeld[i] > TAP && channelsSpecial(w, i)) { specialTick(w, i); return; }
-    if (c === CAST_ID.conjure) { retreat(w, i, face); toRecovery(w, i); return; }
+    if (c === CAST_ID.conjure) { if (retreat(w, i, face)) toRecovery(w, i); return; }
     if (c === CAST_ID.self) return; // Space with nothing queued: Defend, when you hold a guard (guardT above)
     if (s.handT[i] > 0) return;
   }

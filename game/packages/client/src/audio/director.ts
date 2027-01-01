@@ -14,7 +14,7 @@
  * - State-change sounds (enemy attack beats, missiles landing, walls breaking) compare against what
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
-import { aurasOn, auraRunes, wearersAbout,
+import { FRONT, aurasOn, auraRunes, wearersAbout,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
@@ -23,7 +23,7 @@ import { aurasOn, auraRunes, wearersAbout,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeShieldKnock, composeShieldBreaks, composeRockStops, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
-  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
+  composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHeavyHit, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeLeap, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
 } from './recipes';
@@ -36,6 +36,7 @@ import { RoadFights } from './road-fights';
 import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
 import { wornOf } from '../guard-hits';
+import { felled, hefty } from '../view3d/hitstop';
 import { OathLandSounds } from './oath-land-sounds';
 import { OathSounds, toldByDoors } from './oath-sounds';
 import { StagSounds } from './stag-sounds';
@@ -234,7 +235,7 @@ const heardIn = (w: World, e: SimEvent): boolean => {
 
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
-  strike: 'strike', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
+  strike: 'strike', stepin: 'dash', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
   block: 'block', glance: 'block', guardbreak: 'block', parry: 'parry',
   backstep: 'retreat', shovestep: 'retreat', iceslide: 'retreat', flamestep: 'retreat', seedstep: 'retreat', phase: 'retreat', surge: 'retreat', tidewave: 'retreat', flameburst: 'retreat', spark: 'retreat',
   dash: 'dash',
@@ -414,7 +415,9 @@ export class SoundDirector {
   }
 
   private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
-    const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
+    // (a blow that spends its weapon's own runes sounds like what it carries, not like the weapon)
+    const own = e.kind === 'move' ? e : e.kind === 'hit' && (FRONT.infuse || FRONT.feel) ? w.events.find((m) => m.kind === 'move' && m.who === e.src && m.text === 'strike') : undefined;
+    const r = this.rand, el = elOf(own?.el === undefined ? e.look : own.el || EL.sigil), x = e.x, y = e.y;
     if (toldByDoors(w, e) || toldByWar(w, e) || toldBySun(w, e) || toldByClass(w, e)) return; // (oath-sounds.ts and the like have it)
     switch (e.kind) {
       case 'queue':
@@ -449,6 +452,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
+        if (amount > 0 && own && hefty(w, e.src ?? -1)) { this.ask('hit', x, y, () => composeHeavyHit(el, amount, felled(w, e.who), r)); return; }
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);

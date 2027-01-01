@@ -335,6 +335,13 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
+/** A heavier blow (sim FRONT.feel): the cut, a fist's weight under it, a low knock that grows with the harm, and more of both for a kill. why: design/2027-01-01-step-in-and-heavier-hits */
+export function composeHeavyHit(el: ElementName | null, amount: number, kills: boolean, rand: Rand = Math.random): Plan {
+  const p = composeHit(el, amount, rand, false, true), k = Math.min(1, amount / 30);
+  p.layers.push({ clip: takeOf('punch-heavy', rand), gain: 0.5 + 0.25 * k, rate: kills ? 0.78 : 0.92, at: 0, attack: 0.002, hold: 0, release: 0.06 }, { clip: 'y-sub', gain: 0.25 + 0.3 * k + (kills ? 0.2 : 0), rate: kills ? 0.85 : 1, at: 0.01, attack: 0.002, hold: 0, release: 0.08 });
+  return { ...p, name: `hit:heavy:${el ?? 'plain'}`, wet: kills ? 0.06 : 0.02 };
+}
+
 /** An archer's arrow landing: in a body, in soft ground, or against stone and timber. why: design/2026-12-22-arrows-sound-like-arrows */
 export const composeArrow = (on: 'body' | 'ground' | 'wall', rand: Rand = Math.random): Plan => said(on === 'body' ? 'hit:arrow' : 'impact:arrow', ARROWS[on], rand);
 const ARROWS = { body: ['arrow-body', 6, 0.56], ground: ['arrow-ground', 5, 0.22], wall: ['arrow-wall', 4, 0.37] } as const satisfies Record<string, Takes>;

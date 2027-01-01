@@ -486,6 +486,8 @@ const SHOTS: Record<string, Shot> = {
   'lobby-door': { room: 'lobby', wiz: [[26, 10]], gob: [], face: 0.75, stand: true, ticks: 60 },
   'lobby-great': { room: 'lobby', wiz: [[35, 10.6], [37, 11]], gob: [], face: 0.75, stand: true, book: true, ticks: 60 },
   'lobby-dummies': { room: 'lobby', wiz: [[47, 26], [46, 32]], gob: [], face: 0, stand: true, ticks: 20 },
+  'lobby-cast': { room: 'lobby', wiz: [[47, 26]], gob: [], face: 0, spell: 'fire+fire+fire/force', at: [57, 26], ticks: 50 },
+  'lobby-blast': { room: 'lobby', wiz: [[57.5, 31]], gob: [], face: 0.75, spell: 'cold+cold+arcane/area', at: [57, 26], ticks: 30 },
   'lobby-table': { room: 'lobby', wiz: [[16, 26], [14, 21]], gob: [], face: 0.5, stand: true, ticks: 20 },
   'barrow-gallery': { room: 'barrow', wiz: [[45, 32], [43, 33.5]], gob: [], face: 0.6, stand: true, ticks: 20 },
   'barrow-tomb': { room: 'barrow', wiz: [[59.5, 31], [59.5, 33]], gob: [], face: 0, stand: true, ticks: 20 },

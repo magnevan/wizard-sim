@@ -26,7 +26,7 @@ export const ROOM_META = {
   furrow: { w: 264, h: 152, hash: 0xb6033737 },
   ice: { w: 96, h: 48, hash: 0x25b39ff1 },
   lake: { w: 160, h: 100, hash: 0x8727f8cc },
-  lobby: { w: 72, h: 50, hash: 0x7426daa5 },
+  lobby: { w: 72, h: 50, hash: 0x8a22a4da },
   oath: { w: 86, h: 118, hash: 0x2d3b6ecf },
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
   pit: { w: 80, h: 80, hash: 0xbe9b84f0 },

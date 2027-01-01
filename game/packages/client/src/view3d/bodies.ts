@@ -586,11 +586,13 @@ export class Bodies3D {
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
+  /** How much lighter than their model the practice dummies are, where the floor is dark. */
+  dummyLight = 1;
   private poseStand(sh: Shown, s: RigState, status: number, tint: number): void {
     const mat = sh.stand!.material as THREE.MeshStandardMaterial;
     mat.color.setHex(0x9a968e).multiply(new THREE.Color(status)).multiply(new THREE.Color(tint));
     mat.emissive.setScalar(flashLevel(s.flash));
-    if (sh.stand!.userData.standIn === 'dummy') strawDummy(sh.stand!, new THREE.Color(status).multiply(new THREE.Color(tint)), flashLevel(s.flash));
+    if (sh.stand!.userData.standIn === 'dummy') strawDummy(sh.stand!, new THREE.Color(status).multiply(new THREE.Color(tint)), flashLevel(s.flash), this.dummyLight);
     sh.stand!.rotation.z = s.dead ? Math.PI / 2 * Math.min(1, s.dead) : 0;
     sh.stand!.position.y = s.dead ? sh.stand!.scale.x / 2 : sh.stand!.scale.y;
   }

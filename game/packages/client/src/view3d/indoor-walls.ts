@@ -1,13 +1,13 @@
 /**
- * The walls of an indoor place, laid from its room's own rock (the barrow's and the lobby's). A wall is as tall as it can be without
+ * The walls of an indoor place, laid from its room's own rock (the barrow's). A wall is as tall as it can be without
  * hiding the floor behind it from the camera, so the near side of every room is a low edge and the far side stands.
  * why: code/2026-12-28-walls-cut-for-the-camera
  */
 import * as THREE from 'three';
 import { CELL, type RoomDef } from '@wizard-sim/sim';
 
-/** u: a wall's full height where a place names none, and its least; how much of its height a wall may have for each u it stands south of a floor; a pillar's height. */
-export const TALL = 3.6, LOW = 1, PILLAR = 2.4;
+/** u: a wall's full height, and its least; how much of its height a wall may have for each u it stands south of a floor; a pillar's height. */
+const TALL = 3.6, LOW = 1, PILLAR = 2.4;
 const RISE = 0.95;
 /** Cells of a wall's top that show as stone, from the floor outward. */
 const RIM = 2;
@@ -21,14 +21,14 @@ const BLOCK = { long: 2, high: 0.9 };
 export const CUT = 0x141218, STONE = 0x8d8478, SLAB = 0xb0a48f;
 
 /** The rock's height at every cell, 0 on floor. */
-export function wallHeights(def: RoomDef, tall = TALL): Float32Array {
+export function wallHeights(def: RoomDef): Float32Array {
   const rows = def.terrain, gw = rows[0].length, out = new Float32Array(rows.length * gw), pillars = def.markers.filter((m) => m.id.startsWith('pillar-'));
   for (let cx = 0; cx < gw; cx++) {
     let off = Infinity;   // u of rock north of here before the next floor
     for (let cy = 0; cy < rows.length; cy++) {
       if (rows[cy][cx] !== '#') { off = 0; continue; }
       const x = (cx + 0.5) * CELL - def.w / 2, y = (cy + 0.5) * CELL - def.h / 2;
-      out[cy * gw + cx] = pillars.some((m) => Math.abs(m.x - x) < 2 && Math.abs(m.y - y) < 2) ? PILLAR : off < 1.5 ? LOW : Math.min(tall, Math.max(LOW, off * RISE));
+      out[cy * gw + cx] = pillars.some((m) => Math.abs(m.x - x) < 2 && Math.abs(m.y - y) < 2) ? PILLAR : off < 1.5 ? LOW : Math.min(TALL, Math.max(LOW, off * RISE));
       off += CELL;
     }
   }
@@ -62,8 +62,8 @@ export const flame = (): THREE.CanvasTexture => {
 };
 
 /** Lays the walls into `faces` (the side of a wall that looks on a spot goes to that spot's), what is cut through into `tops`, and a lid over every cell of floor into `cover`. Gives the walls' height at a cell. */
-export function layWalls(def: RoomDef, faces: (x: number, y: number) => Quads, tops: Quads, cover?: (x: number, y: number) => Quads, tall = TALL): (cx: number, cy: number) => number {
-  const rows = def.terrain, gw = rows[0].length, gh = rows.length, h = wallHeights(def, tall), high = (cx: number, cy: number): number => (cx < 0 || cy < 0 || cx >= gw || cy >= gh ? tall : h[cy * gw + cx]);
+export function layWalls(def: RoomDef, faces: (x: number, y: number) => Quads, tops: Quads, cover?: (x: number, y: number) => Quads): (cx: number, cy: number) => number {
+  const rows = def.terrain, gw = rows[0].length, gh = rows.length, h = wallHeights(def), high = (cx: number, cy: number): number => (cx < 0 || cy < 0 || cx >= gw || cy >= gh ? TALL : h[cy * gw + cx]);
   const X = (cx: number): number => cx * CELL - def.w / 2, Y = (cy: number): number => cy * CELL - def.h / 2;
   /** One upright strip of wall from `lo` to `hi`, in courses of blocks: `u` is how far along the wall it is. */
   const strip = (q: Quads, a: [number, number], b: [number, number], n: [number, number, number], lo: number, hi: number, u: number): void => {
@@ -98,6 +98,6 @@ export function layWalls(def: RoomDef, faces: (x: number, y: number) => Quads, t
   }
   // the rock goes on past the map's edge
   const e = 60, w2 = def.w / 2, h2 = def.h / 2;
-  for (const [x0, y0, x1, y1] of [[-w2 - e, -h2 - e, w2 + e, -h2], [-w2 - e, h2, w2 + e, h2 + e], [-w2 - e, -h2, -w2, h2], [w2, -h2, w2 + e, h2]]) tops.add([[x0, tall, y1], [x1, tall, y1], [x1, tall, y0], [x0, tall, y0]], [0, 1, 0], 1);
+  for (const [x0, y0, x1, y1] of [[-w2 - e, -h2 - e, w2 + e, -h2], [-w2 - e, h2, w2 + e, h2 + e], [-w2 - e, -h2, -w2, h2], [w2, -h2, w2 + e, h2]]) tops.add([[x0, TALL, y1], [x1, TALL, y1], [x1, TALL, y0], [x0, TALL, y0]], [0, 1, 0], 1);
   return high;
 }

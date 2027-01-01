@@ -5,7 +5,7 @@ topic: Balance and tuning
 ---
 # A slow after a charging Blink: half speed until you can Blink again
 
-**A trial, off by default.** It adds to [a Blink to charge with](2026-12-31-a-blink-to-charge-with.md): for as long as the lock keeps you from the next Blink (a second for each enemy hit, 4 at most) you walk at half speed (`blinkLockPace` 0.5; 1 is off). Haste doesn't help meanwhile, for walking; it still speeds up your casts.
+**A trial, off by default.** It adds to [a Blink to charge with](2026-12-31-a-blink-to-charge-with.md): for as long as the lock keeps you from the next Blink (a second for each enemy hit, 4 at most) you walk at half speed (`blinkLockPace` 0.5; 1 is off). Haste (and Survive's Quickstep) doesn't help meanwhile, for walking; it still speeds up your casts.
 
 A red plate at your feet says "Slow, no Blink 3 s" from the moment you land, also with nothing queued, and the Shield key counts as before.
 

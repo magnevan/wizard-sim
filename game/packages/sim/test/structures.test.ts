@@ -567,6 +567,7 @@ describe('casting styles: Concentration and Bindings', () => {
       expect(usual).toBeCloseTo(BODY.walkSpeed, 1); expect(walks(1, 4, false)).toBeCloseTo(usual, 5); expect(walks(0.5, 0, false)).toBeCloseTo(usual, 5);
       expect(walks(0.5, 4, false)).toBeCloseTo(usual / 2, 1); expect(walks(0.5, 4, true)).toBeCloseTo(usual / 2, 1);
       expect(walks(0.5, 0, true)).toBeCloseTo(usual * STRUCT.hasteMult, 1);
+      expect(walks(0.5, 0.2, false)).toBeCloseTo(usual, 1); // (it ran out on the way)
     });
 
     it('only enemies who fight count, only within the ring, and a heal grows no stronger', () => {

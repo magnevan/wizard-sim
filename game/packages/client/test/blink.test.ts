@@ -77,5 +77,5 @@ it('a lock that slows you too shows at once, with nothing queued', () => {
   w.seats.noBlink[0] = 150;
   expect(told()).toEqual([0, false]);
   CASTING.blinkLockPace = 0.5;
-  try { expect(told()).toEqual([3, true]); w.clock[0] = 150; expect(told()).toEqual([0, false]); } finally { CASTING.blinkLockPace = 1; }
+  try { expect(told()).toEqual([3, true]); w.bodies.downed[0] = 1; core.update(w, w.clock[0] / 60); expect(core.info.slowed).toBe(false); w.bodies.downed[0] = 0; w.clock[0] = 150; expect(told()).toEqual([0, false]); } finally { CASTING.blinkLockPace = 1; }
 });

@@ -185,7 +185,7 @@ export class HudCore {
   /** What the painted HUD needs besides the world: whether it shows, the queue or the spell, the guard. */
   private paintInfo(w: World, i: number, t: number, show: boolean, spec: ReturnType<typeof specOf> | null, channel: boolean, upkeep: number): PaintInfo {
     const s = w.seats, queue = queueIds(w, i);
-    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false, barred: 0, slowed: blinkSlowed(w, i) };
+    const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false, barred: 0, slowed: blinkSlowed(w, i) && !w.bodies.downed[i] };
     if (out.slowed) out.barred = Math.ceil(blinkLocked(w, i) / T(1));
     if (s.guard[i]) {
       const GE = ['shield', 'earth', 'shield', 'fire', 'cold', 'lightning', 'water', 'arcane', 'life'][s.guard[i]] ?? 'shield';

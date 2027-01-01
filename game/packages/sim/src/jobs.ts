@@ -19,12 +19,13 @@ import { angleDiff, len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { spawnMissile } from './missiles';
 import { canStand } from './nav';
+import { walledOff } from './indoors';
 import { walkOf } from './walls';
-import { type Payload } from './payload';
+import { hit, hitOpts, type Payload } from './payload';
 import { spawnEnemy } from './spawn';
 import { floorDisc } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MISSILE, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MISSILE, WILD, alive, type World } from './world';
 
 const awake = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
@@ -205,6 +206,16 @@ export function burstPot(w: World, src: number, x: number, y: number, r: number,
   disc(w, POT, src, x, y, r, scale, -1);
   burstEvent(w, src, x, y, r, EL.fire);
   floorDisc(w, x, y, r * JOBS.potBurns, EL.fire, JOBS.potFloor, 1, src);
+}
+/** A burst of fire from nobody that does `harm` and no more: it leaves nobody and nothing burning. */
+export function burstFlash(w: World, x: number, y: number, r: number, harm: number): void {
+  const b = w.bodies;
+  setHitKind(HIT_KIND.burst);
+  for (let i = 0; i < b.kind.length; i++) {
+    const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy);
+    if (alive(w, i) && d <= r + b.r[i] && !walledOff(w, x, y, b.x[i], b.y[i])) hit(w, i, POT, { ...hitOpts(POT, WILD, harm / JOBS.potRune, d > 1e-6 ? dx / d : 1, d > 1e-6 ? dy / d : 0), flash: true });
+  }
+  burstEvent(w, WILD, x, y, r, EL.fire);
 }
 
 // ---- the drum ------------------------------------------------------------------------------------------------------------

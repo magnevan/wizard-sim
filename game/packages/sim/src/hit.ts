@@ -54,6 +54,8 @@ export interface HitOpts {
   frontal?: boolean;
   /** A ring or a burst running out over the ground from its caster along (dirX, dirY): a wheel stops it, for whoever is behind it too (jobs.ts); no other guard does. */
   wave?: boolean;
+  /** Its Fire burns nobody on (a made fight's blast, whose harm is told as a number). */
+  flash?: boolean;
   /** False: Earth in it doesn't knock the body down (Bruise, Earth on yourself). */
   down?: boolean;
   /** false: Ice in it doesn't shatter the frozen (an aura's or a wall's steady stab would undo a friend's freeze). */
@@ -313,7 +315,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     else b.chill[t] = Math.max(0, b.chill[t] - thaw);
     if (iced || lit <= 0) { /* all of it went into the ice */ }
     else if (b.wet[t] && !water) dry(w, t, fire * STATUS.dryPerRune * o.scale); // each Fire rune dries some: a soaked body takes more
-    else if ((!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
+    else if (!o.flash && (!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
       // Fire's own damage burns on, and only that: what it rode in on brings its own status
       ignite(w, t, lit * fireD * STATUS.burnShareFire * power * harm * (!o.scald ? 1 : o.spell ? STATUS.scaldShare : STATUS.steamBurn), o.source, undefined, o.scald);
     }

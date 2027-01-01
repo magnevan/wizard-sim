@@ -8,6 +8,7 @@ import { DOOR, GUARD_POST, PLACES, POST_DOORS, SIM_HZ, challengeNow, postNow, ty
 import { tag } from '../census';
 import { GroundRings } from './ground-rings';
 import { GLOW } from './indoor-walls';
+import { Mown } from './mown';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u: a wall's height, its least, and how thick it is; how much of its height it may have for each u it stands south of a floor or doorway, so that it hides none of it. */
@@ -31,8 +32,8 @@ export class PostView {
   private made = ''; private last = -1;
   /** Where its floors lie, [west, north, east, south]. */
   private floors: readonly [number, number, number, number] | null = null;
-  /** The land's small plants that stand where its floor is, each with its size (world/wild-plants.ts): they are put away while it stands. */
-  private cut: { size: THREE.BufferAttribute; i: number; was: [number, number] }[] = [];
+  /** The land's small plants that stand where its floor is: they are put away while it stands. */
+  private readonly mown = new Mown();
 
   constructor(private readonly parent: THREE.Object3D) { this.group.name = 'guard post'; }
 
@@ -66,7 +67,7 @@ export class PostView {
     walls.count = n; walls.castShadow = walls.receiveShadow = true; walls.raycast = () => {}; walls.computeBoundingSphere(); this.group.add(walls);
 
     this.floors = [px + west, py + north, px + east, py + south];
-    this.mow(px + west - 0.4, py + north - 0.4, px + east + 0.4, py + south + 0.4, ground);
+    this.mown.take(this.parent, ground(px + west - 0.4, py + north - 0.4), ground(px + east + 0.4, py + south + 0.4));
 
     // the floors, a tile to a u, laid on the ground
     const pos: number[] = [], col: number[] = [], index: number[] = [], at = (x: number, y: number): void => { const g = ground(px + x, py + y); pos.push(g.x, g.y + 0.03, g.z); };
@@ -104,20 +105,8 @@ export class PostView {
     this.group.add(this.rings.mesh);
   }
 
-  private mow(west: number, north: number, east: number, south: number, ground: Ground): void {
-    const a = ground(west, north), b = ground(east, south);
-    this.parent.traverse((m) => {
-      const g = m instanceof THREE.Mesh ? (m.geometry as THREE.BufferGeometry) : null, root = g?.getAttribute('aRoot') as THREE.BufferAttribute | undefined, size = g?.getAttribute('aFan') as THREE.BufferAttribute | undefined;
-      if (!root || !size) return;
-      let any = false;
-      for (let i = 0; i < root.count; i++) if (root.getX(i) > a.x && root.getX(i) < b.x && root.getZ(i) > a.z && root.getZ(i) < b.z) { this.cut.push({ size, i, was: [size.getX(i), size.getY(i)] }); size.setXY(i, 0, 0); any = true; }
-      if (any) size.needsUpdate = true;
-    });
-  }
-
   private clear(): void {
-    for (const { size, i, was } of this.cut) { size.setXY(i, ...was); size.needsUpdate = true; }
-    this.cut = []; this.floors = null;
+    this.mown.back(); this.floors = null;
     this.group.traverse((m) => { if (m instanceof THREE.Mesh && m !== this.rings.mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.group.clear(); this.leaves.length = 0; this.lid = this.bell = null;
   }

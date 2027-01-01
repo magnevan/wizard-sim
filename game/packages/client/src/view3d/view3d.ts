@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
+import { challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -25,7 +25,7 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
-import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour } from '../world/hours';
+import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour, setUnder } from '../world/hours';
 import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, noContact, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { LifeSource, syncInfirmary, wellArrow } from './infirmary';
@@ -79,6 +79,7 @@ import { ShadesView, hasShades } from './shades';
 import { castsNow } from './lamp-shade';
 import { TownLamps, townLamps } from './town-lamps';
 import { PostView } from './post';
+import { SetPieceView } from './set-piece';
 import { TwistView } from './twists';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
@@ -272,6 +273,8 @@ export class View3D implements GameView {
   private warDrums: WarDrums | null = null;
   private twists: TwistView | null = null;
   private post: PostView | null = null;
+  private piece: SetPieceView | null = null;
+  private under = false;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
@@ -681,15 +684,24 @@ export class View3D implements GameView {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
     const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.hour = undefined;
+    this.hour = undefined; this.under = false;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
     return m;
   }
 
+  /** Lamplight while the rooms of a made fight are under ground, and the scene's own light after. */
+  private goUnder(w: World): void {
+    const on = !!challengeNow(w)?.fight.dark && this.kit.name === sceneOf(w.def.id) && !opt('mood');
+    if (on === this.under) return;
+    this.under = on;
+    if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
+  }
+
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
   private follow(w: World): void {
+    this.goUnder(w);
     const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? SCENE_HOUR[this.kit.name] ?? HOUR.gold) : undefined;
     if (at === undefined || at === this.hour) return;
     this.hour = at;
@@ -1075,7 +1087,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
-      if (onKeepersStone(w, b.x[i], b.y[i]) || this.post?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
+      if (onKeepersStone(w, b.x[i], b.y[i]) || this.post?.floored(x, y) || this.piece?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
       tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
@@ -1177,7 +1189,9 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
+      if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)
       if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt); else this.post?.hide();
+      if (w.piece && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.piece ??= new SetPieceView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.piece?.hide();
       if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)

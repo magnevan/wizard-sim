@@ -19,7 +19,7 @@ The three knobs stay in the Tune panel, Friendly fire. The user wants to be able
 
 **Costs.**
 - Nobody has to look where a friend stands before casting, so a crowded fight asks less care of the players.
-- Friends still stand in the way: a shot or a beam stops at a friend it can't hurt. Whether it should go through them is open.
+- Friends still stand in the way: a shot or a beam stops at a friend it can't hurt. *(Changed the same day, as a trial: [they go through](2027-01-01-shots-go-through-friends.md).)*
 - Spell shaping, the plain blade's technique of sparing allies, now only keeps your heals off enemies. Whether it gets another job is open.
 
 **Rejected.** Damage off and effects on, as the normal rule: the user leaves it open. Until it has been tried, effects follow the set that took friendly fire out first, [Side by side](2026-12-31-changes-tried-together.md). That set no longer needs to turn it off.

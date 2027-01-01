@@ -32,7 +32,7 @@ export * from './state';
 export { surfEntryFits } from './surf-state';
 export { floorDisc } from './surfaces';
 export { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach, WALL, type SpellSpec, type Shape, type Mod } from './compile';
-export { CASTS, callingSky, skyCalled, target as aimSpot, blinkCost, blinkLocked, blinkSlowed, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
+export { CASTS, callingSky, skyCalled, target as aimSpot, blinkCost, blinkLocked, blinkSlowed, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, armMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { blinkCharged, burstLineHalf, burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
@@ -40,7 +40,7 @@ export { auraHolder, auraReach, auraRunes, aurasOn, isHaste, openReach, opened }
 export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';
 export { HIT_KIND, chillSlowOf, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
-export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
+export { GUARD_EL, guardCoatLook, guardDown, guardSize, twoHanded } from './guards';
 export { fighting } from './fighting';
 export { ALLY_PICK, BIND, arcShape, dismissShieldAt, spreadOver, bindingComing, bindingBack, bindingSlots, bindingsHeld, type Held, freeBindings, fullMask, poolCap, queuedOf, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay, walkOf } from './walls';

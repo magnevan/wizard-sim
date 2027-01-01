@@ -1,6 +1,7 @@
 /** What the game master can ask for beyond the news and the look (watch.ts): who waits at a stop, and what each player has now. Only looks. */
 import {
   ARCHETYPES, GUARD_NAME, HELP, KEYED_EL, MAX_SEATS, N_EL, WARD, aurasOn, concMax, elementName, freeBindings, isHaste, queuedOf, runeMax, wardsOn, STOP_PHASE, foesAt, stopsNow, type Errand, type World,
+  guardDown,
 } from '@wizard-sim/sim';
 import { stopName } from './moves';
 
@@ -35,7 +36,7 @@ export function playersText(w: World): string {
     for (const k of wardsOn(w, i)) has.push(`a ${s.ward[k] === WARD.stone ? 'stone ward' : 'ward'}${carries(s.wardEls, k) ? ` (${carries(s.wardEls, k)})` : ''}`);
     for (const k of aurasOn(w, i)) has.push(isHaste(w, k) ? 'Haste' : `an aura (${carries(s.auraEls, k)})`);
     if (s.weapon[i]) has.push(`a ${elementName(s.weapon[i])} weapon, ${s.weaponUses[i]} uses left`);
-    if (s.guard[i]) has.push(`a ${GUARD_NAME[s.guard[i]]} guard`);
+    if (s.guard[i]) has.push(`a ${GUARD_NAME[s.guard[i]]} guard${guardDown(w, i) ? ' (beaten down, on its way back)' : ''}`);
     const conc = concMax(w, i);
     out.push(`Player ${i + 1}: ${b.downed[i] ? 'down' : `${Math.round(Math.max(0, b.hp[i]))}/${Math.round(b.maxHp[i])} health`}${conc > 0 ? `, ${Math.round((s.conc[i] / conc) * 100)}% Concentration` : ''}, ${freeBindings(w, i)} free Bindings\n  runes: ${runes.join(', ') || 'none'}\n  has: ${has.join('; ') || 'no ward, aura, weapon or guard'}`);
   }

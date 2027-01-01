@@ -4,7 +4,7 @@
  * prompt (prompt-panel.ts). view3d/hud3d.ts hands them on.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, EL, bindMax, blinkLocked, blinkSlowed, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, EL, bindMax, blinkLocked, blinkSlowed, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardDown, guardSize, FRONT, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import type { DeviceInfo } from './device-panel';
@@ -48,7 +48,7 @@ export interface PaintInfo {
   queue: number[];
   upkeep: number;
   /** The guard in your hands, its colour element and its health left, 0..1. */
-  guard: { el: string; k: number } | null;
+  guard: { el: string; k: number; /** Beaten down, on its way back (FRONT.back). */ down: boolean } | null;
   /** How many casts have done nothing so far: one more shakes the runes once. */
   refused: number;
   /** One just did nothing, and the same runes work with Space: its cap stands beside them. */
@@ -190,7 +190,10 @@ export class HudCore {
     if (s.guard[i]) {
       const GE = ['shield', 'earth', 'shield', 'fire', 'cold', 'lightning', 'water', 'arcane', 'life'][s.guard[i]] ?? 'shield';
       const name = GUARD_NAME[s.guard[i]] ?? 'mirror';
-      out.guard = { el: GE, k: Math.max(0, Math.min(1, s.guardHp[i] / (((ARMS.hp as Record<string, number>)[name] || 70) * guardSize(w, i)))) };
+      const whole = ((ARMS.hp as Record<string, number>)[name] || 70) * guardSize(w, i);
+      // one that is beaten down fills with grey up to the half it comes back with
+      const down = guardDown(w, i);
+      out.guard = { el: GE, k: Math.max(0, Math.min(1, down ? 0.5 * (1 - s.guardCd[i] / T(FRONT.back)) : s.guardHp[i] / whole)), down };
     }
     if (spec || t - this.lastCastAt < 1.0) {
       out.mode = spec ? 'cast' : 'fade';

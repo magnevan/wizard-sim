@@ -32,6 +32,9 @@ const SLOWER = {
 
 const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-knight.charge.damage': 13, 'enemy.cult-bruiser.charge.damage': 7 };
 
+/** why: design/2027-01-01-runes-through-the-weapon */
+const FRONT_LINE = { 'front.arms': 1, 'front.swing': 1, 'front.back': 4, 'front.mend': 4 };
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
   { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
@@ -47,6 +50,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'small-surround', name: 'Small ones surround you', says: 'The twelve nearest of the small ones after you (goblins, skeletons, cultists, shades, wolves) run to get all the way round you, and close in together once you have no wide way out. The rest make a second ring further off. Rocks and walls count as closed.', set: { 'hunt.block': 12 } },
   { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
   { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
+  { id: 'front-line', name: 'Sword, maul and shield', says: 'The Flame sword and the maul take their own runes through the blade: tap for a long blow, hold for a wave. Earth through the maul stops a brute\'s slam. You can strike from behind a raised shield, and one that breaks comes back after 4 seconds, sooner whole if you strike.', set: FRONT_LINE },
+  { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name} and as Sword, maul and shield.`, set: { ...NEW_COMBAT.set, ...FRONT_LINE } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

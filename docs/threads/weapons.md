@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-27 (Flame sword playtest)
+Status: active · Last touched: 2027-01-01 (trial of sword, maul and shield)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -9,6 +9,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
+- [ ] The user tries [runes through the weapon](../decisions/design/2027-01-01-runes-through-the-weapon.md): sword, maul and a shield you can strike from behind, the trial "Sword, maul and shield" in the fights room. Then: the other weapons and shields, and cover for a friend behind a raised shield.
 - [ ] [Try the Flame sword with full rune pools](../explorations/2026-12-27-flame-sword.md). Record when swinging beats repositioning and when the sword blocks a spell you wanted.
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.

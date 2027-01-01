@@ -325,6 +325,7 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
   ],
   'Friendly fire': [
     ['Who', 'Wizards and allied soldiers hitting each other. What you do to yourself is not friendly fire.'],
+    ['In the way', 'With {friendly.through} at 1, shots and beams go through friends while the other knobs here are 0.'],
     ['Always the same', 'Healing, Fire thawing a friend, Water putting one out. So is the ground anyone can stand in: fire, ice, puddles and rain.'],
     ['Barriers', "A friend's hits on your barriers are not changed."],
   ],

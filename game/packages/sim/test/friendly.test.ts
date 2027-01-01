@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { ARCH, BTN, FRIENDLY, N_EL, NO_INPUT, createWorld, elementId, hashWorld, quantize, resetTuning, spawnEnemy, step, type World } from '../src';
+import { ARCH, BTN, FRIENDLY, GUARD, KIND, N_EL, NO_INPUT, createWorld, elementId, hashWorld, quantize, resetTuning, spawnEnemy, step, type World } from '../src';
 import { applyHit } from '../src/hit';
 import { wardsOn } from '../src/wards';
 import { friendlyFire } from './friendly-fire';
@@ -17,12 +17,12 @@ function pair(): World {
 const FORCE = (k: number): number => (k < 60 ? BTN.force : 0);
 /** What happened to body t: the health lost, the furthest it was from where it stood, and whether chill, stun, floor, freeze or a pin ever held it. */
 interface Took { hurt: number; moved: number; held: boolean }
-function cast(w: World, els: readonly Element[], way: (k: number) => number, t = 1, ticks = 200, bare = false): Took {
+function cast(w: World, els: readonly Element[], way: (k: number) => number, t = 1, ticks = 200, bare = false, far = 2, friend = NO_INPUT): Took {
   const b = w.bodies, x = b.x[t], y = b.y[t], out: Took = { hurt: 0, moved: 0, held: false };
-  const aim = { aimX: 2 * 32, aimY: 0 };
+  const aim = { aimX: far * 32, aimY: 0 };
   for (const e of els) step(w, [quantize({ ...NO_INPUT, ...aim, press0: elementId(e) }), NO_INPUT]);
   for (let k = 0; k < ticks; k++) {
-    step(w, [quantize({ ...NO_INPUT, ...aim, buttons: way(k) }), NO_INPUT]);
+    step(w, [quantize({ ...NO_INPUT, ...aim, buttons: way(k) }), friend]);
     if (bare) w.surf.kind.fill(0); // nothing on the floor outlives the tick
     out.hurt = Math.max(out.hurt, b.maxHp[t] - b.hp[t]);
     out.moved = Math.max(out.moved, Math.hypot(b.x[t] - x, b.y[t] - y));
@@ -97,7 +97,53 @@ describe('friendly fire', () => {
     }).map(([name]) => `${m.join('+')}/${name}`));
     friendlyFire(); expect(touched('force').length).toBeGreaterThan(10); // (at full shares they do)
     resetTuning();
-    expect(touched()).toEqual(['fire/tap', 'fire/hold', 'sigil+cold/weapon']); // the floor they light or frost (the javelin's), underfoot for the one tick it lasts here
+    expect(touched()).toEqual(['fire/tap', 'fire/hold']); // the floor they light, underfoot for the one tick it lasts here
+  });
+
+  /** What an enemy `at` u off loses to `els`, with the friend 1.5 u ahead, in the way, pressing `friend`; `before` changes the friend first. */
+  const past = (els: Element[], way: (k: number) => number, at = 4, before?: (w: World) => void, friend = NO_INPUT): { friend: number; foe: number; w: World } => {
+    const w = pair(), b = w.bodies, g = spawnEnemy(w, ARCH.brute, at, 0);
+    b.speedMult[g] = 0; b.stun[g] = 9999; b.x[1] = 1.5; before?.(w);
+    const hurt = cast(w, els, way, 1, 150, false, at, friend).hurt;
+    return { friend: hurt, foe: b.maxHp[g] - b.hp[g], w };
+  };
+  const SHOTS: [string, Element[], (k: number) => number][] = [
+    ['beam', ['arcane'], FORCE], ['beam that bursts', ['arcane', 'fire'], FORCE], ['rock', ['earth'], FORCE], ['rock with fire', ['earth', 'fire'], FORCE],
+    ['wand', ['sigil', 'arcane'], (k) => (k < 2 ? BTN.weapon : k < 60 ? 0 : k < 63 ? BTN.force : 0)],
+    ['dash', ['sigil', 'cold'], (k) => (k < 2 ? BTN.weapon : k < 60 ? 0 : k < 110 ? BTN.force : 0)],
+  ];
+
+  it('shots, beams and the dash go through a friend, unless the knob is off or friendly fire on', () => {
+    const lost = (): number[] => SHOTS.map(([, els, way]) => past(els, way).foe);
+    expect(SHOTS.filter(([, els, way]) => past(els, way).friend > 1e-6)).toEqual([]);
+    const through = lost();
+    FRIENDLY.through = 0; const off = lost();
+    resetTuning(); friendlyFire(); const on = lost();
+    // (a splash reaches it all the same; Ice and a charged wand bolt go through bodies anyway, so they aren't here)
+    expect(SHOTS.flatMap(([name], k) => (through[k] > off[k] && through[k] > on[k] ? [] : [`${name}: ${through[k]}, off ${off[k]}, friendly fire ${on[k]}`]))).toEqual([]);
+  });
+
+  it('a spray loses nothing to a friend it goes through', () => {
+    const alone = past(['fire'], FORCE, 3, (w) => { w.bodies.y[1] = 15; }).foe;
+    expect(alone).toBeGreaterThan(0);
+    expect(past(['fire'], FORCE, 3).foe).toBeCloseTo(alone, 5);
+    FRIENDLY.through = 0;
+    expect(past(['fire'], FORCE, 3).foe).toBeLessThan(alone);
+  });
+
+  it('a shot still stops at a friend it thaws or puts out, and at a guard held up to it', () => {
+    const thawed = past(['earth', 'fire'], FORCE, 8, (w) => { w.bodies.frozen[1] = 9999; });
+    expect([thawed.w.bodies.frozen[1], thawed.foe]).toEqual([0, 0]);
+    const out = past(['earth', 'water'], FORCE, 8, (w) => { w.bodies.burn[1] = 9999; });
+    expect([out.w.bodies.burn[1], out.foe]).toEqual([0, 0]);
+    const warmed = past(['earth', 'fire'], FORCE, 8, (w) => { w.bodies.chill[1] = 0.03; }), iced = past(['earth', 'cold'], FORCE, 8, (w) => { w.bodies.burn[1] = 9999; });
+    expect([warmed.w.bodies.chill[1], iced.w.bodies.burn[1]]).toEqual([0, 0]);
+    // an allied soldier is a friend like a wizard
+    const ally = past(['earth'], FORCE, 8, (w) => { w.bodies.kind[1] = KIND.ally; }).foe;
+    expect(ally).toBeGreaterThan(0);
+    const held = (aimX: number): number => past(['earth'], FORCE, 8, (w) => { w.seats.guard[1] = GUARD.bulwark; w.seats.guardHp[1] = 500; }, quantize({ ...NO_INPUT, buttons: BTN.self, aimX, aimY: 0 })).foe;
+    expect(held(-64)).toBe(0);
+    expect(held(64)).toBeGreaterThan(0); // (facing the enemy, as they fight)
   });
 
   it('lightning passes friends by and jumps between enemies only, whoever it jumped from', () => {

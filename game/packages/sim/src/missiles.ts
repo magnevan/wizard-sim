@@ -15,7 +15,7 @@ import { burstPot } from './jobs';
 import { walledOff } from './indoors';
 import { TERRAIN_HIT, disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
-import { guardMissile } from './guards';
+import { guardMissile, throughFriend } from './guards';
 import { DT, EV, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, quenchSplash, zap } from './effects';
@@ -105,6 +105,7 @@ export function tickMissiles(w: World): void {
         if (b.kind[m.owner[j]] === KIND.enemy && b.team[i] === b.team[m.owner[j]]) continue;
         if (len(b.x[i] - m.x[j], b.y[i] - m.y[j]) > b.r[i] + m.r[j]) continue;
         if (hopSafe(w, i) || passesTear(w, i, m.els, j)) continue; // it flies past a wizard mid-hop, and through a portal with no Arcane in it
+        if (!(m.flags[j] & PF.heal) && throughFriend(w, m.owner[j], i, m.els, j, ux, uy)) continue;
         // A conjured guard held up blocks shots from the front; a parry sets off its own effect (guards.ts).
         if (i < MAX_SEATS) {
           const g = guardMissile(w, i, j, ux, uy);

@@ -277,8 +277,9 @@ export const COMBAT = {
  * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
  * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
  * why: code/2026-12-28-friendly-fire-in-three
+ * `through` (1 = on): while those three are 0, your shots and beams go through a friend in their way. why: design/2027-01-01-shots-go-through-friends
  */
-export const FRIENDLY = { damage: 0, push: 0, control: 0 };
+export const FRIENDLY = { damage: 0, push: 0, control: 0, through: 1 };
 
 /**
  * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
@@ -1082,3 +1083,13 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
   const k = Math.max(1, n) - 1, range = base + SHAPES.sprayPerRune * k, rb = range * (SHAPES.sprayBulb + perRune * k), c = range - rb;
   return { range, rb, tanHalf: rb / Math.sqrt(Math.max(1e-6, c * c - rb * rb)) };
 }
+
+/**
+ * A trial of fighting up close, off while `arms`, `swing`, `back` and `mend` are 0. `arms`: the Flame sword and the maul take the runes of their own element through the blade
+ * (hands.ts armBlow), cost no Binding and no walking speed, and last. `floors`: s that whoever was about to strike lies on the ground when Earth through
+ * the maul breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
+ * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
+ * or carried guard gets back for each enemy a blow of yours lands on.
+ * why: design/2027-01-01-runes-through-the-weapon
+ */
+export const FRONT = { arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0 };

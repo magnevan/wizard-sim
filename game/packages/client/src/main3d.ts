@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  byBook, inLobby, turnBook, TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  byBook, inLobby, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -659,10 +659,10 @@ async function boot(): Promise<void> {
     prof.begin('step'); step(world, inputs); prof.end();
     if (swordHint) {
       const q = queueOf(world, 0), hold = world.seats.handT[0];
-      const hint = !trialSword(world, 0) ? 'Flame sword trial · D + F then Shift + RMB'
+      const hint = !trialArm(world, 0) ? 'Flame sword trial · D + F then Shift + RMB'
         : hold && world.seats.castLen[0] ? (hold > TAP ? 'Release · Crescent' : 'Release · Empowered Strike')
         : !q.length ? 'RMB · Strike / Heavy    ·    F to empower    ·    Alt or Z to backpedal'
-        : swordMatches(q) ? 'RMB · Empowered Strike / Crescent' : 'RMB · Force';
+        : armMatches(world.seats.weapon[0], q) ? 'RMB · Empowered Strike / Crescent' : 'RMB · Force';
       if (swordHint.textContent !== hint) swordHint.textContent = hint;
       if (swordHint.style.display) swordHint.style.display = '';
     }

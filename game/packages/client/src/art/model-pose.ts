@@ -122,6 +122,8 @@ export interface LivePose {
   props?: readonly string[];
   /** Blocking, 0..1: the strapped guard goes from its carried place at the side to square in front of the chest (placeGuard). */
   guardUp?: number;
+  /** The raised guard keeps to the way the body stands, whatever a blow does with the shoulders. */
+  guardSquare?: boolean;
   /** A goblin's shield held up before him, 0..1, square to what comes (raiseShield). */
   shieldArm?: number;
   /** How much of that shield is gone since it burst, 0..1. */
@@ -932,7 +934,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   place(inst, m, p);
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);
   blendPose(inst, key, p, 1, looping);
-  placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime);
+  placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime, p.guardSquare);
   if (inst.shield) raiseShield(inst, inst.shield, p.shieldArm ?? 0);
   if (fall >= 0) dropProps(inst, p.t - fall, shed, p);
   else if (p.move !== 'rise') for (const d of inst.drops) d.lay = undefined;
@@ -1196,7 +1198,7 @@ function turnTo(out: THREE.Quaternion, up: THREE.Vector3, face: THREE.Vector3): 
  * every swing: carried at the side, or (by w, the block's ease) raised square in front of the chest. Its up is its soft
  * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). The arm's clip still moves the arm.
  */
-function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
+function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = false): void {
   const G = GUARD_PLACE;
   if (!inst.hips) return;
   for (const c of inst.carriers) {
@@ -1222,6 +1224,7 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0): void {
     const sx = (lA.x + rA.x) / 2, sz = (lA.z + rA.z) / 2;
     gL.sub(lA).negate(); gL.y = 0; gL.normalize();   // right shoulder to left, flat: his left
     gF.crossVectors(gL, WORLD_UP);                  // left x up = forward (left +X, up +Y: forward +Z)
+    if (square) { inst.root.getWorldDirection(gF).setY(0).normalize(); gL.crossVectors(WORLD_UP, gF); }
     const lx = lA.x, lz = lA.z;
     const half = c.node.localToWorld(v2.copy(c.mid).add(c.axes[0])).distanceTo(gMid);   // its own half height
     // Carried beside the arm, the face tipped slightly up for the high camera.

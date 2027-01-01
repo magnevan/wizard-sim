@@ -18,7 +18,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
-import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
+import { ARMS, CASTING, FRONT, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T, WEATHER } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost, queueFromCounts } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, ringReach, type FireExtra } from './effects';
@@ -33,17 +33,17 @@ import { tickTide, turnTide } from './tide';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, TIDE_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
-import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, swordBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, armBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
-import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
 
-/** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
-export const swordMatches = (q: readonly Element[]): boolean =>
-  q.includes('fire') && !q.some(el => el === 'life' || el === 'shield' || el === 'sigil');
+/** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations. Life lends resistance, Shield and Sigil keep their casts. */
+export const armMatches = (arm: number, q: readonly Element[]): boolean =>
+  q.includes(elementName(arm)) && !q.some(el => el === 'life' || el === 'shield' || el === 'sigil');
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -108,7 +108,7 @@ function refundQueue(w: World, i: number): void {
  * Can seat i cast Sigil now: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
  * why: design/2026-12-22-weapon-swap-takes-its-binding
  */
-export const sigilReady = (w: World, i: number): boolean => !!w.mode.swordTrial || freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
+export const sigilReady = (w: World, i: number): boolean => takesRunes(w, EL.fire) || freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
 
 /** Is a Sigil of seat i's waiting for a Binding that is cooling down? It can be queued, and cast once the Binding is back. why: design/2026-12-27-sigil-queues-while-it-comes-back */
 export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
@@ -681,9 +681,9 @@ function landBlow(w: World, i: number, face: number): void {
   const s = w.seats, k = s.blowK[i];
   s.blowK[i] = 0;
   // The press reserved the payload in castQueue. Runes typed during the swing belong to the next cast.
-  if (trialSword(w, i) && k < BLOW_SWEEP) {
+  if (trialArm(w, i) && k < BLOW_SWEEP) {
     const runes = s.castLen[i] ? specOf(w, i) : null;
-    swordBlow(w, i, face, k === 2 ? s.blowQ[i] : null, runes);
+    armBlow(w, i, face, k === 2 ? s.blowQ[i] : null, runes);
     s.castLen[i] = 0;
     if (k === 1) toRecovery(w, i, Math.max(0, strikeRecovery(w, i) - s.blowQ[i]), true);
     else toRecovery(w, i);
@@ -713,7 +713,7 @@ function toRecovery(w: World, i: number, seconds = RHYTHM.recovery, cancels = fa
   w.seats.phase[i] = PHASE.recover;
   w.seats.timer[i] = Math.round(T(seconds) / hasteOf(w, i));
   // a weapon blow's follow-through: past its committed share a spell or a Retreat may cut the rest (cast() below)
-  w.seats.cancelAt[i] = cancels ? Math.round(w.seats.timer[i] * (1 - (trialSword(w, i) ? 0.18 : ARMS.strikeCommit))) : 0;
+  w.seats.cancelAt[i] = cancels ? Math.round(w.seats.timer[i] * (1 - (trialArm(w, i) ? 0.18 : ARMS.strikeCommit))) : 0;
 }
 
 function windupTick(w: World, i: number, held: number, released: number, act: boolean): void {
@@ -806,9 +806,11 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).
   // Any weapon move or spell drops the block, and so does the fixed recovery after a Retreat. A two-handed weapon (the
   // bow, the maul) leaves no hand for it: the guard rides on the back.
-  const defend = s.guard[i] && held & BTN.self && s.queueLen[i] === 0 && !twoHanded(s.weapon[i]);
+  // (FRONT.swing: one that is up stays up over your strikes, and while runes are queued behind it; knocked down, it goes up again for
+  // as long as Space stays held. Space pressed with runes queued is still the Self cast.)
   const wasUp = s.guardT[i] > 0;
-  s.guardT[i] = defend && !s.guardCd[i] && s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i] && canAct(w, i) ? s.guardT[i] + 1 : 0;
+  const defend = s.guard[i] && held & BTN.self && (s.queueLen[i] === 0 || (!!FRONT.swing && (wasUp || (!(pressed & BTN.self) && s.bufCast[i] !== CAST_ID.self)))) && !twoHanded(s.weapon[i]);
+  s.guardT[i] = defend && !s.guardCd[i] && (FRONT.swing ? s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover : s.phase[i] === PHASE.idle && !s.handT[i] && !s.blowT[i]) && canAct(w, i) ? s.guardT[i] + 1 : 0;
   if (wasUp && !s.guardT[i]) guardRelease(w, i); // the Prism's Lance
   if (defend) pressed &= ~BTN.self; // holding it to block is not a Self cast
 
@@ -905,7 +907,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     const c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
     if (c === CAST_ID.force) {
-      if (trialSword(w, i)) s.castLen[i] = 0;
+      if (trialArm(w, i)) s.castLen[i] = 0;
       if (held & BTN.force) s.handT[i] = 1;
       else { strikeFrom(w, i, face, 0); return; } // tapped while busy: a Strike
     } else if (s.handT[i] > 0 && held & BTN.force) { if (++s.handT[i] > TAP) holdTick(w, i); }
@@ -963,7 +965,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         const ghost = queued.shape !== 'blink' ? null : need !== undefined ? none : asAimed(w, i, s.bufAim, queued, () => blinkShort(w, i)); // where it could have gone
         w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need ?? ghost?.need, refused: 1, ...far, ...(ghost && { x2: ghost.x, y2: ghost.y }) }); break;
       }
-      if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
+      if (c === CAST_ID.force && trialArm(w, i) && armMatches(s.weapon[i], runes)) {
         payCast(w, i, c, runes);
         if (held & BTN.force) s.handT[i] = 1;
         else strikeFrom(w, i, aimFace(w, i), 0);

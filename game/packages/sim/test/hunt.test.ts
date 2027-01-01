@@ -125,19 +125,42 @@ describe('running from enemies', () => {
     try { const [line, half, round] = [widest(0), widest(0.5), widest(1)]; expect({ line: line > 200, half: half > 150 && half < 250, round: round < 120 }, `widest gap between two of them: ${line} ${half} ${round}`).toEqual({ line: true, half: true, round: true }); } finally { HUNT.ring = was; }
   });
 
-  it('small ones who get round you leave no side free to who runs circles, and change nothing for who stands', () => {
-    const was = HUNT.flank, circled = (flank: number, still = false): { side: number; at: string } => {
-      HUNT.flank = flank;
-      const w = field('foes', ARCH.swarmer, ring(10, 1.5).map(([x, y]) => [x - 9, y])), b = w.bodies; let all = 0, n = 0;
+  it('small ones who share the work get in the way of who runs circles, hang back from who stands, and never run on ahead', () => {
+    const was = HUNT.block, run = (block: number, still = false): { side: number; ahead: number; far: number } => {
+      HUNT.block = block;
+      const w = field('foes', ARCH.swarmer, [...ring(8, 1.5), ...ring(8, 3)].map(([x, y]) => [x - 9, y])), b = w.bodies, all = Array.from({ length: 16 }, (_, q) => MAX_SEATS + q); let one = 0, ahead = 0, n = 0;
       for (let k = 0; k < 20 * 60; k += 10) {
         go(w, still ? 0 : k / 420, 10, undefined, still ? 0 : 1);
         if (k < 300) continue;
-        const a = Array.from({ length: 10 }, (_, q) => Math.atan2(b.y[MAX_SEATS + q] - b.y[0], b.x[MAX_SEATS + q] - b.x[0])).sort((p, q) => p - q), gap = Math.max(...a.map((v, q) => (q < 9 ? a[q + 1] : a[0] + 2 * Math.PI) - v));
-        n++; if (gap > Math.PI * 4 / 3) all++;
+        const a = all.map((q) => Math.atan2(b.y[q] - b.y[0], b.x[q] - b.x[0])).sort((p, q) => p - q), gap = Math.max(...a.map((v, q) => (q < 15 ? a[q + 1] : a[0] + 2 * Math.PI) - v));
+        n++; if (gap > Math.PI * 4 / 3) one++;
+        for (const q of all) { const dx = b.x[q] - b.x[0], dy = b.y[q] - b.y[0], v = Math.hypot(b.vx[0], b.vy[0]), u = Math.hypot(b.vx[q], b.vy[q]); if (v > 3 && u > 3 && dx * b.vx[0] + dy * b.vy[0] > 0.5 * v * Math.hypot(dx, dy) && b.vx[q] * b.vx[0] + b.vy[q] * b.vy[0] > 0.7 * u * v) ahead++; }
       }
-      return { side: all / n, at: [...b.x, ...b.y].join() };
+      return { side: one / n, ahead: ahead / n / 16, far: all.filter((q) => Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) > HUNT.back - 2).length };
     };
-    try { const [ball, round] = [circled(0), circled(0.5)]; expect({ ball: ball.side > 0.5, round: round.side < ball.side / 2, still: circled(0, true).at === circled(0.5, true).at }, `all on one side: ${ball.side} ${round.side}`).toEqual({ ball: true, round: true, still: true }); } finally { HUNT.flank = was; }
+    try {
+      const [ball, round, now, still] = [run(0), run(4), run(0, true), run(4, true)];
+      expect({ ball: ball.side > 0.3, round: round.side < ball.side / 2, ahead: round.ahead < 0.02, now: now.far, back: still.far >= 8 }, JSON.stringify([ball, round, now, still])).toEqual({ ball: true, round: true, ahead: true, now: 0, back: true });
+    } finally { HUNT.block = was; }
+  });
+
+  it('small ones who share the work may change from a wizard who walks to one who stands', () => {
+    const was = HUNT.block; HUNT.block = 4;
+    try {
+      const lost: number[] = [];
+      for (let seed = 0; seed < 12; seed++) {
+        const w = createWorld(seed, 2, { room: 'foes', dummies: false }), b = w.bodies;
+        for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
+        b.x[0] = -3; b.y[0] = 0; b.x[1] = 3; b.y[1] = 0;
+        for (const [x, y] of ring(10, 5 + seed * 0.2)) spawnEnemy(w, ARCH.swarmer, x, y);
+        for (let k = 0; k < 150; k++) {
+          const a = (k / 120 + seed / 12) * 2 * Math.PI, inp = { ...NO_INPUT, moveX: Math.round(127 * Math.cos(a)), moveY: Math.round(127 * Math.sin(a)) };
+          b.hp[0] = b.hp[1] = 100; step(w, Array.from({ length: MAX_SEATS }, (_, p) => (p === 0 ? inp : NO_INPUT)));
+        }
+        if (![...b.x, ...b.y, ...b.vx, ...b.vy].every(Number.isFinite)) lost.push(seed);
+      }
+      expect(lost).toEqual([]);
+    } finally { HUNT.block = was; }
   });
 
   it('archers walk once they are near', () => {

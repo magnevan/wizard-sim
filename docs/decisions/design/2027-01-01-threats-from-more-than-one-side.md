@@ -33,7 +33,7 @@ Over the 22 fights with a rating, the older runner's loss went a little with the
 
 **Speed decides.** The wizard at the user's level won 31 of 48 tries at six fights, 24 without Blink, 11 walking 3.5 u/s instead of 5.5, and none at 1.5, with the same spells.
 
-**Old code.** Goblins, skeletons, cultists and wolves still spread round you ([fan](2026-12-23-goblins-fan-out.md)), but only from 14 u on, so they end up behind a runner. That is unchanged here; [small ones get round you](2027-01-01-small-ones-get-round-you.md) is a trial of its own.
+**Old code.** Goblins, skeletons, cultists and wolves still spread round you ([fan](2026-12-23-goblins-fan-out.md)), but only from 14 u on, so they end up behind a runner. That is unchanged here; [small ones who share the work](2027-01-01-chase-cut-off-hold-back.md) is a trial of its own.
 
 **What it can't tell.** The circling wizard is a worst habit, not a player. The scripted wizard at the user's level, which never circles, won 17 of 24 tries at the three fights by the new rule and 14 of 24 without, so for it the rule is no harder. (Both that count and the one under "Speed decides" are from a wizard who ran into corners; since it [keeps room behind it](../../explorations/2026-12-30-a-wizard-that-thinks-ahead.md#room-behind-it) it wins 80 of 96 at the three without the rule, and hasn't been tried at them with it.) Only a person can say if being surrounded is fun or just unfair.
 

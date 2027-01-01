@@ -9,6 +9,7 @@ import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { CHALLENGES, FEELINGS, LAYOUTS, PLACES, type Challenge, type Foe, type Foes, type Group, type Guess } from './challenges';
 import { len } from './geom';
 import { THORNS } from './thorns';
+import { cosTurns, sinTurns } from './trig';
 import { TWISTS } from './twists';
 import { wallAt } from './walls';
 import { MAX_BODIES, MAX_SEATS, MAX_WALLS, type World } from './world';
@@ -113,37 +114,37 @@ export function readMade(v: unknown): Challenge | string {
   } catch (e) { if (e instanceof Flaw) return e.message; if (e instanceof SyntaxError) return `not JSON: ${e.message}`; throw e; }
 }
 
-/** The last few read, so that every go at one fight finds the same object. */
-const read = new Map<string, Challenge>();
+/** The last few made fights and their checkpoints, so that every go at one finds the same object. It only saves reading them again: no step depends on what is in it. */
+const kept: { checkpoint: string; fight: Challenge }[] = [];
 const KEEP = 24;
+const keep = (checkpoint: string, fight: Challenge): void => { if (kept.length >= KEEP) kept.shift(); kept.push({ checkpoint, fight }); };
 /** The fight a checkpoint holds whole, or none. */
 export function madeFight(checkpoint?: string): Challenge | undefined {
   if (!checkpoint?.startsWith(TAG)) return undefined;
-  const had = read.get(checkpoint);
-  if (had) return had;
+  const had = kept.find((q) => q.checkpoint === checkpoint);
+  if (had) return had.fight;
   const f = readMade(checkpoint.slice(TAG.length));
   if (typeof f === 'string') return undefined;
-  if (read.size >= KEEP) read.delete(read.keys().next().value!);
-  read.set(checkpoint, f);
+  keep(checkpoint, f);
   return f;
 }
 /** A checkpoint that can go to friends: a made fight's is too long for the message that starts a match, which would be refused whole. */
 export const forFriends = (checkpoint?: string): string | undefined => (checkpoint?.startsWith(TAG) ? undefined : checkpoint);
 export const isMade = (f: Challenge): boolean => !CHALLENGES.includes(f);
-/** Where the fights' room begins this fight: a listed one by its id, a made one whole. */
+/** Where the fights' room begins this fight: a listed one by its id, a made one whole. (Asked for every tick by what keeps a save and a log.) */
 export function checkpointOf(f: Challenge): string {
   if (!isMade(f)) return f.id;
-  const had = written.get(f) ?? TAG + JSON.stringify(f);
-  written.set(f, had);
-  return had;
+  const had = kept.find((q) => q.fight === f);
+  if (had) return had.checkpoint;
+  const text = TAG + JSON.stringify(f);
+  keep(text, f);
+  return text;
 }
-/** (asked for every tick by what keeps a save and a log) */
-const written = new WeakMap<Challenge, string>();
 
 /** How far x, y is from a line, u. */
 function offLine(x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, number, number]): number {
-  const k = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
-  return len(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1));
+  const dx = x2 - x1, dy = y2 - y1, k = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+  return len(x - x1 - k * dx, y - y1 - k * dy);
 }
 /**
  * What is wrong with where a fight has everybody: in rock, in a tree, out of sight at the start, in sight as they come, or too many. `w`: the fights' room with no fight on.
@@ -162,7 +163,7 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   /** The nearest free spot, for whoever can't see the place; who comes later isn't moved nearer the wizards. */
   const free = (who: string, x: number, y: number, later: boolean): string => {
     for (let r = 1; r <= 8; r++) for (let k = 0; k < 16; k++) {
-      const qx = Math.round(x + r * Math.cos(k * Math.PI / 8)), qy = Math.round(y + r * Math.sin(k * Math.PI / 8));
+      const qx = Math.round(x + r * cosTurns(k / 16)), qy = Math.round(y + r * sinTurns(k / 16));
       if (Math.abs(qx) > FIELD.x || Math.abs(qy) > FIELD.y || (later && len(qx - sx, qy - sy) < len(x - sx, y - sy)) || wrong(who, qx, qy) || taken.some(([a, b]) => len(a - qx, b - qy) < 1)) continue;
       taken.push([qx, qy]);
       return `: ${qx}, ${qy} is free`;

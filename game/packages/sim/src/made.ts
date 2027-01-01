@@ -8,7 +8,7 @@ import { standsBy } from './archetypes';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { BOONS, CHALLENGES, FEELINGS, FLOORS, LAYOUTS, PLACES, SHAPES, WHOM, type Act, type Challenge, type Door, type Effect, type Foe, type Foes, type Group, type Guess, type Hall, type Part, type Spot, type Thing, type When } from './challenges';
 import { len } from './geom';
-import { PIECE, inRooms, layRooms, pieceWalls, wonByAct } from './set-piece';
+import { PIECE, inRooms, layRooms, pieceWalls, timesOf, wonByAct } from './set-piece';
 import { POST_DOORS } from './post';
 import { THORNS } from './thorns';
 import { cosTurns, sinTurns } from './trig';
@@ -261,12 +261,16 @@ function within(f: Challenge): { acts: boolean[]; reach: (x: number, y: number) 
     more = false;
     // (a door with a bar can be opened from its side, and brutes break it)
     if (f.rooms) reach = ways(f, [...pieceWalls(f), ...doors.flatMap((d, k) => (d.shut && !d.bar && !opens(d.id) ? [laid[k]!] : []))]);
-    const there = (id: string): boolean => !!f.things?.some((t) => t.id === id && t.at?.some(([x, y]) => reach(x, y))) || acts.some((a, k) => can[k] && a.does.some((e) => e.do === 'put' && e.thing === id && (!e.at || reach(...e.at))));
+    // (a solid thing is stood by from outside its sides)
+    const by = (t: Thing, [x, y]: Spot): boolean => { if (!t.solid) return reach(x, y); const d = Math.max(t.solid / 2 + 0.6, (t.near ?? PIECE.near) - 0.3); return [[d, 0], [-d, 0], [0, d], [0, -d]].some(([a, b]) => reach(x + a, y + b)); };
+    const there = (id: string): boolean => !!f.things?.some((t) => t.id === id && t.at?.some((at) => by(t, at))) || acts.some((a, k) => can[k] && a.does.some((e) => e.do === 'put' && e.thing === id && (!e.at || reach(...e.at))));
     const who = [...f.groups.flatMap((g) => g.who), ...acts.flatMap((a, k) => (can[k] ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
+    // (and those who come again and again are as many as it takes)
+    const ever = [...f.again?.who ?? [], ...(f.twist?.includes('stone') ? f.groups.slice(1).flatMap((g) => g.who) : []), ...acts.flatMap((a, k) => (can[k] && timesOf(a) > 1 ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
     acts.forEach((a, k) => {
       if (can[k]) return;
       const q = a.when;
-      if ('take' in q ? !there(q.take) : 'stand' in q ? !there(q.stand) : 'after' in q ? !acts.some((o, j) => can[j] && o.id === q.after) : 'falls' in q ? who.filter(([w]) => fallsFor(q.falls, w)).length < (q.nth ?? 1) : false) return;
+      if ('take' in q ? !there(q.take) : 'stand' in q ? !there(q.stand) : 'after' in q ? !acts.some((o, j) => can[j] && o.id === q.after) : 'falls' in q ? !ever.some(([w]) => fallsFor(q.falls, w)) && who.filter(([w]) => fallsFor(q.falls, w)).length < (q.nth ?? 1) : false) return;
       can[k] = more = true;
     });
   }

@@ -146,6 +146,8 @@ describe('what is wrong with one', () => {
     expect(flaws({ things: [{ id: 'crown', parts: gem }], acts: [{ when: { take: 'crown' }, does: win }] })).toMatch(/nobody can win it/);
     expect(flaws({ groups: [{ who: [['goblin', 0, -9], ['war drum', 3, -9]] }], acts: [{ when: { falls: 'any', nth: 2 }, does: win }] })).toMatch(/nobody can win it/);
     expect(flaws({ acts: [{ when: { falls: 'goblin' }, does: [{ do: 'bring', who: [['goblin', 0, -9]] }] }] })).toMatch(/for ever/);
+    expect(flaws({ rooms, doors: [{ at: [0, 0] }], things: [{ id: 'bell', parts: gem, solid: 1.5, near: 3, at: [[5, 4]] }], acts: [{ when: { stand: 'bell', secs: 1 }, does: win }] })).toBe('');
+    expect(flaws({ acts: [{ when: { at: 1, every: 3 }, does: [{ do: 'bring', who: [['goblin', 0, -9]] }] }, { when: { falls: 'goblin', nth: 3 }, does: win }] })).toBe('');
     expect(readMade({ ...BASE, rooms, doors: [{ at: [0, 0] }], roams: true })).toMatch(/roams/);
     expect(flaws({ place: 'crossroads', rooms: [{ from: [-28, -10], to: [20, 12] }] })).toMatch(/of the crossroads stands in rooms\[0\]/);
   });
@@ -178,4 +180,12 @@ describe('what a fight can be written as without being stuck', () => {
     const { w } = begin({ start: [0, 8], rooms: [{ from: [-8, 4], to: [8, 12] }, { from: [-8, 1], to: [8, 4] }, { from: [-8, -12], to: [8, 1] }], doors: [{ at: [0, 4], wide: 1.8, shut: true }, { at: [0, 1], wide: 1.8, shut: true }] });
     run(w, 2); expect(indoorsClip(w, PX, PY + 5, PX, PY - 1)).toBeLessThan(0.2);
   });
+  it('a solid bell brings them up beside whoever rang it, not inside itself', () => {
+    const { w } = begin({ sudden: true, sees: undefined, start: [0, 5], rooms: [{ from: [-8, 0], to: [8, 10] }, { from: [-8, -12], to: [8, 0] }], doors: [{ at: [0, 0] }], things: [{ id: 'bell', parts: gem, solid: 1.5, near: 3, at: [[5, 4]] }], acts: [{ when: { stand: 'bell', secs: 0.5 }, times: 1, does: [{ do: 'bring', who: [['goblin', -2, 0]], here: true, warn: 0.5 }] }] }), b = w.bodies, had = foes(w);
+    hold(w); put(w, 0, 3, 4); run(w, T(1.3)); const i = foes(w).find((q) => !had.includes(q))!; expect(b.x[i] - PX).toBeLessThan(3);
+  });
+  it('the one crown an act put down stays, however much is put down after it', () => {
+    const { w } = begin({ sudden: true, sees: undefined, things: [{ id: 'crown', parts: gem }, { id: 'orb', parts: gem }], acts: [{ when: { take: 'crown' }, does: [{ do: 'win' }] }, { when: { at: 1 }, does: [{ do: 'put', thing: 'crown', at: [4, 0] }] }, { when: { at: 1, every: 1 }, does: [{ do: 'put', thing: 'orb', at: [0, 4] }] }] });
+    for (let t = 0; t < 70; t++) { hold(w); run(w, T(1)); } expect(w.piece!.what.includes(1)).toBe(true);
+  }, 30_000);
 });

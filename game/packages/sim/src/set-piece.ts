@@ -169,8 +169,10 @@ export function pieceDoor(w: World, f: Challenge, k: number): { shut: boolean; w
 function lay(w: World, f: Challenge, kind: number, x: number, y: number): void {
   const p = w.piece!;
   let k = p.what.indexOf(0);
-  // (with no room left the oldest gives way, but none that the fight began with: a bell may be what wins it)
-  if (k < 0) for (let q = 0; q < PIECE.things; q++) if (!f.things![p.what[q] - 1].at && (k < 0 || p.st[q] > p.st[k])) k = q;
+  // (with no room left the oldest of its own kind gives way, else the oldest of a kind that lies there many times over: the only bell or crown may be what wins it)
+  const oldest = (fits: (kind: number) => boolean): number => { let j = -1; for (let q = 0; q < PIECE.things; q++) if (!f.things![p.what[q] - 1].at && fits(p.what[q] - 1) && (j < 0 || p.st[q] > p.st[j])) j = q; return j; };
+  if (k < 0) k = oldest((q) => q === kind);
+  if (k < 0) k = oldest((q) => p.what.filter((v) => v === q + 1).length > 1);
   if (k < 0) return;
   p.what[k] = kind + 1; p.st[k] = 0; p.x[k] = x; p.y[k] = y;
 }
@@ -189,7 +191,8 @@ const wasted = (w: World, f: Challenge, acts: readonly Act[], s: number): boolea
 /** Brings these, at the fight's own places, up out of the ground. */
 type Send = (who: readonly Foes[]) => void;
 
-const timesOf = (a: Act): number => a.times ?? (('at' in a.when && a.when.every === undefined) || 'left' in a.when || 'hurt' in a.when ? 1 : Infinity);
+/** How often an act can happen. */
+export const timesOf = (a: Act): number => a.times ?? (('at' in a.when && a.when.every === undefined) || 'left' in a.when || 'hurt' in a.when ? 1 : Infinity);
 const spent = (w: World, a: Act, k: number): boolean => w.piece!.did[k] >= timesOf(a);
 
 /** The rows `to` stands for: the seats, and the enemies'. */
@@ -286,7 +289,7 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
       let at = -1, s = -1;
       for (let j = 0; j < PIECE.things && s < 0; j++) if (p.what[j] === kind + 1 && p.st[j] > 0) { s = beside(w, j, near); at = j; }
       if (s < 0) { if (p.clock[k] < 0) p.clock[k] = 0; return; }
-      if (p.clock[k] >= 0 && ++p.clock[k] >= Math.max(1, T(q.secs))) { p.clock[k] = -1; go(k, s, p.x[at], p.y[at]); }
+      if (p.clock[k] >= 0 && ++p.clock[k] >= Math.max(1, T(q.secs))) { p.clock[k] = -1; if (f.things![kind].solid) go(k, s, b.x[s], b.y[s]); else go(k, s, p.x[at], p.y[at]); } // (inside a solid one nothing can come up or burst)
     } else if ('after' in q) { if (p.clock[k] > 0 && !--p.clock[k]) go(k, p.who[k], p.ax[k], p.ay[k]); }
     else if ('hurt' in q) { const now = low >= 0 && b.hp[low] < b.maxHp[low] * q.hurt, was = p.clock[k]; p.clock[k] = now ? 1 : 0; if (now && !was) go(k, low, b.x[low], b.y[low]); }
     else if ('at' in q) { const t = p.n[N.on] - Math.max(1, T(q.at)); if (on && t >= 0 && (q.every === undefined ? !t : t % T(q.every) === 0)) go(k, -1, px + mid[0], py + mid[1]); }

@@ -16,17 +16,17 @@ topic: Enemies
 
 | | Today | Small ones get round you |
 |---|---|---|
-| The goblin crowd at step 3 | 0.33, 63 % | 1.01, 6 % |
-| crowd-open | 0.54, 62 % | 0.68, 11 % |
-| gang-open | 0.31, 97 % | 0.35, 30 % |
-| Bones all round | 1.54, 70 % | 1.79, 0 % |
-| Two knights and their bows | 0.87, 83 % | 0.73, 45 % |
-| The waves at step 3 | 0.78, 65 % | 0.87, 15 % |
+| The goblin crowd at step 3 | 0.24, 70 % | 0.54, 4 % |
+| crowd-open | 0.22, 94 % | 0.40, 10 % |
+| gang-open | 0.30, 97 % | 0.29, 32 % |
+| Bones all round | 0.74, 88 % | 1.18, 16 % |
+| Two knights and their bows | 0.50, 92 % | 0.52, 76 % |
+| The waves at step 3 | 0.59, 72 % | 0.84, 28 % |
 
-So the ball goes. In the big goblin crowd running circles costs three times as much; in the other five about the same as today.
+So the ball goes in all but the knights' fight, and running circles costs half as much again on average: twice as much in the two goblin crowds, nothing more in two of the six. (A first version of this table said three times for the goblin crowd. The runner there kept running on against rocks; now it goes round them.)
 
 **What it can't tell.** The scripted wizard at the user's level won 73 of 96 tries at these six fights with the rule and 82 without, and 79 with everyone getting round it: a little harder at most. Whether it feels like being hunted or only like a mess is for a person to say.
 
-**Rejected.** All of them going round (`flank` at 1): nobody presses you then, and circling the goblin crowd cost as little as today (three tries, an earlier version). Going in already from 6 u: where you circle close to them the ball stays (gang-open 84 %). Going straight in once at their place: some then turned back and forth between it and you twice a second.
+**Rejected.** All of them going round (`flank` at 1): nobody presses you then, and circling the goblin crowd cost as little as today (three tries, an earlier version, and with the runner that stuck at rocks). Going in already from 6 u: where you circle close to them the ball stays (gang-open 84 %). Going straight in once at their place: some then turned back and forth between it and you twice a second.
 
 **Record.** `flankSpot` in `game/packages/sim/src/hunt.ts`; `small-round` and `all-round` in `game/packages/client/src/trial-rules.ts`.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import { BTN, CASTING, EL, KIND, NO_INPUT, STRUCT, createWorld, elementId, freeBindings, quantize, step, type PlayerInput, type World } from '../src';
+import { friendlyFire } from './friendly-fire';
 
 /** The spell pass (rule set D): the plain blade, aura friendly fire, spell shaping as a technique (code/2026-12-21-spell-pass-d). */
 class Driver {
@@ -87,7 +88,7 @@ describe('damaging auras hit friends, closer in', () => {
     d.aimAt(-0.6, 0).queue('sigil', el).cast(BTN.self, 1, 60);
     return { w, foe };
   };
-  it('a Fire aura burns a friend at your shoulder, spares one beyond the friendly radius, burns the enemy in the full one', () => {
+  it('a Fire aura burns a friend at your shoulder, spares one beyond the friendly radius, burns the enemy in the full one', () => { friendlyFire();
     const near = aura('fire', 1.2), far = aura('fire', 2.2);
     expect(near.w.bodies.burn[1]).toBeGreaterThan(0);
     expect(near.w.bodies.burnSrc[1]).toBe(0);
@@ -95,7 +96,7 @@ describe('damaging auras hit friends, closer in', () => {
     expect(far.w.bodies.burn[far.foe]).toBeGreaterThan(0);
     expect(STRUCT.auraFriendShare).toBeLessThan(1);
   });
-  it('a Lightning aura arcs to a close friend as well as the enemy', () => {
+  it('a Lightning aura arcs to a close friend as well as the enemy', () => { friendlyFire();
     const { w, foe } = aura('lightning', 1.2);
     w.bodies.hp[1] = w.bodies.maxHp[1];
     for (let k = 0; k < 60; k++) step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]);

@@ -9,6 +9,7 @@ import { cellAt, floorDisc } from '../src/surfaces';
 import { glyphRadiusOf, hasteOf } from '../src/structures';
 import { holdAt, holdOf, holdsOf, keyWave, openGates } from '../src/survive';
 import { applyHit } from '../src/hit';
+import { friendlyFire } from './friendly-fire';
 
 /** One Fire and one Earth rune, as a payload (9 counts). */
 const fireEarth = new Uint8Array(N_EL);
@@ -515,7 +516,7 @@ describe('survive: power-ups', () => {
     expect(three.maxHp).toBeCloseTo(plain.maxHp * (1 - 2 * PERKS.glassHp), 6);
   });
 
-  it('Glass heart: your own spells hurt a partner more too (friendly fire stays)', () => {
+  it('Glass heart: your own spells hurt a partner more too (friendly fire stays)', () => { friendlyFire();
     const run = (glass: boolean) => {
       const { w, d } = quiet(2);
       if (glass) grant(w, 0, PU.glass);

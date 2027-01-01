@@ -31,7 +31,7 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { friendShare } from './friendly';
+import { friendShare, sparedBy } from './friendly';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { indoorsClip, walledOff } from './indoors';
@@ -849,7 +849,7 @@ function shockAura(w: World, i: number, n: number, reach: number): void {
   const scale = STRUCT.shockAura * formCurve(EL.lightning, n, COMBAT.formScaling);
   const b = w.bodies;
   for (const friend of [false, true]) {
-    const best = jumpTarget(w, b.x[i], b.y[i], friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : reach, [i], b.team[i], undefined, friend ? 1 : -1);
+    const best = jumpTarget(w, b.x[i], b.y[i], friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : reach, [i, ...sparedBy(w, i)], b.team[i], undefined, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });

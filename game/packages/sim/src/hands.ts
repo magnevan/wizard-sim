@@ -31,7 +31,7 @@ import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, douse, soakOf } from './hit';
-import { friendShare } from './friendly';
+import { friendShare, spared, sparedBy } from './friendly';
 import { grounded, guardDown, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -199,20 +199,20 @@ function lash(w: World, i: number, face: number, k: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], range = (STRUCT.reach.lightning ?? 3.4) * ARMS.heavyReach, p = weaponPayload(w.seats.weaponEls, i);
   let first = -1, bd = range + 1;
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || grounded(w, j) || passesTear(w, j, w.seats.weaponEls, i) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
+    if (j === i || !alive(w, j) || grounded(w, j) || spared(w, i, j) || passesTear(w, j, w.seats.weaponEls, i) || !inCone(x, y, face, 0.12, range, b.x[j], b.y[j], b.r[j])) continue;
     const d = len(b.x[j] - x, b.y[j] - y);
     if (d < bd) { bd = d; first = j; }
   }
   move(w, i, 'lash', EL.lightning, first >= 0 ? b.x[first] : x + cosTurns(face) * range, first >= 0 ? b.y[first] : y + sinTurns(face) * range);
   if (first < 0) { w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x, y, x2: x + cosTurns(face) * range, y2: y + sinTurns(face) * range, look: EL.lightning }); return; }
   zap(w, i, first, p, k * 0.8);
-  const visited = [i, first];
+  const visited = [i, first, ...sparedBy(w, i)];
   for (let g = 0; g < MAX_SEATS; g++) if (grounded(w, g)) visited.push(g);
   let cur = first;
   for (let n = 0; n < ARMS.lashJumps; n++) {
     const next = jumpTarget(w, b.x[cur], b.y[cur], ARMS.lashJump * (1 + 0.5 * soakOf(w, cur)), visited, 0);
     if (next < 0) break;
-    zap(w, cur, next, p, k * 0.6);
+    zap(w, cur, next, p, k * 0.6, i);
     visited.push(next);
     cur = next;
   }

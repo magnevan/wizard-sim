@@ -18,6 +18,7 @@ import { compile } from '../src/compile';
 import { flagsOf, hit, hitOpts, stored, weaponPayload } from '../src/payload';
 import { PF } from '../src/world';
 import { measure } from '../../../tools/weapon-dps';
+import { friendlyFire } from './friendly-fire';
 
 /** Runs `f` with every knockdown certain and longer than the run, so a test can see which bodies a hit would floor. */
 function surelyFloored(f: () => void): void {
@@ -101,7 +102,7 @@ describe('guards: one per lead element', () => {
     try { expect(taken(w, 0, RES.physical)).toBeCloseTo(0.5); } finally { resetTuning(); }
   });
 
-  it('a Bulwark parry floors a friend who struck it, but not one under Bulldoze', () => {
+  it('a Bulwark parry floors a friend who struck it, but not one under Bulldoze', () => { friendlyFire();
     const down = (worn: boolean): number => {
       const { w, d } = arena(2), b = w.bodies;
       d.conjure('shield', 'earth');
@@ -157,7 +158,7 @@ describe('guards: one per lead element', () => {
     expect(walkMult(w, 0)).toBeCloseTo(ARMS.carryWalk * ARMS.carryWalk);
   });
 
-  it('resistances apply while carried: an Ember targe takes a quarter of the fire, a Rime kite takes more', () => {
+  it('resistances apply while carried: an Ember targe takes a quarter of the fire, a Rime kite takes more', () => { friendlyFire();
     const took: Record<string, number> = {};
     for (const q of [[], ['shield', 'fire'], ['shield', 'cold']] as Element[][]) {
       const { w, d } = arena(2);
@@ -195,7 +196,7 @@ describe('guards: one per lead element', () => {
     expect(burnt).toBe(true);
   });
 
-  it('a Mirror parry (Space tapped as the shot lands) sends the shot back; a block glances it off, unworn', () => {
+  it('a Mirror parry (Space tapped as the shot lands) sends the shot back; a block glances it off, unworn', () => { friendlyFire();
     for (const parry of [true, false]) {
       const { w, d, dummy } = arena(2);
       const t = dummy(-6, 0, 9);
@@ -219,7 +220,7 @@ describe('guards: one per lead element', () => {
     }
   });
 
-  it('Clear: an ally\'s beam does nothing to a Prism carrier, raised or not', () => {
+  it('Clear: an ally\'s beam does nothing to a Prism carrier, raised or not', () => { friendlyFire();
     const hurt: number[] = [];
     for (const mode of ['none', 'carried']) {
       const { w, d } = arena(2);
@@ -523,7 +524,7 @@ describe('the Ice bow (Sigil + Water + Cold)', () => {
     expect(400 - w.bodies.hp[c]).toBeGreaterThan(16 * ARMS.arrowScale * 1.5);
   });
 
-  it('Hail (Shift+LMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => {
+  it('Hail (Shift+LMB): a circle at the cursor, then icicles on everyone inside after the fuse, friends too; 2 uses', () => { friendlyFire();
     const { w, d, dummy } = arena(2);
     const inside = dummy(6, 0.5, 8), outside = dummy(6, 3, 9);
     w.bodies.x[1] = 6; w.bodies.y[1] = -0.5; // the partner stands in it
@@ -583,7 +584,7 @@ describe('the Arcane wand (Sigil + Arcane) and Mend', () => {
     expect(regen[1] / regen[0]).toBeLessThan(1.7);
   });
 
-  it('Siphon on a wizard holding magic strips it into your regen, and you can still walk', () => {
+  it('Siphon on a wizard holding magic strips it into your regen, and you can still walk', () => { friendlyFire();
     const run = (aim: boolean) => {
       const { w, d } = arena(2);
       d.aimAt(5, 0).conjure('sigil', 'arcane');

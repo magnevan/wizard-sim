@@ -5,6 +5,7 @@ import {
   type PlayerInput, type Tally, type World,
 } from '@wizard-sim/sim';
 import { RunStats } from '../src/run-stats';
+import { friendlyFire } from '../../sim/test/friendly-fire';
 
 /** Two wizards 3 u apart in an empty place, with the count listening. */
 function pair(): { w: World; run: RunStats } {
@@ -85,7 +86,7 @@ describe("a run's statistics", () => {
     expect(s.crowd).toBeCloseTo(spell.damage);
   });
 
-  it('keep healing a friend, yourself and hurting a friend apart', () => {
+  it('keep healing a friend, yourself and hurting a friend apart', () => { friendlyFire();
     const { w, run } = pair(), b = w.bodies;
     b.hp[0] = b.hp[1] = 40;
     cast(w, run, ['life'], BTN.self, 0);
@@ -109,7 +110,7 @@ describe("a run's statistics", () => {
     expect(s.taken).toBe(0);
   });
 
-  it('count what a ward keeps off as damage, whatever the ward pays for it', () => {
+  it('count what a ward keeps off as damage, whatever the ward pays for it', () => { friendlyFire();
     const held = (ward: boolean): { run: RunStats; lost: number } => {
       const { w, run } = pair(), b = w.bodies;
       if (ward) { w.seats.conc[1] = 100; step(w, [NO_INPUT, quantize({ ...NO_INPUT, press0: elementId('shield') })]); for (let k = 0; k < 40; k++) step(w, [NO_INPUT, quantize({ ...NO_INPUT, buttons: k ? 0 : BTN.self })]); }

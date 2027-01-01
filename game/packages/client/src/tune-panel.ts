@@ -27,7 +27,7 @@ import { GROUP_HOW, howOf, piecesOf, type HowLine } from './tune/guide';
 import { noteOf, type Note } from './tune/notes';
 import { CATALOGUE, GUARD_NAMES, NOT_IN_USE, WEAPON_NAMES, blast, countOf, idle, reaches, type Blast, type Subject, type Uses } from './tune/reach';
 import { liveSubjects, usesOf, type Live } from './tune/now';
-import { SETS, inSet, withSet } from './tune/sets';
+import { SETS, inSet, othersOn, withSet } from './tune/sets';
 import { dropTrial } from './trial-rules';
 
 /** One thing to pick from a list: its knobs come up below. */
@@ -156,6 +156,12 @@ export class TunePanel extends DebugPanel {
     this.gate!.propose(map);
     this.say('Sent to everyone: it applies in half a second.');
     return true;
+  }
+
+  /** Everything back to the game's own, also what the fights room's switch holds to put back later. True: it is done here, not sent to a match. */
+  private resetAll(): boolean {
+    if (!this.online) dropTrial();
+    return this.write({}) && !this.online;
   }
 
   private say(text: string): void { if (this.el) this.el.msg.textContent = text; }
@@ -451,7 +457,7 @@ export class TunePanel extends DebugPanel {
     const mine = this.all.filter((k) => k.t.get() !== k.t.def);
     if (!mine.length) { main.appendChild(h('div', 'tune-lead', 'Everything is at its default.')); return; }
     const bar = h('div', 'tune-line'), reset = h('button', 'warn', 'Reset all'), copy = this.copyButton();
-    reset.addEventListener('click', () => { if (this.write({}) && !this.online) this.show(); });
+    reset.addEventListener('click', () => { if (this.resetAll()) this.show(); });
     bar.append(copy, reset);
     main.appendChild(bar);
     this.section(main, 'Changed', 'Kept in this browser until you reset them.', mine);
@@ -467,12 +473,16 @@ export class TunePanel extends DebugPanel {
         this.write(withSet(this.online ? this.gate!.now() : overrides(), s, to));
       };
       on.addEventListener('click', () => turn(true)); off.addEventListener('click', () => turn(false));
-      off.title = 'Its knobs go back to the game\'s own values';
+      off.title = 'Its knobs go back to the game\'s own values, but for those another set that is on has turned too';
       bar.append(on, off, state);
       lines.append(...s.says.map((t) => h('div', '', t)), bar);
       main.append(h('h3', '', s.name), lines);
       this.section(main, `${s.name}: its knobs`, 'Turn any of them further.', this.all.filter((k) => k.t.id in s.set));
-      return (): void => { const now = inSet(overrides(), s); on.disabled = now === n; off.disabled = now === 0; state.textContent = now === n ? 'On' : now ? `${now} of ${n} changes are on` : 'Off'; };
+      return (): void => {
+        const map = overrides(), now = inSet(map, s), others = othersOn(map, s), left = inSet(withSet(map, s, false), s);
+        on.disabled = now === n; off.disabled = now === left;
+        state.textContent = now === n ? 'On' : !now ? 'Off' : now === left && others.length ? `Off (${others.map((o) => o.name).join(' and ')} makes ${now} of its ${n} changes)` : `${now} of ${n} changes are on`;
+      };
     });
     this.drawSets = () => { for (const d of draws) d(); };
     this.drawSets();
@@ -659,7 +669,7 @@ export class TunePanel extends DebugPanel {
       if (!this.online) this.say(`Applied ${Object.keys(p.map).length - unknown.length} values.` + (unknown.length ? ` Unknown: ${unknown.join(', ')}` : ''));
     });
     const resetAll = h('button', 'warn', 'Reset all');
-    resetAll.addEventListener('click', () => { if (this.write({}) && !this.online) this.say('Back to the defaults.'); });
+    resetAll.addEventListener('click', () => { if (this.resetAll()) this.say('Back to the defaults.'); });
     const line = h('div', 'tune-line'); line.append(apply, resetAll);
     const body = h('div', 'tune-body');
     body.append(h('div', 'tune-k', 'Export (what differs from the defaults)'), exp, this.copyButton(), h('div', 'tune-k', 'Import (replaces the current tuning)'), imp, line);

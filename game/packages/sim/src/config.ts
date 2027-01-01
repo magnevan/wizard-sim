@@ -271,13 +271,14 @@ export const COMBAT = {
 };
 
 /**
- * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy.
+ * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy. The game's
+ * own rule is none (why: design/2027-01-01-no-friendly-fire); the knobs are there to try some of it.
  * `damage`: health, burning, the wear on their wards and guards, and Arcane's disruption. `push`: every shove. `control`:
  * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
  * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
  * why: code/2026-12-28-friendly-fire-in-three
  */
-export const FRIENDLY = { damage: 1, push: 1, control: 1 };
+export const FRIENDLY = { damage: 0, push: 0, control: 0 };
 
 /**
  * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
@@ -840,7 +841,7 @@ export const STRUCT = {
    */
   auraPower: 0.2,
   /**
-   * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
+   * Damaging auras (Fire, Spike, Lightning) reach friends too where FRIENDLY lets them, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.
    * why: code/2026-12-21-spell-pass-d
    */

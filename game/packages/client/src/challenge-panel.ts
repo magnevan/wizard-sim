@@ -13,6 +13,7 @@ import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
+import { SESSION, sessionNext, sessionRated } from './fight-session';
 import { TODAY, TRIALS, dropTrial, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
 
 /** What each feeling means, for who holds the pointer over it. */
@@ -31,6 +32,7 @@ const CSS = `
 .cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
 .cf h3 { margin: 12px 0 4px; font-size: 14px; color: #cdb9a0; font-weight: 400; }
+.cf h3.now { font-size: 17px; color: #ffe2a0; }
 .cf p { margin: 4px 0; }
 .cf .dim { color: #cdb9a0; font-size: 14px; }
 .cf button, .cf-sign button { font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; cursor: pointer; padding: 4px 12px; }
@@ -40,6 +42,7 @@ const CSS = `
 .cf button:disabled { opacity: 0.45; cursor: default; }
 .cf .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 .cf.list .row { justify-content: flex-start; margin: 0; }
+.cf.list .row.session { padding-bottom: 18px; margin-bottom: 6px; border-bottom: 1px solid #574560; }
 .cf .trials { align-items: center; }
 .cf .five { display: flex; gap: 7px; justify-content: center; margin: 3px 0 9px; }
 .cf .five button { min-width: 74px; padding: 4px 6px; }
@@ -247,6 +250,8 @@ export class ChallengePanel {
   /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
     const all = ratings(), { players } = this.host.who(), every = this.rounds().fit.flatMap((r) => r.fights);
+    const planned = players === 1 && this.trial() === SESSION.rules ? sessionNext(all, this.run.fight) : undefined;
+    if (planned) return planned;
     const step = nextStep(all, every, this.kind(this.run.fight), players, this.trial());
     if (step) return step;
     const fights = every.filter((f) => !f.step), at = this.run.fight ? fights.indexOf(this.run.fight) : -1;
@@ -261,10 +266,11 @@ export class ChallengePanel {
 
   private list(): Node[] {
     const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next(), on = this.run.on && !!this.run.fight;
+    const planned = !on && who.players === 1 ? sessionNext(all, this.run.fight) : undefined; // (one button stands out at a time)
     const top = h('div', 'row'), scroll = h('div', 'scroll');
     if (on) {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
-    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
+    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
     for (const r of [...fit, ...other]) {
       scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}${kindsOf(r.fights).length ? '. Each has six steps, with more or stronger enemies in each' : ''}`));
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
@@ -282,8 +288,19 @@ export class ChallengePanel {
       h('h2', '', 'Fights to rate'),
       h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
       ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
-      ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
+      ...this.session(planned), ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
     ];
+  }
+
+  /** The fights chosen for the next sitting, each begun by the rules it is for. Alone only, as the trials are. */
+  private session(next: Challenge | undefined): Node[] {
+    if (this.host.who().players > 1) return [];
+    const all = ratings(), row = h('div', 'row session');
+    row.append(...SESSION.fights.map((f, k) => {
+      const r = sessionRated(all, f);
+      return this.button(`${k + 1}. ${f.name}${r ? `: hard ${r.hard}, fun ${r.fun}` : ''}`, () => { this.rules = trialNamed(SESSION.rules)!; this.play(f); }, f === next ? 'main' : '');
+    }));
+    return [h('h3', 'now', SESSION.name), h('p', 'dim', SESSION.says), row];
   }
 
   /** A kind of fight with a button for each of its steps, and what is known of it so far. */

@@ -24,7 +24,7 @@ Where each stop stands, stage by stage, is the board at the top of the [Opening 
 | 2 | The battery (beats 4 to 7) | Fire | man a [fire lotus](../../decisions/design/2026-12-19-lotus.md) as the shield breaks, then stabilize the well | goblin raiders, archers, a brute | 8 |
 | 3 | The ward line, behind the academy | Shield (third: the user) | burn something off the pylons (the user; what it is, open) | rift wolves, goblin archers' volleys, guards beside you | 8 |
 | 4 | The waterworks: [the dry basin](../../decisions/design/2026-12-23-the-dry-basin.md) | Water | clear the Water well and mend it by hand | goblins with torches; the basin fills | 7 |
-| 5 | [The harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) | Cold, then Lightning | calm the icehouse's crystal, then the lamp tower | goblins over the frozen bay; the friendly-fire lesson | 10 |
+| 5 | [The harbor](../../decisions/design/2026-12-23-the-harbor-under-the-west-wall.md) | Cold, then Lightning | calm the icehouse's crystal, then the lamp tower | goblins over the frozen bay | 10 |
 | 6 | The quarry ([since 2026-12-24](../../decisions/design/2026-12-24-the-quarry-on-the-haul-road.md)) | Earth | stop the runaway hammer | brutes, archers | 5 |
 | 7 | The courtyard finale | Arcane | lock the armillary's rings | the warband and beasts, the rift aurochs | 10 |
 

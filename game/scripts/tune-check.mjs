@@ -107,7 +107,7 @@ try {
   const said = () => p.$eval('.tune-body .tune-line .tune-k', (x) => x.textContent), count = () => p.$eval('.tune-hash', (x) => x.textContent), press = (t) => p.evaluate((t) => [...document.querySelectorAll('.tune-main button')].find((b) => b.textContent === t).click(), t);
   await tab('Try together'); await sleep(100); await shot('together-off');
   await press('Turn on'); await sleep(100);
-  if (await said() !== 'On' || !/^[2-9]/.test(await count())) fail(`the set did not turn on (${await said()}, ${await count()})`);
+  if (await said() !== 'On' || parseInt(await count()) < 2) fail(`the set did not turn on (${await said()}, ${await count()})`);
   await shot('together');
   await press('Turn off'); await sleep(100);
   if (await said() !== 'Off' || await count() !== '1 changed') fail(`the set did not turn off as one (${await said()}, ${await count()})`);

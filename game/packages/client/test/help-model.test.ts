@@ -154,7 +154,7 @@ describe('help panel model: queue -> rows', () => {
     const row = (q: Element[], k: number) => helpModel(q, bare).rows[k];
     const add = (q: Element[], k: number, el: Element) => row(q, k).adds.find((a) => a.el === el)?.text;
     expect(add(['sigil', 'earth', 'arcane'], 4, 'arcane')).toMatch(/hits cost you more/); // a Bulldoze's others are their own auras
-    expect(add(['shield', 'earth', 'fire'], 3, 'fire')).toMatch(/friends too/); // coated rock bites whoever touches it
+    expect(add(['shield', 'earth', 'fire'], 3, 'fire')).toMatch(/Enemies who touch it/); // coated rock bites
     expect(row(['sigil', 'lightning'], 0).text).not.toMatch(/jump/); // a turret's arc stops at its target
     expect(row(['sigil', 'lightning'], 0).stats.map((x) => x[0])).not.toContain('Jumps');
     expect(row(['sigil', 'life', 'lightning'], 3).text).toMatch(/healing bolt/);

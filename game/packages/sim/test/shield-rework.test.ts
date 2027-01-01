@@ -4,6 +4,7 @@ import { weaponBlow } from '../src/blows';
 import { applyHit, tickStatuses } from '../src/hit';
 import { batterWall, coatBite } from '../src/wallblow';
 import { chargeCap, chargeOf, damageWall, magicOf } from '../src/walls';
+import { friendlyFire } from './friendly-fire';
 
 const els = (c: Record<string, number>): Uint8Array => {
   const a = new Uint8Array(N_EL);
@@ -20,7 +21,7 @@ const seg = (w: World, k: number, type: number, owner: number, c: Record<string,
 };
 
 describe('wards: general and specific', () => {
-  it('a general ward (Shield alone) softens every element by its share, and costs a point for a point', () => {
+  it('a general ward (Shield alone) softens every element by its share, and costs a point for a point', () => { friendlyFire();
     const w = world(), s = w.seats;
     s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60;
     const c = s.conc[0], hp = w.bodies.hp[1];
@@ -30,7 +31,7 @@ describe('wards: general and specific', () => {
     expect(c - s.conc[0]).toBeCloseTo(CASTING.wardGeneral * plain * STRUCT.wardSoftens, 4);
   });
 
-  it('an elemental ward stops its element as well as a plain one with one rune, and far cheaper, and leaves the others alone', () => {
+  it('an elemental ward stops its element as well as a plain one with one rune, and far cheaper, and leaves the others alone', () => { friendlyFire();
     const w = world(), s = w.seats;
     s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.fire - 1] = 1;
     const c = s.conc[0], hp = w.bodies.hp[1];
@@ -43,7 +44,7 @@ describe('wards: general and specific', () => {
     expect(hp2 - w.bodies.hp[1]).toBeCloseTo(DAMAGE.cold, 4);
   });
 
-  it('every rune of an element a ward has makes both your health and Concentration last as much longer as the first', () => {
+  it('every rune of an element a ward has makes both your health and Concentration last as much longer as the first', () => { friendlyFire();
     const lost = (n: number): number[] => {
       const w = world(), s = w.seats;
       s.ward[1] = WARD.ward; s.wardBy[1] = 0; s.wardHp[1] = 60; s.wardEls[1 * N_EL + EL.fire - 1] = n;
@@ -54,7 +55,7 @@ describe('wards: general and specific', () => {
     for (const n of [1, 2, 3, 4]) for (const x of lost(n)) expect(x).toBeCloseTo(DAMAGE.fire / (4 * n), 4);
   });
 
-  it('a ward meets the burn, steam and the extra a soaked body takes from Lightning like any hit, splitting them evenly', () => {
+  it('a ward meets the burn, steam and the extra a soaked body takes from Lightning like any hit, splitting them evenly', () => { friendlyFire();
     const lost = (ward: Record<string, number>, hit: Record<string, number>, o: { soaked?: boolean; scald?: boolean; burn?: boolean } = {}): number[] => {
       const w = world(), s = w.seats, b = w.bodies;
       b.hp[1] = b.maxHp[1] = 1000;
@@ -154,7 +155,7 @@ describe('coats are ammunition', () => {
 });
 
 describe('the charged rock wall', () => {
-  it('stores magic (not rocks) up to its cap and bursts it, allies too, when broken', () => {
+  it('stores magic (not rocks) up to its cap and bursts it, allies too, when broken', () => { friendlyFire();
     const w = world();
     seg(w, 0, WALL.rock, 0, { shield: 1, earth: 1, arcane: 1 }, 1000);
     expect(magicOf(els({ earth: 1, fire: 1 }), 0, 1)).toBe(0);

@@ -7,6 +7,7 @@ import {
 import { cellAt } from '../src/surfaces';
 import { applyHit, ignite } from '../src/hit';
 import { RES, taken } from '../src/guards';
+import { friendlyFire } from './friendly-fire';
 
 // A tiny driver: seat 0 acts, everyone else idles. Aim is a world point, kept between steps.
 class Driver {
@@ -610,7 +611,7 @@ describe('Force casts', () => {
     expect(rune(w, 'cold')).toBeLessThan(cold);
   });
 
-  it('the arcane beam hits the first body only, ally or not (friendly fire)', () => {
+  it('the arcane beam hits the first body only, ally or not (friendly fire)', () => { friendlyFire();
     const { w, d, dummy } = range(6, 2);
     w.bodies.x[1] = 3; w.bodies.y[1] = 0; // the ally stands in the way
     d.queue('arcane').cast(BTN.force, 60);
@@ -866,7 +867,7 @@ describe('Area and Place', () => {
     expect(w.surf.kind[cellAt(w, 3, 3)]).toBe(SURF.water);
   });
 
-  it('Cold Place is a freezing fog that chills without laying ice; Ice Place is caltrops, which stab only who walks', () => {
+  it('Cold Place is a freezing fog that chills without laying ice; Ice Place is caltrops, which stab only who walks', () => { friendlyFire();
     const { w, d } = range(8, 2);
     const b = w.bodies;
     b.x[1] = 3; b.y[1] = 3;

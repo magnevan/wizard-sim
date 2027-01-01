@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import { ARCH, BTN, COMBAT, KIND, NO_INPUT, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, USED, compile, createWorld, elementId, normalHp, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { energyLoad } from '../src/walls';
+import { friendlyFire } from './friendly-fire';
 
 /** Seat 0 at the origin aiming along +x; seat 1 (another wizard, idle) at (dx, 0); a dummy behind it when asked. */
 function scene(dx: number, dummy = false) {
@@ -30,7 +31,7 @@ describe('rune scaling', () => {
     }
   });
 
-  it("Water's own spray and splash push, harder with more Water; Rain and steam don't", () => {
+  it("Water's own spray and splash push, harder with more Water; Rain and steam don't", () => { friendlyFire();
     const pushed = (q: Element[], btn: number, hold: number) => {
       const { w, go, queue } = scene(2.2);
       queue(q);
@@ -244,7 +245,7 @@ describe('rune scaling', () => {
     expect(3 * SHAPES.iceShardShare).toBeCloseTo(1, 1);
   });
 
-  it('an Earth + Cold rock ends in a frost puff that chills what stands near, and throws no shards', () => {
+  it('an Earth + Cold rock ends in a frost puff that chills what stands near, and throws no shards', () => { friendlyFire();
     const { w, go, queue } = scene(3);
     const b = w.bodies;
     // a dummy on the rock's line takes it; the other wizard stands beside the dummy, off the line: only the puff reaches them

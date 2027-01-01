@@ -1,11 +1,16 @@
 /** The game master at the fights to rate: what it reads of a go, how a fight it made gets to the player, and the hub's part in it. */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, T, challengeNow, checkpointOf, createWorld, fightBehind, loadRoom, readMade, replaceWorld, step, turnBook, type Challenge, type World } from '@wizard-sim/sim';
 import { GmHub, type PageLine } from '../gm/hub';
 import type { FightRating } from '../src/challenge-run';
 import { roundOf } from '../src/challenge-run';
 import { FightsWatch, NextFight, ratedText, ratingsText } from '../src/gm/fights';
+import { GmLink } from '../src/gm/link';
 import type { News } from '../src/gm/watch';
+import type { GmBoard } from '../src/gm/wire';
+
+vi.mock('../src/panel-bar', () => ({ PanelButton: class { el = { style: {} }; onToggle = (): void => {}; } }));
+vi.mock('../src/gm/panel', () => ({ GmPanel: class { isOpen = false; toggle(): void {} show(_: GmBoard): void {} } }));
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const sketch = (id: string, more = {}): string => JSON.stringify({ id, name: `The ${id}`, place: 'verge', groups: [{ who: [['goblin', -2, -12], ['goblin', 2, -12]] }, { left: 0, who: [['brute', 0, -21]] }], guess: { looks: 2, hard: 2, fun: 3, choice: 'Near or far.', why: 'To see.' }, ...more });
@@ -106,6 +111,17 @@ describe('a fight the game master makes', () => {
     replaceWorld(w, createWorld(3, 1, { room: 'lobby' })); go(w, next, 5); expect(fightBehind(w, 0)?.id).toBe('gm-pair');
     // (and they turn it away from that again)
     w.made = old; go(w, next, 5); expect(fightBehind(w, 0)?.id).toBe('gm-older');
+  });
+
+  it('is rated by each of them, also when the host goes on before a card is saved', () => {
+    const f = readMade(sketch('pair', { players: 2 })) as Challenge, w = createWorld(3, 2, { room: 'challenge', checkpoint: checkpointOf(f) }), sent: [string, unknown][] = [], on = { playing: true };
+    const link = new GmLink({ world: w, seat: () => 0, playing: () => on.playing, fights: { watching: () => false, turn: () => {} }, cheat: () => {}, note: () => {}, tell: () => {}, tuning: { now: () => ({}), mine: () => true, set: () => {} } }, (e, d) => sent.push([e, d]));
+    const told = (): string[] => sent.splice(0).flatMap(([e, d]) => (e === 'gm:news' ? (d as { news: News[] }).news.map((n) => n.text) : [])).filter((x) => x.includes('RATED')), { made: _, ...said } = rating(f);
+    link.step(); link.friendRated(said, 1); expect(told()).toEqual([expect.stringMatching(/^PLAYER 2 RATED The pair/)]);
+    // (the same fight once more: the match waits until both have loaded)
+    replaceWorld(w, createWorld(4, 2, { room: 'challenge', checkpoint: checkpointOf(f) })); on.playing = false; link.step();
+    link.friendRated({ ...said, met: 'no' }, 1); link.rated(rating(f, { players: 2, made: f }), f); expect(told()).toEqual([]);
+    on.playing = true; link.step(); link.step(); expect(told()).toEqual([expect.stringMatching(/^PLAYER 2 RATED/), expect.stringMatching(/^PLAYER 1 RATED/)]);
   });
 
   it('is not taken with a flaw, under an id they have met, or away from the fights', async () => {

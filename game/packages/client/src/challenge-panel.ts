@@ -477,7 +477,7 @@ export class ChallengePanel {
       h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
       h('p', '', 'What did it feel like? Any that fit, or none.'), this.feelings(),
       ...(went.end === 'lost' ? this.lost() : []),
-      words, row, h('p', 'dim', `Saving sends your answers with a recording of this fight, the game's version, and your browser and graphics card. No name.${who.players > 1 && isMade(f) ? ' The game master reads your answers at once.' : ''}`),
+      words, row, h('p', 'dim', `Saving sends your answers with a recording of this fight, the game's version, and your browser and graphics card. No name.${who.players > 1 && isMade(f) ? ' If a game master is here, it reads them at once.' : ''}`),
     ];
   }
 

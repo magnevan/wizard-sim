@@ -28,8 +28,8 @@ export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
 export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[]; journey?: MatchJourney; /** What the match's room began from, as in its start. */ checkpoint?: string; /** The made fight that the lobby has (World.made). */ made?: MadeSaid }
 /** A made fight for the lobby's great door, as its checkpoint. Of two, every page keeps the one with the higher `n`, or of the same `n` the higher seat's. */
 export interface MadeSaid { n: number; by: number; fight: string }
-/** What a player said of a made fight, for the game master beside another's page. */
-export type RatingSaid = Omit<FightRating, 'made' | 'setup' | 'report' | 'seat' | 'players'>;
+/** What a player said of a made fight, for the game master beside another's page. (No trial: a match has none.) */
+export type RatingSaid = Omit<FightRating, 'made' | 'trial' | 'setup' | 'report' | 'seat' | 'players'>;
 export type Control =
   | { t: 'bye'; m: string; f: number }
   | { t: 'ready'; m: string; f: number }
@@ -107,11 +107,11 @@ const opt = (v: unknown, of: (v: unknown) => boolean) => v === undefined || of(v
 /** Only what a rating has, with what is known of it: it is read out to the game master. */
 function ratingSaid(v: unknown): RatingSaid | null {
   if (!isObj(v)) return null;
-  const { id, at, looks, hard, fun, felt, could, words: said, met, why, knew, cheats: cheated, tuned, trial, end, secs, lost, falls, goes } = v;
-  const ok = str(id) && str(at) && int(looks, 0, 5) && int(hard, 1, 5) && int(fun, 1, 5) && words(said) && opt(why, words) && typeof knew === 'boolean' && opt(cheated, (x) => typeof x === 'boolean') && opt(tuned, num) && opt(trial, str)
+  const { id, at, looks, hard, fun, felt, could, words: said, met, why, knew, cheats: cheated, tuned, end, secs, lost, falls, goes } = v;
+  const ok = str(id) && str(at) && int(looks, 0, 5) && int(hard, 1, 5) && int(fun, 1, 5) && words(said) && opt(why, words) && typeof knew === 'boolean' && opt(cheated, (x) => typeof x === 'boolean') && opt(tuned, num)
     && opt(felt, (x) => Array.isArray(x) && x.length <= FEELINGS.length && x.every((q) => FEELINGS.includes(q as never))) && opt(could, (x) => typeof x === 'string' && Object.hasOwn(COULD, x)) && opt(met, (x) => x === 'yes' || x === 'partly' || x === 'no')
     && (end === 'won' || end === 'lost' || end === 'stopped') && num(secs) && num(lost) && int(falls, 0, 9999) && int(goes, 0, 9999);
-  return ok ? { id, at, looks, hard, fun, felt, could, words: said, met, why, knew, cheats: cheated, tuned, trial, end, secs, lost, falls, goes } as RatingSaid : null;
+  return ok ? { id, at, looks, hard, fun, felt, could, words: said, met, why, knew, cheats: cheated, tuned, end, secs, lost, falls, goes } as RatingSaid : null;
 }
 
 /** A lobby message, or null when it isn't one of ours. */

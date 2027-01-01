@@ -89,7 +89,7 @@ export class GmLink {
 
   /** They rated a fight, or said more of it. */
   rated(r: FightRating, f: Challenge): void {
-    if (this.at !== 'fights') return;
+    if (!atFights(this.host.world)) return;
     this.tellRated(r, f, r.players > 1 ? r.seat : undefined);
     // (with friends its reason, which the guess can be told from, waits until they all have left the fight)
     const id = r.players > 1 ? null : this.next.rated(r);
@@ -98,11 +98,15 @@ export class GmLink {
   /** A friend rated one of its fights, on their own page. */
   friendRated(r: RatingSaid, seat: number): void {
     const on = this.host.world.made, f = this.next.made(r.id) ?? (on?.id === r.id ? on : undefined);
-    if (f && this.at === 'fights') this.tellRated(r, f, seat);
+    if (f && atFights(this.host.world)) this.tellRated(r, f, seat);
   }
   private tellRated(r: RatingSaid, f: Challenge, seat?: number): void {
-    this.send('gm:news', { news: [{ tick: this.host.world.clock[0], text: `${seat === undefined ? '' : `PLAYER ${seat + 1} `}RATED ${ratedText(r, `${f.name} (${f.id})`)}\n  guessed: looks ${f.guess.looks}, hard ${f.guess.hard}, fun ${f.guess.fun}`, wake: true }] });
+    this.late.push({ tick: this.host.world.clock[0], text: `${seat === undefined ? '' : `PLAYER ${seat + 1} `}RATED ${ratedText(r, `${f.name} (${f.id})`)}\n  guessed: looks ${f.guess.looks}, hard ${f.guess.hard}, fun ${f.guess.fun}`, wake: true });
+    this.sendLate();
   }
+  /** Ratings not told yet: one that is given as the host goes on comes while the next match still waits for everybody, and the hub hears nobody then. */
+  private late: News[] = [];
+  private sendLate(): void { if (this.late.length && this.at === 'fights') this.send('gm:news', { news: this.late.splice(0) }); }
 
   /** Says who we are, when that has changed. */
   greet(again = false): void {
@@ -120,7 +124,7 @@ export class GmLink {
   /** After every step the player saw. */
   step(): void {
     const w = this.host.world, t = w.clock[0];
-    this.greet();
+    this.greet(); this.sendLate();
     const fought = this.at === 'fights' ? this.next.step() : this.next.away();
     if (fought) this.send('gm:met', { id: fought });
     if (this.at === 'fights' && !this.host.fights.watching()) { const news = this.goes.step(w); if (news.length) this.send('gm:news', { news }); }

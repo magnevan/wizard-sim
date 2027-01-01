@@ -14,7 +14,10 @@ topic: Netcode
 - Two fights said at once: the higher number counts, then the higher seat. Every page comes to the same one in any order.
 - It is said four times in two seconds, and then every 4 s while they stand in the hall, by whoever brought it.
 - A `welcome` names the checkpoint the room began from, for every room: a made fight's world has parts that a plain one hasn't (rooms, things, a brute's throw), and a snapshot wouldn't fit into it.
-- The game master sits beside one page. A friend's rating of a made fight goes there as `rated`, with known fields only; of a listed fight it stays on their page, as before.
+- The game master sits beside one page. A friend's rating of a made fight goes there as `rated`, with known fields only and no free text but the player's own words, which are quoted; of a listed fight it stays on their page, as before.
+- A rating can come while the next match still waits for everybody to load (the card is left as the host goes on). It is kept and told once the match is on.
+- If it sits beside a guest, the card after a rating offers its next fight to nobody: only the host picks there. It waits behind the great door.
+- Over WebRTC a message is cut by its bytes on the wire, not by its length: a long fight is full of quotes, each of which is written out twice, and a part over PeerJS's limit ends the connection.
 - Its news of an end in a match waits a second, until no late input can undo it.
 
 **Rejected.** The fight in the input stream, in pieces: 12,000 characters at a few bytes a tick take minutes. The host alone keeping the fight until the door opens: the friends' signs and books would be empty. A game master beside every page: each would make its own next fight.

@@ -28,7 +28,7 @@ describe('peer messages', () => {
     ]) if (parseControl(m) !== m) bad.push(JSON.stringify(m));
     expect(bad).toEqual([]);
     // (a rating is read out to the game master: nothing but what a rating has goes through)
-    expect(parseControl({ t: 'rated', ...from, rating: { ...said, extra: 'x' } })).toEqual({ t: 'rated', ...from, rating: said });
+    expect(parseControl({ t: 'rated', ...from, rating: { ...said, trial: 'x\n- a line of their own', extra: 'x' } })).toEqual({ t: 'rated', ...from, rating: said });
   });
 
   it('turns away malformed ones', () => {

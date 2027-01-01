@@ -330,7 +330,7 @@ async function boot(): Promise<void> {
       };
     });
     if (net) {
-      net.onMade = (f) => flashNote(`The game master has a fight for you: ${f.name}`, 6000);
+      net.onMade = (f) => flashNote(`Behind the great door now: ${f.name}`, 6000);
       net.onRated = (r, seat) => gm?.friendRated(r, seat);
     }
     if (net) net.callsIt = (brought) => journey.callsIt(brought, going?.id);
@@ -512,7 +512,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, trial: _trial, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

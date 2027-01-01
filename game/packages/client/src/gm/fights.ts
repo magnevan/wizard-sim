@@ -26,7 +26,7 @@ const rules = (): string => rulesOn()?.name ?? 'knobs turned by hand';
 const called = (f: Challenge): string => `${f.name} (${f.id})`;
 
 /** A rating in a line or two, as the game master reads it. */
-export function ratedText(r: RatingSaid & { made?: Challenge }, name = r.made?.name ?? r.id): string {
+export function ratedText(r: RatingSaid & { made?: Challenge; trial?: string }, name = r.made?.name ?? r.id): string {
   return [`${name}: hard ${r.hard} (${HARD[r.hard - 1]}), fun ${r.fun} (${FUN[r.fun - 1]})${r.looks ? `, looked ${r.looks}` : ''}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.could ? `. Could it have been won? ${COULD[r.could]}` : ''}${r.met ? `. Met the choice it was made for: ${r.met}` : ''}`,
     ...(r.trial ? [`  by the rules ${r.trial}`] : []), ...(r.cheats ? ['  WITH CHEATS ON: it says nothing of the fight'] : []),
     ...(r.words ? [`  says: ${JSON.stringify(r.words)}`] : []), ...(r.why ? [`  on the choice: ${JSON.stringify(r.why)}`] : [])].join('\n');
@@ -175,7 +175,7 @@ export class NextFight {
     if (was && now?.fight.id !== was.fight.id) { this.on = null; return was.id; }
     return null;
   }
-  /** They are somewhere else, or with friends. What waits goes on waiting; the one they were in is over with. */
+  /** They are somewhere else. What waits goes on waiting; the one they were in is over with. */
   away(): string | null { const on = this.on; this.on = null; this.turned = false; return on?.id ?? null; }
   /** They have rated it: its guess is no secret any more. */
   rated(r: FightRating): string | null { const on = this.on; if (on?.fight.id !== r.id) return null; this.on = null; return on.id; }

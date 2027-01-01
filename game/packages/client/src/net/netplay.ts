@@ -45,7 +45,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, inLobby, keepsGround, loadRoom, madeFight, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type Challenge, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, checkpointOf, createWorld, inLobby, keepsGround, loadRoom, madeFight, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type Challenge, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { dropTrial } from '../trial-rules';
 import { roomOf, scenarioOfRoom } from '../scenarios';
@@ -746,7 +746,7 @@ export class NetPlay {
     } else if (m.t === 'made') {
       if (this.withUs(m)) this.takeMade(m.made);
     } else if (m.t === 'rated') {
-      const key = JSON.stringify([m.f, m.rating]);
+      const key = JSON.stringify(m.rating);
       if (!this.withUs(m) || this.ratingsHeard.has(key)) return;
       if (this.ratingsHeard.size > 100) this.ratingsHeard.clear();
       this.ratingsHeard.add(key);
@@ -1039,8 +1039,9 @@ export class NetPlay {
     const had = this.made, fight = madeFight(made.fight);
     if (!fight || !inLobby(this.world) || (had && (made.n < had.n || (made.n === had.n && made.by <= had.by)))) return;
     this.made = made;
+    const same = this.world.made && checkpointOf(this.world.made) === made.fight;
     this.world.made = fight;
-    this.onMade(fight);
+    if (!same) this.onMade(fight);
   }
   /** This player rated a made fight: the game master may sit beside another's page. The next match may have begun by now, with the same players. */
   sayRated(rating: RatingSaid): void { if (this.session) this.sayAgain(() => ({ t: 'rated', m: this.match, ...this.me, rating })); }

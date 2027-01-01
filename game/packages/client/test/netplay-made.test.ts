@@ -99,6 +99,7 @@ describe('a made fight with a friend', () => {
   it('can be brought by the friend who does not host, and the newest one counts', async () => {
     const { a, b, frames } = await hall();
     frames([a, b], 20); turn(b, CELLAR); frames([a, b], 60); expect(fightBehind(a.w, 0)?.id).toBe('gm-bell-cellar');
+    const told: string[] = []; a.net.onMade = (f) => told.push(f.id); a.w.made = CELLAR; b.net.sayMade(checkpointOf(SMALL)); b.net.sayMade(checkpointOf(CELLAR)); frames([a, b], 60); expect(told).toEqual([]);
     turn(a, SMALL); frames([a, b], 400); expect([a, b].map((p) => fightBehind(p.w, 0)?.id)).toEqual(['gm-pair', 'gm-pair']);
     // (both at once: the same one on both pages)
     turn(a, CELLAR); turn(b, SMALL); frames([a, b], 400); expect(a.w.made?.id).toBe(b.w.made?.id);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { AI, ARCH, BTN, EL, GUARD, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { AI, ARCH, BTN, EL, GUARD, chainAt, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { FRONT } from '../src/config';
 import { armMatches } from '../src/cast';
 import { compile } from '../src/compile';
@@ -219,5 +219,37 @@ describe('moving up close', () => {
     expect([run(w, 1, { buttons: BTN.weapon }).some((e) => e.kind === 'dry' && e.text === 'rest'), w.seats.timer[0]]).toEqual([true, 0]); run(w, 2); // refused, at no cost
     const i = spawnEnemy(w, ARCH.straw, b.x[0] + 1.5, b.y[0]); run(w, 2, { buttons: BTN.force }); run(w, 60); expect(b.hp[i]).toBeLessThan(b.maxHp[i]);
     expect(back()).toBeGreaterThan(2.5);
+  });
+});
+
+describe('a chain of swings', () => {
+  const chained = (weapon: number, n: number, wait = 0) => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25, chain: 1 }); const w = armed(weapon), b = w.bodies, i = spawnEnemy(w, ARCH.straw, b.x[0] + 1.6, b.y[0]), out: { harm: number; took: number; spent: number }[] = [];
+    b.hp[i] = b.maxHp[i] = 9000;
+    for (let k = 0; k < n; k++) {
+      w.seats.runes.fill(3, 0, N_EL); b.x[i] = b.x[0] + 1.6; b.y[i] = b.y[0]; b.burnPool[i] = 0;
+      const at = w.clock[0]; let spent = 0, harm = 0;
+      run(w, 2, { buttons: BTN.force }); run(w, 1);
+      for (let t = 0; t < 200 && (w.seats.blowT[0] || w.seats.phase[0]); t++) { const had = w.seats.runes[weapon - 1]; for (const e of run(w, 1)) if (e.kind === 'hit' && e.who === i && !e.dot) harm += e.amount ?? 0; spent = Math.max(spent, had - w.seats.runes[weapon - 1]); }
+      out.push({ harm, took: w.clock[0] - at, spent }); run(w, wait);
+    }
+    return out;
+  };
+  it('ends each three with a slower, harder blow that spends more of its runes, then begins again', () => {
+    for (const weapon of [EL.fire, EL.earth]) {
+      const [a, b, c, d] = chained(weapon, 4);
+      expect(b.harm).toBeCloseTo(a.harm, 0); expect(c.harm).toBeGreaterThan(a.harm * 1.4); expect(d.harm).toBeCloseTo(a.harm, 0);
+      expect(c.took).toBeGreaterThan(a.took * 1.25); expect(c.spent).toBeGreaterThan(a.spent * 1.4);
+    }
+  });
+  it('starts over after a pause', () => { const all = chained(EL.fire, 3, 50); expect(all[2].harm).toBeCloseTo(all[0].harm, 0); });
+  it('starts over after a Heavy, a stun or a new weapon, and goes on over a spell', () => {
+    Object.assign(FRONT, { any: 2, infuse: 0.25, chain: 1 });
+    const swing = (w: ReturnType<typeof armed>) => { run(w, 2, { buttons: BTN.force }); run(w, 1); for (let t = 0; t < 200 && (w.seats.blowT[0] || w.seats.phase[0]); t++) run(w, 1); return chainAt(w, 0); };
+    const w = armed(EL.fire); expect([swing(w), swing(w), swing(w), swing(w)]).toEqual([0, 1, 2, 0]);
+    w.bodies.stun[0] = 5; run(w, 6); expect(swing(w)).toBe(0);
+    w.seats.runes.fill(3, 0, N_EL); run(w, 1, { press0: EL.fire }); run(w, 2, { buttons: BTN.force }); for (let t = 0; t < 200 && w.seats.phase[0]; t++) run(w, 1); expect(swing(w)).toBeGreaterThan(0);
+    w.seats.linkT[0] = 700; run(w, 1, { press0: EL.sigil, press1: EL.fire }); run(w, 2, { buttons: BTN.weapon }); run(w, 60); expect(swing(w)).toBe(0);
+    FRONT.chain = 0; w.seats.linkT[0] = 0; swing(w); expect(w.seats.linkT[0]).toBe(0);
   });
 });

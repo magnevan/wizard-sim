@@ -2,7 +2,7 @@
  * Hit-stop, drawn only: when a timed weapon's blow (ARMS.strikeStartup) hits something, the attacker's swing, the victim's pose and the blow's trace hold for a moment, then catch up. The sim never pauses; only
  * the drawn clocks are warped (stopWarp). why: design/2026-12-15-weapon-blow-timeline
  */
-import { ARMS, EL, FRONT, HIT_KIND, MAX_BODIES, MAX_SEATS, trialArm, weaponKey, type SimEvent, type World } from '@wizard-sim/sim';
+import { chainAt, ARMS, EL, FRONT, HIT_KIND, MAX_BODIES, MAX_SEATS, trialArm, weaponKey, type SimEvent, type World } from '@wizard-sim/sim';
 
 /**
  * The stop's length (s) of each weapon's Strike, by its look; a Heavy holds HEAVY_ADD longer. The healing hands have
@@ -45,12 +45,12 @@ export function harmedBy(w: World, who: number): number[] {
 export function blowStop(w: World, e: SimEvent, victims: readonly number[]): number {
   const d = strikeStopOf(e.look ?? 0);
   if (!d || !hefty(w, e.who)) return d;
-  return Math.min(0.16, d * 1.35 + (victims.some((j) => felled(w, j)) ? 0.035 : 0) + (victims.length > 2 ? 0.02 : 0));
+  return Math.min(0.16, d * (chainAt(w, e.who) === 2 ? 1.8 : 1.35) + (victims.some((j) => felled(w, j)) ? 0.035 : 0) + (victims.length > 2 ? 0.02 : 0));
 }
-/** How far (u) such a Strike knocks the view: nothing for steel that kills nobody, or the eye tires of it. */
+/** How far (u) such a Strike knocks the view: nothing for steel that kills nobody, unless it ends a chain (sim FRONT.chain), or the eye tires of it. */
 function blowKick(w: World, e: SimEvent, victims: readonly number[]): number {
   if (!hefty(w, e.who)) return 0;
-  const k = (e.el ? 0.07 : 0) + (victims.some((j) => felled(w, j)) ? 0.07 : 0);
+  const k = (chainAt(w, e.who) === 2 ? 0.13 : e.el ? 0.07 : 0) + (victims.some((j) => felled(w, j)) ? 0.07 : 0);
   return e.look === EL.earth ? k * 1.5 : k;
 }
 

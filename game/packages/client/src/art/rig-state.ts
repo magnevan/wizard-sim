@@ -93,8 +93,8 @@ export interface RigState {
   tb: number; tbSince: number; tbTo: number; stage: number;
   /** Live 3D only: a timed weapon's Sweep (sim ARMS.sweepSpin): the facing its spin started on (rad, NaN none) and the spin's length (s, 0 none). */
   spinFace: number; spin: number;
-  /** Live 3D only: a Strike's place in a combo (0 the first; each Strike soon after the last moves it on, live-pose.ts COMBO_GAP). */
-  combo: number;
+  /** Live 3D only: a Strike's place in a combo (0 the first; each Strike soon after the last moves it on, live-pose.ts COMBO_GAP). `chain`: 1 where the sim keeps that place, in a chain of three (sim FRONT.chain). */
+  combo: number; chain: number;
   /** Live 3D only: 1 while a seat's aim is on an enemy within its weapon's range (the bow is held drawn). */
   aimed: number;
   /** Live 3D only: a seat's conjured weapon (its element id, 0 none) and guard (GUARD id, 0 none), shown as 3D props. */

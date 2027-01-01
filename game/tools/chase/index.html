@@ -34,7 +34,7 @@ const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
 const s = { rule: 12, who: 'you', n: 16, round: false, ground: 'boulders' }, COUNTS = [8, 16, 24, 40];
 let w, blows, ticks, seed = 1, go = [0, 0], held = false, from = null, flash = 0, trail = [];
 const KNOBS = [
-  ['How many are in the front rank', 'block', 6, 24, 1], ['How closed the ring is before they close in (degrees open)', 'shut', 60, 240, 10, 360],
+  ['How many are in the front rank', 'block', 6, 24, 1], ['How closed the ring is before they close in (degrees open)', 'shut', 60, 240, 6, 360],
   ['How far off they go round you', 'wide', 3, 9, 0.5], ['How far off the second rank stays', 'back', 5, 14, 0.5], ['How much faster they run to get round you', 'sprint', 1, 1.5, 0.05]];
 const over = () => { w = field(seed++, s.n, s.round, s.ground); blows = ticks = 0; trail = []; show(); };
 function show() {

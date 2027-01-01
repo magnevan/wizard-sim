@@ -13,6 +13,7 @@ import { len } from './geom';
 import { runOf } from './hunt';
 import { clearWay } from './nav';
 import { cosTurns, sinTurns } from './trig';
+import { workAdd } from './work';
 import { MAX_BODIES, MAX_SEATS, type World } from './world';
 
 /** Each body's part (0: it goes straight in, 1: front rank, 2: second rank), and the spot it runs to. */
@@ -38,7 +39,7 @@ export const walks = (w: World, t: number): boolean => len(w.bodies.vx[t], w.bod
 
 /** Works out how wizard t goes on: round the middle of `pack` as they do now, or straight on if they leave it; who stands could set off. */
 function foresee(w: World, t: number, pack: readonly number[]): number {
-  const b = w.bodies, n = Math.min(MOST, Math.floor(HUNT.soon / STEP));
+  const b = w.bodies, n = Math.max(1, Math.min(MOST, Math.floor(HUNT.soon / STEP)));
   if (!walks(w, t)) { for (let k = 1; k <= n; k++) { goX[k] = BODY.walkSpeed * k * STEP; goY[k] = 0; } return n; }
   let mx = 0, my = 0;
   for (const i of pack) { mx += b.x[i] / pack.length; my += b.y[i] / pack.length; }
@@ -71,12 +72,13 @@ function send(w: World, i: number, t: number, rx: number, ry: number, n: number,
 export function surround(w: World, t: number, pack: number[], front: number, gap: number, toGo: Float64Array): void {
   const b = w.bodies, n = foresee(w, t, pack), moves = walks(w, t), open = Math.max(0, Math.min(1, (gap - HUNT.shut) / 0.2));
   let inside = 0;
+  workAdd('roles places', pack.length);
   for (let q = 0; q < pack.length; q++) {
     const i = pack[q], ox = b.x[i] - b.x[t], oy = b.y[i] - b.y[t], d = len(ox, oy) || 1, turn = Math.max(-TURN, Math.min(TURN, toGo[i])), c = cosTurns(turn), sn = sinTurns(turn);
     let r = HUNT.back + (q % 3) * 0.8; // the second rank: out of reach of a blast
     if (q < front) {
       const horn = Math.abs(toGo[i]) > HORN;
-      if (d < CLOSE || (!horn && !moves && inside < FAN.fit)) { inside++; continue; }
+      if (d < CLOSE || (!horn && !moves && inside < (FAN.fit || pack.length))) { inside++; continue; }
       r = moves ? (horn ? Math.min(d, HUNT.wide) * open : 0) : HUNT.wide;
     }
     send(w, i, t, ((ox * c - oy * sn) / d) * r, ((ox * sn + oy * c) / d) * r, n, q < front ? 1 : 2);
@@ -110,6 +112,7 @@ export function lookRound(w: World, t: number): void {
   for (let k = 0; k < RAYS; k++) { opens[k] = sum; const a = (k + 0.5) / RAYS; sum += clearWay(w, x, y, x + cosTurns(a) * HUNT.wide, y + sinTurns(a) * HUNT.wide) ? 1 : SHUT; }
   for (let k = 0; k < RAYS; k++) opens[k] /= sum;
   opens[RAYS] = 1;
+  workAdd('roles sight', RAYS);
 }
 const wrap = (a: number): number => a - Math.floor(a);
 /** The share of what is open that lies between direction 0 and direction `a` (turns). */

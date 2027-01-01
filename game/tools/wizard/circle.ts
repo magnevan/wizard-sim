@@ -38,7 +38,8 @@ for (let s = 0; s < o.n; s++) for (const id of o.fights) for (const round of ROU
     if (on > 1 && Math.hypot(b.x[0] - px, b.y[0] - py) < 5.5 / 120) held++;
     px = b.x[0]; py = b.y[0];
     if (on && on % 15 === 0) {
-      for (const q of foes) if (ARCHETYPES[b.arch[q]].fans) { small++; if (Math.hypot(b.vx[q], b.vy[q]) < 1 && Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) > 3) idle++; } // who runs on ahead of it, its own way, and how many would one blast of 3.5 u catch?
+      for (const q of foes) if (ARCHETYPES[b.arch[q]].fans) { small++; if (Math.hypot(b.vx[q], b.vy[q]) < 1 && Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) > 3) idle++; } // who stands about?
+      // who runs on ahead of it, its own way, and how many would one blast of 3.5 u catch?
       const v = Math.hypot(b.vx[0], b.vy[0]); let most = 0;
       for (const q of foes) {
         const dx = b.x[q] - b.x[0], dy = b.y[q] - b.y[0], d = Math.hypot(dx, dy), run = Math.hypot(b.vx[q], b.vy[q]);

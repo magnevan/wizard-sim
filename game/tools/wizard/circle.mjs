@@ -1,5 +1,5 @@
 // How much does running circles without a single spell cost in a made fight, and how often are all its enemies on one side? README.md beside this file.
-// node tools/wizard/circle.mjs --fights two-stones,pack-around [--n 6] [--secs 30] [--falls 2.5] [--rules '{"HUNT.ring":1}'] [--rounds 8] [--tape <dir>: recordings for npm run recording, without --falls]
+// node tools/wizard/circle.mjs --fights two-stones,pack-around [--n 6] [--secs 30] [--falls 2.5] [--rules '{"HUNT.ring":1}'] [--rounds 8] [--dodge 0] [--tape <dir>: recordings for npm run recording, without --falls]
 import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { availableParallelism } from 'node:os';

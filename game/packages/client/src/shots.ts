@@ -496,6 +496,7 @@ const SHOTS: Record<string, Shot> = {
   'barrow-fire': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [43, 10] }, { spell: 'x/wait', at: [43, 10] }], ticks: 50 },
   'barrow-bolt': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/area', at: [43, 10] }, { spell: 'arcane+arcane/force', at: [38, 10] }], ticks: 50 },
   // spells by night in the wilds: with &local=0&hour=7&kitnear=222,56,322,146&groundbake=0
+  'dark-none': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'x/wait', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
   'dark-fire': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
   'dark-bolt': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 60 },
   // on the way into the gallery, and into the hall: what is seen of them from outside

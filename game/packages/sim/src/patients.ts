@@ -18,7 +18,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import type { Blow } from './blows';
 import { CAMP_IS, campDone, campSaved, sleeperOf, tickCamp } from './camp';
-import { T } from './config';
+import { BODY, T } from './config';
 import { len } from './geom';
 import { IS, infirmaryWell, wellFree } from './infirmary';
 import { yardLaid } from './yard-lesson';
@@ -245,7 +245,7 @@ function walked(w: World, k: number, way: readonly (readonly [number, number])[]
   const inf = w.inf!, i = inf.slot[k], well = infirmaryWell(w.def)!, last = inf.leg[k] >= way.length - 1, [x, y] = way[inf.leg[k]];
   const d = len(w.bodies.x[i] - well.x - x, w.bodies.y[i] - well.y - y);
   // pushed off their line they can be caught on a corner, and someone may be standing where they mean to go
-  if (!inf.legT[k]) inf.legT[k] = T(PATIENT.patience + PATIENT.detour * d / (PATIENT.pace * w.bodies.speedMult[i]));
+  if (!inf.legT[k]) inf.legT[k] = T(PATIENT.patience + PATIENT.detour * d / (PATIENT.pace * w.bodies.speedMult[i] * BODY.pace));
   if (--inf.legT[k] > 0 && d > (last ? 0.6 : 1)) return false;
   inf.legT[k] = 0;
   if (last) return true;

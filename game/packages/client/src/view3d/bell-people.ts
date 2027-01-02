@@ -105,7 +105,7 @@ export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
     /** Down on his seat, his head going round, and up again by `all`. */
     const down = (all: number): BodyFx => (t < DROPS ? act('drop', t) : t < all - GETS_UP ? act('dazed', t - DROPS) : act('getup', t - all + GETS_UP));
     if (m?.name === 'takesLadle') return m.t < TAKEN ? { ...still, ...plays(slug, 'plead', m.t + more / 60) } : act('bare', m.t + more / 60 - TAKEN);
-    if (holdsLid(w)) return act('rush', c.does === COOK.rushes ? (t * RUSH.speed * BODY.pace) / RUNS : (clock * BELL.cook.walks) / RUNS);
+    if (holdsLid(w)) return act('rush', c.does === COOK.rushes ? (t * RUSH.speed * BODY.pace) / RUNS : (clock * BELL.cook.walks * BODY.pace) / RUNS);
     switch (c.move) {
       case 'bare': case 'drop': return c.does === COOK.beaten ? down((w.bell.state[3] ? 5 : BELL.cook.up) + MOMENTS.kitchenShut.s) : down(BELL.cook.open);
       case 'splash': return act('splash', t);

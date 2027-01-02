@@ -81,7 +81,7 @@ export function marchNow(w: World): MarchNow | null {
   const q = w.oath;
   if (!q || !q.march[HEAD.ranks]) return null;
   const n = q.march, at = q.marchAt, stones: StoneNow[] = [];
-  for (let j = 0; j < STONES; j++) { const t = n[HEAD.stone + j], a = S0 + j * 4; if (t) stones.push({ x: at[a], y: at[a + 1], x2: at[a + 2], y2: at[a + 3], k: 1 - (t - 1) / T(MARCH.stones.flies) }); }
+  for (let j = 0; j < STONES; j++) { const t = n[HEAD.stone + j], a = S0 + j * 4; if (t) stones.push({ x: at[a], y: at[a + 1], x2: at[a + 2], y2: at[a + 3], k: 1 - (t - 1) / T(MARCH.stones.flies / BODY.pace) }); }
   const blocks = [0, 1].map((k): BlockNow => {
     const s = b0(k), beats = drumBeats(w, k), lurches = n[s + B.lurch] > 0;
     return { x: at[k * 2], y: at[k * 2 + 1], goes: n[s + B.goes], ranks: n[HEAD.ranks], on: n[HEAD.on] > 0 && ((beats && !n[s + B.turn] && !n[s + B.waits]) || lurches), halted: !beats && !lurches, turning: n[s + B.turn] / T(MARCH.turns), lurches, shoved: lurches ? n[s + B.shoved] - 1 : -1, since: (T(MARCH.shoves.lasts + MARCH.shoves.first) - n[s + B.lurch]) / 60, drummer: n[s + B.drum] - 1, beat: n[s + B.beat] / 60, members: Array.from(n.subarray(M0 + k * EACH, M0 + (k + 1) * EACH), (i) => i - 1).filter((i) => i >= 0) };
@@ -250,7 +250,7 @@ function tickThrows(w: World, site: Site, party: number, king: number): void {
       n[HEAD.throws] = 0;
       for (let j = 0; s >= 0 && j < STONES; j++) if (!n[HEAD.stone + j]) {
         const a = S0 + j * 4;
-        n[HEAD.stone + j] = T(o.flies) + 1; at[a] = b.x[king]; at[a + 1] = b.y[king]; at[a + 2] = b.x[s] + b.vx[s] * o.leads; at[a + 3] = Math.max(site.mid.y - 19, b.y[s] + b.vy[s] * o.leads);
+        n[HEAD.stone + j] = T(o.flies / BODY.pace) + 1; at[a] = b.x[king]; at[a + 1] = b.y[king]; at[a + 2] = b.x[s] + (b.vx[s] * o.leads) / BODY.pace; at[a + 3] = Math.max(site.mid.y - 19, b.y[s] + (b.vy[s] * o.leads) / BODY.pace);
         w.events.push({ tick: w.clock[0], kind: 'note', who: king, x: b.x[king], y: b.y[king], ev: EV.kingThrows });
         break;
       }

@@ -473,7 +473,7 @@ export function tickOath(w: World, site: OathSite): boolean {
   }
   // (out of his ring he goes to the hollow's very rim, and is back in good time for the new doors to close round him)
   const loose = phase === OATH_PHASE.open, far = roams(w, site), home = far + ringR(f.n) - SWORD.clear, back = (T(OATH.open) - st[S.t]) / 60 - OATH.home.early;
-  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0 || (loose && st[S.t] < T(OATH.reels)), near: phase === OATH_PHASE.through || st[S.wind] > 0 ? OATH.packed : Infinity, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: Math.max(home, Math.min(site.r - OATH.home.rim, home + SWORD.comes * back)) });
+  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0 || (loose && st[S.t] < T(OATH.reels)), near: phase === OATH_PHASE.through || st[S.wind] > 0 ? OATH.packed : Infinity, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: Math.max(home, Math.min(site.r - OATH.home.rim, home + SWORD.comes * BODY.pace * back)) });
   if (loose) {
     // (the new doors make for wherever he has got to)
     const [x, y] = within(site, far, b.x[king], b.y[king]);

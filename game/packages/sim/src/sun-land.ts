@@ -9,7 +9,7 @@ import type { Deeds } from './deeds';
 import { ARCH } from './archetypes';
 import { crowdBody, crowdDone, crowdWaves } from './bystanders';
 import { canAct } from './cast';
-import { T } from './config';
+import { BODY, T } from './config';
 import { HOUR } from './day';
 import { marker, taleEnded, wayTo, type FolkLine } from './folk';
 import { turnToward } from './enemies';
@@ -163,9 +163,9 @@ function tickHoods(w: World): void {
     }
     if (!ran[i] || b.arch[i] !== ARCH.runaway || t.place[i]) continue; // (those of the pit's own fight run by its own ways: sun.ts)
     ran[i]++;
-    if (ran[i] > T(r.most) || (ran[i] > T(r.gone) && !onScreen(w, b.x[i], b.y[i]))) { b.kind[i] = KIND.none; ran[i] = 0; continue; }
+    if (ran[i] > T(r.most / BODY.pace) || (ran[i] > T(r.gone) && !onScreen(w, b.x[i], b.y[i]))) { b.kind[i] = KIND.none; ran[i] = 0; continue; }
     if (ran[i] < T(0.5)) continue;
-    const step = r.speed / 60;
+    const step = (r.speed * BODY.pace) / 60;
     if (!clearWay(w, b.x[i], b.y[i], b.x[i] + cosTurns(way[i]) * 1.2, b.y[i] + sinTurns(way[i]) * 1.2)) { if (w.clock[0] % 6 === 0) way[i] = wayOff(w, i); b.face[i] = way[i]; continue; }
     b.x[i] += cosTurns(way[i]) * step; b.y[i] += sinTurns(way[i]) * step; b.face[i] = way[i];
   }

@@ -10,8 +10,8 @@ topic: Balance and tuning
 | Follows the number | Keeps its speed |
 |---|---|
 | Walks and runs, of wizards, enemies, bosses, friends and guides | Your spells, and everything they throw or shove |
-| Charges, leaps and grabs: they reach as far and take longer | Blinks and hops |
-| Enemies' arrows, bolts, pots and thrown goblins: as far, in more time | Knockback |
+| Charges, leaps and grabs: they reach as far and take longer | Blinks, hops and a sword's step in |
+| Enemies' arrows, bolts, pots, stones and thrown goblins: as far, in more time | Knockback, and how long a grabber holds you (so it drags you less far) |
 | How fast an enemy turns, behind a shield or to aim a great bow | Wind-ups, a brute's shockwave, rune regen, every other clock |
 
 **Why.** The user (chat, 2027-01-02): "I wonder if we should build a general movement multiplier in the game. I'm considering just tweaking everything to be a little slower to give more time to think about placements." And: "there's a lot of little things that change on balance when everything is slower, but archers, charging units and stuff like that get stronger".
@@ -38,4 +38,6 @@ Regen and wind-ups keep their time, so at a slower pace you have more runes and 
 - Longer wind-ups too: fights come out easier than today (archers 10, goblins 107).
 - A list of slower speeds per enemy, as in [the slower trial of 2026-12-31](2026-12-31-two-trials-with-less-mobility.md): every new enemy would need its own, and balance drifts.
 
-**Not slowed.** Carts, floes and other things that move without legs, and walks that a story times.
+**Not slowed.** Carts, floes, waves and other things that move without legs, leaps and walks that a story times (the pike's leap, the Cook's climb), and enemies' spells from a staff or the ground.
+
+What runs on a clock gets tighter for a slower wizard, such as the roof that comes down behind you in the falling mine.

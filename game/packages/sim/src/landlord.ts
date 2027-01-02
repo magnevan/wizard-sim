@@ -409,9 +409,9 @@ export function tickLandlord(w: World): void {
       if (r === 1 && t === 1) driesRound(w);
       // (for the arm that stands in the square, or back there with it: north of it, so that he faces whoever watches; round it, not through it)
       runsInto(w, i, L.hurts); breaksThrough(w, i);
-      if (b.y[i] > squareY(w) && t < T(6)) { goes(w, i, squareX(w) + (b.x[i] < squareX(w) ? -4 : 4), squareY(w) - 0.5, L.comes); return; }
-      if (!goes(w, i, squareX(w), squareY(w) - HOLDS[r], L.comes) && t < T(6)) return;
-      if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8)) { b.face[i] = 0.25; return; }
+      if (b.y[i] > squareY(w) && t < T(6 / BODY.pace)) { goes(w, i, squareX(w) + (b.x[i] < squareX(w) ? -4 : 4), squareY(w) - 0.5, L.comes * BODY.pace); return; }
+      if (!goes(w, i, squareX(w), squareY(w) - HOLDS[r], L.comes * BODY.pace) && t < T(6 / BODY.pace)) return;
+      if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8 / BODY.pace)) { b.face[i] = 0.25; return; }
       b.x[i] = squareX(w); b.y[i] = squareY(w) - HOLDS[r]; b.face[i] = 0.25;
       makesRoom(w, i);
       does(w, LORD.grips);
@@ -478,7 +478,7 @@ export function tickLandlord(w: World): void {
       if (bare && dryNow(w, DRY.bares).open > 0.3) st[S.bared]++; else st[S.bared] = 0;
       if (st[S.bared] >= T(L.bares.after)) { st[S.hit] = 0; st[S.rolls] = 0; does(w, LORD.charges); note(w, EV.lakeBares, b.x[i], b.y[i]); return; }
       if (!st[S.bared] && t < T(L.waits - L.bell)) {
-        let a = at[A.a] + (st[S.way] * (L.wades * 0.6)) / 60 / (2 * Math.PI * R);
+        let a = at[A.a] + (st[S.way] * (L.wades * 0.6) * BODY.pace) / 60 / (2 * Math.PI * R);
         if (a > 0.5 || a < 0) { a = Math.max(0, Math.min(0.5, a)); st[S.way] *= -1; }
         at[A.a] = a; b.x[i] = squareX(w) + cosTurns(a) * R; b.y[i] = squareY(w) + sinTurns(a) * R;
       }

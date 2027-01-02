@@ -161,7 +161,7 @@ export class ChallengePanel {
   private settled = false;
   /** Every set of rules is offered, not only the few nearest. */
   private allRules = false;
-  /** What the great door was turned to when they left, or when the hall began anew: it is turned to that again. */
+  /** The fight they come from, or the one the great door had when the hall began anew: it is turned to that. */
   private turnedTo: Challenge | null = null;
   /** On the way to the hall. */
   private leaving = false;
@@ -193,7 +193,7 @@ export class ChallengePanel {
     // (the host went on while this player was still at the rating: it counts, if both answers were in)
     this.run.onNew = () => { if (this.run.ask === 'rate') this.save(); this.leave(); };
     void this.post.rest();
-    doorNote.of = (f) => { const { players } = host.who(), r = this.ratedHere(f, players); return r && `${r.end === 'won' ? 'You won' : r.end === 'lost' ? 'You lost' : 'You stopped'}: hard ${r.hard}, fun ${r.fun}`; };
+    doorNote.of = (f) => { const { players } = host.who(), r = this.ratedHere(f, players); return r && `${r.end === 'won' ? 'Won' : r.end === 'lost' ? 'Lost' : 'Stopped'}. You said: hard ${r.hard}, fun ${r.fun}`; };
   }
 
   /** The rating a fight has by the rules that are on now. */
@@ -213,7 +213,7 @@ export class ChallengePanel {
     const w = this.host.world, by = inLobby(w) && doorOpening(w);
     this.book = false; this.rules = null;
     if (!by) return;
-    this.turnedTo = fightBehind(w, 0) ?? null;
+    this.turnedTo = fightBehind(w, by.door) ?? null;
     if (this.host.who().players > 1 && dropTrial()) this.host.tuned();
   }
 
@@ -222,7 +222,7 @@ export class ChallengePanel {
     const gear = (): number => findTunable('front.gear')!.get(), had = gear(), great = fightBehind(this.host.world, 0);
     playBy(t); this.host.tuned();
     if (gear() === had) return;
-    this.turnedTo = great ?? null;
+    this.turnedTo = great ?? this.turnedTo;
     this.host.toLobby();
   }
 
@@ -230,7 +230,9 @@ export class ChallengePanel {
   private settle(who: Who): void {
     if (!this.settled) {
       this.settled = true; this.leaving = false;
-      if (who.players === 1 && rulesOn() === TODAY && this.picked !== TODAY) this.ruleHall(this.picked);
+      // (picked in a fight that they left by the menu, or from before)
+      const waits = this.rules; this.rules = null;
+      if (who.players === 1 && (waits ?? (rulesOn() === TODAY && this.picked !== TODAY))) this.ruleHall(waits ?? this.picked);
     }
     // (shutting the book lets go of every press, this one too)
     if (this.book || !who.leads || !this.turnedTo || fightBehind(this.host.world, 0) || this.host.master()?.fight) return;
@@ -333,6 +335,7 @@ export class ChallengePanel {
     if (this.host.who().players > 1) { if (dropTrial()) this.host.tuned(); } else if (this.rules) { playBy(this.rules); this.host.tuned(); }
     this.rules = null;
     if (inLobby(this.host.world)) { this.shutBook(); this.turnedTo = null; this.host.turn(f); return; }
+    this.turnedTo = f;
     this.begin(f);
   }
   private watch(): void { this.run.watch(); this.letGo(); this.begin(this.run.fight!); }
@@ -346,6 +349,7 @@ export class ChallengePanel {
     this.leave();
     if (this.rules && this.host.who().players === 1) { playBy(this.rules); this.host.tuned(); }
     this.rules = null;
+    this.turnedTo = this.run.fight ?? this.turnedTo;
     this.host.toLobby();
   }
   /** Done with this go: whoever leads takes everybody to the hall, the others wait for them. */
@@ -366,10 +370,16 @@ export class ChallengePanel {
     return { fit: ROUNDS.filter(fits), other: ROUNDS.filter((r) => !fits(r)) };
   }
 
+  /** The next of the play session's, while they go by its rules or through its fights. */
+  private planned(): Challenge | undefined {
+    const last = this.run.fight, rules = this.trial();
+    return this.host.who().players === 1 && (rules === SESSION.rules || (last && SESSION.fights.includes(last))) ? sessionNext(ratings(), last, rules) : undefined;
+  }
+
   /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
     const all = ratings(), { players } = this.host.who(), every = this.rounds().fit.flatMap((r) => r.fights);
-    const planned = players === 1 ? sessionNext(all, this.run.fight, this.trial()) : undefined;
+    const planned = this.planned();
     if (planned) return planned;
     const step = nextStep(all, every, this.kind(this.run.fight), players, this.trial());
     if (step) return step;
@@ -385,9 +395,9 @@ export class ChallengePanel {
 
   private list(): Node[] {
     const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next();
-    const planned = who.players === 1 ? sessionNext(all, this.run.fight, this.trial()) : undefined; // (one button stands out at a time)
+    const planned = this.planned(); // (one button stands out at a time)
     const top = h('div', 'row'), scroll = h('div', 'scroll');
-    if (next) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
+    if (next) top.append(this.button(`Turn the great door to: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
     top.append(this.button('Close (Esc)', () => this.shutBook()));
     const one = (n: number): string => n.toFixed(1);
     if (off) scroll.append(h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`));
@@ -464,7 +474,7 @@ export class ChallengePanel {
       b.setAttribute('aria-pressed', String(t === on));
       return b;
     }));
-    if (!this.allRules) row.append(this.button(`Other rules (${every.length - all.length})`, () => again(true)));
+    row.append(this.button(this.allRules ? 'Fewer' : `Other rules (${every.length - all.length})`, () => again(!this.allRules)));
     box.append(row, h('p', 'dim', on?.says ?? 'The Tune panel has these knobs set some other way.'));
     return [box];
   }

@@ -7,9 +7,9 @@ topic: Rooms, Survive, death
 
 **Decision.** The fights to rate are reached only through [the hall of doors](2027-01-01-a-lobby-with-doors-to-the-fights.md). The list that opened by itself at `#challenge` is gone from the menu and from the screen; that address leads to the hall. What it could do, the hall does:
 
-- **The rules you try are the hall's.** Alone, a set of trial rules picked in the book is on at once: on the straw dummies, and behind every door. Where it puts a sword in your hand, you have it in the hall. The hall starts with the rules of the next play session, unless the Tune panel was turned by hand, and a small sign names the rules that are on. The book shows today's, the session's and the chosen ones; the other sets wait behind a button, since twenty of them had pushed the fights off the page.
+- **The rules you try are the hall's.** Alone, a set of trial rules picked in the book is on at once: on the straw dummies, and behind every door. Where it puts a sword in your hand, you have it in the hall. The hall starts with the rules of the next play session, unless the knobs such rules set were turned by hand in the Tune panel, and a small sign names the rules that are on. The book shows today's, the session's and the chosen ones; the other sets wait behind a button, since twenty of them had pushed the fights off the page.
 - **In a fight, "Leave" opens a short card**: back to the fight, stop and rate it, begin again, or to the hall. Rules picked there wait for the next go.
-- **The great door keeps its fight.** It is still turned to the last one when you come back, so another try is a short walk.
+- **The great door has the fight you come from**, whichever door you went in by, so another try is a short walk.
 - **A door's sign says how you rated its fight**, once you have, instead of how it begins.
 - After a rating the next fight is still one click away on the card, with no walk through the hall, as is fighting the same one again.
 - `?at=<fight>#challenge` still goes straight to one fight, for links in reports and for tests.

@@ -92,6 +92,7 @@ import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
+import { CARRIED } from './fx/lights';
 import { IndoorLight, indoorWay, type IndoorWay } from './indoor-light';
 import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
@@ -355,7 +356,7 @@ export class View3D implements GameView {
   /** The armillary's silence: whether the lamps are out for it, and until when (s) the soldiers look its way. */
   private lampsOut = false;
   private watchUntil = 0;
-  /** A flare on each staff's tip that gutters as the silence starts and comes back as it ends. */
+  /** A flare on each staff's tip that gutters as the silence starts and comes back as it ends, and by night the light they carry. */
   private tips: THREE.Sprite[] = [];
   /** The light each wizard carries at night, one a seat (in the scene only while the mood has one). */
   private carry: THREE.PointLight[] = [];
@@ -576,11 +577,16 @@ export class View3D implements GameView {
     return Math.hypot(p.x - t.x, p.z - t.z) < this.camera.span() ? { x: p.x, y: p.y, z: p.z, h: HEAD } : undefined;
   }
 
+  /** By night outdoors the wizards carry a light of the spells' pool, but not in the opening, whose dark way home is lit lamp by lamp. */
+  private get carries(): boolean { return this.spells.lights.dark > 0 && this.kit.name !== 'opening' && !(this.mood.carry > 0) && MOOD.carryK > 0; }
+
   /** `s`: since the silence began (sim silenceClock). */
   private flareTips(s: number | null): void {
     const out = s !== null && s >= 0 && s < TIP_GUTTER_S, back = s !== null && s >= SILENCE.for && s < SILENCE.for + TIP_BACK_S;
-    if (!out && !back) { for (const t of this.tips) t.visible = false; return; }
-    const level = out ? (1 - s! / TIP_GUTTER_S) * (Math.sin(s! * 70) > -0.3 ? 1 : 0.3) : 1 - (s! - SILENCE.for) / TIP_BACK_S;
+    // (and by night the light they carry sits there, small and steady)
+    const night = !out && !back && this.carries ? this.spells.lights.dark : 0;
+    if (!out && !back && !night) { for (const t of this.tips) t.visible = false; return; }
+    const level = night ? 0.85 * night : out ? (1 - s! / TIP_GUTTER_S) * (Math.sin(s! * 70) > -0.3 ? 1 : 0.3) : 1 - (s! - SILENCE.for) / TIP_BACK_S;
     for (let i = 0; i < MAX_SEATS; i++) {
       const at = this.bodies.staffTip(i);
       let t = this.tips[i];
@@ -590,8 +596,8 @@ export class View3D implements GameView {
         this.scene.add(t);
       }
       t.visible = true;
-      t.position.copy(at);
-      t.scale.setScalar(2.2);
+      t.position.copy(at); if (night) t.position.y -= 0.15;
+      t.scale.setScalar(night ? 1.3 : 2.2); t.material.color.setHex(night ? CARRIED.color : 0xbfa8ff);
       t.material.opacity = level;
     }
   }
@@ -1093,7 +1099,13 @@ export class View3D implements GameView {
       }
       hazeAt(this.scene, this.kit.root, Number.isFinite(low) ? low : t.y, this.sun.position, snapped, 1 / 0.6);
     }
-    // the light each wizard carries at night, a little over the head
+    // by night outdoors a light goes with each wizard (fx/lights.ts). why: design/2027-01-02-wizards-carry-a-light-by-night
+    if (this.carries) {
+      const on: THREE.Vector3[] = [];
+      for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && w.seats.active[s]) on.push(ground(...this.drawnAt(w, s, alpha)).clone());
+      this.spells.lights.carried(on, MOOD.carryK);
+    }
+    // the same in a mood that has lights for it, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
       l.intensity = on && this.indoors !== 'cascades' ? this.mood.carry * MOOD.carryK : 0;

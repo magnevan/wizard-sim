@@ -63,15 +63,19 @@ const open = async (join_, name) => {
 const press = (p, sel) => p.$eval(sel, (e) => e.click());
 const playing = (p, what) => { step(`waiting: ${what}`); return wait(p, () => { const n = window.wizardSim?.net; return n?.state === 'playing' && !n.waiting && n.session.tick > 30; }, what); };
 const seen = (p) => p.evaluate(() => { const n = window.wizardSim.net, s = n.session; return { match: n.match, seat: n.seat, players: n.players, room: n.roomName, tick: s.tick, desyncs: s.desyncs.length, names: n.lobbyView().seats.map((x) => `${x.name} ${x.status}`), message: n.message }; });
-/** The pages play one match, in step. */
+/** The pages play one match, in step. A page that has just come in may still be catching up: it gets CATCH_UP ms for that, and the line says how long it took. */
+const APART = 90, CATCH_UP = 20_000;
 const together = async (label, ...pages) => {
   await sleep(2000);
-  const all = await Promise.all(pages.map(seen));
+  const from = performance.now(), gap = (x) => Math.max(...x.map((y) => y.tick)) - Math.min(...x.map((y) => y.tick));
+  let all = await Promise.all(pages.map(seen)), took = 0;
+  const first = gap(all);
+  while (gap(all) > APART && took < CATCH_UP) { await sleep(250); all = await Promise.all(pages.map(seen)); took = performance.now() - from; }
+  if (took) console.log(`${label} ${first} ticks apart at first, ${gap(all)} after ${(took / 1000).toFixed(1)} s more`);
   console.log(label, JSON.stringify(all.map(({ match: _m, ...x }) => x)));
   if (new Set(all.map((x) => x.match)).size !== 1) fail(`${label}: different matches`);
   if (all.some((x) => x.desyncs)) fail(`${label}: desync`);
-  const t = all.map((x) => x.tick);
-  if (Math.max(...t) - Math.min(...t) > 90) fail(`${label}: apart (${t})`);
+  if (gap(all) > APART) fail(`${label}: still apart (${all.map((x) => x.tick)}) after ${CATCH_UP / 1000} s`);
   return all;
 };
 /** The link between the pages goes quiet for `ms`, and what they said meanwhile lands all at once after it (WebRTC sends lost messages again). */

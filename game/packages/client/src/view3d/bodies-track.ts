@@ -13,7 +13,7 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes, isBellPlace,
-  guardDown, rivalTier,
+  guardDown, rivalTier, workAdd,
 } from '@wizard-sim/sim';
 import { CHIEF_MODEL } from './chair';
 import { LANDLORD_MODEL } from './lord-moves';
@@ -28,6 +28,7 @@ import { HURT_S, riseLead, riseTail } from '../art/live-pose';
 import { TEAMS } from '../art/px';
 import { packInlay } from '../art/inlay';
 import { extrasOf } from '../art/accent';
+import { DASH, dashPast, dashes } from './fx/dash-time';
 import { HitStops, hefty } from './hitstop';
 import { beamsArriving } from './fx/arcane';
 import { flames } from './burning';
@@ -292,6 +293,20 @@ export class BodyTrack {
     return { lean: (heavy ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
 
+  /** A Blink that is run (fx/dash-time.ts): the small ones it goes close by rock aside as it passes. Nothing happens to them. */
+  private brushed(w: World, e: SimEvent, t: number): void {
+    const b = w.bodies, d = Math.hypot(e.x2! - e.x, e.y2! - e.y), ux = (e.x2! - e.x) / d, uy = (e.y2! - e.y) / d;
+    workAdd('brushed', b.kind.length);
+    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      if (b.kind[i] !== KIND.enemy || ARCHETYPES[b.arch[i]].heavy || b.frozen[i] > 0) continue;
+      const ax = b.x[i] - e.x, ay = b.y[i] - e.y, on = ax * ux + ay * uy, off = ay * ux - ax * uy, near = b.r[i] + DASH.brushes;
+      if (on < 0 || on > d || Math.abs(off) > near) continue;
+      // (aside and a little along with it)
+      const side = off < 0 ? -1 : 1, x = -uy * side * 0.9 + ux * 0.44, y = ux * side * 0.9 + uy * 0.44;
+      this.recX[i] = x; this.recY[i] = y; this.recK[i] = 1.5 - 0.7 * Math.abs(off) / near; this.recT[i] = t + dashPast(on / d, d);
+    }
+  }
+
   /** A step played again after a friend's late input: only its deaths are taken, so that whoever dies by that input falls too. */
   replayStep(w: World): void {
     const t = this.epoch + w.clock[0] / 60; // (not simTime, which takes a tick going back for a new match)
@@ -344,6 +359,7 @@ export class BodyTrack {
         if (d > 1e-3) { this.recX[e.who] = dx / d; this.recY[e.who] = dy / d; this.recK[e.who] = KNOCKED; this.recT[e.who] = t; }
       }
       if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
+      if (dashes(w, e)) this.brushed(w, e, t);
       if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
       if (e.kind === 'move' && BLOW_MOVES.has(e.text ?? '') && e.who >= 0 && e.who < MAX_SEATS) {
         this.shot[e.who] = 1; this.shotAt[e.who] = t; this.blowK[e.who] = HEAVY_MOVES.has(e.text ?? '') ? 1 : e.text === 'sweep' ? 2 : 0;

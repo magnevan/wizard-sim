@@ -21,6 +21,7 @@ import { PERIOD, demoInput, type Demo } from './demo';
 import { setupStage } from './world/kit-render';
 import { setLiveScope } from './art/model-pose';
 import { Bodies3D } from './view3d/bodies';
+import { Dashes } from './view3d/dash';
 import { Spells3D } from './view3d/spells3d';
 import { FOV, PITCH } from './view3d/camera3d';
 import { sceneX, sceneZ } from './view3d/scene-map';
@@ -46,6 +47,7 @@ export class Preview3D {
   private start: Snapshot;
   private bodies: Bodies3D;
   private spells: Spells3D;
+  private readonly dash = new Dashes();
   private demo: Demo | null = null;
   private setup: Setup | null = null;
   private framing: 'retreat' | null = null;
@@ -104,7 +106,7 @@ export class Preview3D {
     // a fresh set of bodies, so the wizard doesn't glide back to its start; the effects forget the last loop
     this.bodies.dispose();
     this.bodies = new Bodies3D(this.scene);
-    this.spells.reset();
+    this.spells.reset(); this.dash.reset();
     this.tick = 0;
   }
 
@@ -120,6 +122,7 @@ export class Preview3D {
       inputs[0] = demoInput(this.world, this.tick, 0, this.demo);
       this.bodies.beforeStep(this.world);
       step(this.world, inputs);
+      this.dash.afterStep(this.world);
       this.bodies.afterStep(this.world);
       this.spells.afterStep(this.world);
       this.tick++;
@@ -151,7 +154,10 @@ export class Preview3D {
     this.sun.position.copy(look).add(new THREE.Vector3(-30, 40, 22)); this.sun.target.position.copy(look);
     // its own blend memory: seat 0 here would otherwise share the game's seat 0 wizard's
     setLiveScope('help|');
-    try { this.bodies.update(w, this.alpha, now, toScene); } finally { setLiveScope(''); }
+    const at = w.clock[0] + this.alpha;
+    this.dash.frame(w, at);
+    this.bodies.fx = (i) => this.dash.bodyFx(w, i, at, toScene) ?? this.dash.pullUp(w, i, at);
+    try { this.bodies.update(w, this.alpha, now, toScene, this.dash); } finally { setLiveScope(''); }
     this.spells.frame(w, w.clock[0] / 60, {
       alpha: this.alpha, localSeat: 0, cam: this.cam,
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },

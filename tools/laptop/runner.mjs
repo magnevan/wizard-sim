@@ -2,7 +2,7 @@
 // Runs the queued jobs on the user's laptop. Windows starts it every few minutes (install.mjs); it fetches what is new, and when
 // the laptop is on mains and nobody uses it, runs all that waits, one run at a time. Only fetching and sending need a connection.
 //   node runner.mjs <the queue's folder> [--dry | --wait]     --dry: say what waits and whether the laptop is free, run nothing
-//   --wait: stay on battery too, until it is plugged in (for one start by hand; a task's starts come again by themselves)
+//   --wait: stay for a day, also on battery and when nothing waits, and fetch what comes (for a start by hand: nothing starts it again)
 // In the folder: tree/ (a worktree of its own), dists/<commit>/ (built clients), jobs/, results/<id>/, runner.log.
 // It stops only processes that it started, by their id.
 // why: code/2026-12-31-laptop-tests-wait-in-a-queue
@@ -20,7 +20,7 @@ import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_M
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry'), WAIT = process.argv.includes('--wait');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
 const { repo, hold, node } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
-const BORN = Date.now(), LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const BORN = Number(process.env.LAPTOP_BORN ?? Date.now()), LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString(), save = (f, v) => { const d = openSync(`${f}.new`, 'w'); writeFileSync(d, JSON.stringify(v, null, 1)); fsyncSync(d); closeSync(d); renameSync(`${f}.new`, f); };
 for (const d of ['jobs', 'results', 'dists']) mkdirSync(at(d), { recursive: true });
 const log = (m) => { console.log(m); try { if (statSync(at('runner.log')).size > 2e6) renameSync(at('runner.log'), at('runner.old.log')); } catch { /* none yet */ } appendFileSync(at('runner.log'), `${now()} ${m}\n`); };
@@ -275,23 +275,43 @@ async function work(id) {
   return null;
 }
 
+let anew = false;
+const day = () => Date.now() - BORN > 24 * 36e5;
+/** Nothing waits: until a job comes, only the branch is looked at, and the laptop may sleep as always. False when it is time to end, or to begin anew with the runner that came from main. */
+async function more() {
+  current = null; rmSync(at('testing'), { force: true }); watcher?.kill(); watcher = null; saverBack();
+  if (stale) { anew = true; return false; }
+  say('Nothing waits. New tests are fetched every 5 minutes.');
+  for (let last = Date.now(); !waiting().length; await wait(LOOK_S * 500)) {
+    if (off() || day()) return false;
+    if (Date.now() - last > LOOK_S * 30e3) { last = Date.now(); sync(); }
+  }
+  return true;
+}
+
 try {
   if (!DRY) { rmSync(at('testing'), { force: true }); saverBack(); mend(); sync(); }
   if (DRY) { startWatch(); const why = await look(); console.log(`waiting: ${waiting().join(', ') || 'nothing'}\nthe laptop is ${why ? `not free: ${why}` : 'free'}\n${JSON.stringify(samples.at(-1))}`); }
-  else if (waiting().length) {
-    say('Looking whether the laptop is free'); startWatch();
-    await sweep(); // (what a runner that was ended left running)
-    let last = Date.now();
+  else {
+    let last = Date.now(), full = false;
     // (while the user works beside the tests, a job that needs the laptop alone lets the others go first)
     const next = () => { const all = waiting(), fit = all.filter((i) => !aside.has(i)); return (chosen() === 'along' && fit.find((i) => !readJson(at('jobs', `${i}.json`)).alone)) || fit[0] || all[0]; };
-    for (let id; (id = next());) {
+    for (;;) {
+      const id = next();
+      if (!id) { if (WAIT && await more()) continue; break; }
+      if (!watcher) { say('Looking whether the laptop is free'); startWatch(); await sweep(); } // (sweep: what a runner that was ended left running)
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
-      if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
+      if (free < FREE_GB) {
+        if (!full) log(`only ${free.toFixed(1)} GB free: nothing runs`);
+        full = true; if (!WAIT || off() || day()) break;
+        say(`Not now: only ${free.toFixed(1)} GB free on the disk, and tests need ${FREE_GB}.`); await wait(LOOK_S * 500); continue;
+      }
+      full = false;
       const was = chosen(), why = await work(id);
       if (finishing()) sync(); // (what was finished is sent before it goes off)
       if (off()) break;
       if (why === 'paused') continue; // (taken back meanwhile)
-      if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
+      if (day()) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
       if (!why) continue;
       // (it goes on at once with the next job, or after a minute with this one again; the laptop is free, and its screen stays on)
@@ -312,5 +332,7 @@ try {
   clearInterval(beat); current = null; try { if (!DRY) tellList(); } catch { /* the window shows the old list */ }
   rmSync(at('testing'), { force: true }); rmSync(LOCK, { force: true });
   watcher?.kill();
+  // (the same day goes on; the button's choice still holds)
+  if (anew) spawn(process.execPath, process.argv.slice(1), { detached: true, windowsHide: true, stdio: 'ignore', env: { ...process.env, LAPTOP_BORN: String(BORN) } }).unref();
   if (WIN) { if (!DRY) saverBack(); process.exit(); }
 }

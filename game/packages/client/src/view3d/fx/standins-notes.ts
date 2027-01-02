@@ -9,16 +9,17 @@ import { EL, EV, GUARD, MAX_SEATS, N_EL, SLEDGE_PHASE, TERRAIN, imbueLine, ringR
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneCarried, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
+import { dashes } from './dash-time';
 
 const TAU = Math.PI * 2;
 /** How long (s) an event's stand-in stays. */
-export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, back: 0.7, ghost: 1, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.75, back: 0.7, ghost: 1, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
 
 /** The rim of light on a returned player at first (0..1): faint enough that the seat's colour still shows. */
 const BACK_GLOW = 0.6;
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
-export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
+export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number; /** A Blink that is run (dash-time.ts). */ run?: boolean }
 
 /** The spell families whose real effects can be swapped for stand-ins (each its own flag in Standins.standin). */
 export const FAMILIES = ['fire', 'arcane', 'cold', 'earth', 'water', 'steam', 'lightning', 'life', 'ice', 'shield', 'sigil', 'orbit', 'aura', 'guards'] as const;
@@ -153,7 +154,7 @@ export class StandinNotes {
       // (only the guard's own blink, which comes with its 'spark' move: a Shield Blink cast while holding the Spark is still Shield's)
       case 'blink':
         if (e.ev === EV.back) { add('back', { r: w.bodies.face[e.who] }); return; }
-        add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
+        add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : { run: dashes(w, e) }); return;
       case 'dry': // a Blink refused: you, where it could have gone
         if (e.x2 !== undefined) add('ghost', { r: Math.hypot(e.x2 - e.x, e.y2! - e.y) });
         return;

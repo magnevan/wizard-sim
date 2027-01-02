@@ -17,6 +17,7 @@ import { Bodies3D } from '../view3d/bodies';
 import { BodyTrack, modelOf } from '../view3d/bodies-track';
 import { ChairView, chairBodyFx } from '../view3d/chair';
 import { DeadRise } from '../view3d/dead-rise';
+import { Dashes } from '../view3d/dash';
 import { Camera3D, FOV, PITCH, VIEW_H } from '../view3d/camera3d';
 import { EnemyMagicView } from '../view3d/enemy-magic';
 import { fxTexReady } from '../view3d/fx/tex-ready';
@@ -127,6 +128,8 @@ export class Stage implements Watched {
   /** The runes of the wizard that is followed, as the game shows them, and the height they take (CSS px). */
   private readonly paint: PaintedHud;
   private foot = 0;
+  /** Blinks run by the body, as in the game. */
+  private readonly dash = new Dashes();
   private readonly prevX = new Float64Array(MAX_BODIES);
   private readonly prevY = new Float64Array(MAX_BODIES);
   private readonly prevKind = new Uint8Array(MAX_BODIES);
@@ -147,6 +150,7 @@ export class Stage implements Watched {
     this.field = this.layField();
     this.bodies = new Bodies3D(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.places?.ground(simX(x), simY(z)) ?? 0);
+    this.spells.nudge = this.dash;
     this.friends = new FriendRunes(host);
     this.self = new SelfMarks(host);
     this.paint = new PaintedHud(host); this.paint.watched = true;
@@ -240,7 +244,7 @@ export class Stage implements Watched {
 
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
-    this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
+    this.dash.reset(); this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
     this.magic?.rewind(w); this.gang?.rewind(w.clock[0]); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
@@ -272,6 +276,7 @@ export class Stage implements Watched {
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && (this.prevKind[i] !== b.kind[i] || (i < MAX_SEATS && Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]) > JUMP))) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     if (hasTwist(w, 'bones') || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
+    this.dash.afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
     if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w);
@@ -294,7 +299,8 @@ export class Stage implements Watched {
     const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), this.places?.ground(x, y) ?? 0, sceneZ(y));
     this.last = now;
     setLiveClock(() => now);
-    const at = (i: number): [number, number] => [this.prevX[i] + (w.bodies.x[i] - this.prevX[i]) * alpha, this.prevY[i] + (w.bodies.y[i] - this.prevY[i]) * alpha];
+    this.dash.frame(w, w.clock[0] + alpha);
+    const at = (i: number): [number, number] => [this.prevX[i] + (w.bodies.x[i] - this.prevX[i]) * alpha + this.dash.x[i], this.prevY[i] + (w.bodies.y[i] - this.prevY[i]) * alpha + this.dash.y[i]];
     // (as far back as it takes for a narrow screen to show enough across)
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), aspect = this.w / this.h;
     this.camera.viewH = Math.max(VIEW_H, across(aspect)) / this.zoom;
@@ -313,10 +319,10 @@ export class Stage implements Watched {
     sunAt(this.own ?? MOODS.day, target, this.sun.position); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
 
     const drawn = this.spells.statusView(w, t), infT = now;
-    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
+    this.bodies.fx = (i, x, y) => this.dash.bodyFx(w, i, w.clock[0] + alpha, ground) ?? (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
       ?? momentBodyFx(w, i, more) ?? highwaymanBodyFx(w, i, alpha) ?? gangBodyFx(w, i, alpha) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
-    this.bodies.update(drawn, alpha, now * 1000, ground);
+    this.bodies.update(drawn, alpha, now * 1000, ground, this.dash);
     this.spells.frame(w, t, {
       alpha, localSeat: this.seat, cam, groundY: ground(w.bodies.x[this.seat] || 0, w.bodies.y[this.seat] || 0).y, bodyAt: at,
       bearersOf: (i) => this.bodies.bearersOf(i), weaponAt: (i) => this.bodies.weaponAt(i), weaponBase: (i) => this.bodies.weaponBase(i),

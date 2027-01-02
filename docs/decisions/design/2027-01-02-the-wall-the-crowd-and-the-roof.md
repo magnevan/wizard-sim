@@ -40,20 +40,22 @@ Who gets out takes 80 to 100 s. The countdown stands at 10 to 19 most of the way
 
 | How it plays | Out |
 | --- | --- |
-| Weighs the crowd against the rock, straight on | 5 of 32 |
-| The same, by the long way round | 8 of 32 |
-| The same, into the pocket first | 3 of 32 |
+| Weighs the crowd against the rock, straight on | 11 of 32 |
+| The same, by the long way round | 7 of 32 |
+| The same, into the pocket first | 5 of 32 |
 | Shoots only the rock, under a ward | 0 of 32 |
-| Beats everybody in sight before it goes on | 4 of 32 |
-| Never aims at the rock: lets kegs, brutes and its own stray spells break it | 2 of 32 |
+| Beats everybody in sight before it goes on | 2 of 32 |
+| Never aims at the rock: lets kegs, brutes and its own stray spells break it | 5 of 32 |
 
 The script only goes round when the countdown allows it. Most goes end at the first rock or the last one.
 
-**What two critics broke before it was built.** With burrows only behind you, a ward and your back to the wall won. Goblins came four at a time, which never looked like a crowd; they come in surges of four to nine now, with a few seconds between two to hit the rock. A marker that only shows what is off the screen vanishes when it matters most. A middle hall with no wall in it was crossed with Haste and fell out.
+**What two critics broke before it was built.** With burrows only behind you, a ward and your back to the wall won. Goblins came four at a time, which never looked like a crowd; they come in surges of four to seven now, with a few seconds between two to hit the rock. A marker that only shows what is off the screen vanishes when it matters most. A middle hall with no wall in it was crossed with Haste and fell out.
 
 **What the pictures showed, held against this page.** Somebody who knew nothing of the plan read the place, the countdown, the side trips and the peak at the last wall out of five filmed plays, and couldn't tell dark goblins from a dark floor: the floor is darker now and the light on it stronger. A critic with this page beside the same pictures found that the fork didn't matter, since health lay on the way both share: it lies on the long way now, so who is hurt has a reason to go round and who isn't goes straight. The three goblins of the start walked past; now the roof comes down on them, and the first threat is the crowd out of the holes. A rock no longer stands on its last crumbs.
 
 **What a third critic broke in the table of seconds.** Side trips were earned back by the last hall, so the roof is faster past the fork. The light lay so early on the long way that little of it was left at the last rock. Four wizards would have melted the rock. Nobody stood in your way at the start, so one hole opens ahead of you.
+
+**What the code review found that no critic could see.** The countdown told up to 10 s too many, most of all at the last rock: it added up the paces of the stretches still to come, while the roof goes by where the last wizard is. Both use one rule now, and the scripts, who read the same number, get out more often.
 
 **What a critic broke once it stood.** It was given only pictures of four plays, one a second, and no word of the design. It named the place, the goal and both choices, and sent it back for three things. The last rock was one long squeeze in a heap of goblins: now each quarter throws them down. The wizard was lost in the crowd: now their shape shows in gold through whoever stands before them. And the land outside looked unfinished: now it is a blaze of light that you can't see into until you are there.
 

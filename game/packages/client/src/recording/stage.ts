@@ -351,7 +351,7 @@ export class Stage implements Watched {
     // (by night a light goes with each wizard, as in the game)
     if (night) this.spells.lights.carried(Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && w.bodies.kind[s] === KIND.wizard).map((s) => { const [x, y] = at(s); return new THREE.Vector3(sceneX(x), 0, sceneZ(y)); }), 1);
     this.field.visible = !look; if (this.stones) this.stones.visible = !look;
-    if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at, (size) => this.camera.jolt(size)); else this.places?.hide();
+    if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at, [simX(this.camera.target.x), simY(this.camera.target.z)], (size) => this.camera.jolt(size)); else this.places?.hide();
   }
 
   private hud(w: World, now: number, at: (i: number) => [number, number], still: boolean, aim: PlayerInput): void {

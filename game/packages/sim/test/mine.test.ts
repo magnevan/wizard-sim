@@ -38,6 +38,17 @@ describe('a mine that comes down', () => {
     const secs = mineLeft(w, x); let t = 0; while (mineNow(w)!.to < x && t < T(30)) { step(w, still); t++; }
     expect(Math.abs(t / T(1) - secs)).toBeLessThan(MINE.lump / 2);
   });
+  it('tells it right over stretches of different pace, and once the last block has given', () => {
+    const out = way.blocks[way.blocks.length - 1].at[0] - 4;
+    const wrong = [[BACK - 48, BACK, 1], [-30, -66, 1], [out, out - 38, 1], [out, out - 30, 0]].map(([x, edge, shut]) => {
+      const w = empty(); roof(w, Math.min(x, edge)); if (!shut) w.mine!.st.hp[way.blocks.length - 1] = 0;
+      put(w, 0, Math.max(x, edge), mid); w.bodies.maxHp[0] = 1e6;
+      const at = Math.max(x, edge), secs = mineLeft(w, at); let t = 0;
+      for (; mineNow(w)!.to < at && t < T(40); t++) { w.bodies.hp[0] = 1e6; w.bodies.x[0] = px + at; step(w, still); }
+      return Math.abs(t / T(1) - secs);
+    });
+    expect(Math.max(...wrong)).toBeLessThan(MINE.lump / 2);
+  });
   it('hurries while everybody is far ahead, and not for one who is, with another behind', () => {
     const far = empty(); roof(far, BACK - 50); put(far, 0, BACK, mid); run(far, 2);
     const near = empty(2); roof(near, BACK - 50); put(near, 0, BACK, mid); put(near, 1, BACK - 30, mid); run(near, 2);

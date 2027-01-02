@@ -50,7 +50,7 @@ export const MINE_1: Round = {
         { past: 20, who: [['goblin', 57, -20], ['goblin', 60, -18], ['goblin', 58, -15]] },
       ],
       aim: { feel: 'Stretched', most: 'room', beside: 'react' },
-      guess: { looks: 4, hard: 4, fun: 4, choice: 'At a wall with the roof coming: spend your runes on the rock, or on the crowd that keeps you from it.', why: 'The rock, the crowd and the roof all want you at once. Shooting only the rock never got a scripted wizard out, doing both did in less than one try of three.' },
+      guess: { looks: 4, hard: 4, fun: 4, choice: 'At a wall with the roof coming: spend your runes on the rock, or on the crowd that keeps you from it.', why: 'The rock, the crowd and the roof all want you at once. Shooting only the rock never got a scripted wizard out, doing both did in about one try of three.' },
     },
   ],
 };

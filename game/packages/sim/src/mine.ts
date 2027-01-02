@@ -6,7 +6,7 @@
  *   blocks   rock from wall to wall, in MINE.parts parts. Spells and weapons break it, and so does what the crowd does by it: a keg that goes off and a brute's slam each take a whole part's worth.
  *   burrows  where the crowd comes from, a wave every so many s, whoever is left of the last one: who beats a wave sooner has longer until the next. Which ones, and who, depends on how far the wizards are.
  *
- * All of its state is in w.mine.st; its floors and walls are the fight's `rooms` (set-piece.ts), and view3d/mine.ts draws the rest. why: design/2027-01-02-the-wall-the-crowd-and-the-roof
+ * All of its state is in w.mine.st; its floors and walls are the fight's `rooms` (set-piece.ts), and view3d/places/mine.ts draws the rest. why: design/2027-01-02-the-wall-the-crowd-and-the-roof
  */
 import { giveElement } from './casters';
 import { FOE_ARCH } from './challenge-sizes';
@@ -41,6 +41,8 @@ export const MINE = {
   /** s a burrow shows that somebody is coming, s between two who come out of it, and s it takes one to climb out. */
   stirs: 1.2, apart: 0.35, climbs: 0.35,
 } as const;
+/** u at a time in which the seconds left are counted. */
+const FINE = 0.25;
 /** The most blocks and stones in the air there can be. */
 export const MINE_MOST = { blocks: 6, stones: 24 } as const;
 
@@ -186,6 +188,8 @@ function waves(w: World, far: number): void {
   let at = -1;
   way.stands.forEach((s, k) => { if (far >= s.past) at = k; });
   if (at < 0) return;
+  // (never back to one they have been at: its crowd would begin anew each time somebody steps over the line)
+  at = Math.max(at, n[MN.stand]);
   if (at !== n[MN.stand]) { n[MN.stand] = at; n[MN.wave] = 0; n[MN.out] = 0; n[MN.next] = T(way.stands[at].first ?? MINE.stirs); }
   const s = way.stands[at], wave = waveOf(way, at, n[MN.wave]), many = Math.ceil(wave.length * forParty(w, MINE.party.crowd));
   if (!wave.length || --n[MN.next] > 0) return;
@@ -217,21 +221,33 @@ function waveOf(way: MineWay, stand: number, k: number): MineWay['stands'][numbe
   return all[k < all.length ? k : all.length - again + ((k - all.length) % again)] ?? [];
 }
 
+/** How fast the roof's edge comes on from x `edge`, u/s, with the last of them at `last`: at the pace of the stretch they are in, faster while they are further ahead than it lets them, and headlong once the last block has given. */
+function paceAt(w: World, edge: number, last: number): number {
+  const way = wayOf(w), [, pace, lead] = stretchAt(way, last), q = way.blocks.length - 1, ends = w.mine!.st.hp[q] <= 0 && edge < way.blocks[q].at[0];
+  return ends && last - edge > MINE.chases.lead ? MINE.chases.pace : pace * (last - edge > lead ? MINE.hurries : 1);
+}
+/** The one furthest behind of those who stand, x; Infinity: nobody. */
+function lastOf(w: World): number {
+  let last = Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s)) last = Math.min(last, w.bodies.x[s] - PLACES[w.mine!.fight.place][0]);
+  return last;
+}
+
 /** Once a tick, with the fight on. True: every wizard who stands is out. */
 export function tickMine(w: World): boolean {
   const m = w.mine!.st, n = m.n, b = w.bodies, way = wayOf(w), [px] = PLACES[w.mine!.fight.place];
   for (let k = 0; k < way.blocks.length; k++) if (m.hit[k] < T(9)) m.hit[k]++;
   if (n[MN.since] < T(99)) n[MN.since]++;
   n[MN.ticks]++;
-  let last = Infinity, far = -Infinity;
-  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s)) { last = Math.min(last, b.x[s] - px); far = Math.max(far, b.x[s] - px); }
+  let last = lastOf(w), far = -Infinity;
+  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s)) { far = Math.max(far, b.x[s] - px); }
   if (last === Infinity) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) last = Math.min(last, Math.max(b.x[s] - px, m.edge[0])); // (all down, and one may yet rise)
   if (last > way.out && last < Infinity && far > -Infinity) return true;
   if (n[MN.ticks] < T(way.begins)) return false;
   if (n[MN.ticks] === T(way.begins)) { m.edge[0] = way.to; fall(w, way.from, way.to); return false; }
   waves(w, far);
-  const was = downTo(w, way), [, pace, lead] = stretchAt(way, last), ends = m.hp[way.blocks.length - 1] <= 0 && m.edge[0] < way.blocks[way.blocks.length - 1].at[0];
-  m.edge[0] = Math.min(way.out, m.edge[0] + (ends && last - m.edge[0] > MINE.chases.lead ? MINE.chases.pace : pace * (last - m.edge[0] > lead ? MINE.hurries : 1)) / T(1));
+  const was = downTo(w, way);
+  m.edge[0] = Math.min(way.out, m.edge[0] + paceAt(w, m.edge[0], last) / T(1));
   const to = downTo(w, way);
   if (to > was) fall(w, was, to);
   stones(w);
@@ -246,12 +262,12 @@ export function mineNow(w: World): { to: number; edge: number; since: number; be
   const m = w.mine.st, way = wayOf(w);
   return { to: downTo(w, way), edge: m.edge[0], since: m.n[MN.since] / T(1), begun: !mineSleeps(w), secs: m.n[MN.ticks] / T(1) };
 }
-/** s until the roof comes down on x (the fight's own u) at the pace it has with the wizards where they are; 0: it is under it. */
+/** s until the roof comes down on x (the fight's own u) if the wizards stay where they are; 0: it is under it. */
 export function mineLeft(w: World, x: number): number {
   const way = wayOf(w), q = mineNow(w)!, lump = way.to + Math.ceil((x - way.to) / MINE.lump - 1e-9) * MINE.lump; // (the lump that x is under falls once the edge is at its end)
   let s = q.begun ? 0 : way.begins - q.secs, at = q.begun ? q.edge : way.to;
   if (x <= q.to) return 0;
-  for (const [to, pace] of way.roof) { const end = Math.min(to, lump); if (end > at) { s += (end - at) / pace; at = end; } }
+  for (const last = Math.min(lastOf(w), Math.max(x, at)); at < lump; at += FINE) s += Math.min(FINE, lump - at) / paceAt(w, at, last);
   return s;
 }
 /** How much of block k is left, 0 to 1, and s since it was last hit. */

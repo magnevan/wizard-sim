@@ -16,7 +16,7 @@ const EDITS: Record<string, ((w: World) => void) | undefined> = {
   'as it was': undefined,
   'full health': (w) => { w.bodies.hp[0] = w.bodies.maxHp[0]; },
   'full Concentration': (w) => { w.seats.conc[0] = concMax(w, 0); }, 'no Concentration': (w) => { w.seats.conc[0] = 0; },
-  'all runes back': (w) => { for (let e = 1; e <= N_EL; e++) { const m = runeMax(w, 0, e); if (m) w.seats.runes[e - 1] = m; } }, 'no runes': (w) => { for (let e = 1; e <= 7; e++) w.seats.runes[e - 1] = 0; },
+  'all runes back': (w) => { for (let e = 1; e <= N_EL; e++) { const m = runeMax(w, 0, e); if (m) w.seats.runes[e - 1] = m; } }, 'no runes': (w) => { for (let e = 1; e <= N_EL; e++) w.seats.runes[e - 1] = 0; },
   'without the shooters': less((id) => SHOOTS.has(id)), 'without the small ones': less((id) => SMALL.has(id)), 'without the big ones': less((id) => !SMALL.has(id) && !SHOOTS.has(id)),
   'everyone 5 u further': (w) => { const b = w.bodies; for (const i of foesIn(w)) { const dx = b.x[i] - b.x[0], dy = b.y[i] - b.y[0], d = Math.hypot(dx, dy) || 1; b.x[i] += dx / d * 5; b.y[i] += dy / d * 5; } },
 };

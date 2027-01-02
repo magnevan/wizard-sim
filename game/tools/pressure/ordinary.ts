@@ -13,7 +13,7 @@ export const WEIGHT: Record<string, number> = { shoot: 3, burst: 3, place: 2, ri
 export const foesIn = (w: World) => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
 const rest = Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT);
 export interface Future { /** Share of the health it began with, each half second (0 once fallen). */ hp: number[]; /** x, y each half second. */ at: number[]; /** Share of the enemies' health still there, each half second. */ foe: number[]; /** What each kind did to it, shares of full health. */ by: Record<string, number>; /** Its first act. */ did: string; }
-export interface Opts { secs: number; came?: boolean }
+export interface Opts { secs: number; came?: boolean; /** What this future's world does besides its own rules, before each tick. */ each?: (w: World, t: number) => void }
 
 /** An ordinary wizard: picks a way to walk every second or so and a spell when its hands are free, with a player's pace and hand, and looks ahead at nothing. */
 export class Ordinary {
@@ -38,9 +38,9 @@ export class Ordinary {
           const idle = !m.s.act && m.s.rest <= 0 && s.phase[0] === PHASE.idle;
           if (idle) {
             // a spell it has ready goes off, whatever it is; otherwise any it could cast, kinds first
-            if (s.queueLen[0]) { const i = foes.reduce((p, q) => (Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) < Math.hypot(b.x[p] - b.x[0], b.y[p] - b.y[0]) ? q : p)); m.s.act = { name: 'sent', els: [], button: this.pick([[BTN.force, 3], [BTN.weapon, 3], [BTN.area, 2], [BTN.self, 1]]), hold: 50, at: i, ox: 0, oy: 0 }; if (++stuck > 2) { input = { ...NO_INPUT, buttons: BTN.clear }; stuck = 0; m.s.act = null; } }
+            if (s.queueLen[0]) { const i = foes.reduce((p, q) => (Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]) < Math.hypot(b.x[p] - b.x[0], b.y[p] - b.y[0]) ? q : p)); m.s.act = { name: 'sent', els: [], button: this.pick([[BTN.force, 3], [BTN.weapon, 3], [BTN.area, 2], [BTN.self, 1]]), hold: 50, at: i, ox: 0, oy: 0 }; Object.assign(m.s, { keys: [], key: 0, late: 0, hold: 50 }); if (++stuck > 2) { input = { ...NO_INPUT, buttons: BTN.clear }; stuck = 0; m.s.act = null; } }
             else {
-              const all = (this.how === 'walks' ? [] : m.ideas(w)) as { name: string; els: number[]; hold: number }[], kinds = [...new Set(all.map((a) => a.name))].map((n) => [n, WEIGHT[n] ?? 0.3] as [string, number]).filter((q) => q[1] > 0);
+              stuck = 0; const all = (this.how === 'walks' ? [] : m.ideas(w)) as { name: string; els: number[]; hold: number }[], kinds = [...new Set(all.map((a) => a.name))].map((n) => [n, WEIGHT[n] ?? 0.3] as [string, number]).filter((q) => q[1] > 0);
               if (kinds.length) { const n = this.pick(kinds), a = this.pick(all.filter((q) => q.name === n).map((q) => [q, 1] as [typeof q, number])); Object.assign(m.s, { act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }); } else m.s.rest = 15;
             }
             if (!this.first && m.s.act) { this.first = m.s.act.name; }
@@ -49,7 +49,7 @@ export class Ordinary {
           if (!input.buttons) input = m.act(w, m.s, foes);
           if (!m.s.act && m.s.rest > 60) m.s.rest = this.how === 'quick' ? 10 + Math.floor(this.rnd() * 50) : 30 + Math.floor(this.rnd() * 150); // (its pace: a spell every two to four seconds)
         }
-        input = plainInput(input); step(w, [input, ...rest]); for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && e.amount) { const by = e.by ?? e.src ?? -1, q = by >= MAX_SEATS ? ARCHETYPES[b.arch[by]]?.id ?? '?' : 'ground'; f.by[q] = +((f.by[q] ?? 0) + e.amount / full).toFixed(3); } low = b.hp[0] <= 0 || b.downed[0] ? 0 : Math.min(1, b.hp[0] / h0);
+        o.each?.(w, t); input = plainInput(input); step(w, [input, ...rest]); for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && e.amount) { const by = e.by ?? e.src ?? -1, q = by >= MAX_SEATS ? ARCHETYPES[b.arch[by]]?.id ?? '?' : 'ground'; f.by[q] = +((f.by[q] ?? 0) + e.amount / full).toFixed(3); } low = b.hp[0] <= 0 || b.downed[0] ? 0 : Math.min(1, b.hp[0] / h0);
       }
       if (t % 30 === 0) { if (low > 0) left = sumOf() / e0; f.foe.push(+left.toFixed(3)); f.hp.push(+low.toFixed(3)); f.at.push(+(b.x[0] - x0).toFixed(1), +(b.y[0] - y0).toFixed(1)); }
     }

@@ -6,7 +6,7 @@ const seerFor = (rocks?: number[][]) => { const k = JSON.stringify(rocks ?? []);
 const short = (z: any) => ({ hp: z.hp, foe: z.foe, by: z.by, at: z.at });
 const bodies = (w: any) => { const b = w.bodies, o: number[][] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) o.push([i, b.arch[i], r1(b.x[i]), r1(b.y[i]), +(b.hp[i] / b.maxHp[i]).toFixed(2)]); return o; };
 const wait = () => new Promise((ok) => setTimeout(ok));
-self.onmessage = async ({ data: m }: MessageEvent) => {
+const hear = async ({ data: m }: MessageEvent) => {
   await ready; if (m.kind === 'stop') { stop = m.id; go?.(false); return; } if (m.kind === 'go') { go?.(!!m.send); return; }
   if (m.kind === 'look') { const w = field(m.setup as Setup), snap = snapshotInto(w, null), s = seerFor(m.setup.rocks); for (let q = 0; q < m.n; q++) { post({ id: m.id, kind: 'future', seed: m.from + q, f: short(s.play(snap, (m.from + q) * 977)) }); await wait(); if (stop >= m.id) break; } post({ kind: 'free' }); return; }
   if (m.kind === 'futures') { if (stop >= m.id) { post({ kind: 'free' }); return; } const s = seerFor(m.rocks), f: unknown[] = []; for (let q = 0; q < m.n; q++) f.push(short(s.play(m.snap, m.t * 1000 + m.from + q))); post({ id: m.id, kind: 'futures', t: m.t, f }); post({ kind: 'free' }); return; }
@@ -19,4 +19,6 @@ self.onmessage = async ({ data: m }: MessageEvent) => {
     }
   }
 };
+// (thrown where the page's `onerror` hears of it)
+self.onmessage = (e: MessageEvent) => { hear(e).catch((err) => setTimeout(() => { throw err; })); };
 ready.then(() => post({ kind: 'ready', kinds: ARCHETYPES.map((a: any) => a.id), r: ARCHETYPES.map((a: any) => a.radius ?? a.r ?? 0.35) }));

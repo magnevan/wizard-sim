@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
+import { follows, pressure } from './measure.js';
 
 const args = process.argv.slice(2), j = args.indexOf('--out'), to = j < 0 ? null : resolve(args.splice(j, 2)[1]), [what, ...more] = args, OF = 4;
 if (!['report', 'whatif', 'moments', 'sends'].includes(what)) throw new Error('say report, whatif, moments or sends');
@@ -19,4 +20,7 @@ try {
   const all = parts.map((p) => JSON.parse(readFileSync(p, 'utf8')));
   const whole = what === 'report' ? { ...all[0], rows: all[0].rows.map((r, i) => all.map((a) => a.rows[i]).find((q) => q.f) ?? r) } : what === 'whatif' ? all[0].map((r, i) => ({ ...r, e: Object.assign({}, ...all.map((a) => a[i].e)) })) : all.flat().sort((p, q) => p.k - q.k);
   writeFileSync(out, JSON.stringify(whole)); console.log(out);
+  // the line its player drew (client felt-line.ts), beside what could be meant by it
+  const drawn = whole.rated?.line, rows = (whole.rows ?? []).filter((r) => r.f), near = (r) => Math.min(99, ...r.foes.map((f) => Math.hypot(f[1], f[2])));
+  if (drawn) for (const [name, of] of Object.entries({ pressure: (r) => pressure(r.f), 'pressure at best of 6': (r) => pressure(r.f, 6), 'how many enemies': (r) => r.foes.length, 'how close the nearest is': (r) => -near(r), 'health lost': (r) => 1 - r.hp, 'hits in the last 5 s': (r) => whole.hurt.filter(([t]) => t <= r.t && t > r.t - 5).reduce((p, h) => p + h[1], 0) })) { const [r, lag] = follows(drawn, rows.map((q) => q.t), rows.map(of)); console.log(`  the line they drew follows ${name.padEnd(24)} ${r.toFixed(2)}, ${lag} s late`); }
 } finally { for (const p of [file, ...parts]) rmSync(p, { force: true }); }

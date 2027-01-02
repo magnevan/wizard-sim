@@ -40,21 +40,21 @@
 
 <section id="found" class="band">
   <h2>It sees your big losses coming</h2>
-  <p>I ran it on all 32 fights you have rated, 1,605 seconds of play, and compared it with what happened to you next. Given two moments, it picks the more dangerous one <b>83 %</b> of the time. Your own list turned into a formula gets 75 %, Left 4 Dead’s way 74 %, counting enemies 65 % and a coin 50 %. Nothing was tuned to fit that.</p>
+  <p>I ran it on all 32 fights you have rated, 1,605 seconds of play, and compared it with what happened to you next. Given two moments, it picks the more dangerous one <b>83 %</b> of the time. A formula I made up from who is near and how much health you have gets 75 %, Left 4 Dead’s way 74 %, counting enemies 65 % and a coin 50 %. No weight was tuned to fit that; only the wizard’s pace and aim come from your replays.</p>
   <div class="cols">
-    <div><h3>Chance that you lost a fifth of your health within 5 s</h3><svg id="bins" role="img" aria-label="Chance of a big loss by level of pressure"></svg><p class="small">Your seconds in eight equal groups by pressure.</p></div>
+    <div><h3>Chance that you lost a fifth of the health you had left within 5 s</h3><svg id="bins" role="img" aria-label="Chance of a big loss by level of pressure"></svg><p class="small">Your seconds in eight equal groups by pressure.</p></div>
     <div><h3>The highest point of a fight follows how hard you rated it, hardly how fun</h3><svg id="hard" role="img" aria-label="Highest pressure against your ratings"></svg><p class="small">One dot a fight, higher is more pressure.</p></div>
     <div><h3>A guess: fun was where the pressure got through</h3><svg id="solved" role="img" aria-label="Share of the pressure that reached you, against fun"></svg><p class="small">How much of what an ordinary wizard would lose you lost too, in the 18 fights with real pressure. No fight that you gave a 4 is below 30 %. Most of the low ones came in one evening, such as 50 enemies outrun with Haste, so it needs testing.</p></div>
   </div>
 </section>
 
 <section id="list" class="band tint">
-  <h2>Your list, one thing at a time</h2>
-  <p>None of this was written into the measure. I set up one moment, changed one thing and played the futures. Red is pressure, blue below is power. Each bar is 256 futures. Bars less than 5 points apart may be the same.</p>
+  <h2>Does it spike where you guessed?</h2>
+  <p>You listed what you thought would raise it. None of that was written into the measure. I set up one moment, changed one thing and played the futures. Red is pressure, blue below is power. Each bar is 256 futures. Bars less than 5 points apart may be the same.</p>
   <div class="cols" id="lab"></div>
   <h3 style="margin-top:38px;max-width:34em">At your 42 worst moments, what would have taken the pressure off?</h3>
   <p>I went back into your own fights at their peaks, changed one thing and played the futures again.</p>
-  <div class="bars wide" id="worst"></div>
+  <div class="bars wide pairs" id="worst"></div>
   <p class="small" id="worstsay"></p>
 </section>
 

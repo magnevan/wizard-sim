@@ -14,6 +14,7 @@ fights: [rocks]
 - Streams are shut by the same rule as on a new land (`shut-water.mjs`), with a wall across, and their current stays as it was. A lake and the water by a marker stay open.
 - Trees block [by their stems](2027-01-02-trees-block-by-their-stems.md) where they still had the old wall (`tools/kit/mend_trees.py`).
 - No marker, road, place or other thing moves. A land on which mending brings a fault of the dealer's checks that it didn't have is left as it was.
+- A land under the limit is skipped, unless `--force` is given; all 23 were mended with it, the seven good ones too.
 - It gives the same land for the same file, and mending twice is mending once. It runs on the live lands too (`packages/client/public/lands`).
 - `game/packages/client/test/kept-lands.test.ts` holds every kept land to a little over its own share.
 
@@ -30,6 +31,6 @@ A narrow land isn't held to the 0.7 % of a new wide one: its ground ends close b
 
 Since then the measure takes a drop of 0.5 m or more that ends the ground (`land-stops.mjs` `BANK`) for something one sees, as the check of a land's looks does.
 
-**What it costs.** 1,000 to 4,700 pieces of brush on a narrow land, 2,000 to 7,500 on a wide one, as on new ones; the folder is 14.0 MB where it was 13.3. The test reads and walks all 23 lands, about 40 s.
+**What it costs.** 1,400 to 4,700 pieces of brush on a narrow land, 2,000 to 7,500 on a wide one, where new wide ones have up to 6,500; the folder is 14.0 MB where it was 13.3. The test reads and walks all 23 lands, about 40 s. A match log or an F9 report made on one of these lands before 2027-01-02 no longer replays on it, since walls moved; shared recordings carry their own land and do.
 
 **Rejected.** Dealing them again: see above. Brush drawn by the client where a land lacks it: every land would pay for it at each load, and the checks couldn't see it. Moving the line where open ground ends out to what is drawn there: the stories' people and fights were placed by it.

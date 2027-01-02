@@ -13,7 +13,7 @@ type Land = { room: RoomDef; kit: { size: number[]; instances: { p: string; src?
 const KEPT = join(__dirname, '../../../kept-lands'), read = (id: string): Land => JSON.parse(gunzipSync(readFileSync(join(KEPT, `${id}.json.gz`))).toString());
 /**
  * The % of the ways by a land's roads and places that may end at nothing one sees: a little over what it has. A new land here gets a line of its own, 0.7 for a wide one.
- * One that goes over: `node scripts/mend-lands.mjs kept-lands/<id>.json.gz`.
+ * One that goes over: `node scripts/mend-lands.mjs --force kept-lands/<id>.json.gz` (without --force one under the limit for new lands is skipped).
  */
 const MOST: Record<string, number> = {
   land4b50356a: 1.0, land4c4a7cea: 0.85, land7c533666: 0.95, land7f37ab4c: 0.95, landa7a11490: 1.4, landb1046f2f: 0.2,

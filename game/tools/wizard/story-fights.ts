@@ -1,7 +1,7 @@
 /** One process's share of the land stories' fights (stories.mjs starts them). A line of JSON for each fight. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, chairNow, chairTold, createWorld, markerOf, moment, step, stopPhase, type Room, type RoomDef, type World } from '../../packages/sim/src';
+import { CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, chairNow, chairTold, createWorld, loadRoom, markerOf, moment, step, stopPhase, type Room, type RoomDef, type World } from '../../packages/sim/src';
 import { BARN_PHASE } from '../../packages/sim/src/barn';
 import { CHAIR } from '../../packages/sim/src/chair';
 import * as config from '../../packages/sim/src/config';
@@ -21,18 +21,20 @@ const tables = { ...config, CHAIR, ARCHETYPES: Object.fromEntries(ARCHETYPES.map
 for (const [path, v] of Object.entries(o.rules ?? {})) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], tables) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path}`); t[last] = v; }
 
 const SLOT = { phase: 0, by: 3 }, k = (id: string): number => STOPS.findIndex((s) => s.id === id);
-const land = (story: string): Room => { const s = stories.find((q) => q.id === story); if (!s) throw new Error(`no story ${story}: ${stories.map((q) => q.id).join(', ')}`); registerRoom(s.kept as Room, (JSON.parse(gunzipSync(readFileSync(`kept-lands/${s.kept}.json.gz`)).toString()) as { room: RoomDef }).room); return s.kept as Room; };
+/** A story's own land; `trip` is the prepared road (`trip/town`). */
+const land = (story: string): Room => { if (story === 'trip') return 'trip'; const s = stories.find((q) => q.id === story); if (!s) throw new Error(`no story ${story}: ${stories.map((q) => q.id).join(', ')}`); registerRoom(s.kept as Room, (JSON.parse(gunzipSync(readFileSync(`kept-lands/${s.kept}.json.gz`)).toString()) as { room: RoomDef }).room); return s.kept as Room; };
 /** Somewhere the stop, or one of those there, can be walked to from, out of its sight. */
 function stand(w: World, at: readonly { x: number; y: number }[], seed: number): void {
   for (const { x, y } of at) for (const r of [34, 30, 26, 22, 40, 46, 18]) for (let q = 0; q < 16; q++) { const a = (q * 7 + seed) % 16 / 8 * Math.PI, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r; if (footNear(w, sx, sy, x, y)) { w.bodies.x[0] = sx; w.bodies.y[0] = sy; return; } }
   throw new Error('no way to it');
 }
 for (const q of o.beaten ?? []) if (k(q) < 0) throw new Error(`no stop ${q}`);
+await loadRoom('trip');
 let i = 0;
 for (const fight of o.fights) {
   const [story, id] = fight.split('/'), room = land(story), chair = id === 'chief', stop = chair ? 'camp' : id;
   for (let n = 0; n < o.n; n++) for (const by of o.grown) for (const who of o.skills) if (i++ % o.of === o.shard) {
-    const seed = 11 + n * 7, fresh = (): World => createWorld(seed, 1, { room }), w = fresh(), b = w.bodies, st = w.trip!.stops, m = STOPS[k(stop)] && markerOf(w.def, STOPS[k(stop)].at)!, took = performance.now();
+    const seed = 11 + n * 7, checkpoint = story === 'trip' ? id : '', fresh = (): World => createWorld(seed, 1, { room, checkpoint }), w = fresh(), b = w.bodies, st = w.trip!.stops, m = STOPS[k(stop)] && markerOf(w.def, STOPS[k(stop)].at)!, took = performance.now();
     if (!m) { console.log(`${fight}: this land has no such stop`); continue; }
     STOPS.forEach((_, q) => { st[q * STOP_SLOTS + SLOT.by] = by; }); for (const q of o.beaten ?? []) st[k(q) * STOP_SLOTS + SLOT.phase] = STOP_PHASE.won; if (o.barn) w.trip!.barn[0] = BARN_PHASE.beaten;
     try { stand(w, [m, ...STOPS[k(stop)].who.map((p) => markerOf(w.def, p[0])!).filter(Boolean)], seed); } catch (e) { console.log(`${fight}: ${(e as Error).message}`); continue; }
@@ -41,7 +43,7 @@ for (const fight of o.fights) {
     let secs = 0, over: 'won' | 'lost' | undefined; let foot = 0; const phases: Record<string, number> = {}, lostIn: Record<string, number> = {};
     const on = (): boolean => STOPS.some((q) => stopPhase(w, q.id) === STOP_PHASE.fight) || !!chairNow(w)?.roused;
     const mind = new Mind(w, { ...skillOf(who)!, ...o.set }, seed, 0, fresh, undefined, { waits: () => secs === 0 && !on(), toward: () => { const g = goal(); return wayTo(w, 0, g.x, g.y); }, middle: () => { const g = goal(); return [g.x, g.y]; }, r: 26 });
-    const seen = watcher(w, 0, () => ({ secs, over })), tape = o.tape ? taper(w, '', w.def.id) : null; let began = 0;
+    const seen = watcher(w, 0, () => ({ secs, over })), tape = o.tape ? taper(w, checkpoint, w.def.id) : null; let began = 0;
     for (let t = 0; t < o.secs * 60 && !over; t++) {
       let input = mind.next(); const g = goal();
       let near = 99; for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) near = Math.min(near, Math.hypot(b.x[q] - b.x[0], b.y[q] - b.y[0]));

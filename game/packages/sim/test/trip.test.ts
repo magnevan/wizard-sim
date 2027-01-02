@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, applyCheat, ARCH, ARCHETYPES, BTN, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, SCREEN, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { AIM_UNIT, applyCheat, ARCH, ARCHETYPES, BTN, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, SCREEN, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, smoky, townLamp, townLampFails, townLampLit, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { castFor } from '../src/trip-stops';
 import { joinSeat, registerRoom, unlock } from '../src/world';
@@ -201,18 +201,80 @@ describe('the trip', () => {
     expect(sides.size).toBeGreaterThan(2);
   });
 
-  it('shades keep out of a lit lamp\'s light, and are gone once Fire has lit them all', () => {
-    const w = room(1, 'town'), l = townLamp(w, 0)!;
-    put(w, [l.x + 1.5, l.y]); still(w, 60 * 14);
-    expect(foes(w, ARCH.shade).length).toBe(TRIP.town.most + TRIP.town.perFriend * TRIP.base + (TRIP.town.round + TRIP.base) * (5 - TRIP.town.lit));
-    for (const i of foes(w, ARCH.shade)) expect(Math.hypot(w.bodies.x[i] - l.x, w.bodies.y[i] - l.y)).toBeGreaterThan(TRIP.town.light - 1);
-    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
-    const burn = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp) w.bodies.burn[i] = 1; still(w, 1); } };
-    burn(TRIP.town.catches / 2);
-    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); // (one touch isn't enough)
-    burn(TRIP.town.catches);
-    expect(foes(w).length).toBe(0);
-    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.won);
+  /** Whoever is there of the town's shades, by kind, and all of them gone at once. */
+  const shades = (w: World): number[] => [ARCH.shade, ARCH.follower, ARCH.tallShade].map((a) => foes(w, a).length);
+  const fell = (w: World): void => { for (const a of [ARCH.shade, ARCH.follower, ARCH.tallShade]) for (const i of foes(w, a)) w.bodies.hp[i] = 0; };
+  /** Ticks with the wizard well, wherever it is put. */
+  const well = (w: World, n: number): void => { for (let t = 0; t < n; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; still(w, 1); } };
+
+  it('the dark town\'s shades come three times, and with the last of them gone every lamp burns', () => {
+    const w = room(1, 'town'), seen: number[][] = [];
+    put(w, at(w, 'town')); well(w, 30);
+    for (let n = 0; n < TRIP.town.comes.length; n++) { seen.push(shades(w)); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); fell(w); well(w, 60 * 7); }
+    expect(seen).toEqual([[3, 0, 0], [1, 2, 0], [2, 0, 1]]);
+    expect([stopPhase(w, 'town'), ...shades(w)]).toEqual([STOP_PHASE.won, 0, 0, 0]);
+    expect([0, 1, 2, 3, 4].every((n) => townLampLit(w, n))).toBe(true);
+  });
+
+  it('a shade is smoke in the dark town until it is in a lamp\'s light, where it comes in on its feet; any other shade on the road stays out', () => {
+    const w = room(1, 'town'), l = townLamp(w, 0)!, b = w.bodies;
+    put(w, [l.x, l.y + 0.8]); well(w, 1); fell(w); well(w, 2);
+    const i = spawnEnemy(w, ARCH.shade, l.x, l.y - TRIP.town.light - 3), other = spawnEnemy(w, ARCH.shade, l.x + 3, l.y - TRIP.town.light - 3);
+    w.trip!.stop[i] = STOPS.findIndex((s) => s.id === 'town') + 1;
+    let smoke = 0, feet = 0, near = Infinity;
+    for (let t = 0; t < 60 * 6; t++) {
+      put(w, [l.x, l.y + 0.8]); well(w, 1);
+      const d = Math.hypot(b.x[i] - l.x, b.y[i] - l.y);
+      if (d > TRIP.town.light) smoke += +smoky(w, i); else if (!smoky(w, i)) feet++; else expect.unreachable('smoke in the light');
+      near = Math.min(near, Math.hypot(b.x[other] - l.x, b.y[other] - l.y)); expect(smoky(w, other)).toBe(false);
+    }
+    expect(smoke).toBeGreaterThan(5); expect(feet).toBeGreaterThan(60); expect(near).toBeGreaterThan(TRIP.town.light - 1);
+  });
+
+  it('Fire lights a lamp in the dark town, which ends nothing, and a tall shade\'s arm puts it out', () => {
+    const w = room(1, 'town'), l = townLamp(w, 0)!, b = w.bodies;
+    put(w, [l.x + 1.5, l.y]); well(w, 5);
+    const burn = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { for (const i of b.kind.keys()) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.lamp) b.burn[i] = 1; well(w, 1); } }, lit = (): number => [0, 1, 2, 3, 4].filter((n) => townLampLit(w, n)).length;
+    burn(TRIP.town.catches / 2); expect(lit()).toBe(TRIP.town.lit); // (one touch isn't enough)
+    burn(TRIP.town.catches); expect(lit()).toBe(5);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
+    const i = spawnEnemy(w, ARCH.tallShade, l.x - 5, l.y); w.trip!.stop[i] = STOPS.findIndex((s) => s.id === 'town') + 1;
+    for (let t = 0; t < 60 * 8 && townLampLit(w, 0); t++) { put(w, [l.x + 1.5, l.y]); well(w, 1); }
+    expect(townLampLit(w, 0)).toBe(false);
+  });
+
+  it('a shade in a lamp\'s light drinks it until it goes out; with none there, or with Fire on it, it has all its light again', () => {
+    const w = room(1, 'town'), l = townLamp(w, 0)!, b = w.bodies, far = at(w, 'before-town'), town = STOPS.findIndex((s) => s.id === 'town') + 1;
+    put(w, far); well(w, 1); fell(w); well(w, 1);
+    const i = spawnEnemy(w, ARCH.shade, l.x + 3, l.y); w.trip!.stop[i] = town; b.stun[i] = 9999;
+    const stands = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { b.x[i] = l.x + 3; b.y[i] = l.y; well(w, 1); } };
+    stands(TRIP.town.drains / 2); expect(townLampFails(w, 0)).toBeCloseTo(0.5, 1); expect(townLampFails(w, 1)).toBe(0);
+    for (const q of b.kind.keys()) if (b.kind[q] === KIND.enemy && b.arch[q] === ARCH.lamp) b.burn[q] = 1;
+    stands(0.1); expect(townLampFails(w, 0)).toBeLessThan(0.05);
+    stands(TRIP.town.drains * 0.9); expect(townLampLit(w, 0)).toBe(true); stands(TRIP.town.drains * 0.2); expect(townLampLit(w, 0)).toBe(false);
+  });
+
+  it('a shade strikes wizards, never the townsfolk, and a lamp it drank from burns up again once the town is won', () => {
+    const w = room(1, 'town'), l = townLamp(w, 0)!, b = w.bodies, town = STOPS.findIndex((s) => s.id === 'town');
+    put(w, [l.x, l.y + 2]); well(w, 1); fell(w); well(w, 1);
+    const folk = [...b.kind.keys()].find((q) => b.kind[q] === KIND.ally)!, i = spawnEnemy(w, ARCH.shade, l.x + 1.8, l.y); w.trip!.stop[i] = town + 1;
+    const hp = b.hp[folk]; let hurt = false;
+    for (let t = 0; t < 60 * 8; t++) { b.x[folk] = l.x + 1; b.y[folk] = l.y; put(w, [l.x, l.y]); b.hp[0] = b.maxHp[0]; still(w, 1); hurt ||= b.hp[0] < b.maxHp[0]; }
+    expect([b.hp[folk], hurt]).toEqual([hp, true]);
+    for (let t = 0; t < 60 * 90 && stopPhase(w, 'town') !== STOP_PHASE.won; t++) { fell(w); well(w, 1); }
+    w.trip!.lamps[0] = 1; w.trip!.heat[0] = 300;
+    well(w, 1); expect(townLampFails(w, 0)).toBeGreaterThan(0.3);
+    well(w, 60 * 6); expect(townLampFails(w, 0)).toBe(0);
+  });
+
+  it('whoever falls in the dark town meets those who came last once more, and none from before', () => {
+    const w = room(1, 'town'); put(w, at(w, 'town')); well(w, 30); fell(w); well(w, 60 * 7);
+    expect(shades(w)).toEqual([1, 2, 0]);
+    // (the first time down it gets up by itself)
+    const [x] = at(w, 'before-town'); for (let t = 0; t < 60 * 12 && Math.abs(w.bodies.x[0] - x) > 3; t++) { if (!w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 1); }
+    expect([Math.abs(w.bodies.x[0] - x) < 3, ...shades(w)]).toEqual([true, 0, 0, 0]);
+    const town = () => stopsNow(w).find((q) => q.id === 'town')!; expect([town().foes, town().later]).toEqual([0, 6]);
+    put(w, at(w, 'town')); well(w, 60 * 3); expect(shades(w)).toEqual([1, 2, 0]); expect([town().foes, town().later]).toEqual([3, 3]);
   });
 
   it('Water puts a fire on the ground out, and Fire lights it again', () => {

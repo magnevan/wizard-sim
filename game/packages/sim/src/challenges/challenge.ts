@@ -172,6 +172,8 @@ export interface Challenge {
   readonly rooms?: readonly Hall[];
   readonly doors?: readonly Door[];
   readonly dark?: true;
+  /** It is night there (the client's world/hours.ts). Only how it looks. */
+  readonly night?: true;
   /** A place of its own, drawn instead of the land it is at (the client's view3d/places.ts). Only how it looks: what is in the way there are its `rocks`. */
   readonly look?: OwnPlace;
   readonly things?: readonly Thing[];

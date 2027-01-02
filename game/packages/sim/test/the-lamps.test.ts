@@ -66,7 +66,7 @@ describe('the lamps', () => {
     const folk = [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.ally); expect(folk.length).toBeGreaterThanOrEqual(5); expect(folk.every((i) => shadowless(w, i))).toBe(true);
     // (those who stood there by day are the same who wait by the lamp: never both)
     night(w); hold(w, { x: t.x, y: t.y + 60 }, 1); comes(w, t, 2);
-    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); expect(count(w, ARCH.shade)).toBeGreaterThan(5); expect(count(w, ARCH.bystander, KIND.ally)).toBe(0); expect(count(w, ARCH.patient, KIND.ally)).toBe(4);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); expect(count(w, ARCH.shade)).toBeGreaterThan(2); expect(count(w, ARCH.bystander, KIND.ally)).toBe(0); expect(count(w, ARCH.patient, KIND.ally)).toBe(4);
     // and in the morning it all begins again
     w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear; hold(w, { x: t.x, y: t.y + 60 }, 1); comes(w, t, 2);
     expect(count(w, ARCH.shade) + count(w, ARCH.patient, KIND.ally)).toBe(0); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.ahead);

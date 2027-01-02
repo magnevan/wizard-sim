@@ -244,7 +244,7 @@ export class ChallengePanel {
       if (this.signText.textContent !== text) this.signText.textContent = text;
       const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
-      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow until they break it.' : '') : '';
+      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '') : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
       const has = now && !now.over ? boonText(host.world, who.seat) : '';
       if (this.signHas.textContent !== has) this.signHas.textContent = has;

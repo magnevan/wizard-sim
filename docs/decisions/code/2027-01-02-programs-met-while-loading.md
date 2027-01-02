@@ -11,7 +11,7 @@ topic: 3D view
 
 **Measured** in software: the two draws of that ball that waited (47 and 205 ms) are gone. The questions take 2 s of a load of 107 s there, for 385 programs.
 
-**Not measured:** the laptop's graphics card, where the freezes were seen. `scripts/life-freezes.mjs` plays the stretch and names what each slow frame waited for.
+**On the laptop** (Radeon 780M, 1080p, two runs each of the commit #888 was filed from, main before this and this): a wall that waited at its first draw just after loading (186 ms in one run before, and a shorter one in the other) doesn't wait any more. The two freezes of #888 came in none of the six runs, not in the old commit's either, so nothing shows that this was their cause. What is left just after loading are frames of 150 to 330 ms, before and after alike: people shown after 1.5 s although their shader wasn't ready (#1427). `scripts/life-freezes.mjs` plays the stretch and names what each slow frame waited for.
 
 **Rejected.** Casting the infusion in the effects' rehearsal as well: it would meet these few programs only, and the same wait can happen with any effect, tree or wall that is first drawn while a newcomer's shader is made.
 

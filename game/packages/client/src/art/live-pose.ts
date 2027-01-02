@@ -71,7 +71,7 @@ const SMASH_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -4
 /** The sword's chop, the last of its chain: along the arms the blade would hide behind the hat, so it stands up over it, leaning to the right, until it comes down. */
 const CHOP_ARC = [[0.45, 80, 25], [0.6, 105, 30], [0.7, 125, 30], [0.8, 85, 12], [0.89, -12, 0], [1.05, -25, 0], [1.7, 30, 15]] as const;
 /** The sword's two cuts with a guard on the other arm: up on its free side, past the guard's edge at whoever is ahead, and up over the rim. */
-const RIM_ARC = [[0.2, 55, 50], [0.36, 80, 60], [0.5, 40, 30], [0.6, 4, 12], [0.64, 45, 5], [0.7, 75, -30]] as const;
+const RIM_ARC = [[0.2, 55, 50], [0.36, 80, 60], [0.5, 40, 30], [0.6, 4, 12], [0.62, 50, 15], [0.645, 80, 5], [0.7, 75, -30]] as const;
 /** The Sweep's haft: the smash's raise, then struck out level instead of down, held there through the spin. */
 const SWEEP_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -40], [0.8, 135, -15], [0.86, 6, 0], [0.88, 0, 0], [1.1, -38, 0], [1.75, -38, 0]] as const;
 /** The timed Sweeps' spins (s, sim ARMS.sweepSpin). */

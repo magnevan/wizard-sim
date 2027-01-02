@@ -2,9 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { modeOf, type Room } from '@wizard-sim/sim';
-import { OWN_LAST, STORY_SHARE, isCurrent, landsFor, nextLand } from '../src/lands';
+import { OWN_LAST, STORY_SHARE, isCurrent, landsFor, nextLand, rollLand } from '../src/lands';
 import { ANY_LAND, ANY_WIDE, LAND_STORIES, rolls } from '../src/scenario-list';
 // @ts-expect-error -- a plain script without types
 import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
@@ -19,6 +19,12 @@ describe('a road nobody has walked', () => {
     }
     expect(nextLand([], [])).toBeUndefined();
     expect(nextLand(['landaaaaaaaa'], ['landaaaaaaaa'])).toBe('landaaaaaaaa');
+  });
+
+  it('is always one of the prepared roads when no dealt land can be had', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    for (let i = 0; i < 40; i++) expect((await rollLand(ANY_LAND))?.id).toMatch(/^trip[2-6]$/);
+    vi.unstubAllGlobals();
   });
 
   it('is known by its id in the invite, on a reload and to a friend who comes late', () => {

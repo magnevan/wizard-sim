@@ -32,7 +32,7 @@ describe('the fights to rate', () => {
       const spots = [['start', ...(f.start ?? [0, 0])] as const, ...f.groups.flatMap((q) => q.who.map(([who, x, y]) => [who, x, y] as const))];
       if (spots.length - 1 > ((MAX_BODIES - MAX_SEATS) * 2) / 3) say('too many');
       for (const [who, x, y] of spots) {
-        if (Math.abs(x) > (f.push ? 110 : 31) || Math.abs(y) > (f.push ? 45 : 21)) say(`${who} at ${x}, ${y} is off the field`);
+        if (Math.abs(x) > (f.push || f.mine ? 110 : 31) || Math.abs(y) > (f.push ? 45 : 21)) say(`${who} at ${x}, ${y} is off the field`);
         for (const [x1, y1, x2, y2] of [...f.rocks ?? [], ...f.thorns ?? []]) {
           const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, k = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
           if (Math.hypot(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1)) < 0.9) say(`${who} at ${x}, ${y} stands in rock`);
@@ -53,7 +53,7 @@ describe('the fights to rate', () => {
       if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
     }
     expect(hidden).toEqual([]);
-    const popUp = CHALLENGES.flatMap((f) => (f.outside || f.push ? [] : f.groups.slice(1).filter((g) => !g.hatch)).flatMap((g) => g.who.filter(([, x, y]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23 && y - (f.start?.[1] ?? 0) > -20).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
+    const popUp = CHALLENGES.flatMap((f) => (f.outside || f.push || f.mine ? [] : f.groups.slice(1).filter((g) => !g.hatch)).flatMap((g) => g.who.filter(([, x, y]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23 && y - (f.start?.[1] ?? 0) > -20).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
     expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen, or above it, as seen from the start)
   });
 

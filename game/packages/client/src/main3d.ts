@@ -17,8 +17,8 @@
  */
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
-import { ROOMS,
-  byBook, byRack, checkpointOf, inLightRoom, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+import {
+  ROOMS, byBook, byRack, checkpointOf, challengeNow, inLightRoom, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Challenge, type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -528,7 +528,7 @@ async function boot(): Promise<void> {
   let lightPanel: import('./light-panel').LightPanel | null = null, lightAsked = false;
   const lightFrame = (): void => {
     if (lightPanel) { lightPanel.frame(); return; }
-    if (headless || lightAsked || !inLightRoom(world)) return;
+    if (headless || lightAsked || !(inLightRoom(world) || (opt('indoorlight') && challengeNow(world)?.fight.look))) return;
     lightAsked = true;
     void import('./light-panel').then((m) => { lightPanel = new m.LightPanel({ world, off: () => onlinePlay() || overGame(), edited: () => tools.touched() }); }).catch((err: unknown) => log?.error(err));
   };

@@ -117,7 +117,7 @@ export const MOODS: Record<string, Mood> = {
   lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
   // under ground by water (view3d/places/cistern.ts): as lamplit, a little lighter and bluer, so that stone and bones read between the lamps
-  sunken: { sun: 1.5, sunCol: 0xb4c0f2, sunAt: [-14, 40, 20], sky: 0x7684c0, ground: 0x2a3440, hemi: 0.8, env: 0, bg: 0x07070b, exposure: 1.12,
+  sunken: { sun: 1.9, sunCol: 0xbcc4f0, sunAt: [-14, 40, 20], sky: 0x8a92c8, ground: 0x2a3440, hemi: 0.95, env: 0, bg: 0x07070b, exposure: 1.12,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },
   // a hall people like to be in: the same roof, and far more lamps
   hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,

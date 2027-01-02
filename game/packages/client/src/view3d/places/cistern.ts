@@ -12,7 +12,7 @@ import type { Place, PlaceFrame, PlaceLamp } from '../places';
 import { PIPE, PIPES, WATER, cisternStuffs, layCistern, solids, walkways } from './cistern-hall';
 
 /** Its lamps (the fight's u), and what each hangs on or stands on. */
-const LIGHT = { color: 0xff9648, strength: 26 } as const;
+const LIGHT = { color: 0xffac66, strength: 8 } as const;
 const LAMPS: readonly (PlaceLamp & { readonly on: 'wall' | 'top' })[] = ([
   [-12.3, -8.5, 2.5, 'wall'], [-2.5, -8.3, 2.55, 'wall'], [10, -8.3, 2.55, 'wall'], [-11.5, 4.5, 1.75, 'top'], [3.75, -5.5, 1.75, 'top'], [-5.6, 9.6, 0.74, 'top'], [4.5, 9.6, 0.74, 'top'], [14, 9.6, 0.74, 'top'],
 ] as const).map(([x, y, up, on]) => ({ x, y, up, on, ...LIGHT }));
@@ -26,9 +26,10 @@ uniform sampler2D wNoise, wShore; uniform vec4 wBox; uniform float wT; uniform v
 vec3 wNet; float wEdge; vec3 wN;
 vec3 wz(vec2 p) { return texture2D(wNoise, p / 16.0).rgb; }
 // light bent together by moving water: a net of thin bright lines that wanders, each line wavering on its own
-float net(vec2 p) { vec2 b = (wz(p * 0.55 + wT * vec2(0.05, 0.03)).rg - 0.5) * 2.2; float a = wz(p * 1.15 + b + wT * vec2(0.10, -0.06)).b, c = wz(p.yx * 0.95 - b * 0.8 + 5.0 + wT * vec2(-0.07, 0.08)).b; return a * (0.35 + 0.9 * c) + 0.35 * a * a * c; }
+const mat2 wA = mat2(0.80, 0.60, -0.60, 0.80), wB = mat2(0.47, -0.88, 0.88, 0.47);
+float net(vec2 p) { vec2 b = (wz(p * 0.55 + wT * vec2(0.05, 0.03)).rg - 0.5) * 1.3; float a = wz(wA * p * 1.15 + b + wT * vec2(0.10, -0.06)).b, c = wz(wB * p * 0.95 - b * 0.8 + 5.0 + wT * vec2(-0.07, 0.08)).b; return a * (0.35 + 0.9 * c) + 0.35 * a * a * c; }
 float swell(vec2 p) {
-  float h = 0.6 * wz(p * 0.5 + wT * vec2(0.11, 0.07)).r + 0.4 * wz(p * 1.3 - wT * vec2(0.13, 0.17)).g;
+  float h = 0.6 * wz(wA * p * 0.5 + wT * vec2(0.11, 0.07)).r + 0.4 * wz(wB * p * 1.1 - wT * vec2(0.13, 0.17)).g;
   for (int i = 0; i < ${RINGS}; i++) { float d = distance(p, wRing[i].xy) - wRing[i].z; if (wRing[i].w > 0.0 && d > -0.3 && d < 4.0) h += wRing[i].w * 0.16 * sin(d * 7.0 - wT * 5.0) * exp(-max(d, 0.0) * 1.1); }
   return h;
 }`;
@@ -36,28 +37,47 @@ const WATER_COLOR = /* glsl */ `
 {
   vec2 p = vAt.xz; wEdge = texture2D(wShore, (p - wBox.xy) * wBox.zw).r * 4.0;   // u from stone
   float broad = wz(p * 0.23 + wT * 0.01).r, far = smoothstep(0.1, 2.6, wEdge + (broad - 0.5) * 1.2), n = net(p);
-  wNet = vec3(0.10, 0.95, 0.78) * n * mix(0.55, 1.0, broad) * (0.55 + 0.45 * far);
-  diffuseColor.rgb = mix(vec3(0.030, 0.235, 0.220), vec3(0.008, 0.105, 0.135), far) * (0.75 + 0.5 * broad);
+  wNet = vec3(0.10, 0.95, 0.70) * n * mix(0.55, 1.0, broad) * (0.55 + 0.45 * far);
+  diffuseColor.rgb = mix(vec3(0.024, 0.205, 0.175), vec3(0.006, 0.088, 0.100), far) * (0.75 + 0.5 * broad);
   // the dark under the walkways' lip, and lime and froth where it laps at the stone
   float lap = wz(p * 1.9 + wT * vec2(0.05, -0.04)).g, rim = 1.0 - smoothstep(0.03, 0.16 + 0.14 * lap, wEdge);
-  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.45 * exp(-wEdge * 2.5)), vec3(0.34, 0.62, 0.55), rim * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.45 * exp(-wEdge * 2.5)), vec3(0.34, 0.62, 0.55), rim * 0.28);
 }`;
 const WATER_NORMAL = /* glsl */ `
-{ vec2 p = vAt.xz; float e = 0.07, h = swell(p); wN = normalize(vec3(-(swell(p + vec2(e, 0.0)) - h) / e * 0.34, 1.0, -(swell(p + vec2(0.0, e)) - h) / e * 0.34)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`;
+{ vec2 p = vAt.xz; float e = 0.07, h = swell(p); wN = normalize(vec3(-(swell(p + vec2(e, 0.0)) - h) / e * 0.2, 1.0, -(swell(p + vec2(0.0, e)) - h) / e * 0.2)); normal = normalize((viewMatrix * vec4(wN, 0.0)).xyz); }`;
 const WATER_GLOW = /* glsl */ `
 {
   vec3 V = normalize(vAt + wFrom - cameraPosition), R = reflect(V, wN); float lit = 0.0; vec3 glint = vec3(0.0);
   // each lamp in the water: a long broken streak toward the eye, and the net brighter round it
-  for (int i = 0; i < ${GLINTS}; i++) { vec3 d = wLamp[i].xyz - vAt; float r = length(d); lit += wLamp[i].w * exp(-r * 0.22); float s = max(0.0, dot(R, d / r)); glint += wLamp[i].w * vec3(1.0, 0.50, 0.15) * (0.9 * pow(s, 90.0) + 0.16 * pow(s, 12.0)) * (1.0 - smoothstep(6.0, 15.0, r)); }
-  totalEmissiveRadiance += wNet * (0.16 + 0.34 * min(lit, 1.6)) + glint + vec3(0.0, 0.020, 0.024);
+  for (int i = 0; i < ${GLINTS}; i++) { vec3 d = wLamp[i].xyz - vAt; float r = length(d); lit += wLamp[i].w * exp(-r * 0.22); float s = max(0.0, dot(R, d / r)); glint += wLamp[i].w * vec3(1.0, 0.50, 0.15) * (0.55 * pow(s, 110.0) + 0.13 * pow(s, 14.0)) * (1.0 - smoothstep(6.0, 15.0, r)); }
+  totalEmissiveRadiance += wNet * (0.07 + 0.2 * min(lit, 1.4)) + glint + vec3(0.0, 0.014, 0.015);
 }`;
 /** Water that runs out of a pipe: streaks that fall, torn into drops lower down. */
 const FALL = { vertex: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragment: `uniform float uT; uniform sampler2D uNoise; varying vec2 vUv;
 void main() {
   float y = vUv.y - uT * 0.9, a = texture2D(uNoise, vec2(vUv.x * 0.34, y * 0.10)).g, b = texture2D(uNoise, vec2(vUv.x * 0.8 + 0.4, y * 0.22)).r, side = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
   float k = smoothstep(0.30 + 0.16 * vUv.y, 0.62, 0.55 * a + 0.45 * b) * side; vec3 c = mix(vec3(0.05, 0.42, 0.42), vec3(0.72, 1.0, 0.93), smoothstep(0.35, 0.75, b * 0.5 + a * 0.5));
-  gl_FragColor = vec4(c, (0.30 * side + 0.62 * k) * smoothstep(0.0, 0.05, vUv.y)); #include <colorspace_fragment>
+  gl_FragColor = vec4(c, (0.30 * side + 0.62 * k) * smoothstep(0.0, 0.16, vUv.y)); #include <colorspace_fragment>
 }`.replace('; #include', ';\n  #include') } as const;
+
+/** What years of damp have left on the floor: dark along the walls and round what stands on it, stains, puddles and moss, and wet stone by the water. `f`: whose walkways; 4 u of the stairs' foot lie before them. */
+function wornPicture(f: Challenge): HTMLCanvasElement {
+  const px = 30, [x0, y0, x1, y1] = f.water!.in, left = x0 - 4, c = document.createElement('canvas'), g = c.getContext('2d')!; c.width = (x1 - left) * px; c.height = (y1 - y0) * px;
+  let seed = 11; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647, X = (x: number): number => (x - left) * px, Y = (y: number): number => (y - y0) * px;
+  g.beginPath(); for (const [a, b, d, e] of f.water!.dry) g.rect(X(a - 0.08), Y(b - 0.08), (d - a + 0.16) * px, (e - b + 0.16) * px); g.rect(0, Y(f.water!.gate[1]), 4 * px, (f.water!.gate[3] - f.water!.gate[1]) * px); g.clip();
+  const spot = (x: number, y: number, r: number, color: string, by: number, flat = 1): void => { g.save(); g.translate(X(x), Y(y)); g.rotate(rnd() * 3); g.scale(1, flat); const q = g.createRadialGradient(0, 0, 0, 0, 0, r * px); q.addColorStop(0, `rgba(${color},${by})`); q.addColorStop(0.6, `rgba(${color},${by * 0.7})`); q.addColorStop(1, `rgba(${color},0)`); g.fillStyle = q; g.fillRect(-r * px, -r * px, 2 * r * px, 2 * r * px); g.restore(); };
+  const on = (): [number, number] => { const all = f.water!.dry, [a, b, d, e] = all[Math.floor(rnd() * all.length)]; return [a + rnd() * (d - a), b + rnd() * (e - b)]; };
+  for (let k = 0; k < 70; k++) spot(...on(), 0.6 + 1.5 * rnd(), rnd() < 0.5 ? '24,22,34' : '40,34,30', 0.1 + 0.16 * rnd(), 0.5 + 0.4 * rnd());
+  // moss and wet stone at the edges over the water
+  for (const e of walkways(f.water!.dry, f.water!.in).edges) { const long = Math.hypot(e.x2 - e.x1, e.y2 - e.y1), n = Math.ceil(long * 2.2); for (let k = 0; k < n; k++) { const t = rnd(), x = e.x1 + (e.x2 - e.x1) * t, y = e.y1 + (e.y2 - e.y1) * t, green = rnd() < 0.4; spot(x, y, green ? 0.25 + 0.4 * rnd() : 0.5 + 0.5 * rnd(), green ? '58,74,34' : '20,30,38', green ? 0.5 : 0.22); } }
+  // puddles
+  g.filter = 'blur(2.5px)';
+  for (let k = 0; k < 9; k++) { const [x, y] = on(), r = 0.5 + 0.7 * rnd(), n = 14, at = Array.from({ length: n }, (_, i) => r * (0.7 + 0.4 * rnd()) * (i % 2 ? 1 : 0.95)); g.beginPath(); for (let i = 0; i <= n; i++) { const a = (i / n) * 6.283, b = ((i + 0.5) / n) * 6.283, p = at[i % n], q = at[(i + 1) % n]; const m = (p + q) / 2; if (!i) g.moveTo(X(x) + Math.cos(a) * p * px, Y(y) + Math.sin(a) * p * 0.62 * px); g.quadraticCurveTo(X(x) + Math.cos(a) * p * px, Y(y) + Math.sin(a) * p * 0.62 * px, X(x) + Math.cos(b) * m * px, Y(y) + Math.sin(b) * m * 0.62 * px); } g.closePath(); g.fillStyle = 'rgba(14,24,36,0.38)'; g.fill(); }
+  g.filter = 'none';
+  // the dark along the walls
+  for (const [a, b, d, e, by] of [[0, 0, 0, 1.5, 0.6], [0, y1 - y0, 0, y1 - y0 - 0.9, 0.45], [x1 - left, 0, x1 - left - 1.3, 0, 0.5]] as const) { const q = g.createLinearGradient(a * px, b * px, d * px, e * px); q.addColorStop(0, `rgba(14,10,22,${by})`); q.addColorStop(1, 'rgba(14,10,22,0)'); g.fillStyle = q; g.fillRect(0, 0, c.width, c.height); }
+  return c;
+}
 
 class Cistern implements Place {
   readonly group = new THREE.Group();
@@ -82,12 +102,17 @@ class Cistern implements Place {
     // (the dark all round, under everything)
     const dark = still(new THREE.Mesh(new THREE.PlaneGeometry(160, 120), new THREE.MeshBasicMaterial({ color: 0x07070b, fog: false }))); dark.rotation.x = -Math.PI / 2; dark.position.y = -2.7;
     still(this.water(f));
+    const worn = new THREE.CanvasTexture(wornPicture(f)); worn.colorSpace = THREE.SRGBColorSpace; worn.anisotropy = 4;
+    const [wx0, wy0, wx1, wy1] = [x0 - 4, y0, x1, y1], over = still(new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, wy1 - wy0), new THREE.MeshBasicMaterial({ map: worn, transparent: true, depthWrite: false }))); over.rotation.x = -Math.PI / 2; over.position.set((wx0 + wx1) / 2, 0.042, (wy0 + wy1) / 2); over.renderOrder = -2;
+    const pool = new THREE.MeshBasicMaterial({ map: this.soft, color: 0xff8a38, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending });
 
+    const foam = new THREE.MeshBasicMaterial({ map: this.soft, color: 0x9fe8dc, transparent: true, opacity: 0.7, depthWrite: false });
     for (const x of PIPES) {
-      const w = 0.62, y = y0, n = 10, geo = new THREE.PlaneGeometry(1, 1, 4, n), pos = geo.attributes.position, from = PIPE.up - PIPE.r + 0.16;
+      const w = 0.62, y = y0, n = 20, geo = new THREE.PlaneGeometry(1, 1, 6, n), pos = geo.attributes.position, from = PIPE.up - PIPE.r + 0.16;
       // (out over the lip, and down in an arc)
-      for (let k = 0; k < pos.count; k++) { const u = geo.attributes.uv.getX(k), t = 1 - geo.attributes.uv.getY(k), out = t * 0.95, s = (u - 0.5) * 2; pos.setXYZ(k, x + s * w * (1 - 0.12 * t), t < 0.2 ? from : from - (from - WATER) * Math.pow((t - 0.2) / 0.8, 1.7), y - 0.5 + out * 1.5 + (1 - s * s) * 0.14); geo.attributes.uv.setY(k, t); }
+      for (let k = 0; k < pos.count; k++) { const u = geo.attributes.uv.getX(k), t = 1 - geo.attributes.uv.getY(k), s = (u - 0.5) * 2, falls = Math.max(0, (t - 0.45) / 0.55); pos.setXYZ(k, x + s * w * (1 - 0.14 * t), from - (from - WATER) * Math.pow(falls, 1.7) + (1 - falls) * s * s * 0.16, y - 0.6 + Math.min(t, 0.45) * 2.3 + falls * 0.42 + (1 - s * s) * 0.12); geo.attributes.uv.setY(k, t); }
       const m = still(new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: { uT: this.time, uNoise: { value: this.noise } }, vertexShader: FALL.vertex, fragmentShader: FALL.fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); m.renderOrder = 2;
+      const froth = still(new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.5), foam)); froth.rotation.x = -Math.PI / 2; froth.position.set(x, WATER + 0.03, y + 0.86); froth.renderOrder = 3;
     }
 
     // the lamps, each with the light it throws on what it hangs by
@@ -95,7 +120,10 @@ class Cistern implements Place {
     for (const l of LAMPS) {
       const o = new THREE.Group(); o.position.set(l.x, l.up, l.y); o.userData.kit = true; ironLantern(o, 0); this.group.add(o);
       const h = new THREE.Sprite(this.halos); h.position.set(l.x, l.up + 0.62, l.y); h.scale.setScalar(2.1); h.renderOrder = 3; this.group.add(h);
-      if (l.on === 'wall') { const arm = still(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), mats.iron)); arm.position.set(l.x, l.up - 0.08, l.y - 0.16); }
+      if (l.on === 'wall') {
+        const p = still(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.6), pool)); p.position.set(l.x, l.up + 0.2, y0 + 0.02); p.renderOrder = 2;
+        const arm = still(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), mats.iron)); arm.position.set(l.x, l.up - 0.08, l.y - 0.16);
+      } else if (l.y > y1) { const p = still(new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.4), pool)); p.rotation.x = -Math.PI / 2; p.position.set(l.x, 0.05, y1 - 0.6); p.renderOrder = 2; }
     }
 
     // the gate: iron bars that sink into the floor, since over it they would hang in the picture
@@ -125,7 +153,7 @@ class Cistern implements Place {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 wFrom;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz - wFrom;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${WATER_PARS}`).replace('#include <map_fragment>', WATER_COLOR).replace('#include <normal_fragment_maps>', WATER_NORMAL).replace('#include <emissivemap_fragment>', WATER_GLOW);
     };
-    m.customProgramCacheKey = () => 'cistern-water-1'; m.addEventListener('dispose', () => shore.dispose());
+    m.customProgramCacheKey = () => 'cistern-water-2'; m.addEventListener('dispose', () => shore.dispose());
     const o = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), m); o.position.set((x0 + x1) / 2, WATER, (y0 + y1) / 2); o.receiveShadow = true;
     return o;
   }

@@ -43,10 +43,10 @@ export function walkways(dry: readonly (readonly [number, number, number, number
 /** What it is made of. */
 export function cisternStuffs(): Record<Stuff, THREE.Material> {
   const wet = { moss: 1, foot: 0.15 }, blocks = { l: 0.86, h: 0.46, joint: 0.012, shoulder: 0.045, tone: 0.42 };
-  const wall = wallStone({ ...wet, color: 0xa9a2b4, relief: 2, blocks }), dark = wallStone({ moss: 1, foot: 0, color: 0x56685a, relief: 2, blocks });
+  const wall = wallStone({ ...wet, color: 0x8d93bc, relief: 2, blocks }), dark = wallStone({ moss: 1, foot: 0, color: 0x56685a, relief: 2, blocks });
   return {
-    wall, shade: dark, trim: trimStone({ moss: 0.5, foot: 0, color: 0xbdb2bd, alt: undefined }), cope: trimStone({ moss: 0.9, foot: 0, color: 0xa8a0ae, alt: undefined }), grey: trimStone({ moss: 0.2, foot: 0, color: 0x9a95a6, alt: undefined }),
-    floor: wallStone({ moss: 0.16, foot: 0, color: 0xa49aa6, relief: 1.4, mottle: 2, blocks: { l: 0.95, h: 0.62, joint: 0.011, shoulder: 0.035, tone: 0.4, dark: 0.55 } }),
+    wall, shade: dark, trim: trimStone({ moss: 0.5, foot: 0, color: 0xa2a5c8, alt: undefined }), cope: trimStone({ moss: 0.9, foot: 0, color: 0x8c90b4, alt: undefined }), grey: trimStone({ moss: 0.2, foot: 0, color: 0x8287a6, alt: undefined }),
+    floor: wallStone({ moss: 0.16, foot: 0, color: 0x8a8eb0, relief: 1.4, mottle: 2, blocks: { l: 0.95, h: 0.62, joint: 0.011, shoulder: 0.035, tone: 0.4, dark: 0.55 } }),
     wood: leafless(lookMats().wood), slate: new THREE.MeshBasicMaterial({ color: 0x07080c }),
     gold: new THREE.MeshStandardMaterial({ color: 0xb4793a, metalness: 0.45, roughness: 0.45, emissive: 0x4a2c10, emissiveIntensity: 0.5 }), iron: lanternIron(), ice: new THREE.MeshStandardMaterial(),
   };
@@ -62,12 +62,13 @@ function shaft(q: Masonry, x: number, y: number, r: number, z0: number, z1: numb
   } };
   const flat = (of: Stuff, r0: number, r1: number, z: number, turn: number): void => { for (let k = 0; k < N; k++) q.face(of, [0, 0, 1], [...at(k, r0, turn), z], [...at(k + 1, r0, turn), z], [...at(k + 1, r1, turn), z], [...at(k, r1, turn), z]); };
   ring('shade', r - 0.03, r - 0.03, z0, 0.02, 0);
+  ring('shade', r - 0.05, r - 0.05, 0, z1 - 0.04, 0);
   for (let z = 0.02, k = 0; z < z1 - 0.05; k++) {
     const h = Math.min(z1 - z, 0.56 + 0.16 * rnd()), rr = r * (0.97 + 0.05 * rnd()), t = rnd() * 6, b = 0.035, of = k % 3 === 1 ? 'grey' : 'cope';
     ring(of, rr - b, rr, z, z + b, t); ring(of, rr, rr, z + b, z + h - b, t); ring(of, rr, rr - b, z + h - b, z + h, t); z += h;
   }
   // (the head: a ring of stones round a core, cut off where the vault was)
-  flat('trim', r * 0.96, r * 0.36, z1, 0.2); flat('grey', r * 0.36, 0.001, z1 + 0.02, 0.5);
+  flat('cope', r * 0.99, 0.001, z1 - 0.005, 0.2); for (let k = 0; k < 3; k++) { const a = rnd() * 6, d = r * 0.4; q.box(k ? 'cope' : 'trim', x + Math.cos(a + k * 2) * d - 0.26, x + Math.cos(a + k * 2) * d + 0.26, y + Math.sin(a + k * 2) * d - 0.2, y + Math.sin(a + k * 2) * d + 0.2, z1 - 0.02, z1 + 0.1 + 0.12 * rnd()); }
 }
 
 /** A ring of stones round a hole in a wall that faces down the screen. */

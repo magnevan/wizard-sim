@@ -35,7 +35,7 @@ import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, burstLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
-  surfAt, thornsGone, wading, workAdd,
+  challengeNow, surfAt, thornsGone, wading, workAdd,
   isVidar,
   pieceWall,
 } from '@wizard-sim/sim';
@@ -314,13 +314,13 @@ export class Standins {
 
   // ---- walls, waves, devices ----------------------------------------------------------------------------------------
   private walls(w: World, t: number, lights?: SpellLights | null): void {
-    const wl = w.walls, B = this.batch;
+    const wl = w.walls, B = this.batch, ownPlace = !w.piece && (!!w.post || !!challengeNow(w)?.fight.look);
     for (let k = 0; k < MAX_WALLS; k++) {
       const ty = wl.type[k];
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
-      if (w.post && !w.piece && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
+      if (ownPlace && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (the walls and doors of a fight's own place: view3d/post.ts, places.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       if (pieceWall(w, k)) continue; // (a made room's: view3d/set-piece.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)

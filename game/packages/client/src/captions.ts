@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { bellLandLine, ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearClass, nearSun, nearWar, stopLine, wardedLine, wellDry, nearOath, oathLine, oathNow, cookLine, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { bellLandLine, ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearClass, nearSun, nearWar, stopLine, wardedLine, wellDry, nearOath, oathLine, oathNow, gangLine, cookLine, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { onTop } from './view3d/hud-marks';
 import { PERCH } from './view3d/oath-army';
 import { upTree } from './view3d/villagers';
@@ -14,14 +14,16 @@ import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
 export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? (nearClass(w, seats) ? classLine(w) : undefined) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined) 
-  ?? (nearOath(w, seats) ? oathLine(w) : undefined) ?? (w.trip ? bellLandLine(w, seats) : cookLine(w));
+  ?? (nearOath(w, seats) ? oathLine(w) : undefined) ?? gangLine(w) ?? (w.trip ? bellLandLine(w, seats) : cookLine(w));
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
-  width: max-content; padding: .4em .95em .5em; text-align: center; border-radius: .5em; text-wrap: balance;
+  box-sizing: content-box; width: max-content; padding: .4em .95em .5em; text-align: center; border-radius: .5em; text-wrap: balance;
   background: #1a0d18; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
   font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .speech.on { opacity: 1; }
+.speech.shout { padding: .15em .6em .25em; font-weight: 700; }
+.speech.shout b { display: none; }
 .speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-sound.title { top: 9vh; max-width: none; border: 0; background: none; box-shadow: none; font-size: clamp(30px, 6vh, 84px); line-height: 1.1;
@@ -47,7 +49,7 @@ export const HEAD = 2.8;
 /** Those taller; and the Water well's keeper, up to the top of their ward's arc (view3d/fx/ward-arc.ts). */
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
 /** The same for bodies taller than most (Yrsa's plume, the king's crown, the warlord's pot, the high priest's wheel, the Cook's hat, the necromancer's lantern held up). */
-const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6, [ARCH.bellCook]: 3.8, [ARCH.necromancer]: 4.4 };
+const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6, [ARCH.bellCook]: 3.8, [ARCH.necromancer]: 4.4, [ARCH.captain]: 3.3, [ARCH.fencer]: 3.1, [ARCH.doorwoman]: 3.1 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Up to the bar over the yoke on the ox (u). */
@@ -106,7 +108,7 @@ export class Captions {
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
     this.speaks = undefined; this.said = undefined;
-    if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.sun && !w.oath && !w.klass && !w.bell) { this.say.show(undefined); this.sound.show(undefined); return; }
+    if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.sun && !w.oath && !w.klass && !w.bell && !w.gang) { this.say.show(undefined); this.sound.show(undefined); return; }
     const heard = soundNow(w);
     this.sound.show(heard && words(w, heard));
     let seats = this.everyone;
@@ -195,7 +197,7 @@ export class GoalArrow {
 }
 
 /** What a box shows. */
-interface Words { key: string; who: string; text: string; title?: boolean }
+interface Words { key: string; who: string; text: string; title?: boolean; shout?: true }
 const words = (w: World, l: Line): Words => ({ key: l.key, who: lineWho(l, w), text: l.text, title: l.title });
 
 /** A name over some words. Writes only when the line changes, and knows its size. */
@@ -222,7 +224,8 @@ class Box {
     this.root.classList.toggle('on', !!line);
     if (!line) return false;
     this.root.classList.toggle('title', !!line.title);
-    this.who.textContent = line.who; this.words.textContent = line.text;
+    this.root.classList.toggle('shout', !!line.shout);
+    this.who.textContent = line.shout ? '' : line.who; this.words.textContent = line.text;
     this.fit();
     this.old = false;
     return fresh;

@@ -57,6 +57,7 @@ import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
+import { gangPace, gangSpot, gangTarget, gangWork, holdsShot, tickGang } from './gang';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
 import { twistWork } from './twists';
 import { boarsWay, runBoar, tickBoarThorns } from './boars';
@@ -264,6 +265,7 @@ export function tickEnemies(w: World): void {
   planRoots(w);
   tickBoarThorns(w);
   tickHurls(w, strike);
+  tickGang(w, strike);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -308,12 +310,14 @@ export function tickEnemies(w: World): void {
     }
     if (w.hurls && !ally && hurlWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, a.speed * HURL.pace * chillPace(b.chill[i])); })) continue;
     if (w.twist && !ally && twistWork(w, i, (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * chillPace(b.chill[i])); })) continue;
+    if (w.gang && !ally && gangWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * b.speedMult[i] * chillPace(b.chill[i])); })) continue;
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
       t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
       if (t < 0 && a.leans) { t = drawnTo(w, i); if (t >= 0 && !isPrey(w, i, t)) t = -1; }
+      if (t < 0 && w.gang && !ally) { t = gangTarget(w, i); if (t >= 0 && !isPrey(w, i, t)) t = -1; }
       if (t < 0) t = nearestPrey(w, i);
     }
     if (order === ORDER.jab && t >= 0 && t === w.dir.body[g] && jab(w, i, a, t, g)) continue;
@@ -333,7 +337,7 @@ export function tickEnemies(w: World): void {
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
     const hurry = cutsOff(i, t) ? (runOf(w, i) / a.speed) * HUNT.sprint : huntPace(w, i, t, gap);
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * gangPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     if (hands && !ally && shadeWork(w, i, t, live, b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * boon(w, i, 'pace'), hands)) continue;
@@ -359,7 +363,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) || (w.gang && holdsShot(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
@@ -575,6 +579,8 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
+  const planned = gangSpot(w, i, t, tx, ty); // (round rock first, if that is in the way)
+  if (planned && !rockBetween(w, i, tx, ty) && !rockBetween(w, i, tx, ty, ...planned)) return planned;
   if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
   const ring = ringSpot(w, i, t, keep);
   if (ring && !rockBetween(w, i, tx, ty, ring[0], ring[1])) return ring;

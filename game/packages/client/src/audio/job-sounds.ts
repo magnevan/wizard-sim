@@ -11,7 +11,7 @@ import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
 
 /** s after its shot that a crossbow is heard being drawn back: the great one on its cart, and a highwayman's, once its kick is over. */
-const WINCHES: Readonly<Partial<Record<number, number>>> = { [ARCH.boltcart]: 0.9, [ARCH.highwayman]: CROSSBOW.kicks - CROSSBOW.looses };
+const WINCHES: Readonly<Partial<Record<number, number>>> = { [ARCH.boltcart]: 0.9, [ARCH.highwayman]: CROSSBOW.kicks - CROSSBOW.looses, [ARCH.crossbow]: CROSSBOW.kicks - CROSSBOW.looses };
 /** u from you that bees are heard, and how many swarms at once. */
 const BEES = { near: 16, most: 2, /** One that is sounding counts as this much nearer, so that two at the same distance don't take turns. */ stays: 0.7 };
 

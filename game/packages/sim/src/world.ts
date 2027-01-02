@@ -50,6 +50,7 @@ import type { Post } from './post';
 import type { Mine } from './mine';
 import type { Piece } from './set-piece';
 import type { Trades } from './trades';
+import type { Shades } from './shades';
 import type { Gear } from './gear';
 import type { Twist } from './twists';
 import type { Wolves } from './wolves';
@@ -490,6 +491,8 @@ export const EV = {
   guardGone: 176, shotStopped: 177,
   /** Notes from the weather (weather.ts): seat `who` calls one (look: its first element, amount: its runes), or it ends; a bolt, or a rock, comes down at (x, y), `amount` u wide; fire jumps to `who` from (x2, y2). */
   weather: 178, weatherEnds: 179, skyBolt: 180, skyRock: 181, fireJumps: 182,
+  /** Notes from the shades (shades.ts), of `who` at (x, y): one stands up, a follower sinks into the ground, a tall one's arm begins its sweep. */
+  shadeRises: 183, shadeSinks: 184, shadeSweeps: 185,
   /**
    * Notes from the highwaymen (gang.ts): a rope is pulled taut by `who`; it is let fall; it caught seat `who` (`amount` 1: floored); a coach door is set down (`amount` 0), falls
    * flat (1) or is broken (2), from end to end (x2, y2); the fencer `who` steps aside; the captain whistles: begins (`amount` 0), it is out (1), it is cut short (2); they lose heart;
@@ -724,7 +727,7 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 /** (`onward`: ticks the party has stood at a way out, and 1 if it came from another land. `fires`: 1 for each of the room's fires on the ground that Water or Cold has put out) */
-export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint16Array; place: Uint8Array }
+export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; sells: Int32Array; down: Int32Array; far: Float64Array; stop: Uint16Array; place: Uint8Array }
 /**
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
@@ -1162,6 +1165,8 @@ export interface World {
   magic: EnemyMagic | null;
   /** What those who cast have about by their trades (trades.ts): there wherever `magic` is. */
   trades: Trades | null;
+  /** The wizards' footsteps and who walks in them (shades.ts): the modes that have such shades. */
+  shades: Shades | null;
   /** What each wizard carries by choice (gear.ts): the fights room and its lobby only. */
   gear: Gear | null;
   /** The armillary's ring off its track (court-ring.ts): the opening's one world only. */
@@ -1443,7 +1448,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, gang: null, twist: null, made: null, post: null, mine: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, shades: null, gang: null, twist: null, made: null, post: null, mine: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],

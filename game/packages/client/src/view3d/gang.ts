@@ -9,7 +9,6 @@ import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
-import { GroundRings } from './ground-rings';
 
 /** Their models, but for the crossbowman's moves (highwayman-moves.ts), as tools/sprites-3d/gang_moves.py made them. */
 export const GANG_MODELS: Readonly<Partial<Record<number, string>>> = { [ARCH.crossbow]: 'gang-crossbow', [ARCH.roper]: 'gang-roper', [ARCH.doorwoman]: 'gang-doorwoman', [ARCH.fencer]: 'gang-fencer', [ARCH.captain]: 'gang-captain' };
@@ -22,7 +21,6 @@ const PIECES = 14, THICK = 0.055, HELD = 0.95, SHIN = 0.66, SAG = 0.16, FIST = 0
 /** s a rope lies there and a door lies flat once it is let go. */
 const LIES = 0.9, FLAT = 1.6;
 const ROPES = 6, DOORS = 6;
-const WARN = new THREE.Color('#ffd76a'), CUT = new THREE.Color('#9fb4c8');
 
 interface Fallen { x: number; y: number; x2: number; y2: number; at: number }
 interface Door { tick: number; x: number; y: number; x2: number; y2: number }
@@ -30,10 +28,9 @@ interface Door { tick: number; x: number; y: number; x2: number; y2: number }
 export class GangView {
   private readonly group = tag(new THREE.Group(), 'effects');
   private readonly rope: THREE.InstancedMesh; private doors: THREE.InstancedMesh | null = null;
-  private readonly rings = new GroundRings(6);
   private readonly o = new THREE.Object3D(); private readonly a = new THREE.Vector3(); private readonly b = new THREE.Vector3(); private readonly up = new THREE.Vector3(0, 1, 0);
-  /** Ropes that were let go; doors that fell; whistles that went out or were cut short. */
-  private readonly lies: Fallen[] = []; private readonly flat = new TickList<Door>((r) => r, () => FLAT); private readonly blown = new TickList<{ tick: number; x: number; y: number; cut: boolean }>((r) => r, () => 0.7); private read = -1;
+  /** Ropes that were let go; doors that fell. */
+  private readonly lies: Fallen[] = []; private readonly flat = new TickList<Door>((r) => r, () => FLAT); private read = -1;
   /** Where each pair's rope was drawn last, by its first roper. */
   private readonly last = new Map<number, Fallen>();
 
@@ -42,12 +39,11 @@ export class GangView {
     const make = (geo: THREE.BufferGeometry, mat: THREE.Material, most: number): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(geo, mat, most); m.frustumCulled = false; m.count = 0; m.raycast = () => {}; m.castShadow = m.receiveShadow = true; this.group.add(m); return m; };
     this.rope = make(new THREE.CylinderGeometry(THICK, THICK, 1, 6), new THREE.MeshStandardMaterial({ color: '#e2c48a', roughness: 0.9 }), ROPES * PIECES * 2);
     void modelLoader().loadAsync(doorUrl).then(({ scene }) => scene.traverse((o) => { if (o instanceof THREE.Mesh) this.doors ??= make(o.geometry as THREE.BufferGeometry, o.material as THREE.Material, DOORS * 2); })).catch((e) => console.warn('no coach door to draw', e));
-    this.group.add(this.rings.mesh);
     parent.add(this.group);
   }
 
   static shows(w: World): boolean { return !!w.gang; }
-  hide(): void { this.group.visible = false; this.lies.length = 0; this.last.clear(); this.flat.reset(); this.blown.reset(); this.read = -1; }
+  hide(): void { this.group.visible = false; this.lies.length = 0; this.last.clear(); this.flat.reset(); this.read = -1; }
 
   private strand(from: THREE.Vector3, to: THREE.Vector3, sag: number, n: number): number {
     const len = from.distanceTo(to), at = (k: number, v: THREE.Vector3): THREE.Vector3 => { v.lerpVectors(from, to, k); v.y = Math.max(v.y - 4 * k * (1 - k) * sag * len, Math.min(from.y, to.y) - HELD + THICK); return v; };
@@ -59,17 +55,16 @@ export class GangView {
     return n;
   }
 
-  /** After each sim step, also one played again: what fell or was blown in it. */
+  /** After each sim step, also one played again: what fell in it. */
   afterStep(w: World): void {
     const tick = w.clock[0];
-    this.rewind(tick - 1); this.flat.prune(tick); this.blown.prune(tick);
+    this.rewind(tick - 1); this.flat.prune(tick);
     for (const e of w.events) {
       if (e.ev === EV.coachDoor && e.amount) this.flat.push({ tick, x: e.x, y: e.y, x2: e.x2 ?? 0, y2: e.y2 ?? 0 });
-      if (e.ev === EV.whistle && e.amount) this.blown.push({ tick, x: e.x, y: e.y, cut: e.amount === 2 });
     }
   }
   /** The world was put back to `tick`. */
-  rewind(tick: number): void { this.flat.rewind(tick); this.blown.rewind(tick); }
+  rewind(tick: number): void { this.flat.rewind(tick); }
 
   sync(w: World, now: number, alpha: number, at: At, ground: Ground): void {
     const g = w.gang;
@@ -125,13 +120,6 @@ export class GangView {
       put(f.x, f.y, f.x2, f.y2, 0.08 - 0.3 * Math.max(0, s - FLAT + 0.4), (Math.PI / 2) * Math.min(1, (s / 0.35) ** 2));
     }
     if (this.doors) { this.doors.count = d; this.doors.instanceMatrix.needsUpdate = true; }
-
-    this.rings.begin();
-    for (const q of this.blown.items) {
-      const s = Math.max(0, (w.clock[0] - q.tick + alpha) / 60);
-      if (s < 0.7) this.rings.add(ground(q.x, q.y), q.cut ? 1.9 * (1 - s) : 1.9 + s * 16, q.cut ? CUT : WARN, 0.45 * (1 - s / 0.7), 0, 0, 1, 0.05);
-    }
-    this.rings.end();
   }
 }
 

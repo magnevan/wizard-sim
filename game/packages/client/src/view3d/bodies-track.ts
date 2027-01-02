@@ -130,8 +130,10 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
 };
 /** The models whoever is of that kind can be drawn with (modelOf), to fetch them before the first one comes: till then they stand there as grey shapes. */
 export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);
+const RAIDERS = ['raider-hooded', 'raider-goggles'] as const;
 const WARBAND: Readonly<Partial<Record<number, readonly string[]>>> = {
-  [ARCH.swarmer]: ['raider-hooded', 'raider-goggles'], [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
+  [ARCH.swarmer]: RAIDERS, [ARCH.shade]: RAIDERS, [ARCH.follower]: RAIDERS, [ARCH.tallShade]: RAIDERS, // (a shade is smoke on a goblin's bones)
+  [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
   [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */

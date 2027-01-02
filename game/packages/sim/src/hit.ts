@@ -15,6 +15,7 @@ import { friendShare } from './friendly';
 import { meetRing } from './court-ring';
 import { hitsIce } from './sledge';
 import { hitsBell } from './bell-cook';
+import { solidShare } from './shades';
 import { hitsDoor } from './doors';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
@@ -142,6 +143,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (w.bell && hitsBell(w, t, els, at, o)) return 0;
   const given = o; // (what leaks through a guard is hit for again, and takes the mode's share then)
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
+  if (w.shades && !o.heal) { const k = solidShare(w, t); if (!k) return 0; if (k !== 1) o = { ...o, scale: o.scale * k, statusScale: (o.statusScale ?? 1) * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
   if (!o.heal) metInFight(w, o.source, t);

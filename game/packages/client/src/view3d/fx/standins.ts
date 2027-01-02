@@ -16,7 +16,7 @@ import { socketHeight, turretSpell } from './turret';
  *   - walls: cast stone and ice as faceted walls, barriers and curtains (coated fields) as standing sheets, lower when hurt
  *   - Sigil devices (turrets, glyphs, line glyphs,
  *     orbitals), wards, auras, motes, statuses on bodies
- *   - telegraphs: enemy wind-ups (the grabber's line, the shade where a brute's fists land), portals, the local
+ *   - telegraphs: enemy wind-ups (the dust where a grabber or a charge will run, the shade where a brute's fists land), portals, the local
  *     seat's placement preview, and every seat's held imbued burst
  *   - events, kept a moment each: area bursts (rings at the sim's radius), imbued bursts (their cone or line), zaps
  *     (lightning arcs, strikes, chain heals), blinks, freezes, shatters, Self casts
@@ -44,6 +44,7 @@ import * as X from '../../art/px';
 import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
 import { drawJobs } from './goblin-jobs';
+import { heavyBlow, runningAt, stillToRun } from './warnings';
 import type { SpellLights } from './lights';
 import { StoneArmour } from './ward-stone';
 import { solidSegment, wallDebris } from './solid-walls';
@@ -77,7 +78,7 @@ const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4
 // drew every borrowed Water line as a hard blue stroke with a dark rim. why: code/2026-12-14-water-kit-palette
 PALS[EL.water] = { light: lin('#e8fbff'), mid: lin('#7cc8dc'), deep: lin('#2f7f96') };
 const STEAM = fromRamp(X.EL.steam);
-const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#cf4f12'), EARTH: RGB = lin('#7a5c40'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
+const EARTH: RGB = lin('#7a5c40'), DUST: RGB = lin('#f3dcb0'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
 /** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
@@ -580,28 +581,27 @@ export class Standins {
       if (b.kind[i] !== KIND.enemy) continue;
       const rolling = slamRolling(w, i);
       if (rolling >= 0) {
-        // the circle stays till the shockwave has crossed it, dying away behind it. why: code/2026-12-25-circle-till-the-wave-has-passed
-        const r = ARCHETYPES[b.arch[i]].slamRadius ?? 2, k = 1 - 0.7 * rolling;
-        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], r, SLAM, k);
+        // the shade stays till the shockwave has crossed it, dying away behind it. why: code/2026-12-25-circle-till-the-wave-has-passed
+        const r = ARCHETYPES[b.arch[i]].slamRadius ?? 2;
+        heavyBlow(B, b.lockX[i], b.lockY[i], r, 1, t, rolling);
       }
-      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge && !ARCHETYPES[b.arch[i]].charge!.leaps && !ARCHETYPES[b.arch[i]].charge!.thorns) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.2); // what is left of a charge
+      const a = ARCHETYPES[b.arch[i]];
+      if (b.ai[i] === AI.dash && a.charge && !a.charge.leaps && !a.charge.thorns) stillToRun(B, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2.1);
       if (b.ai[i] !== AI.windup) continue;
-      const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
+      const f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
       if (charging(w, i)) {
         if (a.charge!.leaps) continue; // (small: the crouch says it)
         const x = b.x[i], y = b.y[i], ex = b.lockX[i], ey = b.lockY[i];
         if (a.charge!.thorns) { B.scuff(B.tintBuf, x, y, ex, ey, b.r[i] * 1.9, EARTH, (0.06 + 0.07 * f) * hourK()); continue; } // (a boar's: earth that begins to stir. Its pawing says the rest. A middling brown: in the evening the picture's dark end is steep, and a dark one came out black)
-        B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.12); // as wide as who comes down it, filling as he gets ready
-        B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.16);
+        runningAt(B, x, y, ex, ey, b.r[i] * 2.1, f, t);
       } else if (a.attack === ATTACK.slam) {
-        B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.slamRadius ?? 2, SLAM, 0.65 + 0.35 * f);
+        heavyBlow(B, b.lockX[i], b.lockY[i], a.slamRadius ?? 2, f, t);
       } else if (a.attack === ATTACK.grab) {
-        B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], 0.18, GRAB, 0.25 + 0.25 * f);
-      } else if (a.attack === ATTACK.melee && a.heavy) {
-        // (anyone smaller shows his blow by how he moves. why: design/2026-12-26-quiet-warnings)
+        runningAt(B, b.x[i], b.y[i], b.lockX[i], b.lockY[i], 0.7, f, t);
+      } else if (a.attack === ATTACK.melee && a.heavy && a.reach > LONG) {
         const reach = a.reach + b.r[i] + 0.5, face = b.face[i] * TAU;
-        B.ring(B.tintBuf, b.x[i], b.y[i], 0, reach, ENEMY, 0.05, ENEMY, 0.1 + 0.25 * f, face - 0.6, face + 0.6);
-      }
+        runningAt(B, b.x[i], b.y[i], b.x[i] + Math.cos(face) * reach, b.y[i] + Math.sin(face) * reach, 0.9, f, t);
+      } // (any other plain blow shows in how he moves)
     }
   }
 
@@ -859,3 +859,5 @@ export function zig(a: [number, number, number], b: [number, number, number], se
   }
   return out;
 }
+/** u of reach past which a heavy plain blow (a long fork's thrust) stirs the ground ahead of it: it lands farther off than his body lets one guess. */
+const LONG = 2;

@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, sunk, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
 import { LOAD_TOP } from './furrow-fx';
 import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
@@ -32,7 +32,8 @@ const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb0
 
 const FOE_H: Readonly<Partial<Record<number, number>>> = {
   [ARCH.oathSword]: 3.8, [ARCH.oathSpear]: 3.8, [ARCH.oathShield]: 3.8,
-  [ARCH.skeleton]: 2.3, [ARCH.deadDrummer]: 2.7, [ARCH.landlord]: 5.6, [ARCH.highwayman]: 2.7, [ARCH.crossbow]: 2.7, [ARCH.roper]: 2.3, [ARCH.doorwoman]: 2.9, [ARCH.fencer]: 2.7, [ARCH.captain]: 3.6, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.vidar]: 3.2, [ARCH.iceWall]: 3, [ARCH.sunpriest]: 4.5, [ARCH.mirror]: 3.7, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.bellTroll]: 6.8, [ARCH.bellCook]: 3.2, [ARCH.bellGate]: 3.4, [ARCH.bellLeg]: 2.6, [ARCH.bellLink]: 4.6, [ARCH.bellLid]: 2.4, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+  [ARCH.follower]: 3.1, [ARCH.tallShade]: 5.2, [ARCH.crossbow]: 2.7, [ARCH.roper]: 2.3, [ARCH.doorwoman]: 2.9, [ARCH.fencer]: 2.7, [ARCH.captain]: 3.6,
+  [ARCH.skeleton]: 2.3, [ARCH.deadDrummer]: 2.7, [ARCH.landlord]: 5.6, [ARCH.highwayman]: 2.7, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.vidar]: 3.2, [ARCH.iceWall]: 3, [ARCH.sunpriest]: 4.5, [ARCH.mirror]: 3.7, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.bellTroll]: 6.8, [ARCH.bellCook]: 3.2, [ARCH.bellGate]: 3.4, [ARCH.bellLeg]: 2.6, [ARCH.bellLink]: 4.6, [ARCH.bellLid]: 2.4, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
 /** The king stands on top of his barrow (oath-people.ts), or with `leaps` is on his way down from it. */
 export const onTop = (w: World, leaps = false): boolean => { const now = oathNow(w); return !!now && ((leaps && now.phase === OATH_PHASE.down && now.stage === 0) || now.phase === OATH_PHASE.march || (now.phase === OATH_PHASE.climbs && now.stage > 1)); };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
@@ -143,7 +144,7 @@ export class HudMarks {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || b.downed[i]) continue;
-      if (i === this.own || !barred(w, i)) continue;
+      if (i === this.own || !barred(w, i) || sunk(w, i)) continue;
       const chill = Math.min(1, b.chill[i]), burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
       if (Number.isNaN(p.x)) continue;

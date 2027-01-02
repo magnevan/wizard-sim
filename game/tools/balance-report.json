@@ -5843,6 +5843,188 @@
    ]
   },
   {
+   "archetype": "Follower",
+   "hp": 110,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 6.1,
+     "sustained": 6.1
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.8,
+     "sustained": 3.2
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 7.8,
+     "sustained": 7.8
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.3,
+     "sustained": 4.1
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.8,
+     "sustained": 3.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 7.6,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.5,
+     "sustained": 4
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 20.1,
+     "sustained": 20.1
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 9.2,
+     "sustained": 10.6
+    },
+    {
+     "spell": "Water spray",
+     "burst": 35.7,
+     "sustained": 35.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 4.7,
+     "sustained": 5.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.2,
+     "sustained": 5.2
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.8,
+     "sustained": 4.4
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.4,
+     "sustained": 5
+    },
+    {
+     "spell": "Water spray",
+     "burst": 3.3,
+     "sustained": 3.8
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.5,
+     "sustained": 6
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 3.2,
+     "sustained": 7.6
+    }
+   ]
+  },
+  {
+   "archetype": "Tall shade",
+   "hp": 260,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 14.3,
+     "sustained": 14.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 6.6,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 18.5,
+     "sustained": 18.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 7.9,
+     "sustained": 9.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 6.6,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 18.1,
+     "sustained": 18.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 8.3,
+     "sustained": 9.6
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 47.4,
+     "sustained": 47.4
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 21.8,
+     "sustained": 25.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 84.4,
+     "sustained": 84.4
+    },
+    {
+     "spell": "Rock",
+     "burst": 11.2,
+     "sustained": 13.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.2,
+     "sustained": 12.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 4.3,
+     "sustained": 10.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.4,
+     "sustained": 11.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 7.7,
+     "sustained": 8.9
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 6,
+     "sustained": 14.2
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 7.6,
+     "sustained": 18.1
+    }
+   ]
+  },
+  {
    "archetype": "Crossbowman",
    "hp": 75,
    "spells": [
@@ -6470,9 +6652,9 @@
   {
    "archetype": "Shade",
    "damage": 9,
-   "cycle": 1.65,
-   "dps": 5.5,
-   "secondsToKillWizard": 18.3,
+   "cycle": 1.85,
+   "dps": 4.9,
+   "secondsToKillWizard": 20.6,
    "speed": 4.4
   },
   {
@@ -6780,6 +6962,22 @@
    "speed": 3
   },
   {
+   "archetype": "Follower",
+   "damage": 13,
+   "cycle": 1.6,
+   "dps": 8.1,
+   "secondsToKillWizard": 12.3,
+   "speed": 5
+  },
+  {
+   "archetype": "Tall shade",
+   "damage": 24,
+   "cycle": 2.9,
+   "dps": 8.3,
+   "secondsToKillWizard": 12.1,
+   "speed": 2.6
+  },
+  {
    "archetype": "Crossbowman",
    "damage": 15,
    "cycle": 3.9,
@@ -6842,18 +7040,17 @@
   },
   {
    "name": "slower regen (R 0.35)",
-   "cleared": 4.5,
-   "clearedMin": 4,
+   "cleared": 4.3,
+   "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 9.5,
+   "downs": 9.8,
    "wipes": 4.3,
-   "kills": 39.3,
-   "damageTaken": 1608.3,
+   "kills": 39.8,
+   "damageTaken": 1535.5,
    "clearSeconds": [
     9.5,
     21.1,
-    7.7,
-    20.9
+    7.7
    ]
   },
   {
@@ -6864,7 +7061,7 @@
    "downs": 4.3,
    "wipes": 1.5,
    "kills": 54.5,
-   "damageTaken": 1407.8,
+   "damageTaken": 1418.3,
    "clearSeconds": [
     9.5,
     22.6,
@@ -6893,13 +7090,13 @@
   },
   {
    "name": "enemies 1.5x tougher",
-   "cleared": 5,
-   "clearedMin": 5,
+   "cleared": 4.8,
+   "clearedMin": 4,
    "clearedMax": 5,
-   "downs": 8,
-   "wipes": 2.8,
-   "kills": 34.3,
-   "damageTaken": 1672.5,
+   "downs": 8.5,
+   "wipes": 3,
+   "kills": 34.5,
+   "damageTaken": 1705.8,
    "clearSeconds": [
     12.9,
     21,
@@ -6910,13 +7107,13 @@
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 4.8,
+   "cleared": 5.3,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 8,
-   "wipes": 3.5,
-   "kills": 40.5,
-   "damageTaken": 1458.3,
+   "downs": 7.5,
+   "wipes": 3,
+   "kills": 42.3,
+   "damageTaken": 1444.5,
    "clearSeconds": [
     11.6,
     13.4,

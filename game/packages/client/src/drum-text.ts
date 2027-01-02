@@ -2,7 +2,7 @@
  * The prompts of the sergeant's lesson in the guards' yard (sim yard-lesson.ts, drum.ts): one at a time, for this seat by
  * what it has done, as keys over a few words, as the yard's are (yard-text.ts).
  */
-import { BIND, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, T, atHer, bindingSlots, canHop, drumAt, drumOver, freeBindings, hopNow, hopsOf, lineBegun, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
+import { BIND, BOUT_PHASE, BOUT_SEAT, BS, DID, DRUM, DRUM_PHASE, DS, EL, MAX_SEATS, T, atHer, bindingSlots, canHop, drumAt, drumOver, sigilReady, hopNow, hopsOf, lineBegun, onFloor, practiceDrum, type World } from '@wizard-sim/sim';
 import { CONJURE, type YardPrompt } from './yard-text';
 
 const HOP: YardPrompt = { head: 'Hop back', keys: [{ key: 'shift' }, 'plus', { key: 'rmb' }] };
@@ -17,7 +17,7 @@ const HEAVY_NEAR = DRUM.core + 2.3;
 
 /** The blade's keys; with every Binding in another Sigil spell (a snare, Haste), how to get one back first. */
 function bladePrompt(w: World, i: number): YardPrompt {
-  if (w.seats.weapon[i] || freeBindings(w, i) >= 1) return CONJURE;
+  if (sigilReady(w, i)) return CONJURE;
   return bindingSlots(w, i).some(([kind]) => kind === BIND.cooling) ? COMING_BACK : LET_GO;
 }
 

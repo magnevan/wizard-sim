@@ -15,7 +15,7 @@ supersedes: [design/2026-12-14-lens-cut]
 
 **Why.** Magne, 2027-01-02: "This might be temporary. But since we don't have a sigil right click spell. Could we make it just conjure a magical floating light? It shouldn't bind a sigil" ... "We could give it some cute interactions like taking on the color of spells its hit with" (project message `cmsg_015LhQh3tCiWgMi5drVsw856RPdP6FcqAtYKwDN8HZGydD`). The spell had been empty since the Lens was cut, and the Lens stays cut.
 
-**Trade-off.** The Sigil key still asks for a Binding before it takes a queue slot (free, or on its way back), as it does for every Sigil spell. So somebody whose Bindings are all in use can't throw a light, unless they hold a weapon.
+**Trade-off.** A Sigil still needs a free Binding [to be queued and cast](2027-01-02-sigil-needs-a-free-binding.md), so somebody whose Bindings are all in use can't throw a light.
 
 **Rejected.**
 

@@ -137,11 +137,11 @@ function abreast(w: World, i: number, tx: number, ty: number, r: number): [numbe
 const rings = (w: World, j: number): boolean => shoots(w, j) && ARCHETYPES[w.bodies.arch[j]].attack === ATTACK.bolt && !ARCHETYPES[w.bodies.arch[j]].bolt?.magic && runOf(w, j) > 0 && !glassed(w, j);
 /**
  * Where archer i's place is round wizard t, `r` u off, or the next step on its way round; null where nobody surrounds, or its way is
- * shut. The places are HUNT.ring of the whole way round, as far from each other as they can be, in the order the archers stand in
+ * shut. The places are `round` of the whole way round, as far from each other as they can be, in the order the archers stand in
  * now, so nobody crosses another's way. In the middle is where t will be in HUNT.before s.
  */
-export function ringSpot(w: World, i: number, t: number, r: number): [number, number] | null {
-  if (!HUNT.ring || !w.mode.hunts || t >= MAX_SEATS || !rings(w, i)) return null;
+export function ringSpot(w: World, i: number, t: number, r: number, round = HUNT.ring): [number, number] | null {
+  if (!round || !w.mode.hunts || t >= MAX_SEATS || !rings(w, i)) return null;
   const b = w.bodies, [wx, wy] = walkOf(w, t, HUNT.before), cx = b.x[t] + wx, cy = b.y[t] + wy, mine = atan2Turns(b.y[i] - cy, b.x[i] - cx);
   let n = 1, before = 0, sum = 0;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
@@ -151,7 +151,7 @@ export function ringSpot(w: World, i: number, t: number, r: number): [number, nu
     if (off < 0 || (off === 0 && j < i)) before++;
   }
   // (no more than a sixth of the way round at a time: straight to the other side leads past the wizard)
-  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * HUNT.ring)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
+  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * round)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
 }
 /** From how far off its place in a ring an archer starts to run there, u; twice that far it is at full pace. */

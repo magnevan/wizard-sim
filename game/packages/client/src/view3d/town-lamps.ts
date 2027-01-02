@@ -1,12 +1,12 @@
 /**
- * The lamps whose light keeps something out: the shadow town's (sim trip.ts), an iron street lamp, dark or burning, and the ones round
- * the old stones (sim stag.ts). Each has the pool of light no shade comes into. The pool is
- * drawn as wide as the rule is, with a clear edge, so where it ends is where they stop. A dark one keeps an ember in its glass, so
+ * The lamps whose light something can't bear: the shadow town's (sim trip.ts), an iron street lamp, dark or burning, and the ones round
+ * the old stones (sim stag.ts). Each has its pool of light, in which no shade is smoke. The pool is
+ * drawn as wide as the rule is, and fades toward its end, past which they can be smoke again. A dark one keeps an ember in its glass, so
  * it looks like something that would take a flame; Fire on it spreads light at its foot as it catches, and it bursts alight.
  * Read from the world each frame. why: design/2026-12-27-the-dark-town-tells-you, code/2026-12-28-chalk-turf-and-lamplight
  */
 import * as THREE from 'three';
-import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, inLamps, isDark, taleEnded, type World } from '@wizard-sim/sim';
+import { MAX_LAMPS, TRIP, townLamp, townLampFails, townLampHeat, townLampLit, inLamps, isDark, taleEnded, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { groundSheet, layOver } from './ground-sheet';
 import { LANTERN } from './lantern';
@@ -22,10 +22,10 @@ const RISES = 0.7;
 const WARM = 0xffb45a;
 /**
  * The pool on the ground: paler than the glass, since by day an orange veil over pale ground reads as a brown stain. Strong and pale at the lamp's
- * foot, nearly gone further out, and at its very end a thin golden thread, uneven round the ring, so the end is found without a flat disc.
- * thread: its middle and half its width, as a share of the pool's radius; px across the picture.
+ * foot, even further out, and then it fades over its last third, unevenly round, with no band or brighter rim, which would be a drawn circle.
+ * gone: between which shares of the pool's radius the light ends; px across the picture.
  */
-const POOL = { foot: [255, 220, 150], end: [255, 168, 58], px: 512, strong: 0.8, fall: 2.4, veil: 0.075, thread: [0.965, 0.013], bright: 1 };
+const POOL = { foot: [255, 220, 150], end: [255, 200, 118], px: 512, strong: 0.8, fall: 2.4, veil: 0.13, gone: [0.6, 1] };
 /** u wide the glow round a burning lantern is. */
 const HALO = 3.4;
 /** A dark lamp's ember: u wide, how bright at its least and by how much more, and rad/s of its breath. */
@@ -48,14 +48,14 @@ let art: THREE.CanvasTexture | null = null;
 function poolArt(): THREE.Texture {
   if (art) { const own = art.clone(); own.needsUpdate = true; return own; }
   const n = POOL.px, c = document.createElement('canvas'); c.width = c.height = n;
-  const g = c.getContext('2d')!, d = g.createImageData(n, n), [mid, half] = POOL.thread;
+  const g = c.getContext('2d')!, d = g.createImageData(n, n), [from, to] = POOL.gone;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = (i + 0.5) / (n / 2) - 1, y = (j + 0.5) / (n / 2) - 1, r = Math.hypot(x, y), a = Math.atan2(y, x), q = 4 * (j * n + i);
-    const uneven = 0.55 + 0.25 * Math.sin(a * 5 + 1.3) + 0.2 * Math.sin(a * 11 + 4.1), off = (r - mid - 0.006 * Math.sin(a * 7) - 0.004 * Math.sin(a * 17 + 2)) / half;
-    const lit = r < mid ? POOL.strong * (1 - r / mid) ** POOL.fall + POOL.veil * (1 + 1.2 * r * r) : 0;
-    const out = Math.min(1, Math.max(0, (r - 0.86) / 0.08));
+    const x = (i + 0.5) / (n / 2) - 1, y = (j + 0.5) / (n / 2) - 1, a = Math.atan2(y, x), q = 4 * (j * n + i);
+    const r = Math.hypot(x, y) * (1 + 0.03 * Math.sin(a * 3 + 1.3) + 0.018 * Math.sin(a * 7 + 4.1)), k0 = Math.min(1, Math.max(0, (r - from) / (to - from))), left = 1 - k0 * k0 * (3 - 2 * k0);
+    const lit = POOL.strong * Math.max(0, 1 - r) ** POOL.fall + POOL.veil;
+    const out = Math.min(1, Math.max(0, (r - 0.3) / 0.6));
     for (let k = 0; k < 3; k++) d.data[q + k] = POOL.foot[k] + (POOL.end[k] - POOL.foot[k]) * out;
-    d.data[q + 3] = 255 * Math.min(1, lit + POOL.bright * uneven * Math.exp(-off * off) + 0.13 * Math.exp(-(((r - mid) / 0.05) ** 2)) * (r < 0.995 ? 1 : 0));
+    d.data[q + 3] = 255 * Math.min(1, lit * left);
   }
   g.putImageData(d, 0, 0);
   art = new THREE.CanvasTexture(c); art.colorSpace = THREE.SRGBColorSpace;
@@ -66,11 +66,11 @@ function poolArt(): THREE.Texture {
 export interface LampKind { /** A kit model, or what makes one. */ model: string | (() => THREE.Object3D | null); flame: readonly [number, number, number]; light: number; /** How strong its pool on the ground is drawn: less where it lights the ground itself too. */ pool: number; /** u across of its burning glass, drawn in front of it, where the lantern hides its own flame. */ core?: number }
 const TOWN: LampKind = { model: 'iron-street-lamp', flame: LANTERN['dress.iron-street-lamp'], light: TRIP.town.light, pool: 0.62 };
 /** One lamp now: where (sim u), and how near a dark one is to catching, 0 to 1. `ember`: it keeps one while it is out. */
-export interface LampNow { x: number; y: number; lit: boolean; heat: number; ember: boolean; /** The way it is turned (radians), where it isn't always the same; and the share of its light it gives. */ turn?: number; share?: number }
+export interface LampNow { x: number; y: number; lit: boolean; heat: number; ember: boolean; /** The way it is turned (radians), where it isn't always the same; and the share of its light it gives. */ turn?: number; share?: number; /** How near a lit one is to going out, 0 to 1. */ fails?: number }
 /** The town's; null where there is none. (The fights to rate stand in this street too, where no Fire lights them; and no Fire does in the lamps' town by day, or once its story is over.) */
-export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), ember: !!w.trip && (!inLamps(w) || (isDark(w) && !taleEnded(w))) } : null; });
+export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), fails: townLampFails(w, n), ember: !!w.trip && (!inLamps(w) || (isDark(w) && !taleEnded(w))) } : null; });
 
-interface Lamp { stand: THREE.Group; model: THREE.Object3D; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; core?: THREE.Sprite; shade?: LampShade; k: number; lit: boolean; burst: number }
+interface Lamp { stand: THREE.Group; model: THREE.Object3D; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; core?: THREE.Sprite; shade?: LampShade; k: number; lit: boolean; burst: number; /** How much of its light it gives as it gutters. */ flick: number }
 
 export class TownLamps {
   private group = tag(new THREE.Group(), 'props');
@@ -89,7 +89,7 @@ export class TownLamps {
     stand.add(model);
     const pool = new THREE.Mesh(groundSheet(this.kind.light * 2), new THREE.MeshBasicMaterial({ ...light, color: 0xffffff, map: poolArt() }));
     pool.position.y = 0.02; pool.material.map!.center.set(0.5, 0.5);
-    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.2, 0.85], [0.35, 0.45], [0.5, 0.2], [0.65, 0.08], [0.8, 0.025], [1, 0]]) }));
     halo.position.set(...this.kind.flame);
     pool.raycast = halo.raycast = () => {};
     stand.add(pool, halo);
@@ -97,7 +97,7 @@ export class TownLamps {
     // (toward the camera, which always looks the same way)
     if (core) { core.position.set(...this.kind.flame).add(BEFORE); core.scale.setScalar(this.kind.core!); core.raycast = () => {}; stand.add(core); }
     this.group.add(stand);
-    return { stand, model, pool, halo, core, k: -1, lit: true, burst: 0 };
+    return { stand, model, pool, halo, core, k: -1, lit: true, burst: 0, flick: 1 };
   }
 
   /** `pools`: how much of the pools to draw, 0 to 1; `casts`: who throws a shadow in their light, where that is told. */
@@ -113,7 +113,7 @@ export class TownLamps {
       this.lamps[n] = l;
       // (each time: the next land's lamps stand elsewhere)
       l.stand.visible = true; l.stand.position.copy(ground(m.x, m.y)); layOver(l.pool.geometry, l.stand.position);
-      const { lit, heat, share = 1 } = m;
+      const { lit, heat, share = 1, fails = 0 } = m;
       if (m.turn !== undefined) {
         l.model.rotation.y = m.turn;
         const flame = l.halo.position.set(...this.kind.flame).applyAxisAngle(UP, m.turn);
@@ -123,7 +123,10 @@ export class TownLamps {
       if (lit && !l.lit) l.burst = 1;
       l.lit = lit; l.burst = Math.max(0, l.burst - dt * CATCH.over);
       l.k = Math.max(0, Math.min(1, l.k + (lit ? dt : -dt) / RISES));
-      const flick = 0.94 + 0.06 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n), out = 1 - (1 - l.k) ** 3;
+      // (drained, it gutters: dimmer, and with deeper and longer dips the nearer it is to going out. Its light ends where it did)
+      const dips = Math.max(0, Math.sin(t * 13 + n) * Math.sin(t * 7.7 + n * 1.3) + 0.5 * Math.sin(t * 29)) * Math.min(1, fails * 1.6);
+      const flick = (0.94 + 0.06 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n)) * (1 - 0.45 * fails) * (1 - 0.6 * dips), out = 1 - (1 - l.k) ** 3;
+      l.flick = flick;
       const ember = !m.ember ? 0 : (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
@@ -145,7 +148,7 @@ export class TownLamps {
     for (const { l, d } of near) {
       if (MOOD_U.mdGlows.value >= MOOD_U.mdGlow.value.length) return;
       const p = l.stand.position, f = l.halo.position;
-      MOOD_U.mdGlow.value[MOOD_U.mdGlows.value++].set(p.x + f.x, p.y + f.y, p.z + f.z, SHINE.power * l.k * Math.min(1, (SHINE.far - d) / SHINE.fades));
+      MOOD_U.mdGlow.value[MOOD_U.mdGlows.value++].set(p.x + f.x, p.y + f.y, p.z + f.z, SHINE.power * l.k * l.flick * Math.min(1, (SHINE.far - d) / SHINE.fades));
     }
   }
 }

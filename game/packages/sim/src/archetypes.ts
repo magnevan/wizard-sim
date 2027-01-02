@@ -135,8 +135,8 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'tear', name: 'Portal', question: 'What shuts it?', radius: 0.7, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, onlyArcane: true },
   // A stretch of the armillary's ring where it hangs in the paving (court-ring.ts).
   { id: 'ring', name: 'Loose ring', question: 'What shifts it?', radius: 0.9, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, inStone: true, onlyEarth: true },
-  // The shadow town's (trip.ts): a shape that comes out of the dark and won't cross a lit lamp's light, and the lamps, which only Fire touches.
-  { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.75, cooldown: 1.1, damage: 9, knockback: 2 },
+  // The shadow town's (trip.ts): a shape that comes out of the dark and loses its smoke in a lit lamp's light, and the lamps, which only Fire touches.
+  { id: 'shade', name: 'Shade', question: 'Where will it stand up?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.75, cooldown: 1.1, damage: 9, knockback: 2 },
   { id: 'lamp', name: 'Dark lamp', question: 'Can you light it?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
   // The dead and the sun cult (foes.ts, their test room). They fight as goblins, brutes and shamans do for now: what each of them asks of you is still to be designed.
   { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3, charge: { from: 2.5, to: 6, windup: 0.4, speed: 14, time: 0.55, damage: 6, rest: 2, leaps: true } },

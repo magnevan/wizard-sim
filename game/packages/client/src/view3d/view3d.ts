@@ -283,7 +283,7 @@ export class View3D implements GameView {
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private mine?: MineView;
-  private under = false;
+  private under: 'dark' | 'night' | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
@@ -706,19 +706,20 @@ export class View3D implements GameView {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
     const m = (this.mood = applyMood((this.look && !opt('mood') ? moodOf(this.look) : this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.hour = undefined; this.under = false;
+    this.hour = undefined; this.under = null;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
     return m;
   }
 
-  /** Lamplight while the rooms of a made fight are under ground, and the scene's own light after. */
+  /** Lamplight while the rooms of a made fight are under ground, night for a fight by night, and the scene's own light after. */
   private goUnder(w: World): void {
-    const on = !!challengeNow(w)?.fight.dark && !lookOf(w) && this.kit.name === sceneOf(w.def.id) && !opt('mood');
+    const f = lookOf(w) || this.kit.name !== sceneOf(w.def.id) || opt('mood') ? undefined : challengeNow(w)?.fight, on = f?.dark ? 'dark' : f?.night ? 'night' : null;
     if (on === this.under) return;
     this.under = on;
-    if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
+    const st = { renderer: this.renderer, scene: this.scene, sun: this.sun }, graded = opt('grade') === null;
+    if (on === 'night') this.mood = setHour(HOUR.late, st, graded); else if (on) this.mood = setUnder(st, graded); else this.setLight(this.kit.name);
   }
 
   /** To a fight's own place and back to the land (places.ts). */

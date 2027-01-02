@@ -251,7 +251,7 @@ const shadeHands = (w: World): ShadeHands => ({
   turn: (i, face) => turnToward(w, i, face, WALK_TURN),
   state: (i, ai) => setAi(w, i, ai),
   strike: (i, t, damage, knock, dx, dy) => strike(w, i, t, damage, knock, dx, dy),
-  prey: (i, t) => isPrey(w, i, t),
+  prey: (i, t) => isPrey(w, i, t) && !w.mode.spares?.(w, t),
 });
 
 export function tickEnemies(w: World): void {

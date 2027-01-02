@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, challengeNow, chiefOf, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, KIND, MAX_BODIES, MAX_SEATS, QUEUE_MAX, challengeNow, chiefOf, HOUR, isDark, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { Captions } from '../captions';
@@ -30,12 +30,14 @@ import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
 import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
-import { MOODS, applyMood, skyOf, sunAt, type Mood } from '../world/mood';
+import { MOODS, applyMood, nightK, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
 import { MineView } from '../view3d/mine';
 import { TwistView } from '../view3d/twists';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
+import { setHour } from '../world/hours';
+import { setGrade } from '../view3d/fx/stage';
 import { setupStage } from '../world/stage-lights';
 import grassUrl from '../../../../content/generated/textures/lawn.png?url';
 
@@ -96,8 +98,10 @@ export class Stage implements Watched {
   private piece: SetPieceView | null = null;
   private mine?: MineView;
   private places: PlaceView | null = null;
-  /** The light of a fight's own place, while one is drawn. */
+  /** The light of a fight's own place, while one is drawn, or the night's. */
   private own: Mood | null = null;
+  /** Which light it is: a mood's name, `day` or `night`. */
+  private light = 'day';
   /** Is it dimmed for a fight under ground, and the sun and sky as they are without. */
   private under = false; private was: [number, number] | null = null;
   private risen: DeadRise | null = null;
@@ -335,8 +339,14 @@ export class Stage implements Watched {
 
   /** To a fight's own place and back to the field. */
   private goPlace(w: World, now: number, at: (i: number) => readonly [number, number]): void {
-    const look = lookOf(w), to = look ? MOODS[moodOf(look)] : null;
-    if (to !== this.own) { applyMood(look ? moodOf(look) : 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }); this.own = to; this.under = false; this.was = null; }
+    const look = lookOf(w), night = !look && (!!challengeNow(w)?.fight.night || isDark(w)), to = look ? moodOf(look) : night ? 'night' : 'day';
+    if (to !== this.light) {
+      const st = { renderer: this.renderer, scene: this.scene, sun: this.sun }, m = applyMood(night ? 'golden' : to, st);
+      setGrade(0); this.own = night ? setHour(HOUR.late, st, true) : look ? m : null;
+      this.light = to; this.under = false; this.was = null; this.spells.lights.dark = nightK(this.own ?? MOODS.day);
+    }
+    // (by night a light goes with each wizard, as in the game)
+    if (night) this.spells.lights.carried(Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && w.bodies.kind[s] === KIND.wizard).map((s) => { const [x, y] = at(s); return new THREE.Vector3(sceneX(x), 0, sceneZ(y)); }), 1);
     this.field.visible = !look; if (this.stones) this.stones.visible = !look;
     if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at); else this.places?.hide();
   }

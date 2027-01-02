@@ -272,12 +272,15 @@ describe('along the road', () => {
     expect(stopPhase(w, 'village')).toBe(STOP_PHASE.won);
     expect(out.filter((name) => name === 'folk:relief').length).toBe(1);
   });
-  it('the two lamps that burn as the town is laid were not lit by anybody, and shades gather once a pack', () => {
-    const w = room(1, undefined, 3, 'trip'), was = foes(w, ARCH.shade).length;
+  it('the two lamps that burn as the town is laid were not lit by anybody; shades gather once each time they come; and with them beaten each lamp is heard to catch', () => {
+    const w = room(1, undefined, 3, 'trip'), b = w.bodies, all = [ARCH.shade, ARCH.follower, ARCH.tallShade], beaten = (): void => { for (const a of all) for (const i of foes(w, a)) b.hp[i] = 0; };
+    const sounds = (secs: number): string[] => heard(w, secs, () => stand(w, 'town')).filter((name) => name === 'town:lamp' || name === 'shades:come');
     stand(w, 'town');
-    const out = heard(w, 20);
-    expect(foes(w, ARCH.shade).length).toBeGreaterThan(was); expect([0, 1].map((n) => w.trip!.lamps[n])).toEqual([1, 1]);
-    expect(out).not.toContain('town:lamp'); expect(out).toContain('shades:come');
+    expect(sounds(6)).toEqual([]); expect([0, 1].map((n) => w.trip!.lamps[n])).toEqual([1, 1]);
+    for (let n = 0; n < 2; n++) { beaten(); expect(sounds(6)).toEqual(['shades:come']); }
+    // (the tall one may have put some out)
+    beaten(); const dark = w.trip!.lamps.slice(0, 5).filter((v) => !v).length;
+    expect(sounds(6)).toEqual(Array.from({ length: dark }, () => 'town:lamp'));
   });
   it('the dead are heard where they come up, and those who have seen you no longer mutter', () => {
     const w = room(1, undefined, 3, 'trip2');

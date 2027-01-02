@@ -163,6 +163,10 @@ export interface Mode {
   readonly hunts?: boolean;
   /** Its shades go as smoke, and followers and tall ones come with them (shades.ts). */
   readonly shades?: boolean;
+  /** Is this spot in a light that no shade can be smoke in? */
+  lamplit?(w: World, x: number, y: number): boolean;
+  /** Is body i, a shade, one who stays out of the light and is never smoke (trip.ts)? */
+  staysOut?(w: World, i: number): boolean;
   /** Does body i stand on something that floats, so that the water is nothing to it? */
   aboard?(w: World, i: number): boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */

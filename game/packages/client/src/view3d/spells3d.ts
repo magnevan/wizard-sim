@@ -108,6 +108,8 @@ export interface SpellFrame {
   weaponBase?: Bodies3D['weaponBase'];
   staffTip?: (i: number) => THREE.Vector3 | null;
   bodyAt?: (i: number) => [number, number];
+  /** Ticks late that a seat's Blink of that tick began to be run (dash.ts). */
+  dashLate?: (who: number, tick: number) => number;
   /** Where body i's spells leave its hands as drawn (sim x, height, sim y), or null: the spray's nozzle follows it. */
   castAt?: (i: number) => [number, number, number] | null;
   /** Where seat i's open hand is as drawn, the one without the staff, in castAt's terms. */
@@ -589,7 +591,7 @@ export class Spells3D {
       if (wetOn) this.wetGround.update(w, t, this.real('water') ? this.water.rains : []); else this.wetGround.decal.cover(null);
       prof.end();
     }
-    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
+    prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt, dashLate: o.dashLate }); prof.end();
     prof.begin('fluid casts');
     this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras, this.arcane.airs);
     this.keep(this.fluidShaders, false);

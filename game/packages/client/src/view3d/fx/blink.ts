@@ -6,6 +6,7 @@ import { knobUniforms } from './knobs3d';
 import { premulMaterial } from './particles';
 import type { Batch, RGB } from './standins-batch';
 import { LIFE, type Rec } from './standins-notes';
+import { DashTrail } from './dash-trail';
 
 const K = knobUniforms('3d.shield.blink', {
   uKRim: [1, { min: 0, max: 2, help: 'Brightness at the glass edges' }],
@@ -22,12 +23,12 @@ const ramp = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, 
 
 // Bake one standing wizard, including staff, for all events. A replay can reconstruct
 // its pose and facing without sampling the animated body at the moment of the jump.
-function silhouette(): THREE.BufferGeometry | undefined {
+export function silhouette(move = 'walk', t = 0): THREE.BufferGeometry | undefined {
   const m = model('wizard');
   if (!m) return;
   const blank = new THREE.MeshBasicMaterial();
   const inst = instance('wizard', m, () => blank);
-  pose(inst, m, { move: 'walk', t: 0, face: 0, flash: false });
+  pose(inst, m, { move, t, face: 0, flash: false });
   inst.root.scale.setScalar(BODY_SCALE);
   inst.root.updateMatrixWorld(true);
   const points: number[] = [], indices: number[] = [], p = new THREE.Vector3();
@@ -114,10 +115,11 @@ const BLANK = new THREE.BufferGeometry()
 export class Blink {
   readonly group = new THREE.Group();
   private body?: THREE.BufferGeometry;
+  private readonly trail = new DashTrail();
   private readonly pool: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
 
   /** The first pane is made with the effects, not at the first blink: the loading screen compiles it. why: code/2026-12-22-fight-programs */
-  constructor() { this.add(BLANK); }
+  constructor() { this.add(BLANK); this.group.add(this.trail.group); }
 
   private add(geo: THREE.BufferGeometry): THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> {
     const mesh = new THREE.Mesh(geo, pane());
@@ -129,8 +131,11 @@ export class Blink {
     return mesh;
   }
 
-  begin(): void {
+  /** `dark`: how dark the hour is (SpellLights.dark). */
+  begin(dark = 0): void {
     for (const mesh of this.pool) mesh.visible = false;
+    this.trail.dark = dark;
+    this.trail.begin();
   }
 
   private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number, still = 0, mark = 0, pull = 0): void {
@@ -160,6 +165,7 @@ export class Blink {
   }
 
   draw(b: Batch, r: Rec, t: number): void {
+    if (r.run) { this.trail.draw(b, r, t); return; }
     const { x, y, x2, y2 } = r, g = b.glowBuf;
     if (t < .28) {
       this.body ??= silhouette();
@@ -193,6 +199,7 @@ export class Blink {
 
   dispose(): void {
     this.body?.dispose();
+    this.trail.dispose();
     for (const mesh of this.pool) mesh.material.dispose();
   }
 }

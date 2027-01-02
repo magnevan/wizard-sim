@@ -322,18 +322,29 @@ function blinkShort(w: World, i: number): { x: number; y: number; need?: number 
   if (possessed(w, i) || d < 1e-6) return null;
   const dx = (tx - x) / d, dy = (ty - y) / d;
   const paid = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
-  let far = Infinity;
-  if (CASTING.blinkStops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = Math.min(far, at - b.r[i]); }
-  if (CASTING.blinkStops >= 2) for (let j = firstFoe(w); j < b.kind.length; j++) {
-    if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
-    const ax = b.x[j] - x, ay = b.y[j] - y, on = ax * dx + ay * dy;
-    if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);
-  }
+  let far = blinkWay(w, i, x, y, dx, dy, d, CASTING.blinkStops);
   const clear = far === Infinity;
   far = Math.max(0, Math.min(far, paid));
   if (far >= d) return null;
   const [gx, gy] = freeSpot(w, i, x + dx * far, y + dy * far);
   return { x: gx, y: gy, ...(clear && { need: blinkCost(w, i) + blinkFar(d) }) };
+}
+/** How far seat i gets from (x, y) along the unit (dx, dy), within `d` u, before something that a Blink can't go through at `stops` (CASTING.blinkStops) is in the way; Infinity when nothing is. */
+function blinkWay(w: World, i: number, x: number, y: number, dx: number, dy: number, d: number, stops: number): number {
+  const b = w.bodies;
+  let far = Infinity;
+  if (stops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = at - b.r[i]; }
+  if (stops >= 2) for (let j = firstFoe(w); j < b.kind.length; j++) {
+    if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
+    const ax = b.x[j] - x, ay = b.y[j] - y, on = ax * dx + ay * dy;
+    if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);
+  }
+  return far;
+}
+/** Is the straight way of seat i from (x, y) to (tx, ty) open, no rock, wall or big enemy on it? For who draws a Blink: with the trial off it goes through them. */
+export function blinkOpen(w: World, i: number, x: number, y: number, tx: number, ty: number): boolean {
+  const d = len(tx - x, ty - y);
+  return d < 1e-6 || blinkWay(w, i, x, y, (tx - x) / d, (ty - y) / d, d, 2) === Infinity;
 }
 /** The enemies a Blink can't go through at blinkStops 2: the big ones, and who carries a shield or a wheel. */
 const blinkWall = (arch: number): boolean => !!ARCHETYPES[arch].heavy || arch === ARCH.shieldbearer || arch === ARCH.wheeler;

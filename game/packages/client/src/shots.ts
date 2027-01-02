@@ -558,6 +558,10 @@ const SHOTS: Record<string, Shot> = {
   'lookout-harbor': { room: 'district', wiz: [[162, 291], [164, 291.8]], gob: [], face: 0.75 },
   'lookout-ward': { room: 'district', wiz: [[310, 144], [312, 144.8]], gob: [], face: 0.25 },
   // the infirmary's lawn by the beds (the grass: kit-ground.ts), one wizard standing on it
+  // a Blink over the lawn past three goblins, run by the body (view3d/dash.ts); dash-stone: on the plaza; dash-wall: through a rock wall, so it vanishes and comes back (a film from its first tick)
+  'dash-lawn': { room: 'survive', wiz: [[97, 72]], gob: [[103.5, 70.6], [106, 73.2], [109, 69.6]], face: 0, spell: 'shield/tap', at: [113, 71], ticks: 14, hold: true },
+  'dash-stone': { wiz: [[137, 135.5]], gob: [[143.5, 134.4], [146, 136.6]], face: 0, spell: 'shield/tap', at: [153, 134.5], ticks: 14, hold: true },
+  'dash-wall': { wiz: [[137, 135.5]], gob: [], face: 0, spell: 'shield/tap', at: [153, 134.5], wall: [145, 131.5, 145, 138.5], ticks: 14, hold: true },
   infirmary: { room: 'infirmary', wiz: [[150, 70], [152, 70.8]], gob: [], face: 0.75 },
   // the hurt at the freed well (sim patients.ts; open with &at=free, for the bodies' own size &cam=30)
   'hurt-lying': { room: 'infirmary', wiz: [[66, 42], [71, 43]], gob: [], face: 0.6, hurt: 'lying' },

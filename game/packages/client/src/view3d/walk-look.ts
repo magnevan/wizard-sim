@@ -7,7 +7,7 @@
  * doesn't know, and the mouse aims through the same camera.
  * why: design/2026-12-28-the-view-ahead-heeds-the-way-you-go
  */
-import { KIND, MAX_SEATS, PHASE_ENC, THING, oxNow, thingOf, type RoomDef, type World } from '@wizard-sim/sim';
+import { KIND, MAX_SEATS, PHASE_ENC, THING, oxNow, thingOf, type RoomDef, type World, firstFoe } from '@wizard-sim/sim';
 import { coming } from '../edge-marks-core';
 import { VIEW_H } from './camera3d';
 
@@ -39,7 +39,7 @@ const AWAY = 25;
 export function foeBelow(w: World, cx: number, cy: number, viewH: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies, scale = viewH / VIEW_H;
   if (w.enc.state[0] === PHASE_ENC.over) return false;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+  for (let i = firstFoe(w); i < b.kind.length; i++) {
     const t = b.target[i];
     if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0 || (t >= 0 && (t >= MAX_SEATS || !mine(t)))) continue;
     const down = b.y[i] - cy;

@@ -4,7 +4,9 @@
  *
  * All of its state is in w.piece, in typed arrays, so a fight with it replays and rolls back as any other. why: design/2027-01-01-set-pieces-as-data
  */
+import { RIVAL_TIER } from './rival-tiers';
 import { standsBy } from './archetypes';
+import { ARCH } from './archetypes';
 import { FOE_ARCH } from './challenge-sizes';
 import { BOONS, PLACES, type Act, type Boon, type Challenge, type Door, type Effect, type Foes, type Hall, type Spot, type Thing } from './challenges';
 import { WALL } from './compile';
@@ -257,7 +259,7 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
   for (let i = firstFoe(w); i < MAX_BODIES; i++) {
     const here = b.kind[i] === KIND.enemy && b.hp[i] > 0, arch = p.was[i];
     if (arch && !here) acts.forEach((a, k) => {
-      if (!('falls' in a.when) || (a.when.falls === 'any' ? standsBy(arch) : FOE_ARCH[a.when.falls] !== arch)) return;
+      if (!('falls' in a.when) || (a.when.falls === 'any' ? standsBy(arch) : FOE_ARCH[a.when.falls] !== arch || (arch === ARCH.rival && RIVAL_TIER[a.when.falls] !== w.rivals?.tier[i]))) return;
       if (++p.fell[k] % (a.when.nth ?? 1) === 0) go(k, -1, p.px[i], p.py[i]);
     });
     p.was[i] = here ? b.arch[i] : 0; p.px[i] = b.x[i]; p.py[i] = b.y[i];

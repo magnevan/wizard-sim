@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone, isRival } from '@wizard-sim/sim';
 import { LOAD_TOP } from './furrow-fx';
 import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
@@ -77,6 +77,7 @@ const barred = (w: World, i: number): boolean => {
   if (lordBeaten(w, i)) return false;
   if (vidarDone(w, i)) return false; // he kneels there, and nobody fights him any more
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
+  if (isRival(w, i)) return true; // always: its red tells him from a friend
   if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || (bellShare(w, i) ?? 1) < 1 || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };

@@ -25,7 +25,7 @@ import { BURN } from './tally';
 import { isRival, EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
 import { helped } from './worn';
 import { healedInFight, metInFight } from './fighting';
-import { rivalHarm } from './rivals';
+import { noMoreFreezes, rivalHarm } from './rivals';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -450,7 +450,7 @@ export function dry(w: World, t: number, amount: number): void {
 /** A wet body cold enough freezes. `src`: whose cold or water it is, -1 the ground's. */
 export function tryFreeze(w: World, t: number, src = -1): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t)) freezeBody(w, t, src);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t) && !noMoreFreezes(w, src)) freezeBody(w, t, src);
 }
 
 /** Wizards and the guards beside them thaw sooner than enemies: they can do nothing meanwhile. */

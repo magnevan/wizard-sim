@@ -54,7 +54,7 @@ export const RIVAL: readonly RivalTier[] = [
 export const RIVAL_TIER: Readonly<Partial<Record<Foe, number>>> = { apprentice: 0, wizard: 1, 'master wizard': 2 };
 
 /** s an enemy wizard sees late at the most, in ticks: how far back `px` and `py` go. */
-export const LATEST = 32;
+export const LATEST = 40;
 /** Per seat, what the enemy wizard in it is about (rivals.ts); `px` and `py` are where every seat's body was of late, and `lock` the ticks until any of them may freeze somebody again. */
 export interface Rivals {
   tier: Uint8Array;

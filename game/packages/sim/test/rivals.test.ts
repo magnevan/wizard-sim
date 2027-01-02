@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, BTN, CHALLENGES, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PLAYS, QUEUE_MAX, RIVAL, TEAM, challengeNow, createWorld, hashWorld, loadRoom, restore, rivalPlay, snapshot, step, wardsOn, type PlayerInput, type World } from '../src';
+import { LATEST } from '../src/rival-tiers';
 import { concMax, isRival } from '../src/world';
 
 const fight = (id: string, players = 1, seed = 7): World => createWorld(seed, players, { room: 'challenge', checkpoint: id });
@@ -62,16 +63,25 @@ describe('enemy wizards', () => {
     expect(held[`1 ${EL.cold}`] / held['1 any']).toBeGreaterThan(0.45);
   });
 
-  it('freeze nobody again within a few seconds', () => {
-    const w = fight('two-apprentices'), ends: number[] = [], begins: number[] = [];
-    let was = 0;
-    for (let t = 0; t < 60 * 60; t++) {
-      step(w, still()); spared(w);
-      const is = w.bodies.frozen[0];
-      if (is && !was) begins.push(t); if (!is && was) ends.push(t);
-      was = is;
+  it('freeze nobody again within five seconds of their thaw, however wet and cold they are', () => {
+    const gaps: number[] = [];
+    let froze = 0;
+    for (const seed of [3, 5, 8]) {
+      const w = fight('two-apprentices', 1, seed), b = w.bodies;
+      let was = 0, end = -Infinity;
+      for (let t = 0; t < 60 * 60; t++) {
+        step(w, still()); spared(w); b.burn[0] = 0;
+        if (b.frozen[0] && !was) { froze++; gaps.push((t - end) / 60); }
+        if (!b.frozen[0]) { if (was) end = t; b.wet[0] = 60; }
+        was = b.frozen[0];
+      }
     }
-    expect(begins.slice(1).map((t, k) => (t - ends[k]) / 60).filter((s) => s < 3)).toEqual([]);
+    expect(froze).toBeGreaterThan(5);
+    expect(gaps.filter((s) => s < 4.9)).toEqual([]);
+  });
+
+  it('remember far enough back to see which way you go', () => {
+    for (const q of RIVAL) expect(Math.ceil(q.late * 60) + 6).toBeLessThanOrEqual(LATEST - 2);
   });
 
   it('go on the same from a snapshot, and the same inputs give the same fight', () => {
@@ -100,10 +110,22 @@ describe('enemy wizards', () => {
     expect(challengeNow(w)!.over).toBeFalsy();
   });
 
-  it('leave somebody to fight when every seat is taken', () => {
-    const w = fight('a-duel', MAX_SEATS);
+  it('keep what they had left when they move, and leave a stand-in when every seat is taken', () => {
+    const priests = (w: World): number[] => Array.from(w.bodies.kind, (_, i) => i).filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.cultPriest);
+    expect(priests(fight('a-duel', MAX_SEATS)).length).toBe(1);
+    const w = fight('a-duel', 2), [r] = rivals(w), s = w.seats;
+    w.rivals!.mends[r] = 0; s.conc[r] = 30; s.runes.fill(0, r * N_EL, (r + 1) * N_EL);
+    const join = (i: number): void => { const ins = still(); ins[i] = { ...NO_INPUT, buttons: BTN.join }; step(w, ins); };
+    join(r);
+    const [now] = rivals(w);
+    expect(w.rivals!.mends[now]).toBe(0); expect(s.conc[now]).toBeLessThan(35); expect(runeTotal(w, now)).toBeLessThan(1);
+    w.bodies.hp[now] = w.bodies.maxHp[now] / 2;
+    join(now);
     expect(rivals(w)).toEqual([]);
-    expect(w.bodies.arch.includes(ARCH.cultPriest)).toBe(true);
+    const [p] = priests(w);
+    expect(w.bodies.hp[p] / w.bodies.maxHp[p]).toBeCloseTo(0.5, 1);
+    for (let t = 0; t < 120; t++) step(w, still());
+    expect(challengeNow(w)!.over).toBeFalsy();
   });
 
   it('cast only spells a player can, with runes they may hold', () => {

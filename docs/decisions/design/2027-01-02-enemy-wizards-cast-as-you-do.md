@@ -30,16 +30,18 @@ He has more health than you, or a good spell or two would end it before he had d
 - **He mixes.** What he picks depends on how far off you are, whether you're wet, cold or warded, and what he did last; now and then he takes the second best. Soaked, you get Lightning.
 - **He aims where you're going,** not where you are, so turning about makes him miss. A beam of his follows you more slowly than you can run round him.
 - **He looks after himself:** round you at a distance, out of glyphs and off burning ground, glass between you when you hold a beam on him, a Blink when you come close.
-- **Being frozen again and again is no fun:** after anybody has been frozen no enemy wizard sets up another freeze for 5 s.
+- **Being frozen again and again is no fun:** after anybody has thawed, no enemy wizard freezes anyone for 5 s. Their Cold still chills.
 
 **Why.** The user (chat, 2027-01-02): "can we try creating some in-game wizards that are also smarter to fight? Maybe they put on wards trying to match elements you have, and they throw out various spells from your repertoire. I think internally they should have some similar rune/concentration representation to yours, but weaker than you". It builds on [the spec of 2026-11-14](../../explorations/2026-11-14-enemy-wizards.md), which wanted the same readable runes, a slower hand and an opening after each big spell.
 
-**What the scripted wizards did.** At the user's level one won each of the four fights 3 times of 3, and lost 0.2 health bars to the apprentices, 0.6 to the wizard behind goblins, 0.7 in the duel and 1.0 to the master. The duel took it 91 s; one with perfect aim needed 17 s and lost 0.1. A wizard who only ever used one attack won the duel too, and needed twice as long as one who changed his: the ward does what it is for.
+**What the scripted wizards did.** At the user's level one won each of the first three fights 12 times of 12 and the master's 10 of 12. It lost 0.25 health bars to the apprentices, 0.8 in the duel, 1.2 to the wizard behind goblins and 1.7 to the master. The duel took it 81 s; one with perfect aim needed 17 s and lost 0.1. A wizard who only ever used one attack won the duel too, and needed twice as long as one who changed his: the ward does what it is for.
 
 **With friends.** An enemy wizard takes a place in the party that nobody plays, so there are as many as there are free ones. If a friend joins at his, he goes on from another. With four players a cult priest stands in for him.
 
 **Trade-offs.**
 - A duel has no crowd to sweep, so it is long for who doesn't aim well.
+- His health bar is red and always shows, since otherwise only his black robe tells him from a friend. A hat or staff with an outline of its own would do it better.
+- His glass and his turrets look like a friend's: nothing says whose they are.
 - In the duels you can run round him and lose next to nothing (0.06 health bars in 10 s). The duel is about hitting him, and the goblins are what makes standing room scarce.
 
 **Rejected.**

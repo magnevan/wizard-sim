@@ -25,7 +25,7 @@ import { forgetGear, handsGear, newGear, pressGear } from './gear';
 import { takeGear } from './guards';
 import { getUp } from './rally';
 import { RIVAL_TIER } from './rival-tiers';
-import { newRivals, spawnRival } from './rivals';
+import { newRivals, spawnRival, spawnStandIn } from './rivals';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
@@ -92,12 +92,12 @@ function waysIn(w: World, who: readonly Foes[], sx: number, sy: number): [x: num
 }
 
 /** Everybody a fight can bring. */
-const castOf = (f: Challenge): readonly Foes[] => [...f.groups.flatMap((g) => g.who), ...(f.again?.who ?? []), ...(f.sends?.groups.flat() ?? []), ...(f.push?.flow.groups.flat() ?? [])];
+const castOf = (f: Challenge): readonly Foes[] => [...f.groups.flatMap((g) => g.who), ...(f.again?.who ?? []), ...(f.sends?.groups.flat() ?? []), ...(f.push?.flow.groups.flat() ?? []), ...(f.acts ?? []).flatMap((a) => a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])))];
 /** One of them comes: an enemy wizard in a free seat (with every seat taken a cult priest comes for him), anybody else in a slot past the seats. */
 function comes(w: World, who: Foes[0], x: number, y: number, face: number): number {
   const tier = RIVAL_TIER[who];
   const seat = tier === undefined ? -1 : spawnRival(w, tier, x, y, face);
-  return seat >= 0 ? seat : spawnEnemy(w, FOE_ARCH[tier === undefined ? who : 'cult priest'], x, y, { face });
+  return seat >= 0 ? seat : tier === undefined ? spawnEnemy(w, FOE_ARCH[who], x, y, { face }) : spawnStandIn(w, x, y, face);
 }
 
 /** These come, each looking at the wizards. `later`: later than the fight began, from out of sight. `climbs`: s it takes each to get up out of the ground. */

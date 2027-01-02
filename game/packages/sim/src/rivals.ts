@@ -21,6 +21,7 @@ import { AIM_UNIT, BTN, NO_INPUT, quantize, type PlayerInput } from './input';
 import { clearWay, steer } from './nav';
 import { LATEST, RIVAL, type Rivals } from './rival-tiers';
 import { nextFloat } from './rng';
+import { spawnEnemy } from './spawn';
 import { freeBindings, letAllGo } from './structures';
 import { surfAt } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -89,7 +90,7 @@ const MIND = {
   forgets: 7, sees: 1, reads: 0.4,
   /** How much he has to have seen of an element to ward against it, and by how much another has to lead before he changes his ward. */
   wards: 0.5, changes: 1.8,
-  /** s after somebody froze in which no enemy wizard sets up another freeze. */
+  /** s after somebody thawed in which no enemy wizard freezes anybody. */
   lock: 5,
   /** u round a blow on its way that he leaves, and how far ahead he sees a stone or a shard come, u. */
   clears: 0.8, ahead: 9,
@@ -131,11 +132,23 @@ export function clearSeat(w: World, i: number): void {
   s.prevButtons[i] = s.areaHeld[i] = s.dragged[i] = s.fought[i] = 0; s.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
 }
 
-/** A player comes in at seat i, where an enemy wizard is: he goes on from another seat as he is, if there is one. */
+/** Who comes for an enemy wizard when every seat is taken. */
+export const spawnStandIn = (w: World, x: number, y: number, face: number): number => spawnEnemy(w, ARCH.cultPriest, x, y, { face });
+
+/**
+ * A player comes in at seat i, where an enemy wizard is: he goes on from another seat as hurt as he was, with the runes, Concentration and mending he had left, or a stand-in does when there is none.
+ * What he had up is gone, and what he had thrown goes with him.
+ */
 export function giveUpSeat(w: World, i: number): void {
   const b = w.bodies, x = b.x[i], y = b.y[i], share = b.hp[i] / b.maxHp[i], tier = w.rivals!.tier[i];
-  const j = spawnRival(w, tier, x, y, b.face[i]);
+  const q = w.rivals!, s = w.seats, m = w.missiles, z = w.zones, seat = spawnRival(w, tier, x, y, b.face[i]), j = seat >= 0 ? seat : spawnStandIn(w, x, y, b.face[i]);
   if (j >= 0) b.hp[j] = b.maxHp[j] * share;
+  if (seat >= 0) {
+    q.mends[seat] = q.mends[i]; s.conc[seat] = s.conc[i];
+    s.runes.copyWithin(seat * N_EL, i * N_EL, (i + 1) * N_EL); q.seen.copyWithin(seat * N_EL, i * N_EL, (i + 1) * N_EL);
+  }
+  for (let k = 0; k < MAX_MISSILES; k++) if (m.alive[k] && m.owner[k] === i) m.owner[k] = j;
+  for (let k = 0; k < MAX_ZONES; k++) if (z.type[k] && z.owner[k] === i) z.owner[k] = j;
   clearSeat(w, i);
   b.kind[i] = KIND.none;
 }
@@ -395,5 +408,7 @@ export function tickRivals(w: World, walks: (i: number, inp: PlayerInput) => voi
 export const rivalPlay = (w: World, i: number): Play | null => (isRival(w, i) && w.rivals!.play[i] ? PLAYS[w.rivals!.play[i] - 1] : null);
 /** How good the enemy wizard in seat i is, an index of RIVAL; -1 for anybody else. */
 export const rivalTier = (w: World, i: number): number => (isRival(w, i) ? w.rivals!.tier[i] : -1);
+/** No enemy wizard freezes anybody now: somebody has just been frozen (MIND.lock). */
+export const noMoreFreezes = (w: World, src: number): boolean => !!w.rivals && w.rivals.lock[0] > 0 && isRival(w, src);
 /** How much of a wizard's harm a hit by `src` does, also by a spell on its way or a floor when he has fallen. */
 export const rivalHarm = (w: World, src: number): number => (w.rivals && src >= 0 && src < MAX_SEATS && !w.seats.active[src] ? RIVAL[w.rivals.tier[src]].harm : 1);

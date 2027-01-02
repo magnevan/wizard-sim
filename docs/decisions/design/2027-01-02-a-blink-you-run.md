@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-02
 topic: Visuals and deaths
 ---
@@ -14,6 +14,8 @@ Through rock, a wall, a big enemy or a shieldbearer a Blink keeps its old look: 
 **Costs.**
 - For up to 0.12 s you are drawn behind where you are. A goblin that swings then swings at where you stand, not at where you are seen.
 - Two looks for one spell, as long as today's rules let it through walls.
+
+**Picked** by Magne on 2027-01-02, over the copies alone and over the streak alone with more dust.
 
 **Rejected.**
 - Moving the wizard for real over those ticks: they could be hit or stopped on the way, and the spell has to be instant.

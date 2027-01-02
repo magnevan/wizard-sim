@@ -6,8 +6,6 @@
 game/content/generated/rooms/** linguist-generated
 game/content/generated/layouts/** linguist-generated
 game/packages/client/src/world/kit-*.json linguist-generated
-game/tools/pieces/films.json linguist-generated
-game/tools/pieces/measured.json linguist-generated
 tools/kit/scenes/opening.scene.json linguist-generated
 tools/kit/scenes/district.scene.json linguist-generated
 

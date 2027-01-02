@@ -19,6 +19,8 @@ export const LIGHT_BUDGET = 8;
  * is small beside the sun, and as they are then they light nothing at night. why: design/2027-01-02-spells-light-the-night
  */
 export const NIGHT_LIGHT = { strength: 7, reach: 2.6, lift: 1, decay: 1.3, pale: 0.08 };
+/** The light a wizard carries by night: u over the ground, its strength and reach, how near to a friend (u) the two count as one, and its rank among the spells' (first: one that went out for a spell would blink). */
+export const CARRIED = { up: 8, strength: 30, range: 22, decay: 1.3, color: 0xffcf9a, near: 8, rank: 1e3 };
 const WHITE = new THREE.Color(1, 1, 1);
 /** Most lights along one beam by night, besides those at its ends. */
 const ALONG = 3;
@@ -60,6 +62,18 @@ export class SpellLights {
   /** The same for one of the world's own things, as strong by night as by day. */
   still(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, range: number): void {
     if (intensity > 0) this.reqs.push({ x, y, z, color: new THREE.Color(color), intensity, range, decay: 2, rank: intensity });
+  }
+
+  /**
+   * The lights the wizards carry by night, where each stands on the drawn scene's ground (`on`), `k` times as strong as tuned: high over them, so that
+   * the ground round them is lit and not the tops of their hats. Those who stand together light little more than one does.
+   */
+  carried(on: readonly THREE.Vector3[], k: number): void {
+    const N = CARRIED, o = this.group.parent?.position;
+    for (const p of on) {
+      const crowd = on.reduce((n, q) => n + Math.exp(-(((p.x - q.x) ** 2 + (p.z - q.z) ** 2) / N.near ** 2)), 0);
+      this.later.push({ x: p.x - (o?.x ?? 0), y: p.y - (o?.y ?? 0) + N.up, z: p.z - (o?.z ?? 0), color: new THREE.Color(N.color), intensity: (N.strength * k * this.dark) / crowd ** 0.8, range: N.range, decay: N.decay, rank: N.rank });
+    }
   }
 
   /** The light of a beam between its two ends, from `a` to `b`: by day those at its ends are enough, and there is none. `lift(x, z)`: how much higher it runs there than the line from `a` to `b`. */

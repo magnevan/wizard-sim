@@ -36,11 +36,13 @@ void main() {
 const GATHER = `${COMMON}
 uniform sampler2D uPlace, uUpper, uBefore; uniform float uLevel, uBack; uniform vec2 uSpots, uWas; uniform vec4 uSeen; uniform vec2 uHalf;
 const float TAU = 6.2831853;
+/** A spot's middle lies between four texels of the place: a little to one side, or rounding picks another one each time the view moves. */
+const float OFF = 0.02;
 /** Light along one line from a to b; w: 1 if nothing stopped it. */
 vec4 along(vec2 a, vec2 b) {
   vec2 d = b - a; float l = length(d), t = 0.0; d /= max(l, 1e-5);
   for (int k = 0; k < 24; k++) {
-    vec2 p = a + d * t, uv = (p - uPlaceFrom) / uPlaceSize;
+    vec2 p = a + d * t, uv = (p + OFF - uPlaceFrom) / uPlaceSize;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return vec4(0.0);
     vec2 s = texture2D(uPlace, uv).rg;
     if (s.x < 0.03) {
@@ -61,7 +63,7 @@ void main() {
   // nobody asks for the spots out of view (each pass reads the next one a spot further out)
   float over = 2.0 * n / ${SPOTS.toFixed(1)} + 0.5;
   if (abs(p.x - uSeen.x) > mix(uHalf.x, uHalf.y, clamp((p.y - uSeen.y) / (uSeen.z - uSeen.y), 0.0, 1.0)) + over || p.y < uSeen.y - over || p.y > uSeen.z + over) { gl_FragColor = vec4(0.0); return; }
-  vec2 here = texture2D(uPlace, (p - uPlaceFrom) / uPlaceSize).rg;
+  vec2 here = texture2D(uPlace, (p + OFF - uPlaceFrom) / uPlaceSize).rg;
   if (here.r < -0.02 && here.g < 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
   if (uLevel > ${(LEVELS - 1.5).toFixed(1)}) { gl_FragColor = along(p + to * a, p + to * b); return; }
   // on to each of the four spots of the next level round this one, and what came in there from the same side
@@ -159,7 +161,7 @@ export class FloorLight {
   private start(renderer: THREE.WebGLRenderer, lamps: readonly FloorLamp[], doors: readonly (readonly [number, number, number, number])[], bodies: readonly (readonly [number, number, number])[], seen: Seen | undefined, back: number): void {
     const { u } = this, off = (x: number, y: number): number => (seen ? outOf(seen, x, y) : 0);
     const lit = lamps.map((l) => ({ l, k: Math.min(1, (BEYOND - off(l.x, l.y)) / FADES) })).filter((q) => q.k > 0).sort((a, b) => b.k - a.k);
-    const round = bodies.filter((b) => off(b[0], b[1]) < FADES).sort((a, b) => off(a[0], a[1]) - off(b[0], b[1]));
+    const round = bodies.filter((b) => off(b[0], b[1]) < BEYOND).sort((a, b) => off(a[0], a[1]) - off(b[0], b[1]));
     const n = Math.min(MAX, lit.length), m = Math.min(DOORS, doors.length), nb = Math.min(BODIES, round.length);
     for (let i = 0; i < nb; i++) (u.uBody.value as THREE.Vector4[])[i].set(...round[i], 0);
     for (let i = 0; i < n; i++) { const { l, k } = lit[i]; (u.uLamp.value as THREE.Vector4[])[i].set(l.x, l.y, l.r, 0); (u.uGlow.value as THREE.Vector4[])[i].set(l.color.r * k, l.color.g * k, l.color.b * k, 0); }

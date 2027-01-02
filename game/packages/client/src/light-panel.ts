@@ -28,8 +28,8 @@ const LIGHTS: readonly (readonly [RoomLight, string, string])[] = [
   ['even', 'Everywhere', 'The same on every surface, so that nothing is ever quite black'],
   ['back', 'Off the walls', 'How much light a lit wall throws back, in way 3 and for the lamps of way 2'],
 ];
-/** The most a slider goes up to. */
-const MOST = 3;
+/** The most a slider goes up to; what walls throw back has to stay under all that falls on them, or it grows without end. */
+const MOST = 3, MOST_BACK = 2;
 
 export interface LightHost {
   world: World;
@@ -72,8 +72,8 @@ export class LightPanel {
     head('How strong each light is');
     for (const [id, name, tip] of LIGHTS) {
       const l = document.createElement('label'), r = document.createElement('input'), n = document.createElement('i'); l.title = tip;
-      r.type = 'range'; r.min = '0'; r.max = String(MOST); r.step = '0.05'; r.tabIndex = -1;
-      r.addEventListener('input', () => { TRIAL.k[id] = Number(r.value); }); r.addEventListener('change', () => r.blur());
+      r.type = 'range'; r.min = '0'; r.max = String(id === 'back' ? MOST_BACK : MOST); r.step = '0.05'; r.tabIndex = -1;
+      r.addEventListener('input', () => { TRIAL.k[id] = Number(r.value); }); for (const done of ['change', 'pointerup']) r.addEventListener(done, () => r.blur());
       this.syncs.push(() => { const k = TRIAL.k[id], t = `${Math.round(k * 100)}%`; if (n.textContent !== t) { n.textContent = t; r.value = String(k); } });
       l.append(name, r, n); el.append(l);
     }

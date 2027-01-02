@@ -41,7 +41,7 @@ function same() {
     if (Y < s.top || Y > s.bottom || Math.abs(X - s.x) > h) continue;
     const p = half(a[((part.at[1] + y) * whole.n[0] + part.at[0] + x) * 4]), q = half(b[(y * part.n[0] + x) * 4]); top = Math.max(top, p); offs.push(Math.abs(p - q)); if (Math.abs(p - q) > worst) { worst = Math.abs(p - q); where = [X, Y, p, q]; }
   }
-  return { spots: offs.length, most: Math.max(...offs) / top, mean: offs.reduce((x, y) => x + y, 0) / offs.length / top, where, lamps: it.lamps.map((l) => [l.x, l.y, l.r, l.color.r]).filter((l) => Math.hypot(l[0] - where[0], l[1] - where[1]) < 2), over: offs.filter((o) => o > top * 0.01).length, brightest: top, size: part.n };
+  return { spots: offs.length, most: Math.max(...offs) / top, mean: offs.reduce((x, y) => x + y, 0) / offs.length / top, where, lamps: it.lamps.map((l) => [l.x, l.y, l.r, l.color.r]).filter((l) => Math.hypot(l[0] - where[0], l[1] - where[1]) < 2), asked: it.lamps.length, over: offs.filter((o) => o > top * 0.01).length, brightest: top, size: part.n };
 }
 const args = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 const open = async (b, q, ready) => { const p = await b.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message)); await p.setViewport({ width, height }); await p.goto(url(q), { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(ready, { timeout: 600000, polling: 300 }); return p; };

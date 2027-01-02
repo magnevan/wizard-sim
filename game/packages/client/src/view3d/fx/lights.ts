@@ -41,6 +41,8 @@ export class SpellLights {
   /** All that is asked for this frame, and the share of it that the lights give themselves (view3d/indoor-light.ts gives the rest). */
   get asked(): readonly Req[] { return this.reqs; }
   share = 1;
+  /** A multiple of what the spells ask for, and of nothing else (the slider of the light room, view3d/indoor-light.ts). */
+  spells = 1;
   /** Requests last frame, and how many of them got a light. */
   readonly stats = { asked: 0, lit: 0 };
 
@@ -57,7 +59,7 @@ export class SpellLights {
   add(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, range: number): void {
     if (!(intensity > 0)) return;
     const k = this.dark, N = NIGHT_LIGHT, by = (n: number): number => 1 + (n - 1) * k;
-    this.reqs.push({ x, y: y + N.lift * k, z, color: new THREE.Color(color).lerp(WHITE, N.pale * k), intensity: intensity * by(N.strength), range: range * by(N.reach), decay: 2 + (N.decay - 2) * k, rank: intensity });
+    this.reqs.push({ x, y: y + N.lift * k, z, color: new THREE.Color(color).lerp(WHITE, N.pale * k), intensity: intensity * this.spells * by(N.strength), range: range * by(N.reach), decay: 2 + (N.decay - 2) * k, rank: intensity });
   }
   /** The same for one of the world's own things, as strong by night as by day. */
   still(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, range: number): void {

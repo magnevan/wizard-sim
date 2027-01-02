@@ -100,7 +100,7 @@ export class IndoorLight {
   sync(w: World, t: number, barrow: BarrowView, ground: (x: number, y: number) => THREE.Vector3, at: (i: number) => readonly [number, number], seen: Seen | undefined): void {
     const way = indoorWay(w), { def } = w, mine = inLightRoom(w), k = (this.k = mine ? TRIAL.k : ALL_AS_IS);
     if (!way || !MOOD.local) { this.off(); return; }
-    this.on = true; this.live = way === 'cascades'; this.lights.share = (this.live ? KEPT : 1) * k.spells;
+    this.on = true; this.live = way === 'cascades'; this.lights.share = this.live ? KEPT : 1; this.lights.spells = k.spells;
     this.floor ??= new FloorLight(def.w, def.h, (x, y) => rockAt(w, x - def.w / 2, y - def.h / 2));
     const [ox, oz] = (this.corner = barrow.corner(w)); this.seen = seen && { ...seen, x: seen.x - ox, top: seen.top - oz, bottom: seen.bottom - oz + TALL };
     const put = (x: number, y: number, color: THREE.Color, r = 0.3): void => { this.lamps.push({ x: x + def.w / 2, y: y + def.h / 2, r, color }); };
@@ -120,7 +120,7 @@ export class IndoorLight {
     const b = w.bodies; this.bodies = [];
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.hp[i] > 0) { const [x, y] = at(i); this.bodies.push([x + def.w / 2, y + def.h / 2, Math.min(STOPS_MOST, b.r[i] * STOPS)]); }
     const o = this.lights.group.parent?.position ?? this.lights.group.position;
-    for (const q of this.lights.asked) this.lamps.push({ x: q.x + o.x - ox, y: q.z + o.z - oz, r: 0.35, color: q.color.clone().multiplyScalar(q.intensity * SPELL * k.spells) });
+    for (const q of this.lights.asked) this.lamps.push({ x: q.x + o.x - ox, y: q.z + o.z - oz, r: 0.35, color: q.color.clone().multiplyScalar(q.intensity * SPELL) });
   }
 
   /** The lamps somebody put there: a small post with a bright head. */
@@ -141,7 +141,7 @@ export class IndoorLight {
 
   off(): void {
     if (!this.on) return;
-    this.on = false; this.key = ''; this.lights.share = 1; this.shown.removeFromParent();
+    this.on = false; this.key = ''; this.lights.share = this.lights.spells = 1; this.shown.removeFromParent();
   }
 }
 const HEAD = new THREE.BoxGeometry(0.34, 0.34, 0.34).translate(0, 1.05, 0), POST = new THREE.CylinderGeometry(0.07, 0.16, 0.9, 6).translate(0, 0.45, 0), IRON = new THREE.MeshBasicMaterial({ color: 0x15131a });
@@ -150,16 +150,19 @@ const HEAD = new THREE.BoxGeometry(0.34, 0.34, 0.34).translate(0, 1.05, 0), POST
 class PassTimer {
   ms = NaN; tells = true;
   private q: WebGLQuery | null = null; private open = false;
+  /** Which of two passes in a row is timed next: when the work is done in halves they cost unlike, and each has to count. */
+  private turn = 0; private passes = 0;
   begin(r: THREE.WebGLRenderer): void {
     const gl = (this.gl ??= r.getContext() as WebGL2RenderingContext), ext = (this.ext ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null);
-    this.tells = !!ext;
+    this.tells = !!ext; this.passes++;
     if (!ext || gl.getQuery(ext.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) return;
     if (this.q) {
       if (!gl.getQueryParameter(this.q, gl.QUERY_RESULT_AVAILABLE)) return;
       const ms = (gl.getQueryParameter(this.q, gl.QUERY_RESULT) as number) / 1e6;
       if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) this.ms = Number.isNaN(this.ms) ? ms : this.ms + (ms - this.ms) * 0.08;
     }
-    this.q ??= gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q!); this.open = true;
+    if (this.passes % 2 !== this.turn) return;
+    this.turn = 1 - this.turn; this.q ??= gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, this.q!); this.open = true;
   }
   end(): void { if (this.open) { this.gl!.endQuery(this.ext!.TIME_ELAPSED_EXT); this.open = false; } }
   private gl: WebGL2RenderingContext | null = null; private ext: Ext | null = null;

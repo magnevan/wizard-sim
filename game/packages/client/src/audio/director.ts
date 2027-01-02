@@ -211,6 +211,8 @@ const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.brambl
 
 /** A weapon's blow that is heard heavier (hitstop.ts hefty): its place in the chain, what it carries, and whether it killed anybody. */
 interface HeavyBlow { weapon: BlowWeapon; at: number; el: ElementName | null; kills: boolean }
+/** The weapon by the element that leads it (FRONT.gear: which one you carry). */
+const ARM_OF: Readonly<Record<number, BlowWeapon>> = { [EL.earth]: 'maul', [EL.cold]: 'spear', [EL.lightning]: 'whip' };
 /** `World.seats.blowK` of a Heavy. */
 const HEAVY_WOUND = 2;
 /** The blow that met somebody and that `e` belongs to, as its swing or as a hit of it. A Heavy (`wound`: what each seat was winding up a step ago) is as big as a chain's last. */
@@ -218,9 +220,8 @@ const blowIn = (w: World, e: SimEvent, wound: Uint8Array): HeavyBlow | null => {
   const who = e.kind === 'move' && e.text === 'strike' ? e.who : e.kind === 'hit' ? e.src ?? -1 : -1;
   if (!hefty(w, who)) return null;
   const swing = w.events.find((m) => m.kind === 'move' && m.who === who && m.text === 'strike' && m.met !== 0);
-  // the maul is the one led by Earth
   const harmed = swing ? harmedBy(w, who) : [];   // (`met` counts a friend it only nudged, whom nothing is heard from)
-  return swing && harmed.length ? { weapon: swing.look === EL.earth ? 'maul' : 'sword', at: wound[who] === HEAVY_WOUND ? 2 : chainAt(w, who), el: elOf(swing.el === undefined ? e.look : swing.el || EL.sigil), kills: harmed.some((j) => felled(w, j)) } : null;
+  return swing && harmed.length ? { weapon: ARM_OF[swing.look ?? 0] ?? 'sword', at: wound[who] === HEAVY_WOUND ? 2 : chainAt(w, who), el: elOf(swing.el === undefined ? e.look : swing.el || EL.sigil), kills: harmed.some((j) => felled(w, j)) } : null;
 };
 
 /** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell; `held`, a beam's or spray's steady touch, is no blow; `zapped`, the zap is its sound. Asked in the step it happened. */
@@ -255,7 +256,7 @@ const MOVES: Readonly<Record<string, WeaponMove>> = {
   strike: 'strike', stepin: 'dash', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
   block: 'block', glance: 'block', guardbreak: 'block', parry: 'parry',
   backstep: 'retreat', shovestep: 'retreat', iceslide: 'retreat', flamestep: 'retreat', seedstep: 'retreat', phase: 'retreat', surge: 'retreat', tidewave: 'retreat', flameburst: 'retreat', spark: 'retreat',
-  dash: 'dash',
+  dash: 'dash', swap: 'swap',
 };
 
 export function spellSoundOf(spec: SpellSpec): SpellSound {

@@ -215,7 +215,7 @@ function everyPlan(): Plan[] {
     for (const el of ELEMENT_NAMES) {
       out.push(composeElement(el, r), composeCharge(el), composeFlight(el), composeImpact(el, 0.4, r), composeImpact(el, 2, r), composeMissileLand(el, 1, r), composeHit(el, 20, r), composeHit(el, 4, r, true, true), composeQueue(el, r), composeDeath('swarmer', el, r), composeDeath('brute', el, r));
       for (const m of WEAPON_MOVES) out.push(composeMove(m, el, r));
-      for (const arm of ['sword', 'maul'] as const) for (const at of [0, 1, 2]) out.push(composeBlow(arm, at, el, 12, round % 2 > 0, r));
+      for (const arm of ['sword', 'maul', 'spear', 'whip'] as const) for (const at of [0, 1, 2]) out.push(composeBlow(arm, at, el, 12, round % 2 > 0, r));
       for (const sh of SHAPE_NAMES) for (const n of [1, 3, 5]) { out.push(composeSpell({ els: { [el]: n }, shape: sh, form: sh === 'force' ? 'stream' : undefined }, r), composeSustain({ els: { [el]: n }, shape: sh })); const stop = composeStop({ els: { [el]: n }, shape: sh }, r); if (stop) out.push(stop); }
     }
     {

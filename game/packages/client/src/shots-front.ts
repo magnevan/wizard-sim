@@ -17,7 +17,7 @@ function stageCarried(w: World, view: View3D, to: string, ticks: number): () => 
   w.gear = newGear(); w.gear.pick[0] = packGear({ arm: ARM_ELS[Math.max(0, at)], other: ARM_ELS[at ? 0 : 1], off }); putOnGear(w, 0);
   const foes = [[1.7, 0.5], [1.5, 1.7], [2.9, 1.9], [0.2, 2]].map(([x, y]) => devSpawnEnemy(w, ARCH.swarmer, home[0] + x * (what === 'bow' ? 3 : 1), home[1] + y * (what === 'bow' ? 3 : 1)));
   const next = (input: Partial<PlayerInput> = {}): void => {
-    b.hp[0] = b.maxHp[0]; b.x[0] = home[0]; b.y[0] = home[1]; s.runes.fill(3, 0, N_EL); s.conc[0] = 90; for (const i of foes) { b.hp[i] = b.maxHp[i] = 400; b.stun[i] = 5; }
+    b.hp[0] = b.maxHp[0]; b.x[0] = home[0]; b.y[0] = home[1]; s.runes.fill(3, 0, N_EL); s.conc[0] = 90; s.fought[0] = w.clock[0] + 1; for (const i of foes) { b.hp[i] = b.maxHp[i] = 400; b.stun[i] = 5; }
     view.beforeStep(w); step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : quantize({ ...NO_INPUT, aimX: (b.x[foes[0]] - home[0]) * 32, aimY: (b.y[foes[0]] - home[1]) * 32, ...input })))); view.afterStep(w);
   };
   if (rune === 'fire') s.weaponEls[EL.fire - 1] = 1;

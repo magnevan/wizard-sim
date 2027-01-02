@@ -8,12 +8,14 @@
  *
  * The arrow of a bow you carry (MISSILE.shot) goes up and over everybody and comes down on the one it is for, trailing the colour of the runes in it.
  *
+ * An hourglass that runs (sim gear.ts) is drawn here as well, with the same beads: golden sand that rises round whoever stands still with it.
+ *
  * In flight it is drawn from the world as it is. The ends are remembered from the step they happened in; a rewind drops
  * those after its tick.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_MISSILES, MISSILE, N_EL, elementName, type World } from '@wizard-sim/sim';
+import { MAX_MISSILES, MAX_SEATS, MISSILE, N_EL, elementName, type World } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
@@ -32,6 +34,8 @@ const STREAK = 2.4;
 const CAP = 64, SPLINTERS = 7, CHIPS = 84;
 /** A shot's top over its two ends (u): this much, and so much more for each u it goes. Beads of its trail, and the share of the flight between two. */
 const SHOT = { top: 0.5, rise: 0.14, beads: 9, gap: 0.028 };
+/** An hourglass's sand: grains, u out from the wizard at the floor and how high they go, turns on the way, seconds for it, and seconds to start. */
+const SAND = { grains: 48, out: 1.3, top: 2.3, turns: 0.9, secs: 1.1, start: 0.35, color: 0xff9a12 };
 const WOOD = 0x9c5f2a, IRON = 0x868b97, VANE = 0xf4e6c4;
 
 type End = keyof typeof LASTS;
@@ -162,6 +166,7 @@ export class ArrowsFx {
         this.put(n++, x, this.heightAt(x, z) + 0.06 + (FLY_H + 1.4 * k) * (1 - k), z, left * r.was.big);
       }
     }
+    if (w.gear) for (let i = 0; i < MAX_SEATS; i++) if (w.gear.still[i]) d = this.sand(w, i, td, alpha, d);
     this.show(this.arrows, n); this.show(this.chips, c); this.show(this.beads, d); if (d && this.beads.instanceColor) this.beads.instanceColor.needsUpdate = true;
     this.streaks.update(td, flying, this.ends.filter((r) => r.how !== 'ground' && td - r.tick / 60 < 0.2)
       .map((r) => ({ x: r.x, y: this.heightAt(r.x, r.z) + FLY_H, z: r.z, t: r.tick / 60, r: 0.2, ux: -r.dx, uz: -r.dz })));
@@ -178,6 +183,17 @@ export class ArrowsFx {
       const q = u - 0.02 - k * SHOT.gap, back = (u - q) * far; if (q < 0) break;
       this.m.compose(this.v.set(x - dx * back, g + high(q), z - dz * back), this.q, this.s.set(0.3, 0.11, 0.11).multiplyScalar(1.15 - k / SHOT.beads));
       this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.tint.set(FILL_COLOR[elementName(lit[k % lit.length]) as string] ?? '#bfe9ff').lerp(this.white, 0.12 * (1 - k / SHOT.beads)));
+    }
+    return d;
+  }
+
+  /** The sand of seat i's running hourglass, as beads from `d` on: up round the wizard, closer in the higher it is. */
+  private sand(w: World, i: number, td: number, alpha: number, d: number): number {
+    const b = w.bodies, x = b.x[i], z = b.y[i], g = this.heightAt(x, z), on = Math.min(1, (w.gear!.still[i] + alpha) / 60 / SAND.start);
+    for (let k = 0; k < SAND.grains && d < CAP * 3; k++) {
+      const u = (td / SAND.secs + k * 0.618) % 1, a = (k % 3) * 2.1 + u * SAND.turns * Math.PI * 2 + td * 1.2 + 0.5 * hash(k, 9), out = SAND.out * (1 - 0.7 * u * u) + 0.12 * hash(k, 3), size = (0.045 + 0.04 * hash(k, 7)) * on * Math.min(1, u * 8, (1 - u) * 4);
+      this.m.compose(this.v.set(x + Math.cos(a) * out, g + 0.1 + SAND.top * u, z + Math.sin(a) * out), this.q.identity(), this.s.set(size, size * 2.2, size));
+      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.tint.set(SAND.color).lerp(this.white, 0.12 * hash(k, 5)));
     }
     return d;
   }

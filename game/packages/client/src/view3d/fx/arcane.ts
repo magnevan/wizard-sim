@@ -471,7 +471,7 @@ export class ArcaneBeam {
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
       lights.add(this.a.x, this.a.y + leanAt(lean, this.a.x, this.a.z), this.a.z, this.pal.light[0], (0.9 + 0.25 * n) * wide * flick, 3);
-      lights.along(this.a, this.b, this.pal.light[1], (1.2 + 0.25 * n) * wide * flick, 3);
+      lights.along(this.a, this.b, this.pal.light[1], (1.2 + 0.25 * n) * wide * flick, 3, (x, z) => leanAt(lean, x, z));
       if (hitOn > 0) lights.add(this.b.x, this.b.y + leanAt(lean, this.b.x, this.b.z), this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * beamGirth(n) * hitOn * flick, (imp ? 4 + 0.4 * n : 3 + 0.2 * n) * beamGirth(n));
     }
   }

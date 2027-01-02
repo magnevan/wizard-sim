@@ -270,9 +270,13 @@ const PLANT_LIGHT = `
         // therefore comes mostly from which way its lobe faces the sun (smooth, and still under a moving camera); the
         // shadow map takes away only part of that, so a card at a shadow's edge shifts a little instead of flashing.
         float fNdl = 1.0, fSh = 1.0;
+        vec3 fOfSun = reflectedLight.directDiffuse;   // (without what spells and lamps give: the loop below adds those)
+        #ifdef CL_POINTS
+        fOfSun -= clPoints;
+        #endif
         #if NUM_DIR_LIGHTS > 0
           fNdl = clamp(dot(normal, directionalLights[0].direction), 0.0, 1.0);
-          float fSun = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1)) / max(dot(directionalLights[0].color, vec3(0.3, 0.6, 0.1)) * 0.3183, 0.0001);
+          float fSun = dot(fOfSun, vec3(0.3, 0.6, 0.1)) / max(dot(directionalLights[0].color, vec3(0.3, 0.6, 0.1)) * 0.3183, 0.0001);
           fSh = clamp(fSun / max(fNdl, 0.05), 0.0, 1.0);
         #endif
         float fLit = smoothstep(0.05, 0.8, fNdl * mix(1.0, fSh, 0.3));   // (the shadow's darkness itself comes with the scene's light below)
@@ -287,7 +291,7 @@ const PLANT_LIGHT = `
           // light, so a bush in a cast shadow or under leaves goes as dark and as cool as the lawn beside it.
           // why: code/2026-12-17-foliage-takes-the-scene-light
           vec3 fS = directionalLights[0].color * 0.3183, fA = fSky0 * 0.3183;
-          vec3 fVis = clamp(reflectedLight.directDiffuse / max(fS * max(fNdl, 0.05), vec3(1e-4)), 0.0, 1.6);   // sun let through (tinted)
+          vec3 fVis = clamp(fOfSun / max(fS * max(fNdl, 0.05), vec3(1e-4)), 0.0, 1.6);   // sun let through (tinted)
           vec3 fSky = reflectedLight.indirectDiffuse * (0.65 + 0.35 * clamp(vFa.y, 0.0, 1.0));   // less sky deep in the plant, toward its foot
           // the lobe's turn from the sun is already in the ramp; only part of it again here, so the shade side stays soft
           vec3 fK = (fVis * mix(0.6, 1.0, fNdl) * fS + fSky) / max(fS + fA, vec3(1e-4));

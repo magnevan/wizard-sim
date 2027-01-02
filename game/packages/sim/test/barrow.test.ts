@@ -99,6 +99,12 @@ describe('the barrow', () => {
     w.bodies.hp[foes(w)[0]] -= 1; run(w, 2);
     foes(w).forEach((i, k) => expect(w.bodies.x[i]).toBeLessThan(at[k] - 1));
   });
+  it('wakes the rest of a room when one of them is killed at a blow from outside', () => {
+    const w = make(); empty(w); put(w, -16, 10); run(w, 0.1);
+    const [one, other] = foes(w), x = w.bodies.x[other];
+    w.bodies.hp[one] = 0; run(w, 2);
+    expect(w.bodies.x[other]).toBeLessThan(x - 1);
+  });
   it('gets a friend up after a fight though the next room is seen already', () => {
     const w = make(2); startBarrow(w, 'hall'); put(w, 16, 7); run(w, 0.1);
     expect(foes(w).length).toBeGreaterThan(0);

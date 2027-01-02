@@ -1,7 +1,7 @@
 /**
  * A barrow in plain blocks (?room=barrow), to try fights indoors: a first chamber, a gallery whose dead climb out of the wall behind
  * you, a side tomb nobody has to enter, a hall that shuts until its necromancer and his dead are beaten, and the way out. A room is empty
- * and dark (the view asks roomSeen) until a wizard sees into it from its way in, and who is in it waits until one comes in. When everybody has fallen the party
+ * and dark (the view asks roomSeen) until a wizard sees into it, and who is in it waits until one comes in. When everybody has fallen the party
  * starts again at the last fight's door, whole. why: design/2026-12-28-a-barrow-in-plain-blocks,
  * design/2027-01-02-see-into-a-room-before-you-step-in
  *
@@ -29,7 +29,7 @@ export const BARROW = {
   regen: 0.5,
   /** The share of its first count that each friend adds to a fight's skeletons. */
   perFriend: 0.4,
-  /** u at which those in the first chamber and the hall and the knight in the tomb notice a wizard. */
+  /** u at which those who wait in a room notice a wizard. */
   sees: 6,
   /** u from a room, with a clear line into it, at which a wizard sees it. */
   looks: 9,
@@ -113,17 +113,23 @@ function climb(w: World, hall: boolean): void {
   }
 }
 
+/** The skeletons that wait in a room, for one wizard. */
+const WAITING = { chamber: 3, gallery: 2, hall: 4 } as const;
 /** Somebody sees into a room for the first time: it is as they find it. */
 function reveal(w: World, r: BarrowRoom): void {
   w.enc.state[1] |= seenBit(r);
-  if (r === 'chamber') dead(w, many(w, 3), [[-27, 6.5], [-21, 6], [-18, 8]], 0.25);
-  if (r === 'gallery') dead(w, many(w, 2), [[8, 8.5], [10, 11]], 0.5);
+  if (r === 'chamber') dead(w, many(w, WAITING.chamber), [[-27, 6.5], [-21, 6], [-18, 8]], 0.25);
+  if (r === 'gallery') dead(w, many(w, WAITING.gallery), [[8, 8.5], [10, 11]], 0.5);
   if (r === 'tomb') spawnEnemy(w, ARCH.deadKnight, 29, 10, { face: 0.5 });
   if (r === 'hall') {
     giveElement(w, spawnEnemy(w, ARCH.necromancer, 6, -14, { face: 0.25 }), EL.cold);
-    dead(w, many(w, 4), [[1, -12], [4, -11], [8, -11], [11, -12]], 0.2);
+    dead(w, many(w, WAITING.hall), [[1, -12], [4, -11], [8, -11], [11, -12]], 0.2);
   }
 }
+
+/** The bit that says a room's dead wait no more. */
+const STIRS = { chamber: BIT.woke, gallery: BIT.stirred, hall: BIT.met } as const;
+function skeletonsIn(w: World, r: BarrowRoom): number { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && w.bodies.arch[i] === ARCH.skeleton && inRoom(w, i, r)) n++; return n; }
 
 /** What closes the place besides its rock: the doors, and the slab before each niche, on the side of the room. */
 const SHUTS: readonly { line: readonly [number, number, number, number]; shut: (w: World) => boolean; door: boolean }[] = [
@@ -199,6 +205,8 @@ function director(w: World): void {
     if (inRoom(w, i, 'gallery')) st[1] |= BIT.stirred;
     if (inRoom(w, i, 'hall')) st[1] |= BIT.met;
   }
+  // (nor do the rest stand on when one of them was killed at a blow)
+  for (const r of ['chamber', 'gallery', 'hall'] as const) if (roomSeen(w, r) && !has(w, STIRS[r]) && skeletonsIn(w, r) < many(w, WAITING[r])) st[1] |= STIRS[r];
   if (!has(w, BIT.climbed) && up.some((s) => b.x[s] > BARROW.past && inRoom(w, s, 'gallery'))) { st[1] |= BIT.climbed; climb(w, false); }
   if (!has(w, BIT.goods)) { const s = up[near(w, TOMB_GOODS[0], TOMB_GOODS[1], BARROW.takes)]; if (s !== undefined && !anyKnight(w)) takeGoods(w); }
   if (roomEntered(w, 'hall') && !has(w, BIT.won)) {

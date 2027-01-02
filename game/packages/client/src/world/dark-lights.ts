@@ -19,7 +19,7 @@ export function skipDark(chunk: string): string {
 
 /**
  * Keeps what the point lights gave apart from the sun's (`clPoints`, with CL_POINTS defined), so that the shade put on the sun's light after it
- * (kit-ground.ts cloudify: clouds, leaves, a wall's side away from the sun) leaves a spell's or a lamp's alone.
+ * (kit-ground.ts cloudify: clouds, leaves, a wall's side away from the sun) leaves theirs alone.
  */
 export function keepPoints(chunk: string): string {
   const at = chunk.search(/#if \( NUM_SPOT_LIGHTS > 0 \)/);

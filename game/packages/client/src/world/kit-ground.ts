@@ -2357,7 +2357,7 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
 #endif
 `;
 /** The shade cloudify puts on a lit surface's `reflectedLight`: clouds, leaf shade, contact shade, upright faces (it reads `normal`, `diffuseColor`, `vViewPosition` and clShadow's clSh). */
-const CLOUD_LIGHT = `{ // (the sun's light alone: what spells and lamps give is put back at the end)
+const CLOUD_LIGHT = `{ // (the sun's light and the lamp map's: what the point lights give, as spells do, is put back at the end)
   #ifdef CL_POINTS
   reflectedLight.directDiffuse -= clPoints;
   #endif

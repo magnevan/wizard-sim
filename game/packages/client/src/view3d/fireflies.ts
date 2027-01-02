@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { HOUR } from '@wizard-sim/sim';
 import { dice } from './wildlife-rules';
 
-/** At most so many at once; u between the spots that can have one, the share that do, and u round the picture's middle they are made for. */
-const MANY = 70, APART = 3.6, SHARE = 0.34, NEAR = 24;
+/** At most so many at once; u between the spots that can have one, the share that do, u round the picture's middle they are made for, and where they fade (each is out before it is left away). */
+const MANY = 180, APART = 3.6, SHARE = 0.34, NEAR = 36, FADES = [27, 32] as const;
 const { smoothstep } = THREE.MathUtils;
 /** How many of them glow at an hour, 0 to 1. */
 export const glowAt = (hour: number): number => (hour < HOUR.gold ? 1 - smoothstep(hour, HOUR.dark + 0.3, HOUR.sunrise - 0.1) : smoothstep(hour, HOUR.sunset + 0.4, HOUR.dusk));
@@ -37,7 +37,7 @@ export class Fireflies {
       for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
         // (they keep together: a patch has many, and the next none)
         if (dice(i, j, 3) > SHARE * 2 * dice(Math.floor(i / 4), Math.floor(j / 4), 9) || this.spots.length >= MANY) continue;
-        const x = (i + dice(i, j, 1) - 0.5) * APART, y = (j + dice(i, j, 2) - 0.5) * APART; if (free(x, y)) this.spots.push({ x, y, h: ground(x, y).y, n: dice(i, j, 4) * 100 });
+        const x = (i + dice(i, j, 1) - 0.5) * APART, y = (j + dice(i, j, 2) - 0.5) * APART; if (Math.hypot(x - ex, y - ey) < NEAR && free(x, y)) this.spots.push({ x, y, h: ground(x, y).y, n: dice(i, j, 4) * 100 });
       }
     }
     const p = this.points.geometry.getAttribute('position') as THREE.BufferAttribute, a = this.points.geometry.getAttribute('glow') as THREE.BufferAttribute;
@@ -45,7 +45,7 @@ export class Fireflies {
       const key = `${s.x},${s.y}`, hushed = scares.some((c) => Math.hypot(c.x - s.x, c.y - s.y) < c.r); if (hushed) this.dim.set(key, t);
       const q = s.n, x = s.x + 1.1 * Math.sin(t * 0.31 + q) + 0.4 * Math.sin(t * 0.83 + q * 2.1), y = s.y + 1.1 * Math.cos(t * 0.27 + q * 1.7) + 0.4 * Math.sin(t * 0.71 + q * 3.3), g = ground(s.x, s.y);
       p.setXYZ(k, g.x + x - s.x, s.h + 1.1 + 0.5 * Math.sin(t * 0.47 + q * 1.3), g.z + y - s.y);
-      a.setX(k, glow * smoothstep(Math.sin(t * (0.9 + 0.5 * dice(q, 1)) + q * 5), -0.35, 0.6) * Math.min(1, Math.max(0, (t - (this.dim.get(key) ?? -99) - 2) / 2)));
+      a.setX(k, glow * (1 - smoothstep(Math.hypot(s.x - ex, s.y - ey), FADES[0], FADES[1])) * smoothstep(Math.sin(t * (0.9 + 0.5 * dice(q, 1)) + q * 5), -0.35, 0.6) * Math.min(1, Math.max(0, (t - (this.dim.get(key) ?? -99) - 2) / 2)));
     });
     for (const [key, at] of this.dim) if (t - at > 5 || t < at) this.dim.delete(key);
     p.needsUpdate = a.needsUpdate = true; this.points.geometry.setDrawRange(0, this.spots.length);

@@ -154,8 +154,8 @@ function flees(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): v
   const away = Math.atan2(a.y - a.from[1], a.x - a.from[0]);
   if (K.flies) {
     if (a.steerLeft <= 0) { a.steer = away + (rnd() - 0.5) * 1.1; a.steerLeft = 9; }
-    a.h += CLIMB * Math.min(1, 0.35 + a.t) * dt; steps(a, K, a.steer, K.run * Math.min(1, 0.3 + a.t * 1.4), dt, w.free);
-    if (a.h > UP || (a.t > 0.8 && !w.seen(a.x, a.y, a.h))) leaves(a, rnd);
+    a.h = Math.min(UP, a.h + CLIMB * Math.min(1, 0.35 + a.t) * dt); steps(a, K, a.steer, K.run * Math.min(1, 0.3 + a.t * 1.4), dt, w.free);
+    if (a.t > 0.8 && !w.seen(a.x, a.y, a.h)) leaves(a, rnd);
     return;
   }
   // (a hare doubles back and forth as it goes)
@@ -175,9 +175,9 @@ function waits(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): v
   if (a.away > 0 || (!lure && w.wizards.some((z) => by(z.x, z.y, K.shy * 1.3)))) return;
   if (!w.seen(hx, hy) && !lure) { a.x = hx; a.y = hy; a.h = 0; goes(a, 'calm', 'stand', rnd()); return; }
   // it comes in from outside the picture, from its home's side if it can
-  for (let n = 0; n < 6; n++) {
-    const t = rnd() * Math.PI * 2, r = K.flies ? 20 : 12 + 14 * rnd(), x = hx + Math.cos(t) * r, y = hy + Math.sin(t) * r;
-    if (!K.flies && (w.seen(x, y) || !w.free(x, y))) continue;
+  for (let n = 0; n < 8; n++) {
+    const t = rnd() * Math.PI * 2, r = K.flies ? 20 + 3 * n : 12 + 14 * rnd(), x = hx + Math.cos(t) * r, y = hy + Math.sin(t) * r;
+    if (w.seen(x, y, K.flies ? UP : 0) || (!K.flies && !w.free(x, y))) continue;
     const spot = lure && !K.perches ? beside(a, lure, w, rnd) : null, to = spot ?? a.home;
     a.x = x; a.y = y; a.h = K.flies ? UP : 0; a.to = [to[0], to[1]]; a.face = Math.atan2(to[1] - y, to[0] - x); a.steerLeft = 0; a.away = WARY.stays; goes(a, spot ? 'drawn' : 'comes', K.flies ? 'fly' : 'run'); return;
   }

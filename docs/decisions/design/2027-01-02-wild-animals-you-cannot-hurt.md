@@ -6,7 +6,7 @@ topic: World, map and story
 # Wild animals you can't hurt, who come to healing
 
 **Decision.** Small wild animals live on the generated lands. Nothing harms them: they aren't in the shared simulation at all, so there is nothing to hit.
-- **They run from fights.** A spell, a blow or a goblin near by sends them out of the picture, and they come back after a while of quiet. A wizard who walks up does the same; one who stands still is borne at half the distance.
+- **They run from fights.** A spell, a blow or a goblin near by sends them out of the picture, and they come back after a while of quiet. (A hedgehog is slow: it shuffles off a little way, and curls up when a wizard comes close.) A wizard who walks up does the same; one who stands still is borne at half the distance.
 - **Healing draws them in**, also those that had run off. They gather round the spot, and for half a minute after they trust a wizard who stands still. Any other spell ends that at once.
 - **The hour decides who is about.** By day songbirds, rabbits and a squirrel, rabbits most at both ends of the day; from dusk hedgehogs, a fox, an owl on a stone, and fireflies. The mountain pass has white hares and finches.
 - **They come and go only out of sight.** None appears or vanishes in the picture.

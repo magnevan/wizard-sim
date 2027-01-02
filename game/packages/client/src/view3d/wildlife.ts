@@ -16,8 +16,7 @@ import { Fireflies } from './fireflies';
 import { sprays } from './fx/from-sim';
 import { healingSprays } from './fx/life';
 import { Pelt } from './pelt';
-import { sceneX, sceneZ } from './scene-map';
-import { SQUARE, WARY, critter, dice, lives, lives1, outAt, wild, type Around, type Critter, type Land, type WildKind } from './wildlife-rules';
+import { SQUARE, WARY, WILD, critter, dice, lives, lives1, outAt, wild, type Around, type Critter, type Land, type WildKind } from './wildlife-rules';
 
 /** u from what the camera looks at within which a square's animals are there, and past which they are put away. */
 const NEAR = 32, PUT_AWAY = 42;
@@ -31,7 +30,7 @@ const BLEND = 0.16, HELD = new Set(['alert', 'curl']);
 const EDGE = 1.12;
 
 interface Body { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; step: Record<string, number>; scale: number; pelt: Pelt | null; on: THREE.AnimationAction | null; playing: string }
-interface Group { i: number; j: number; kind: WildKind; all: { c: Critter; body: Body | null }[]; perch: number }
+interface Group { i: number; j: number; kind: WildKind; all: { c: Critter; body: Body | null }[]; perch: number; /** its model hadn't come yet */ late?: boolean }
 
 export class WildlifeView {
   private readonly group = tag(new THREE.Group(), 'props');
@@ -43,14 +42,16 @@ export class WildlifeView {
   private scares: { x: number; y: number; r: number; t: number }[] = [];
   private lures: { x: number; y: number; t: number }[] = [];
   private stood: { x: number; y: number; still: number }[] = Array.from({ length: MAX_SEATS }, () => ({ x: 0, y: 0, still: 0 }));
+  private shown = false;
   private looked = { x: NaN, z: NaN, hour: NaN };
   private v = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D) { this.group.name = 'wildlife'; this.flies = new Fireflies(this.group); }
-  hide(): void { this.group.removeFromParent(); }
+  hide(): void { if (!this.shown) return; this.shown = false; this.group.removeFromParent(); this.scares = []; this.lures = []; }
 
   /** After each sim step, shown or played again: what was heard, and where somebody healed. */
   afterStep(w: World): void {
+    if (!this.shown) return;
     const t = w.clock[0], healer = (i: number): boolean => i >= 0 && i < MAX_SEATS;
     for (const e of w.events) {
       if (e.kind === 'heal') { if (healer(e.src ?? -1) && e.amount) this.lure(e.x, e.y, t); continue; }
@@ -71,32 +72,35 @@ export class WildlifeView {
   }
 
   sync(w: World, data: KitData, dt: number, cam: THREE.PerspectiveCamera, eye: THREE.Vector3, hour: number, ground: (x: number, y: number) => THREE.Vector3): void {
-    dt = Math.min(dt, 0.1);
+    dt = Math.min(dt, 0.1); this.shown = true;
     const first = this.of !== data;
-    if (first) { this.clear(); this.of = data; this.findPerches(w, data); }
+    if (first) { this.clear(); this.of = data; this.findPerches(w, data); for (const k of Object.keys(WILD) as WildKind[]) if (wild(k).lands.includes(landName() as Land) && outAt(wild(k), hour) > 0) beastModel(k, true); }
     if (!this.group.parent) this.parent.add(this.group);
     const t = w.clock[0], b = w.bodies, hw = w.dims.w / 2, hh = w.dims.h / 2;
     this.scares = this.scares.filter((s) => t >= s.t && t - s.t < RINGS * 60); this.lures = this.lures.filter((l) => t >= l.t && t - l.t < DRAWS * 60);
     const wizards: Around['wizards'][number][] = [];
-    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) {
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.hp[s] > 0) {
       const o = this.stood[s]; if (Math.hypot(b.x[s] - o.x, b.y[s] - o.y) > 0.25) { o.x = b.x[s]; o.y = b.y[s]; o.still = 0; } else o.still += dt;
       wizards.push(o);
     }
     const ex = eye.x - hw, ey = eye.z - hh, foes: [number, number][] = [];
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !standsBy(b.arch[i]) && !drillBody(b.arch[i]) && ARCHETYPES[b.arch[i]] && Math.abs(b.x[i] - ex) < 55 && Math.abs(b.y[i] - ey) < 55) foes.push([b.x[i], b.y[i]]);
     const free = (x: number, y: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && canStand(w, x, y, s)) return true; return false; };
-    const seen = (x: number, y: number, h = 0): boolean => { const p = this.v.set(sceneX(x), eye.y + h, sceneZ(y)).project(cam); return Math.abs(p.x) < EDGE && Math.abs(p.y) < EDGE && p.z < 1; };
+    const seen = (x: number, y: number, h = 0): boolean => { const g = ground(x, y), p = this.v.set(g.x, g.y + h, g.z).project(cam); return Math.abs(p.x) < EDGE && Math.abs(p.y) < EDGE && p.z < 1; };
     const around = { wizards, foes, scares: this.scares, lures: this.lures, free, seen, all: this.lures.length ? this.about() : undefined };
     if (!(Math.hypot(this.looked.x - eye.x, this.looked.z - eye.z) < 2 && Math.abs(this.looked.hour - hour) < 0.04)) { this.looked = { x: eye.x, z: eye.z, hour }; this.settle(ex, ey, hour, around, first, hw, hh); }
-    let n = 0;
+    let n = 0, made = false;
     for (const g of this.groups.values()) if (g) for (const a of g.all) {
-      const m = beastModel(a.c.kind); if (!m) continue;
+      const m = beastModel(a.c.kind); if (!m) { g.late = true; continue; }
+      if (g.late) { g.late = false; for (const o of g.all) if (seen(o.c.x, o.c.y)) { o.c.doing = 'gone'; o.c.away = 1 + 3 * Math.random(); } }
+      // (made before it comes into the picture, so its shaders are ready by then; one a frame)
+      if (!a.body && !made) { made = true; a.body = this.bodyOf(a.c.kind); if (a.body) a.body.root.visible = false; }
       n++;
       const was = a.c.doing;
       lives1(a.c, dt, { ...around, lengths: m.lengths });
       // (one that takes fright takes the others with it)
       if (was !== 'flees' && a.c.doing === 'flees' && a.c.tame <= 0) for (const o of g.all) if (o !== a && o.c.doing !== 'flees' && o.c.doing !== 'gone') this.scares.push({ x: a.c.from[0], y: a.c.from[1], r: Math.hypot(o.c.x - a.c.from[0], o.c.y - a.c.from[1]) + 0.1, t });
-      this.draw(a, g, dt, a.c.doing !== 'gone' && seen(a.c.x, a.c.y, a.c.h), ground);
+      this.draw(a, g, dt, a.c.doing !== 'gone' && seen(a.c.x, a.c.y, a.c.h + g.perch), ground);
     }
     if (n) workAdd('wildlife', n);
     this.flies.sync(ex, ey, t / 60, hour, landName() !== 'pass', this.scares, free, ground);
@@ -106,8 +110,9 @@ export class WildlifeView {
   private settle(ex: number, ey: number, hour: number, w: Omit<Around, 'lengths'>, first: boolean, hw: number, hh: number): void {
     for (const [key, g] of this.groups) {
       const [i, j] = key.split(',').map(Number), far = Math.hypot((i + 0.5) * SQUARE - ex, (j + 0.5) * SQUARE - ey) > PUT_AWAY;
-      if (far) { if (g) this.drop(g); this.groups.delete(key); continue; }
-      if (g && outAt(wild(g.kind), hour) <= 0 && g.all.every((a) => a.c.doing === 'gone' || !w.seen(a.c.x, a.c.y, a.c.h))) { this.drop(g); this.groups.delete(key); }
+      if (!g) { if (far) this.groups.delete(key); continue; }
+      // (healing may have drawn them far from their own square)
+      if ((far || outAt(wild(g.kind), hour) <= 0) && g.all.every((a) => a.c.doing === 'gone' || !w.seen(a.c.x, a.c.y, a.c.h))) { this.drop(g); this.groups.delete(key); }
     }
     const r = Math.ceil(NEAR / SQUARE), ci = Math.floor(ex / SQUARE), cj = Math.floor(ey / SQUARE);
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {

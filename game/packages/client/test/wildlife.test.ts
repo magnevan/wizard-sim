@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { HOUR } from '@wizard-sim/sim';
 import { glowAt } from '../src/view3d/fireflies';
@@ -8,6 +9,9 @@ const roll = (seed: number) => () => { seed = (seed * 16807) % 2147483647; retur
 const KINDS = Object.keys(WILD) as WildKind[];
 /** Open ground all over, and a picture 20 u to each side of the middle and 13 up and down. */
 const around = (o: Partial<Around> = {}, seed = 5): Around => ({ wizards: [], foes: [], scares: [], lures: [], free: () => true, seen: (x, y) => Math.abs(x) < 20 && Math.abs(y) < 13, lengths: LENGTHS, rnd: roll(seed), ...o });
+/** The game's own camera over a flat land, looking at 0, 0. */
+const CAM = new THREE.PerspectiveCamera(28, 16 / 9, 0.5, 300); CAM.position.set(0, 31.2, 30.1); CAM.lookAt(0, 0, 0); CAM.updateMatrixWorld();
+const pictured = (x: number, y: number, h = 0): boolean => { const p = new THREE.Vector3(x, h, y).project(CAM); return Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1; };
 const run = (a: Critter, s: number, w: Around, each?: () => void): void => { for (let i = 0; i < s * 60; i++) { lives1(a, 1 / 60, w); each?.(); } };
 const wizard = (x: number, y: number, still = 0) => ({ x, y, still });
 
@@ -25,15 +29,15 @@ describe('wild animals', () => {
   });
   it('are out of the picture soon after a spell falls beside them, and back after a while of quiet, never in sight when they come or go', () => {
     const wrong: string[] = [];
-    for (const kind of KINDS) {
-      const a = critter(kind, 2, 1, 1, roll(4)), w = around({}, 9); let was = a.doing, hidden = false;
-      const watch = (): void => { if (was !== a.doing && (was === 'gone' || a.doing === 'gone') && w.seen(a.x, a.y) && a.h < 9) hidden = true; was = a.doing; };
+    for (const kind of KINDS) for (const [n, [x, y]] of [[2, 1], [-9, 6], [14, -5], [1, 9]].entries()) {
+      const a = critter(kind, x, y, 1, roll(4 + n)), w = around({ seen: pictured }, 9 + n); let was = a.doing, h = 0, hidden = false;
+      const watch = (): void => { if (was !== a.doing && (was === 'gone' || a.doing === 'gone') && w.seen(a.x, a.y, Math.max(a.h, h))) hidden = true; was = a.doing; h = a.h; };
       run(a, 2, w);
-      run(a, 0.5, { ...w, scares: [{ x: 1, y: 0, r: 12 }] }, watch); run(a, 9, w, watch);
+      run(a, 0.5, { ...w, scares: [{ x: x - 1, y: y - 1, r: 12 }] }, watch); run(a, 9, w, watch);
       // (a hedgehog is too slow to leave the picture)
       if (a.doing !== 'gone' && kind !== 'hedgehog') wrong.push(`${kind} is still there: ${a.doing} at ${a.x}, ${a.y}`);
       run(a, 60, w, watch);
-      if (a.doing !== 'calm' || Math.hypot(a.x - 2, a.y - 1) > wild(kind).roam * 1.6 + 1) wrong.push(`${kind} did not come home: ${a.doing} at ${a.x}, ${a.y}`);
+      if (a.doing !== 'calm' || Math.hypot(a.x - x, a.y - y) > wild(kind).roam * 1.6 + 1) wrong.push(`${kind} did not come home: ${a.doing} at ${a.x}, ${a.y}`);
       if (hidden) wrong.push(`${kind} came or went in sight`);
     }
     expect(wrong).toEqual([]);

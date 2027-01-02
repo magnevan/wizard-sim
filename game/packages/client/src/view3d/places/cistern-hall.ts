@@ -10,7 +10,7 @@ import { M } from '../../world/building/mesh';
 import type { V3 } from '../../world/building/model';
 import { lookMats, trimStone, wallStone, leafless } from '../../world/building/surface';
 import { lanternIron } from '../../world/kit-lights';
-import { Masonry, type Stuff } from '../lobby-hall';
+import { Masonry, type Stuff } from '../masonry';
 
 type P = readonly [number, number, number];
 /** u: the water's face, and how far down stone goes under it. */

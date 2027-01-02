@@ -10,7 +10,7 @@ export const CISTERN_1: Round = {
   made: '2027-01-02', by: 'Claude',
   fights: [
     {
-      id: 'flooded-cistern', name: 'The flooded cistern', place: 'verge', start: [-11, 7.25], indoors: true, sees: 7.5,
+      id: 'flooded-cistern', name: 'The flooded cistern', place: 'verge', start: [-11, 7.25], look: 'cistern', indoors: true, sees: 7.5,
       rocks: [
         [-15, -9, 15, -9], [15, -9, 15, 9], [-15, 9, 15, 9], [-15, -9, -15, 6], [-15, 8.5, -15, 9], // the hall, with the gate's doorway
         [-19, 6, -15, 6], [-19, 8.5, -15, 8.5], [-19, 6, -19, 8.5], // the stairs behind it

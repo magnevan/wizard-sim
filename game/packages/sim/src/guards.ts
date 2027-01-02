@@ -36,7 +36,7 @@ import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, FRIENDLY, FRONT, GUARD_STOPS, SHIELD, STATUS, T } from './config';
+import { ARMS, FRIENDLY, FRONT, GUARD_STOPS, SHIELD, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -107,6 +107,17 @@ export function conjureGuard(w: World, src: number, counts: Uint8Array): void {
   s.guard[src] = lead ? GUARD_OF[lead] : GUARD.mirror;
   s.guardHp[src] = (ARMS.hp as Record<string, number>)[GUARD_NAME[s.guard[src]]] * guardSize(w, src);
   s.guardT[src] = 0; s.guardCd[src] = 0; s.retreatT[src] = 0; s.guardCharge[src] = 0;
+}
+
+/** What seat i brings to a fight by FRONT.gear: the sword, and the Bulwark at 2. As if conjured, so runes on Weapon still make others. */
+export function takeGear(w: World, i: number): void {
+  if (!FRONT.arms || !FRONT.gear) return;
+  const s = w.seats, at = i * N_EL;
+  s.weapon[i] = EL.fire; s.weaponUses[i] = STRUCT.weaponUses; s.wand[i] = 0;
+  s.weaponEls.fill(0, at, at + N_EL); s.weaponEls[at + EL.fire - 1] = s.weaponEls[at + EL.lightning - 1] = 1;
+  if (FRONT.gear < 2) return;
+  const earth = new Uint8Array(N_EL); earth[EL.earth - 1] = 1;
+  conjureGuard(w, i, earth);
 }
 
 /**

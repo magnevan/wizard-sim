@@ -32,6 +32,7 @@ import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
 import { MOODS, applyMood, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
+import { MineView } from '../view3d/mine';
 import { TwistView } from '../view3d/twists';
 import { GangView, gangBodyFx } from '../view3d/gang';
 import { highwaymanBodyFx } from '../view3d/highwayman-moves';
@@ -96,6 +97,7 @@ export class Stage implements Watched {
   private gang: GangView | null = null;
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
+  private mine?: MineView;
   private places: PlaceView | null = null;
   /** The light of a fight's own place, while one is drawn. */
   private own: Mood | null = null;
@@ -325,6 +327,7 @@ export class Stage implements Watched {
     if (!w.piece) this.piece?.hide();
     if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0, () => false, at); else this.post?.hide();
     if (w.piece) (this.piece ??= new SetPieceView(this.scene)).sync(w, now, at, ground, 0); else this.piece?.hide();
+    if (w.mine) (this.mine ??= new MineView(this.scene)).sync(w, now, ground, 0); else this.mine?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
     if (GangView.shows(w)) (this.gang ??= new GangView(this.scene)).sync(w, now, alpha, at, ground); else this.gang?.hide();
     this.risen?.sync(w, alpha, ground);

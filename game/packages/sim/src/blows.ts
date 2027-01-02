@@ -14,6 +14,7 @@ import { castOnFloes } from './floes';
 import { metInFight } from './fighting';
 import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
+import { facesMine } from './mine';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
 import { ARCH, ARCHETYPES, ATTACK } from './archetypes';
@@ -74,7 +75,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * (w.mode.share?.(w, i, src) ?? 1);
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
-  const panes = strikes && (w.magic || w.klass) && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];
+  const panes = strikes && (w.magic || w.klass || w.mine) && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];
   for (const [k, px, py] of panes) {
     met++;
     const d = o.dmg * o.scale * heart, share = o.p ? disruptShare(o.p.counts, o.p.at) : 0;
@@ -150,11 +151,11 @@ export function breakWindup(w: World, i: number, all: boolean, floors = FRONT.fl
   if (all && floors && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(floors));
 }
 
-/** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */
+/** The enemies' panes this blow meets, and what blocks a mine, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */
 function glassInReach(w: World, x: number, y: number, face: number, o: Blow): [number, number, number][] {
   const wl = w.walls, out: [number, number, number][] = [], dx = cosTurns(face), dy = sinTurns(face), pad = STRUCT.wallThickness;
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!isEnemyGlass(w, k)) continue;
+    if (!isEnemyGlass(w, k) && !facesMine(w, k, x)) continue;
     const t = segT(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]), px = wl.x1[k] + (wl.x2[k] - wl.x1[k]) * t, py = wl.y1[k] + (wl.y2[k] - wl.y1[k]) * t;
     if (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, pad) : inCone(x, y, face, o.half, o.reach, px, py, pad)) { out.push([k, px, py]); continue; }
     const ahead = o.arc ? -1 : rayHitsSeg(x, y, dx, dy, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);

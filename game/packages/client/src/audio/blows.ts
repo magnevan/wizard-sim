@@ -16,8 +16,8 @@ const every = (parts: readonly Part[]): Three => [parts, parts, parts];
 const BLOWS: Readonly<Record<BlowWeapon, Three>> = {
   sword: [[['blow-cut', 0.86]], [['blow-return', 0.85]], [['blow-cleave', 0.98]]],
   maul: [[['blow-smash', 0.73]], [['blow-cross', 0.76]], [['blow-crush', 0.94]]],
-  spear: [[['blow-thrust', 0.8]], [['blow-jab', 0.78]], [['blow-lunge', 0.94]]],
-  whip: [[['blow-crack', 0.72]], [['blow-snap', 0.68]], [['blow-whipcrack', 0.86]]],
+  spear: [[['blow-thrust', 0.9]], [['blow-jab', 0.86]], [['blow-lunge', 0.83]]],
+  whip: [[['blow-crack', 0.81]], [['blow-snap', 0.78]], [['blow-whipcrack', 0.83]]],
 };
 
 /** What each of the three blows carries. An element that isn't here lands as it does from any weapon. */

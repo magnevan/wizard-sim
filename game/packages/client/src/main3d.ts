@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  byBook, checkpointOf, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  byBook, byRack, checkpointOf, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Challenge, type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -618,7 +618,7 @@ async function boot(): Promise<void> {
     if (e.code === 'KeyI' && (arms.open || carriesGear(world) || (rulesOn()?.set['front.gear'] ?? 0) >= 3)) { if (!arms.shut()) arms.show(); }
     else if (e.code === 'KeyI') packs.toggle();
     else if (e.code === 'Tab' && carriesGear(world) && !fights?.holds) { e.preventDefault(); keyboard.clickHud(...SAY_SWAP); }
-    else if (e.code === 'KeyX' && inLobby(world)) { if (!fights?.shutBook() && byBook(world, net?.state === 'playing' ? net.seat : 0)) fights?.openBook(); }
+    else if (e.code === 'KeyX' && inLobby(world)) { if (carriesGear(world) && (arms.shut() || (byRack(world, net?.state === 'playing' ? net.seat : 0) && (arms.show(), true)))) return; if (!fights?.shutBook() && byBook(world, net?.state === 'playing' ? net.seat : 0)) fights?.openBook(); }
     else if (e.code === 'KeyX') packs.talk();
     else if (e.code === 'Escape' && (arms.shut() || packs.shut() || fights?.shutBook())) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }

@@ -28,7 +28,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { bulldozes } from './auras';
 import { canAct } from './cast';
 import { WALL } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
 import { ringSpot, runOf } from './hunt';
@@ -267,7 +267,7 @@ function places(w: World, i: number, j: number, t: number): void {
     const hx = goX[k] - px, hy = goY[k] - py, h = len(hx, hy) || 1;
     px = goX[k]; py = goY[k];
     const cx = x + px, cy = y + py, far = put(cx, cy, hx / h, hy / h);
-    if (k > 2 && far <= run * (k * STEP - R.pulls) && clearWay(w, ropeX[i], ropeY[i], ropeX[j], ropeY[j])) return;
+    if (k > 2 && far <= run * BODY.pace * (k * STEP - R.pulls) && clearWay(w, ropeX[i], ropeY[i], ropeX[j], ropeY[j])) return;
   }
   put(sx - ux * R.before, sy - uy * R.before, ux, uy);
 }
@@ -344,7 +344,7 @@ function ropes(w: World, strike: Strike): void {
     }
     g.t[i]++; g.t[j]++;
     if (!fits) { letLie(w, i, 0.5); continue; }
-    if (g.does[i] === GANGS.pulls) { if (g.t[i] >= T(R.pulls)) { does(w, i, GANGS.taut); does(w, j, GANGS.taut); } continue; }
+    if (g.does[i] === GANGS.pulls) { if (g.t[i] >= T(R.pulls)) { does(w, i, GANGS.taut); does(w, j, GANGS.taut); g.toX[i] = g.toX[j] = g.toY[i] = g.toY[j] = 0; } continue; } // (from here on it is how fast they go, no longer where to)
     for (let s = 0; s < MAX_SEATS && g.does[i] === GANGS.taut; s++) {
       if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || b.downed[s] || b.down[s] || hopSafe(w, s) || w.mode.unhurt?.(w, s)) continue;
       if (len(b.x[s] - g.lx[s], b.y[s] - g.ly[s]) > 0.6) continue; // (a Blink, not a step)
@@ -355,9 +355,9 @@ function ropes(w: World, strike: Strike): void {
     if (g.does[i] !== GANGS.taut) continue;
     const sweeping = g.x[i] !== 0 || g.y[i] !== 0, along = (b.x[t] - mx) * g.x[i] + (b.y[t] - my) * g.y[i];
     if (sweeping) { // (and a little to the side, to keep them between the two)
-      const side = (b.x[t] - mx) * -g.y[i] + (b.y[t] - my) * g.x[i], k = along > 0 ? Math.max(-1, Math.min(1, side)) * R.slides : 0;
-      for (const q of [i, j]) { b.vx[q] = g.x[i] * R.sweeps - g.y[i] * k; b.vy[q] = g.y[i] * R.sweeps + g.x[i] * k; g.toX[q] = b.vx[q]; g.toY[q] = b.vy[q]; }
-      if (along < -R.past || g.t[i] > T(2.2)) letLie(w, i, 1); continue; }
+      const side = (b.x[t] - mx) * -g.y[i] + (b.y[t] - my) * g.x[i], v = R.sweeps * BODY.pace, k = along > 0 ? Math.max(-1, Math.min(1, side)) * R.slides * BODY.pace : 0;
+      for (const q of [i, j]) { b.vx[q] = g.x[i] * v - g.y[i] * k; b.vy[q] = g.y[i] * v + g.x[i] * k; g.toX[q] = b.vx[q]; g.toY[q] = b.vy[q]; }
+      if (along < -R.past || g.t[i] > T(2.2 / BODY.pace)) letLie(w, i, 1); continue; }
     if (g.t[i] <= T(R.waits) || (walks(w, t) && comesOver(w, i, j, t, R.waits + 1))) continue;
     // he isn't coming: they run it at him, if he stands before it and not at the end of it
     const rx = b.x[t] - mx, ry = b.y[t] - my, nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, off = rx * nx + ry * ny;

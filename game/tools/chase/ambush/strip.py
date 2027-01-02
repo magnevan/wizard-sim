@@ -19,6 +19,7 @@ for q in range(n):
   for x,y,h in((-12,0,1),(12,0,1),(4,-5,0),(-4,5,0)):d.rectangle([X(x-(.3 if h else 1)),Y(y-(1 if h else .3)),X(x+(.3 if h else 1)),Y(y+(1 if h else .3))],fill='#f2e6c8')
   if w['coach']>0:d.rectangle([X(-28),Y(-3),X(-26),Y(-3+6*w['coach'])],fill='#6b4423')
   for kx,ky,l in w['kegs']:d.rectangle([X(kx)-5,Y(ky)-6,X(kx)+5,Y(ky)+6],fill='#f08a00' if l else '#7c5a2c',outline='#3a2a14')
+  for bx,by in w['fires']:d.ellipse([X(bx-2.2),Y(by-2.2),X(bx+2.2),Y(by+2.2)],fill='#f6b26b')
   for bx,by,r in w['booms']:d.ellipse([X(bx-r),Y(by-r),X(bx+r),Y(by+r)],outline='#f08a00',width=3)
   tr={}
   for h in f[max(0,k-int(st*10)):k+1]:

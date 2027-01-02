@@ -9,6 +9,8 @@ import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, el
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
+import { shadeNow } from './fx/warnings';
+import { hourK } from './fx/standins-batch';
 import { GroundRings } from './ground-rings';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -22,7 +24,7 @@ const KEG_UP = 2.0, HIGH = 20, FALLS = 0.5, ARROWS = 5;
 const GOING = 3.5;
 /** The fuse of a keg: pieces of cord, u it is long and thick, puffs of smoke behind it, and sparks off its burning end. */
 const CORD = 7, FUSE = { long: 0.95, thick: 0.05 }, PUFFS = 5, SPITS = 7;
-const HOT = new THREE.Color('#fff3c4'), FIRE = new THREE.Color('#ff8a2e'), ROPE = new THREE.Color('#cdb78c'), SMOKE = new THREE.Color('#8f877c'), LIT = new THREE.Color('#ffae4a'), SHADE = new THREE.Color('#1d130b'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
+const HOT = new THREE.Color('#fff3c4'), FIRE = new THREE.Color('#ff8a2e'), ROPE = new THREE.Color('#cdb78c'), SMOKE = new THREE.Color('#8f877c'), LIT = new THREE.Color('#ffae4a'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
 /** u from a wizard to the mark that shows the way to a push's stone, and how near the stone it is no longer shown. */
 const WAY = 2.1, THERE = 20;
 
@@ -151,7 +153,7 @@ export class TwistView {
           const u = now * (3.4 + k * 2) + e / SPITS + i * 0.37, s = u % 1, a = Math.floor(u) * 2.4 + e * 1.9, out = (0.25 + 0.3 * ((e * 0.618) % 1)) * (1 + 0.6 * k) * s;
           this.put(this.embers, embers++, end.x + Math.cos(a) * out, end.y + 0.45 * s - 0.75 * s * s, end.z + Math.sin(a) * out, 0.13 * (1 - s) * (1 + 0.5 * k), undefined, s < 0.5 ? GOLD : FIRE);
         }
-        for (let e = 0; e < PUFFS; e++) { const s = (now * 1.1 + e / PUFFS) % 1; this.put(this.smoke, smoke++, end.x + bx * s * 1.5, end.y + 0.1 + 0.6 * s, end.z + bz * s * 1.5, (0.12 + 0.3 * s) * Math.min(1, (1 - s) * 2.5), undefined, SMOKE); }
+        for (let e = 0; e < PUFFS; e++) { const s = (now * 1.1 + e / PUFFS) % 1; this.put(this.smoke, smoke++, end.x + bx * s * 1.5, end.y + 0.1 + 0.6 * s, end.z + bz * s * 1.5, (0.12 + 0.3 * s) * Math.min(1, (1 - s) * 2.5), undefined, this.c.copy(SMOKE).multiplyScalar(hourK(0.15))); }
         // what the spark lights of the ground, out to where the keg will reach once it is short
         if (k > 0) this.rings.soft(p, TWIST.keg.reach, LIT, (0.1 + 0.2 * k * k) * beat);
       }
@@ -185,7 +187,7 @@ export class TwistView {
       }
       if (q.kind[k] === SPOT.mark) {
         const v = TWIST.volleys, u = Math.min(1, s / v.falls);
-        if (u < 1) this.rings.soft(p, v.wide * 1.1, SHADE, 0.32 + 0.4 * u); // (the arrows' own shade, thicker as they fall)
+        if (u < 1) this.rings.soft(p, v.wide * 1.1, this.c.setRGB(...shadeNow()), (0.32 + 0.4 * u) * (0.55 + 0.45 * hourK(0))); // (the arrows' own shade, thicker as they fall)
         if (s > v.falls - FALLS) for (let e = 0; e < ARROWS; e++) {
           const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, v.falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - v.falls - 0.7);
           this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.26, 0, 0.13 + 0.05 * Math.sin(a)]);

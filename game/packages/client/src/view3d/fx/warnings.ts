@@ -14,7 +14,9 @@ const STONES = 11;
 const hash = (a: number, b: number): number => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const mix = (a: RGB, b: RGB, k: number): RGB => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 /** A shade darkens the ground by day. In the dark it would be lost, so there it is raised dust, a little paler than the ground. */
-const shadeNow = (): RGB => mix(SHADE, PALE, 0.55 * (1 - hourK(0)));
+export const shadeNow = (): RGB => mix(SHADE, PALE, 0.24 * (1 - hourK(0)));
+/** Grit as it is lit at this hour. */
+const gritNow = (): RGB => mix([0, 0, 0], GRIT, hourK(0.25));
 
 /** A soft pool on the floor out to about r, strongest in its middle, its edge uneven and gone without a line. */
 export function pool(B: Batch, x: number, y: number, r: number, c: RGB, a: number): void {
@@ -34,8 +36,8 @@ export function heavyBlow(B: Batch, x: number, y: number, r: number, k: number, 
   // grit that hops, higher the nearer it comes
   if (gone <= 0) for (let e = 0; e < STONES; e++) {
     const a = e * 2.399 + x, q = r * (0.3 + 0.7 * Math.sqrt(hash(e, 1))), px = x + Math.cos(a) * q, py = y + Math.sin(a) * q, up = Math.abs(Math.sin(t * (9 + 5 * hash(e, 2)) + e)) * (0.05 + 0.3 * k * k);
-    B.ball(px, B.gy(px, py) + up, py, (0.045 + 0.05 * hash(e, 3)) * Math.min(1, 0.3 + 2 * k), GRIT, true, undefined, 1, e + t * 3);
-    if (e % 3 === 0) B.blob(B.tintBuf, px, B.gy(px, py) + 0.12 + 0.2 * k, py, 0.35 + 0.25 * k, DUST, 0.16 * k * hourK(0.4));
+    B.ball(px, B.gy(px, py) + up, py, (0.045 + 0.05 * hash(e, 3)) * Math.min(1, 0.3 + 2 * k), gritNow(), true, undefined, 1, e + t * 3);
+    if (e % 3 === 0) B.blob(B.tintBuf, px, B.gy(px, py) + 0.12 + 0.2 * k, py, 0.35 + 0.25 * k, DUST, 0.16 * k * hourK(0.15));
   }
 }
 
@@ -51,14 +53,14 @@ export function fireComing(B: Batch, x: number, y: number, r: number, k: number,
 
 /** The earth stirs where somebody is about to run, a to b: dust lifts off it, and grit shakes loose further and further down the way. `k`: how ready he is, 0 to 1. */
 export function runningAt(B: Batch, ax: number, ay: number, bx: number, by: number, w: number, k: number, t: number): void {
-  const L = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / L, dy = (by - ay) / L, lit0 = hourK(0.4);
+  const L = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / L, dy = (by - ay) / L, lit0 = hourK(0.15);
   B.scuff(B.tintBuf, ax, ay, bx, by, w * 1.1, DUST, (0.1 + 0.08 * k) * lit0);
   B.scuff(B.tintBuf, ax, ay, ax + dx * L * (0.15 + 0.85 * k), ay + dy * L * (0.15 + 0.85 * k), w, DUST, 0.26 * k * lit0);
   for (let e = 0, n = Math.ceil(L * 1.3); e < n; e++) {
     const u = (e + hash(e, 4)) / n, o = (hash(e, 5) - 0.5) * w * 0.85, lit = Math.min(1, Math.max(0, (k * 1.2 - u) * 4));
     if (lit <= 0) continue;
     const px = ax + dx * L * u - dy * o, py = ay + dy * L * u + dx * o;
-    B.ball(px, B.gy(px, py) + Math.abs(Math.sin(t * (10 + 5 * hash(e, 2)) + e)) * 0.14 * lit, py, (0.06 + 0.05 * hash(e, 3)) * lit, GRIT, true, undefined, 1, e + t * 3);
+    B.ball(px, B.gy(px, py) + Math.abs(Math.sin(t * (10 + 5 * hash(e, 2)) + e)) * 0.14 * lit, py, (0.06 + 0.05 * hash(e, 3)) * lit, gritNow(), true, undefined, 1, e + t * 3);
     if (e % 2 === 0) B.blob(B.tintBuf, px, B.gy(px, py) + 0.15 + 0.05 * Math.sin(t * 3 + e), py, 0.3 + 0.3 * lit, DUST, 0.2 * lit * lit0);
   }
 }

@@ -71,6 +71,7 @@
     "artifact": "npm run build && node scripts/make-artifact.mjs",
     "perf:3d": "npm run build && node scripts/perf3d.mjs",
     "floor-light-cost": "node scripts/floor-light-cost.mjs",
+    "indoor-light-cost": "node scripts/indoor-light-cost.mjs",
     "frame-cost": "node scripts/frame-cost.mjs",
     "heat-map": "node scripts/heat-map.mjs",
     "fade-cost": "node scripts/fade-cost.mjs",

@@ -6,7 +6,7 @@ import type { loadTiming } from '../../load-timing';
 import { nextTask, painted } from '../../slices';
 
 /** What three keeps of a compiled program, as far as the warm-up needs it (`program`: gone once three has deleted it). */
-export interface Prog { type: string; program?: unknown; isReady(): boolean; getUniforms(): unknown }
+export interface Prog { type: string; program?: unknown; isReady(): boolean; getUniforms(): unknown; getAttributes?(): unknown }
 /** Where a warm-up reports: the load that started it. */
 type Told = Pick<ReturnType<typeof loadTiming.mine>, 'count' | 'note'>;
 
@@ -19,6 +19,8 @@ const ASK_EVERY_MS = 50, ASK_AT_ONCE = 8;
 export const STALL_FX_MS = 2000, STALL_LIT_MS = 15_000;
 /** Waiting for a program took less than this (ms): it was done and hadn't said so. */
 const QUICK_MS = 100;
+/** How many programs are asked for their inputs before the page gets a turn. */
+const MEET_AT_ONCE = 16;
 
 /** The browser's part of the wait, replaced in tests: time the page was shown, real time, a pause, a painted frame, a task of its own. */
 interface Env { shown: () => number; now: () => number; sleep: (ms: number) => Promise<void>; painted: () => Promise<unknown>; nextTask: () => Promise<void> }
@@ -63,6 +65,13 @@ export async function programsReady(all: readonly Prog[], o: { told: Told; names
     list.splice(list.indexOf(p), 1);
     progress = env.shown();
     await env.nextTask();
+  }
+  // three asks a program for its inputs when it is first drawn, and the answer waits for whatever the driver has in hand then: in play that is
+  // the compile of whoever just came into view. Asked here, nothing is in hand. why: code/2027-01-02-programs-met-while-loading
+  for (let i = 0; i < all.length && current(); i++) {
+    const p = all[i];
+    if (!('program' in p) || p.program) try { p.getUniforms(); p.getAttributes?.(); } catch { /* (the same) */ }
+    if (i % MEET_AT_ONCE === MEET_AT_ONCE - 1) await env.nextTask();
   }
   if (current()) told.note('shaders', `${all.length} programs, ${waits} waited for${waits ? `, the longest ${Math.round(longest)} ms` : ''}`);
 }

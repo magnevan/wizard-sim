@@ -27,6 +27,7 @@ import { BODY, DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
+import { blowMine } from './mine';
 import { aheadOf, bowFace, breakCall, burstPot, callHelp, drivenNow, fromAfar, guardSpot, looseGreat, riderSees, riderWaits, mayCall, planDrums, potFlight, throwPot } from './jobs';
 import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
@@ -728,6 +729,7 @@ function slamWave(w: World, i: number): void {
     // aimed at a force field in its way (the circle's centre is on it), it batters that one segment, as a goblin's blow does
     for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); met = -1; break; }
     if (met >= 0) w.tally?.held(w, -1, met, dmg, 'wall', i);
+    if (w.mine) blowMine(w, lx, ly, r);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: lx, y: ly, amount: r, look: EL.earth });
   }
   if (front >= dc + r) {

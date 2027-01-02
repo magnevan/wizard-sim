@@ -6,7 +6,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 | Flag | What it does |
 | --- | --- |
-| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `sword` the same and swinging on, `arms` with the weapon alone (to compare or record weapons: the others land a few blows and win by their spells), `charge` in with a Blink that hits whoever it lands among |
+| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `sword` the same and swinging on, `arms` with the weapon alone (to compare or record weapons: the others land a few blows and win by their spells), `charge` in with a Blink that hits whoever it lands among; in a mine that comes down `rock` only the rock, `crowd` the crowd first, `patient` never the rock, `detour` by the long way round, `pocket` by the side room, `greedy` both |
 | `--secs 420` | When a fight is given up as unfinished (180 if left out). Raise it for slow wizards and long fights, or unfinished fights look like lost ones |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--made fight.json,...` | Fights in no list, as the game master writes them ([how](../../../.claude/skills/game-master/fights.md)), instead of `--fights`. Says what is wrong with one that can't be played |

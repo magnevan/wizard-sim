@@ -1,9 +1,8 @@
 ---
-status: proposed
+status: superseded
+superseded-by: design/2027-01-02-the-wall-the-crowd-and-the-roof
 date: 2027-01-02
 topic: Enemies
-fights: [the-falling-mine]
-fights-line: A new fight indoors, a mine whose roof falls in behind you, with blocked ways to shoot open or go round
 ---
 # A mine that falls in behind you
 

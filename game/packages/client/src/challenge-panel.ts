@@ -3,7 +3,7 @@
  * it is on, and what one can do then. The list of fights is the book of the lobby (sim lobby.ts): a pick there turns the great door to that fight.
  * The rules picked in the book hold in the hall too, so that they can be tried on its dummies. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights and the rules, which go to everybody's page (net/netplay.ts pickRules).
  */
-import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, fightBehind, findTunable, isMade, roomAt, pieceSays, postNow, strawNow, readMade, inLobby, mineNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, fightBehind, findTunable, isMade, roomAt, pieceSays, postNow, strawNow, readMade, inLobby, mineLeft, mineNow, PLACES, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BOON_LOOK } from './view3d/set-piece';
@@ -46,11 +46,10 @@ function postText(w: World, ready: number): string {
   return `Help comes in ${clockText(Math.ceil(p.help))}.${p.rattles && !p.open ? ' Something is under the cellar hatch!' : ''}`;
 }
 
-/** What a falling mine tells: how long the next stretch still stands, that your wall holds it, or to get out from under it. */
-function mineText(w: World): string {
-  const next = mineNow(w)?.next;
-  if (!next) return '';
-  return next.held ? `Your wall holds the roof: ${Math.ceil(next.held)} s.` : next.cracks ? 'The roof is cracking! Get out from under it.' : `The next stretch falls in ${clockText(Math.ceil(next.secs))}.`;
+/** What a falling mine tells: how far behind you the roof is. */
+function mineText(w: World, seat: number): string {
+  const q = mineNow(w);
+  return q?.begun && seat >= 0 ? `The roof reaches you in ${Math.ceil(mineLeft(w, w.bodies.x[seat] - PLACES[w.mine!.fight.place][0]))} s.` : '';
 }
 
 /** The boons a wizard has (a fight's own acts): what, how much, and how long still. */
@@ -316,7 +315,7 @@ export class ChallengePanel {
       const straw = now && !run.watching ? strawText(host.world) : null;
       const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : straw && now && now.secs > RULE_FOR ? straw.text : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
-      const told = straw?.warn ? straw.warn : now && !now.over ? (mineNow(host.world)?.next?.cracks ? '' : pieceSays(host.world, now.fight)?.text) || mineText(host.world) || (pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '')) : '';
+      const told = straw?.warn ? straw.warn : now && !now.over ? pieceSays(host.world, now.fight)?.text || mineText(host.world, who.seat) || (pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '')) : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
       const has = now && !now.over ? boonText(host.world, who.seat) : '';
       if (this.signHas.textContent !== has) this.signHas.textContent = has;

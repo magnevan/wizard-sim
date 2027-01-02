@@ -54,6 +54,12 @@ export class Camera3D implements ViewCamera {
   private kickX = 0; private kickZ = 0; private kickAge = 9;
   /** A small jolt of the view along a blow's direction (scene x, z, a unit vector), `size` u at its peak. */
   kick(dx: number, dz: number, size: number): void { this.kickX = dx * size; this.kickZ = dz * size; this.kickAge = 0; }
+  private jolts = 0;
+  /** A shake with no direction of its own; a smaller one doesn't cut short what still goes on. */
+  jolt(size: number): void {
+    if (Math.abs(this.kickK()) * Math.hypot(this.kickX, this.kickZ) > size) return;
+    const a = ++this.jolts * 2.4; this.kick(Math.cos(a), Math.sin(a), size);
+  }
   /** The kick's offset now: out in KICK_IN s, then back over about 0.25 s with a small rebound. */
   private kickK(): number {
     const a = this.kickAge;

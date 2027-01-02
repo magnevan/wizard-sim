@@ -91,7 +91,7 @@ Ranked by how many visits had no word at the start plus how many had none at the
 
 - **From the other side, or walking past:** whoever is there speaks when they notice you, whichever way you come. Walk past at a distance and nothing is said, and the stop waits.
 - **Later:** every other villager talks of what has been beaten. The place itself stays as the fight left it.
-- **After the land's story is over:** goblins who left by themselves used to leave a tick on the map, as if you had been there. It is a small grey dot with "(nobody there now)" now (#1225).
+- **After the land's story is over:** goblins who left by themselves used to leave a tick on the map, as if you had been there. It is a small grey dot with "(gone)" now (#1225).
 - **Two or more players:** the words come up for each screen that is within 26 u of who speaks.
 - **Things that promised something and had nothing:** 482 signposts without a word (#1147), now with words; a merchant beside a goblin camp who said nothing about it, who does now. The villager carried off and lost looked the same as one saved and paid the same (#1161).
 

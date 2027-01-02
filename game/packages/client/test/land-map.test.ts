@@ -46,7 +46,7 @@ describe('the map of a road through generated land', () => {
     expect(is('drill').is).toBe('won'); // (the story isn't over)
     w.trip!.stops[k(taleOf(w)!.ends) * S] = STOP_PHASE.won;
     expect(taleEnded(w)).toBe(true);
-    expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(nobody there now\)$/)]);
+    expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(gone\)$/)]);
     expect(is('callers').is).toBe('won');
     w.trip!.stops[k('village') * S] = STOP_PHASE.won; expect([is('village').is, is('village').name]).toEqual(['home', 'The village']); // (they left it, and its people are at home)
   });

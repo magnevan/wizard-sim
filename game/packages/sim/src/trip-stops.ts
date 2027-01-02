@@ -403,7 +403,7 @@ export const STOPS: readonly Stop[] = [
   },
   {
     // one dead knight at one grave. While he stands, those buried round it stand up with him
-    id: 'vigil', at: 'vigil', name: 'the knight who watches a grave', crews: [{ sees: 8 }, { sees: 9, rises: true, follows: { crew: 0, secs: 5 }, again: { every: 11, most: 3, by: [0] } }],
+    id: 'vigil', at: 'vigil', name: 'somebody at a lone grave', crews: [{ sees: 8 }, { sees: 9, rises: true, follows: { crew: 0, secs: 5 }, again: { every: 11, most: 3, by: [0] } }],
     who: [['vigil-0', ARCH.deadKnight, 0], ...rising('vigil', 5, 1)],
     or: [[[0, ARCH.necromancer, EL.cold]], [[0, ARCH.necromancer, EL.fire], [1, ARCH.deadKnight]]],
     more: [['vigil-grave-5', ARCH.skeleton, 1], ['vigil-1', ARCH.skeleton, 0, ROUND_YOU]],

@@ -49,6 +49,13 @@ describe('the map of a road through generated land', () => {
     expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(gone home\)$/)]);
     expect(is('callers').is).toBe('won');
   });
+  it('rings the village of a land without a story once its trouble is over, as it has something for the party', () => {
+    const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('quiet-now' as Room, { ...def, id: 'quiet-now' as Room, markers: [...def.markers, { ...by, id: 'calm' }, { ...by, id: 'camp' }] });
+    const w = createWorld(1, 1, { room: 'quiet-now' as Room }), S = 14, k = (id: string): number => STOPS.findIndex((q) => q.id === id), rung = () => !!placesOn(w).find((p) => p.key === `stop${k('calm')}`)!.told;
+    w.trip!.stops[k('calm') * S] = STOP_PHASE.won; expect(rung()).toBe(false);
+    w.trip!.stops[k('camp') * S] = STOP_PHASE.won; expect(rung()).toBe(false); // (the dead have a place of their own here)
+    w.trip!.stops[k('barrow') * S] = STOP_PHASE.won; expect(rung()).toBe(true);
+  });
   it('gives no tick for the villager the goblins got away with, and says so', () => {
     const def = ROOMS.trip2; registerRoom('off-with-him' as Room, { ...def, id: 'off-with-him' as Room, markers: [...def.markers, { ...def.markers.find((m) => m.id === 'way-1')!, id: 'carried' }] });
     const w = createWorld(1, 1, { room: 'off-with-him' as Room }), k = STOPS.findIndex((q) => q.id === 'carried');

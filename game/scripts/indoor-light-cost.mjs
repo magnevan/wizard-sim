@@ -2,7 +2,8 @@
 // What the two ways of lighting indoors on trial (?indoorlight=, view3d/indoor-light.ts) cost a whole picture in a fight with a place of its own
 // (--at its id): lamps worked out once, radiance cascades, and those at half the work, timed in turn on one page with the card waited on. Three
 // times: before the fight, in it while the wizard sprays fire, and there again with eight lamps put down. Then the time that the panel shows while the game runs at the screen's
-// pace. It needs a real graphics card with nothing else on it; --soft only shows that it runs, and leaves the pictures in --out.
+// pace. Until a
+// fight in main has a place (Challenge `look`) it has nothing to time. It needs a real graphics card with nothing else on it; --soft only shows that it runs, and leaves the pictures in --out.
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -23,6 +24,8 @@ function time(n) {
   const a = performance.now(); for (let i = 0; i < n; i++) v.render(); sync();
   return (performance.now() - a) / n;
 }
+/** In the page: who stands, and what gives light, so that a fight that is over isn't taken for one. */
+const state = () => { const { world: w, view: v } = window.wizardSim, b = w.bodies; let foes = 0; for (let i = 4; i < b.kind.length; i++) if (b.kind[i] && b.hp[i] > 0) foes++; return `health ${Math.round(b.hp[0])}, ${foes} others, ${v.spells.lights.stats.asked} lights of spells, ${v.indoorLight.shown.children.filter((o) => o.visible).length} lamps put down`; };
 const WAYS = { 'lamps worked out once': ['Lamps worked out once'], 'radiance cascades': ['Radiance cascades', false], 'cascades, half the work': ['Radiance cascades', true] };
 const open = async (args) => {
   const b = await launchChrome({ headless: true, protocolTimeout: 1800000, args }), p = await b.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message)); await p.setViewport({ width, height });
@@ -40,11 +43,13 @@ try {
   const one = async (what, pic) => {
     const got = {};
     for (let r = 0; r < rounds; r++) for (const k of r % 2 ? [...names].reverse() : names) { await way(k); (got[k] ??= []).push(await p.evaluate(time, frames)); if (!r && pic) await p.screenshot({ path: join(out, `${pic}-${names.indexOf(k)}.png`) }); }
-    const base = got[names[0]]; console.log(`${what}, ms a picture`);
+    const base = got[names[0]]; console.log(`${what}, ms a picture (${await p.evaluate(state)})`);
     for (const k of names) { const more = got[k].map((x, i) => x - base[i]); console.log(`  ${k.padEnd(24)} ${mean(got[k]).toFixed(2)}${k === names[0] ? '' : `   ${mean(more).toFixed(2)} ± ${pm(more).toFixed(2)} more`}`); }
   };
   await one('before the fight', 'still');
   await p.keyboard.press('0'); await sleep(soft ? 8 : 50);
+  // (neither the wizard nor the fire gives out before the timing ends)
+  await p.evaluate(() => { for (const what of ['god', 'infinite']) window.wizardSim.cheat({ do: what, arg: 1 }); });
   await p.mouse.move(width * 0.3, height * 0.4); await p.keyboard.press('f'); await p.keyboard.press('f'); await p.mouse.down({ button: 'right' }); await sleep(soft ? 4 : 1);
   await one('in it, spraying fire', 'fight');
   for (let k = 0; k < 8; k++) { await p.evaluate(press, ['Warm', 'Blue', 'Green'][k % 3]); await sleep(0.1); }

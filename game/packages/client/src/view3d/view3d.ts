@@ -744,7 +744,8 @@ export class View3D implements GameView {
     // (a fight's own place has a mood with lamps either way)
     if (other && !this.look) { this.setMood(); this.spells.stage.rewarm(); }
     if (this.places) this.places.aside = !!way;
-    if (way) lightRoom(w, this.mood, this.scene, this.sun);
+    // (and back to the place's own once the trial is off there)
+    if (way || (other && this.look)) lightRoom(w, this.mood, this.scene, this.sun);
   }
 
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */

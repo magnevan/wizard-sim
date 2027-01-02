@@ -82,6 +82,7 @@ npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
 npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python; `--wide 2` for wide lands, 80 s each); the public game gets its own every four hours
 npm run deal:lands -- --count 0 --wide 2 --story lamps   # wide lands that tell one story, by its trouble in tools/wilds/land-story.mjs; how a finished story gets into the menu and the random lands: docs/decisions/design/2026-12-29-stories-are-easy-to-find.md
+node scripts/land-stops.mjs --list 10 packages/client/public/lands/<id>.json   # what stops a wizard on a dealt land where nothing is drawn, and what looks solid and is walked into, counted by what it was
 npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones. A dev server rolls from lands dealt or fetched there for a day, then from the public game's
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)

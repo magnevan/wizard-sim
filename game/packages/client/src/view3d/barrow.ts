@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { MOOD, moodLitAll } from '../world/mood';
-import type { FloorLamp } from './floor-light';
+import type { FloorLamp, LitPlace } from './floor-light';
 import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 
 /** s a room takes to come out of the dark, a door to fall and to sink, a slab to fall over. */
@@ -103,6 +103,10 @@ export class BarrowView {
   }
   /** For the light on the floor plan (indoor-light.ts): the drawn place of the map's corner, and the lamps and shut doors, u from that corner. */
   corner(w: World): [number, number] { return [this.group.position.x - w.def.w / 2, this.group.position.z - w.def.h / 2]; }
+  lit(w: World): LitPlace {
+    const { w: wide, h: deep, terrain } = w.def;
+    return { of: this, size: [wide, deep], solid: (x, y) => (terrain[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? '#') === '#', from: [-wide / 2, -deep / 2], corner: this.corner(w), lamps: () => this.lamps(w), shut: () => this.shutDoors(w) };
+  }
   lamps(w: World): FloorLamp[] { return this.flames.flatMap((f) => { const k = this.rooms.find((r) => r.of === f.of)!.k; return k > 0 ? [{ x: f.x + w.def.w / 2, y: f.y + w.def.h / 2, r: 0.3, color: new THREE.Color(LAMPLIGHT.color).multiplyScalar(LAMPLIGHT.k * k) }] : []; }); }
   /** Each as its middle and half its size. */
   shutDoors(w: World): [number, number, number, number][] { return (['south', 'west'] as const).filter((d) => doorShut(w, d)).map((d) => { const [x1, y1, x2, y2] = BARROW_DOORS[d]; return [(x1 + x2 + w.def.w) / 2, (y1 + y2 + w.def.h) / 2, Math.max(0.3, (x2 - x1) / 2), Math.max(0.3, (y2 - y1) / 2)]; }); }

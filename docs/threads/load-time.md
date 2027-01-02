@@ -1,11 +1,13 @@
 # Load time
-Status: active · Last touched: 2027-01-01
+Status: active · Last touched: 2027-01-02
 Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md), [code/2026-12-22-loading-detail](../decisions/code/2026-12-22-loading-detail.md), [code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md), [code/2026-12-23-smaller-download](../decisions/code/2026-12-23-smaller-download.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
 The user finds loading slow, on a fresh load and on room switches, locally too. Every load times its stages (`[load]` console lines, F4 Stats, `npm run check:loading -- --gpu`, `--profile dir` for a returning visit). Headless on the laptop GPU: a **cold** shader cache boots in 88 s (shaders 26, rehearsal 18, ground bake 17, settle 12: all shader compile); a **warm** one in 28 s. (Numbers from 2026-12-20, before the shader work of 2026-12-22.) Left on a warm boot: shaders 13 s, build 5.4 s, batch 1.6 s, rehearsal 2.9 s.
 
 On the laptop on 2026-12-31 (queue job, headless, one load each, the wide land `landb1e2b1dc`, Direct3D): first load 100.6 s with the ground shaders of before that day (shaders 78.7), 51.4 s with those of [ground shaders per land](../decisions/code/2026-12-31-ground-shaders-per-land.md) (shaders 30.8, build 8.0, fetch 4.1); return loads 29.8 and 28.8 s (shaders about 15, build 5 to 6). The quicker build of the same day isn't in these.
+
+On 2 January (two rounds, the same land): first loads 49.4 to 52.0 s, return loads 25.0 to 38.8 s. What a first load's 29 to 31 s of shaders wait for: the laid stone takes 34 to 37 s, the meadow 30 to 32 s, two more 16 to 19 s; everything but the laid stone is ready 8 to 11 s before the end. On a return visit about 55 lit programs of 103 to 137 KB compile again, 8 to 10 s each.
 
 ## Where the time may go
 
@@ -24,7 +26,8 @@ The scenario-change rows also run when switching rooms in a running game. A room
 [#107](https://github.com/magnevan/wizard-sim/issues/107) room data and effects eager in the bundle · [#219](https://github.com/magnevan/wizard-sim/issues/219) bake building meshes at content-build time · [#260](https://github.com/magnevan/wizard-sim/issues/260) KTX2 textures (measure texture cost before building a pipeline) · [#295](https://github.com/magnevan/wizard-sim/issues/295) GPU re-measure of the rehearsal.
 
 ## Next
-- [ ] **Start here:** read the laptop queue's job `20261231-184716-what-a-load-still-waits-for-ea` (`node tools/laptop/queue.mjs show <id> --to <dir>`; it runs only when nobody uses the laptop). Two first and two return loads of a wide land, before and after the loading screen stopped pausing 50 ms each time it asked which shaders are ready. `loads.json` lists under `shaders` when each program was handed over and first heard ready, last one first, so it names what the 31 s (first) and 15 s (return) of shaders wait for. Of the compile work left, by Direct3D's compiler in the cloud, the spells' 171 programs are about a quarter and the world's 110 lit ones three quarters, a fifth of it all in two ground shaders (56 shadow programs take next to nothing).
+- [ ] **Start here:** read the laptop queue's job `20270102-122605-first-load-shaders-far-away-ma` (`node tools/laptop/queue.mjs show <id> --to <dir>`): first and return loads of `landb1e2b1dc` with and without `?farshaders=0`, then 90 s of walking each. `play` in `loads.json` lists the frames over 50 ms with how many far meshes were still to come, so it says whether the first minute stays smooth ([code/2027-01-02-far-shaders-compile-in-play](../decisions/code/2027-01-02-far-shaders-compile-in-play.md)).
+- [ ] One return load on the laptop (2 Jan, main of 31 Dec) had not finished after 400 s; the other three took 25 to 39 s. Not looked into.
 - [ ] The slowest shaders now, by Direct3D's compiler in the cloud: the laid stone 28 s, the meadow 23 s, a force field with Cold 14 s; the other 330 or so 190 s in all.
 - [ ] Return visits compile nearly everything again. Laptop, 2026-12-25, opening, the same shader sources every load, public page and dev server alike: 148 s first, 122 and 118 s after. Chrome keeps 6 MB of compiled shaders by default and the opening has more. Raising it (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`, `--enable-features=ANGLEPerContextBlobCache`) gave 32 to 34 s on loads soon after each other, but the first load after a pause of minutes to hours lost them all, five times of five; why is not known. So: fewer and smaller programs.
 - [ ] The opening's programs doubled in weight since 2026-12-22: 344 to 451, 15.5 to 25.7 MB of source. Compiled one at a time, the 108 largest take 241 s: the ground 125 s (58 s of it the twins now gone), pieces that can be cut away 63 s, 31 of those 40 never drawn on a walk of the route.
@@ -40,7 +43,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
-- [x] The wait for shaders no longer rests 50 ms after an answer that some are ready: about 2 s less in every load, worked out (300 programs, asked eight at a time), not timed yet ([code/2026-12-22-shader-wait](../decisions/code/2026-12-22-shader-wait.md)).
+- [x] The wait for shaders no longer rests 50 ms after an answer that some are ready: worked out as about 2 s less, but on the laptop no gain shows (first loads 49.4 and 52.0 s before, 49.4 and 50.7 s after) ([code/2026-12-22-shader-wait](../decisions/code/2026-12-22-shader-wait.md)).
 - [x] Vulkan and OpenGL in Chrome (`--use-angle=`) tried on the laptop, 2026-12-31: Vulkan loads in 43 s, first or not, but freezes 12 s at the first frame and draws at 30 frames a second against 60; OpenGL finished no load in 35 minutes. Not a way out.
 - [x] A wide land's build on the processor: 31.5 s to 23.3 s in the cloud, two lookups ([code/2026-12-31-quicker-land-build](../decisions/code/2026-12-31-quicker-land-build.md)).
 - [x] The ground's shaders hold only the code of the land they are drawn on: the two slowest went from 94 and 114 s of Direct3D compile to 23 and 28 s, in the cloud ([code/2026-12-31-ground-shaders-per-land](../decisions/code/2026-12-31-ground-shaders-per-land.md)).

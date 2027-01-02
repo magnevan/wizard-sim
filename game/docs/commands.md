@@ -107,7 +107,7 @@ npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; -
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/
 npm run textures:ktx2 [-- name]   # encodes the textures listed in content/generated/textures/ktx2.json to .ktx2 (scripts/textures-ktx2.mjs;
                        # --report: download and GPU bytes per texture). npm run check:textures fails on a missing or stale one
-node scripts/load-paths.mjs --room landb1e2b1dc   # after a build: a room's first load and return on each of Chrome's ways to the graphics card (Direct3D, Vulkan, OpenGL), with an empty Chrome profile, and the frame rate after; --dist <folder> times another build
+node scripts/load-paths.mjs --room landb1e2b1dc   # after a build: a room's first load and return on each of Chrome's ways to the graphics card (Direct3D, Vulkan, OpenGL), with an empty Chrome profile, and the frame rate after; --dist <folder> times another build, --play 60 walks on for a minute and lists the slow frames, --query farshaders=0 waits for every shader
 node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
                        # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program or a cut-away piece's
 node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, the whole of it, or --ticks N): fails on any program built in it

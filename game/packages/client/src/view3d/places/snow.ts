@@ -44,10 +44,10 @@ export function snowOn(to: Lumps, x0: number, x1: number, y0: number, y1: number
   const along = x1 - x0 > y1 - y0, long = along ? x1 - x0 : y1 - y0, wide = along ? y1 - y0 : x1 - x0, nu = Math.max(4, Math.round(long / 0.3)), nv = 8;
   to.grid(along ? nu : nv, along ? nv : nu, (i, j) => {
     const u = (along ? i : j) / nu, v = ((along ? j : i) / nv) * 2 - 1, s = u * long + seed * 7.3;
-    const end = Math.min(1, Math.min(u, 1 - u) * nu * 0.55), thick = deep * (0.45 + 0.9 * noise(s * 0.55, seed) + 0.25 * (noise(s * 1.9, seed + 4) - 0.5));
+    const end = Math.min(1, Math.min(u, 1 - u) * nu * 0.3), thick = deep * (0.45 + 0.9 * noise(s * 0.55, seed) + 0.25 * (noise(s * 1.9, seed + 4) - 0.5));
     const dome = Math.sqrt(Math.max(0, 1 - v ** 4)) * Math.sqrt(end), lip = (1 - dome) * (0.1 + 0.16 * noise(s * 1.3, v > 0 ? 11 : 23)), out = 1 + 0.1 * noise(s * 1.1, v > 0 ? 31 : 41);
     const a = (along ? x0 : y0) + u * long, b = (along ? (y0 + y1) / 2 : (x0 + x1) / 2) + (v * wide * out) / 2;
-    return [along ? a : b, along ? b : a, z + thick * dome - lip, 0.75 + 0.3 * dome];
+    return [along ? a : b, along ? b : a, z + thick * dome - lip, 0.3 + 0.75 * dome];
   });
 }
 
@@ -57,13 +57,13 @@ export const drift = (x: number, y: number): number => ease(noise(x * 0.13 + y *
 /** Snow over a stretch of ground: `high(x, y)` is how high it lies, under 0 where there is none; `dim`: how much light is left there. */
 export function blanket(to: Lumps, x0: number, x1: number, y0: number, y1: number, each: number, high: (x: number, y: number) => number, dim: (x: number, y: number) => number, all = false): void {
   const nx = Math.ceil((x1 - x0) / each), ny = Math.ceil((y1 - y0) / each);
-  to.grid(nx, ny, (i, j) => { const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny, z = high(x, y); return [x, y, z, dim(x, y) * (all ? 0.5 + 0.75 * drift(x, y) : 1)]; }, all ? (z) => z > -0.4 : (z) => z > 0);
+  to.grid(nx, ny, (i, j) => { const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny, z = high(x, y); return [x, y, z, dim(x, y)]; }, all ? (z) => z > -0.4 : (z) => z > 0);
 }
 
-/** Snow blown thin over a floor, its edges fading out: `much(x, y)` is how white it is at a spot, 0 to 1. */
-export function blown(x0: number, x1: number, y0: number, y1: number, each: number, much: (x: number, y: number) => number): THREE.Mesh {
+/** Snow blown thin over a floor, its edges fading out: `much(x, y)` is how white it is at a spot, 0 to 1, and `dim` how much light is left there. */
+export function blown(x0: number, x1: number, y0: number, y1: number, each: number, much: (x: number, y: number) => number, dim: (x: number, y: number) => number): THREE.Mesh {
   const nx = Math.ceil((x1 - x0) / each), ny = Math.ceil((y1 - y0) / each), pos: number[] = [], col: number[] = [], nor: number[] = [], index: number[] = [], c = new THREE.Color();
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny, k = Math.max(0, Math.min(1, much(x, y))); c.copy(SHADE).lerp(LIT, k); pos.push(x, 0.012 + 0.05 * k, y); nor.push(0, 1, 0); col.push(c.r, c.g, c.b, ease(k)); }
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, y = y0 + ((y1 - y0) * j) / ny, k = Math.max(0, Math.min(1, much(x, y))); c.copy(SHADE).lerp(LIT, Math.min(k, dim(x, y))).multiplyScalar(dim(x, y)); pos.push(x, 0.012 + 0.05 * k, y); nor.push(0, 1, 0); col.push(c.r, c.g, c.b, ease(k)); }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, d = a + nx + 1; if (col[a * 4 + 3] + col[a * 4 + 7] + col[d * 4 + 3] + col[d * 4 + 7] > 0) index.push(a, d, a + 1, a + 1, d, d + 1); }
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 4)).setIndex(index);
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: FALLEN, vertexColors: true, transparent: true, depthWrite: false, roughness: 0.95 })); m.receiveShadow = true; m.renderOrder = -2; return m;

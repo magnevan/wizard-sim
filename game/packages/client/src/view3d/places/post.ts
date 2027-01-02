@@ -27,7 +27,7 @@ const INSET = 0.13;
 /** The timber's colours. */
 const OAK = '#8a5a38', PALE = '#a87446', DARK = '#5d3d2a';
 /** What fire and lanterns give. */
-const FIRE = 0xff8a3a, LANTERN = 0xffb35c;
+const FIRE = 0xffa04c, LANTERN = 0xffb35c;
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
 interface Leaf { hinge: THREE.Group; planks: THREE.Object3D[]; straps: THREE.Object3D; k: number }
@@ -39,7 +39,7 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
     ...stuffs(),
     wall: wallStone({ ...violet, color: 0x8d8aa8, blocks: { l: 0.82, h: 0.44, joint: 0.016, shoulder: 0.05, tone: 0.5 } }), trim: trimStone({ ...violet, color: 0x9e9cba, alt: undefined }),
     shade: wallStone({ ...violet, color: 0x5a5068, blocks: { l: 0.9, h: 0.45, joint: 0.012, shoulder: 0.04, tone: 0.35 } }),
-    wood: leafless(lookMats().wood),
+    wood: leafless(lookMats().wood), iron: new THREE.MeshStandardMaterial({ color: 0x565464, roughness: 0.55, metalness: 0.2 }),
   };
   const white = new THREE.MeshStandardMaterial({ color: FALLEN, vertexColors: true, roughness: 0.92 });
   // ---- the walls: [west, north, east, south] of the floor, and the two across it
@@ -56,12 +56,12 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
     }
     // (the snow lies in stretches, here and there blown off the stone, and to one side or the other)
     if (cover) for (let a = from - 0.06; a < to;) {
-      const b = Math.min(to + 0.06, a + 1 + 2.6 * rnd()), side = 0.3 * rnd() * (rnd() < 0.5 ? 1 : 0), one = along ? y0 - 0.06 : x0 - 0.06, two = along ? y1 + 0.06 - side : x1 + 0.06 - side, deep = (0.13 + 0.24 * rnd()) * cover;
+      const b = Math.min(to + 0.06, a + 1.4 + 3.4 * rnd()), side = 0.25 * rnd() * (rnd() < 0.4 ? 1 : 0), one = along ? y0 + 0.02 : x0 + 0.02, two = along ? y1 - 0.02 - side : x1 - 0.02 - side, deep = (0.13 + 0.24 * rnd()) * cover;
       if (along) snowOn(caps, a, b, one, two, high + 0.02, deep, rnd() * 50); else snowOn(caps, one, two, a, b, high + 0.02, deep, rnd() * 50);
-      a = b - 0.12 + (rnd() < 0.72 ? 0 : 0.7 * rnd());
+      a = b - 0.12 + (rnd() < 0.82 ? 0 : 0.6 * rnd());
     }
   };
-  const pier = (x: number, y: number, r: number, high: number): void => { q.box('wall', x - r, x + r, y - r, y + r, -0.1, high - 0.3); q.box('trim', x - r - 0.08, x + r + 0.08, y - r - 0.08, y + r + 0.08, high - 0.3, high); snowOn(caps, x - r - 0.1, x + r + 0.1, y - r - 0.1, y + r + 0.1, high, 0.36, x + y); };
+  const pier = (x: number, y: number, r: number, high: number): void => { q.box('wall', x - r, x + r, y - r, y + r, -0.1, high - 0.3); q.box('trim', x - r - 0.08, x + r + 0.08, y - r - 0.08, y + r + 0.08, high - 0.3, high); snowOn(caps, x - r, x + r, y - r, y + r, high, 0.36, x + y); };
   wall(W - THICK, E + THICK, N - THICK + IN, N + IN, TALL);
   wall(W - THICK, E + THICK, S - IN, S - IN + THICK, LOW);
   // (a wall up the screen hides nothing but what is beside it, so it may stand; it steps down to the near one)
@@ -78,21 +78,21 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
 
   // ---- the floors: cobbles in the gate hall, boards in the other two
   const [d1, d2] = post.doors.map((d) => d[0]);
-  const cobbles = new THREE.Mesh(new THREE.PlaneGeometry(d1 - W + 1.2, S - N, 12, 12).rotateX(-Math.PI / 2).translate((d1 + W - 1.2) / 2, 0, 0), new THREE.MeshStandardMaterial({ color: 0xb4b8de, map: placeSheet('country-paving'), roughness: 0.9 }));
-  { const at = cobbles.geometry.attributes.position, uv = cobbles.geometry.attributes.uv; for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / COBBLES, -at.getZ(i) / COBBLES); }
+  const cobbles = new THREE.Mesh(new THREE.PlaneGeometry(d1 - W + 1.2, S - N, 12, 12).rotateX(-Math.PI / 2).translate((d1 + W - 1.2) / 2, 0, 0), new THREE.MeshStandardMaterial({ color: 0xb8bce2, map: placeSheet('country-paving'), roughness: 0.9, emissive: 0x14162a }));
+  { const at = cobbles.geometry.attributes.position, uv = cobbles.geometry.attributes.uv; for (let i = 0; i < at.count; i++) { uv.setXY(i, at.getX(i) / COBBLES, -at.getZ(i) / COBBLES); if (at.getX(i) < W - 1 && Math.abs(at.getZ(i)) > 2.6) at.setY(i, -0.5); } }
   cobbles.receiveShadow = true; group.add(cobbles);
   q.box('shade', d1, E, N, S, -0.3, -0.12);
   const boards = (x0: number, x1: number, tint: readonly string[]): void => {
     for (let y = N, r = 0; y < S - 0.1; y += 0.7, r++) for (let a = x0 - (r % 3) * 1.3; a < x1;) { const b = a + 3.4 + 1.2 * rnd(), from = Math.max(x0, a), to = Math.min(x1, b); if (to - from > 0.2) q.timber([from + 0.02, y + 0.35, -0.06 - 0.02 * rnd()], [to - 0.02, y + 0.35, -0.06 - 0.02 * rnd()], 0.67, 0.12, [0, 0, 1], tint[Math.floor(rnd() * tint.length)], rnd); a = b; }
   };
-  boards(d1, d2, ['#7c543a', '#8a5f42', '#714a33', '#80573d']); boards(d2, E, ['#85603f', '#936b47', '#7a5638']);
+  boards(d1, d2, ['#7a5c3e', '#886746', '#6f5237', '#7e6042']); boards(d2, E, ['#846745', '#92734d', '#795d3e']);
 
   // ---- the hearth in the guardroom's far wall
   const hx = 11.5, hy = N + IN;
   q.box('wall', hx - 1.75, hx - 0.95, hy - 0.2, hy + 0.75, 0, 1.55); q.box('wall', hx + 0.95, hx + 1.75, hy - 0.2, hy + 0.75, 0, 1.55);
   q.box('shade', hx - 0.95, hx + 0.95, hy - 0.05, hy + 0.06, 0, 1.6); q.box('trim', hx - 1.1, hx + 1.1, hy, hy + 1.05, 0, 0.14);
   q.timber([hx - 1.95, hy + 0.42, 1.72], [hx + 1.95, hy + 0.42, 1.72], 0.95, 0.36, [0, 0, 1], PALE, rnd);
-  q.box('wall', hx - 1.45, hx + 1.45, hy - 0.3, hy + 0.55, 1.9, TALL + 0.35); q.box('trim', hx - 1.6, hx + 1.6, hy - 1.3, hy + 0.68, TALL + 0.35, TALL + 0.65); snowOn(caps, hx - 1.6, hx + 1.6, hy - 1.3, hy + 0.68, TALL + 0.66, 0.3, 7);
+  q.box('wall', hx - 1.45, hx + 1.45, hy - 0.3, hy + 0.55, 1.9, TALL + 0.35); q.box('trim', hx - 1.6, hx + 1.6, hy - 1.3, hy + 0.68, TALL + 0.35, TALL + 0.65); snowOn(caps, hx - 1.53, hx + 1.53, hy - 1.24, hy + 0.61, TALL + 0.66, 0.3, 7);
   for (const [a, b] of [[-0.55, 0.5], [-0.35, 0.6], [-0.6, 0.35]]) q.trunk([hx + a, hy + 0.3 + 0.2 * rnd(), 0.24], [hx + b, hy + 0.5 + 0.15 * rnd(), 0.3 + 0.1 * rnd()], 0.11, '#4a3024', rnd);
   for (const x of [-1.3, -0.9, 1.25]) q.box('trim', hx + x - 0.1, hx + x + 0.1, hy + 0.3, hy + 0.5, 1.9, 2.1 + 0.12 * rnd());
 
@@ -139,9 +139,9 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
   // ---- what stands in the rooms
   const stand = (name: string, x: number, y: number, turn = 0, size = 1, up = 0): void => { const o = placeProp(name, x, y, turn, size, up); if (o) group.add(o); };
   stand('crates', 1.7, -6.25, 0.06, 0.8); stand('barrel', 3.3, -6.25, 0.5, 1.05); stand('cracked-pot', 4.9, -6.2, 0.3, 0.9);
-  stand('small-sled', -1.7, 6.15, Math.PI / 2 + 0.04, 1.1); stand('stolen-sacks', 6.2, 6.2, 0.4, 0.7); stand('snow-shovel', -5.4, -6, 0.2, 0.7);
-  stand('firewood', 9, -6.1, 0.2, 0.55); stand('feast-table', 13.15, 5.85, 0, 0.68); stand('cooking-pot', 14, -6.25, 0.4, 0.9); stand('toppled-chair', 8.8, 6.1, 0.9, 0.75);
-  stand('straw-bales', 20.3, 6.2, 0.1, 0.8); stand('bedroll', 23.6, 6.2, 0.35, 0.85); stand('crates', 25.3, -6.3, -0.2, 0.6);
+  stand('small-sled', -1.7, 5.9, Math.PI / 2 + 0.04, 1.1); stand('stolen-sacks', 6.2, 6.2, 0.4, 0.7); stand('snow-shovel', -5.4, -6, 0.2, 0.7);
+  stand('firewood', 9, -6.1, 0.2, 0.55); stand('feast-table', 13.15, 5.85, 0, 0.68); stand('cooking-pot', 14, -6.25, 0.4, 0.9); stand('toppled-chair', 9, 5.55, 0.9, 0.8);
+  stand('straw-bales', 20.3, 6.2, 0.1, 0.8); stand('bedroll', 23.5, 5.65, 0.35, 0.85);
   stand('cot', 26.85, 5.95, -Math.PI / 2, 0.9);
   const rug = (x: number, y: number, wide: number, deep: number, turn: number): void => {
     const t = clothPicture(wide, deep, '#8e2433', '#d9a24e', (g, px) => { const { width: w, height: h } = g.canvas; g.fillStyle = '#d9a24e'; for (const k of [-1, 0, 1]) { const r = px * (k ? 0.28 : 0.5), y = h / 2 + k * h * 0.27; g.beginPath(); g.moveTo(w / 2, y - r * 1.3); g.lineTo(w / 2 + r, y); g.lineTo(w / 2, y + r * 1.3); g.lineTo(w / 2 - r, y); g.fill(); } });
@@ -154,22 +154,26 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
   rug(23.2, 1.2, 1.9, 3.2, 0.06); rug(22.9, -3.3, 3, 1.7, -0.05);
 
   // ---- lanterns
-  const hang: readonly (readonly [number, number, number])[] = [[1.5, -6.05, 1.28], [6.6, -6.45, 1.75], [17.6, 6.15, LOW - 0.02], [19.5, -6.45, 1.75]];
+  const hang: readonly (readonly [number, number, number])[] = [[1.7, -6.25, 1.84], [6.6, -6.45, 1.75], [17.6, 6.15, LOW - 0.02], [19.5, -6.45, 1.75]];
   for (const [x, y, up] of hang) { const g = new THREE.Group(); g.position.set(x, up, y); g.scale.setScalar(0.8); ironLantern(g, 0); group.add(g); }
   for (const [x, y, up] of hang) if (up === 1.75) { const a = new Masonry(); a.timber([x, N + IN, up - 0.06], [x, y + 0.2, up - 0.06], 0.3, 0.12, [0, 0, 1], OAK, rnd); for (const m of a.meshes(mats)) group.add(m); }
 
   // ---- snow: on the walls, blown in by the gate, and all of the pass outside
   const inside = (x: number, y: number): boolean => x > W - 0.5 && x < E + 0.5 && y > N - 0.5 && y < S + 0.5;
-  // (streaks along the way the wind comes in, and thicker in the corners beside the gate)
-  const streak = (x: number, y: number): number => 1 - Math.abs(2 * noise(x * 0.28 + 9, y * 1.25 + 0.35 * x) - 1) * 1.9;
-  const thin = blown(W - THICK - 0.1, 5, N + IN, S - IN, 0.16, (x, y) => {
-    const far = clamp((x - W) / (4.5 + 5 * noise(y * 0.45, 3))), nook = clamp((Math.abs(y) - 2.6) / 2.5) * clamp(1.25 - (x - W) / 2.6);
-    return (1 - far) * (0.3 + 0.75 * streak(x, y)) + 0.8 * nook - 0.18 * noise(x * 1.7, y * 1.7) + (x < W + 0.4 ? 0.5 : 0) - 0.1 - (x < W && Math.abs(y) > 2.6 ? 9 : 0);
-  });
-  group.add(thin);
-  blanket(snow, W + IN - 0.1, W + 3.4, N + IN, S - IN, 0.22, (x, y) => { const from = Math.min(y - N - IN, S - IN - y), out = x - W - IN; return 0.62 * (1 - clamp(from / (2.6 + noise(x, 4))) ** 0.6) * (1 - clamp(out / (1.2 + 1.9 * noise(y * 1.3, 8)))) + 0.16 * noise(x * 1.6, y * 1.6) - 0.16; }, () => 1);
   /** How much light the night leaves out there: most in the pass, where they come up, and round the walls; a little way off none. */
   const dim = (x: number, y: number): number => { const dx = Math.max(-31 - x, x - (E + 1), 0), dy = Math.max(-8.5 - y, y - 8.5, 0), deep = x < W ? 0.62 : 0.46; return deep * (1 - clamp(Math.hypot(dx, dy) / (y < 0 ? 11 : 8))) ** 1.5; };
+  /** How bright open snow is there beside that: the wind's drifts, and the way they have trodden up to the gate. */
+  const lie = (x: number, y: number): number => 0.5 + 0.75 * drift(x, y) - 0.26 * clamp(1.5 - Math.abs(y - 1.6 * (noise(x * 0.16, 2) - 0.5) * clamp((W - x) / 6)) * 0.9) * clamp((W + 3 - x) / 3) * (0.45 + 0.9 * noise(x * 2.3, y * 2.3));
+  // (streaks along the way the wind comes in, and thicker in the corners beside the gate)
+  const streak = (x: number, y: number): number => 1 - Math.abs(2 * noise(x * 0.28 + 9, y * 1.25 + 0.35 * x) - 1) * 1.9;
+  const thin = blown(W - 3.4, 5, N + IN, S - IN, 0.16, (x, y) => {
+    const far = clamp((x - W) / (4.5 + 5 * noise(y * 0.45, 3))), nook = clamp((Math.abs(y) - 2.6) / 2.5) * clamp(1.25 - (x - W) / 2.6);
+    // (outside it is laid over the edge of the snow there, and from the gate on in tongues)
+    if (x < W) return Math.abs(y) > 2.6 + clamp((W - 1.2 - x) * 3) * 2 ? 0 : clamp((x - W + 3.4 - 0.8 * noise(y * 1.4, 5)) / 1.1) * clamp((4.4 - Math.abs(y)) / 0.9) * (1 - 0.25 * clamp((x - W + 0.7) * 2) * noise(x * 2, y * 1.6));
+    return (1 - far) * (0.3 + 0.75 * streak(x, y)) + 0.8 * nook - 0.18 * noise(x * 1.7, y * 1.7) + 0.75 * clamp(1 - (x - W) / (0.5 + 1.8 * noise(y * 1.5, 21))) - 0.1;
+  }, (x, y) => (x < W - 1 ? dim(x, y) * lie(x, y) : dim(W - 1, y) * lie(W - 1, y) + (0.92 - dim(W - 1, y) * lie(W - 1, y)) * clamp((x - W + 1) / 3.5)));
+  group.add(thin);
+  blanket(snow, W + IN - 0.1, W + 3.4, N + IN, S - IN, 0.22, (x, y) => { const from = Math.min(y - N - IN, S - IN - y), out = x - W - IN; return 0.62 * (1 - clamp(from / (2.6 + noise(x, 4))) ** 0.6) * (1 - clamp(out / (1.2 + 1.9 * noise(y * 1.3, 8)))) + 0.16 * noise(x * 1.6, y * 1.6) - 0.16; }, () => 1);
   const edge = (x: number): number => (x < -18 ? 8.6 : x < W ? 9 - ((x + 18) / 11.5) * 1.6 : 8.4);
   const land = (x: number, y: number): number => {
     if (inside(x, y) && !(x < W && Math.abs(y) < 2.6)) return -0.5;
@@ -177,7 +181,7 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
     const over = Math.max(0, Math.abs(y) - edge(x) + 0.4, -33.6 - x), north = y < 0 ? 0.42 : 0.16;
     return -0.05 + 0.08 * drift(x, y) + Math.min(y < 0 ? 5 : 1.4, over * (north + 0.3 * drift(x, y))) * (y < 0 || x < -33 ? 1 : 0.9);
   };
-  blanket(snow, -50, 44, -24, 24, 0.8, land, dim, true);
+  blanket(snow, -50, 44, -24, 24, 0.6, land, (x, y) => dim(x, y) * lie(x, y), true);
   const rough = crags(rnd, placeSheet('rocks'), rocks.crag, land, dim, [
     ...Array.from({ length: 15 }, (_, k) => ({ x: -36 + k * 2.1, y: -10.4 - 1.2 * rnd(), r: 1.5 + 0.9 * rnd(), high: 2.4 + 2.2 * rnd() })),
     ...Array.from({ length: 16 }, (_, k) => ({ x: -37 + k * 5, y: -15 - 3 * rnd(), r: 3 + 1.6 * rnd(), high: 5 + 4 * rnd() })),
@@ -188,10 +192,10 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
   ]);
   group.add(rough);
   // icicles under the snow by the gate and along the far wall
-  for (let k = 0; k < 34; k++) { const byGate = k < 12, x = byGate ? W - 0.85 + 0.2 * rnd() + (k % 2) * 1.42 : W + 1 + rnd() * (E - W - 2), y = byGate ? gate[k < 6 ? 0 : 1] + (k < 6 ? -1 : 1) * (0.1 + 0.75 * rnd()) : N + IN + 0.12, z = byGate ? (k < 6 ? 2.95 : 2.05) : TALL - 0.06, long = 0.25 + (byGate ? 0.6 : 0.35) * rnd(); snow.icicle(x, y, z, 0.05 + 0.03 * rnd(), long); }
+  for (let k = 0; k < 34; k++) { const byGate = k < 12, x = byGate ? W - 0.83 + 0.05 * rnd() + (k % 2) * 1.36 : W + 1 + rnd() * (E - W - 2), y = byGate ? gate[k < 6 ? 0 : 1] + (k < 6 ? -1 : 1) * (0.1 + 0.75 * rnd()) : N + IN + 0.12, z = byGate ? (k < 6 ? 2.66 : 1.76) : TALL - 0.06, long = 0.25 + (byGate ? 0.6 : 0.35) * rnd(); snow.icicle(x, y, z, 0.05 + 0.03 * rnd(), long); }
   const drifts = new THREE.Mesh(snow.geometry(), white); drifts.castShadow = drifts.receiveShadow = true; group.add(drifts);
   // (what lies on the walls is over the lamps, and stays in the night's light)
-  const high = new THREE.Mesh(caps.geometry(), white.clone()); high.material.userData.night = true; high.castShadow = high.receiveShadow = true; group.add(high);
+  const high = new THREE.Mesh(caps.geometry(), white.clone()); high.material.color.set(0xdcd8e6); high.material.userData.night = true; high.castShadow = high.receiveShadow = true; group.add(high);
 
   // ---- what moves: the doors, the hatch's lid, the bell
   const leaves = post.doors.map(([x1, y1, , y2]): Leaf => {
@@ -207,9 +211,16 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
   lidWood.box('iron', -0.16, 0.16, 1.62, 1.7, 0.05, 0.16); lid.add(...lidWood.meshes(mats));
   const pit = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 1.8), new THREE.MeshBasicMaterial({ color: 0x08060a })); pit.rotation.x = -Math.PI / 2; pit.position.set(cx, 0.035, cy); group.add(pit);
   const bell = new THREE.Group(); bell.position.set(bx, beam - 0.06, by); group.add(bell);
-  const brass = new THREE.MeshStandardMaterial({ color: 0xb87a28, roughness: 0.4, metalness: 0.45, emissive: 0x6a3a08, emissiveIntensity: 0.18, side: THREE.DoubleSide });
-  const cup = new THREE.Mesh(new THREE.LatheGeometry([[0, -0.1], [0.14, -0.1], [0.3, -0.2], [0.37, -0.42], [0.41, -0.85], [0.52, -1.12], [0.66, -1.27], [0.66, -1.34], [0.56, -1.3]].map(([x, y]) => new THREE.Vector2(x, y)), 24), brass); cup.castShadow = true;
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.035, 6, 24).rotateX(Math.PI / 2).translate(0, -0.82, 0), brass), tongue = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8).translate(0, -1.38, 0), mats.iron); bell.add(cup, band, tongue);
+  // (its shine is painted on: one broad streak toward the light and a thin one behind it, on dark brass; and it is dark inside)
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc98e3a, vertexColors: true, roughness: 0.42, metalness: 0.15 });
+  const turned = (line: number[][], shine: boolean): THREE.BufferGeometry => {
+    const g = new THREE.LatheGeometry(line.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 32), at = g.attributes.position, col: number[] = [];
+    for (let i = 0; i < at.count; i++) { const a = Math.atan2(at.getX(i), at.getZ(i)), lip = at.getY(i) < -1.2 ? 0.25 : 0, k = shine ? 0.3 + lip + 0.95 * Math.max(0, Math.cos(a + 0.55)) ** 9 + 0.35 * Math.max(0, Math.cos(a - 0.75)) ** 24 : 0.07; col.push(k, k * (0.9 + 0.1 * k), k * (0.75 + 0.25 * k)); }
+    return g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  };
+  const cup = new THREE.Mesh(turned([[0, -0.1], [0.14, -0.1], [0.3, -0.2], [0.37, -0.42], [0.41, -0.85], [0.52, -1.12], [0.66, -1.27], [0.66, -1.34]], true), brass); cup.castShadow = true;
+  const hollow = new THREE.Mesh(turned([[0.64, -1.33], [0.36, -1.15], [0.001, -1.05]], false), brass);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.04, 6, 24).rotateX(Math.PI / 2).translate(0, -0.82, 0), new THREE.MeshStandardMaterial({ color: 0xa8702a, roughness: 0.5 })), tongue = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8).translate(0, -1.38, 0), mats.iron); bell.add(cup, hollow, band, tongue);
   const moving = new Set<THREE.Object3D>([...leaves.map((l) => l.hinge), lid, bell, drifts, high, thin, rough]);
   joined(group, moving);
   group.traverse((o) => { o.raycast = () => {}; });

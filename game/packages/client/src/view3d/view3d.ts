@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
+import { challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, bonds, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -140,7 +140,8 @@ import { freeze } from './kit-batch';
 import { sceneX, sceneZ, setSceneOrigin, simX, simY } from './scene-map';
 import { model } from '../art/model-pose';
 import { Bodies3D, leaping } from './bodies';
-import { FOE_MODEL } from './bodies-track';
+import { foeModels } from './bodies-track';
+import { foesAhead } from './foes-ahead';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { type FxStage, lightsOf, setGrade } from './fx/stage';
@@ -1210,7 +1211,7 @@ export class View3D implements GameView {
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
-      if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
+      if (w.clock[0] < this.foesAsked || w.clock[0] - this.foesAsked > 60) { this.foesAsked = w.clock[0]; for (const arch of foesAhead(w)) for (const slug of foeModels(arch)) model(slug); } // (whoever still comes is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
       if (onRoad && markerOf(w.def, 'barrow')) this.graveMagic ??= new GraveMagic(this.spells.stage.scene, (m) => this.spells.pieces.later(m));

@@ -1,6 +1,9 @@
 /** What a door to a fight (sim lobby.ts) says of it: which of the painted places is seen through it, and how the fight begins. */
 import type { Challenge, Foe } from '@wizard-sim/sim';
 
+/** What is written on a door of how this player rated the fight behind it, if they did (challenge-panel.ts knows). */
+export const doorNote: { of: (f: Challenge) => string | undefined } = { of: () => undefined };
+
 export type Seen = 'road' | 'bows' | 'dead' | 'brutes' | 'rule' | 'street' | 'crossing';
 const DEAD: readonly Foe[] = ['skeleton', 'dead knight', 'necromancer'], BIG: readonly Foe[] = ['brute', 'brute with rider', 'dead knight', 'cult bruiser', 'wheel bearer'];
 

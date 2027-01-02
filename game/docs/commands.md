@@ -21,7 +21,7 @@ npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens 
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter closes it and sends what it
                        # showed while play goes on (slow, refused, tried again) and the match log in it replays, the GitHub button opens the issue
-npm run check:fights   # build, then the fights to rate in headless Chrome: alone (list, questions, rating, watching back, a report that fails and goes on the
+npm run check:fights   # build, then the fights to rate in headless Chrome: alone (the book in the hall, its rules, questions, rating, watching back, a report that fails and goes on the
                        # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
 npm run fight-log -- [ids]         # each made fight's ratings and notes in order, with the changes to the game that touch it in between

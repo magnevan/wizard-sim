@@ -5,5 +5,5 @@
 import type { RoomDef } from '../room';
 import { ROOM as FROM } from './trip.gen';
 
-/** The challenge room's layout: the trip room's (092b10f9 with what is changed). */
+/** The challenge room's layout: the trip room's (131a6a2b with what is changed). */
 export const ROOM = { ...FROM, id: 'challenge', ...{"starts":[[244,-54],[245.6,-54],[242.4,-54],[247.2,-54]]} } as const satisfies RoomDef;

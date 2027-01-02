@@ -31,9 +31,9 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - a flight's side walls (cheeks, a ramp's own wall) are drawn CHEEK thick outside its paving: where the ground beside it
   is lower and walked, they block from their outer face too, so nobody beside a flight stands inside its wall (cheek_walls);
-- set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
-  lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked` in kit.json (a crop field, waded through);
-  PASSAGES leaves a building's archway open;
+- set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), or as wide
+  as their `stem` where they have one (solid), unless lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked`
+  in kit.json (a crop field, waded through); PASSAGES leaves a building's archway open;
 - a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
   (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
@@ -129,6 +129,20 @@ def treat(up, lo):
 
 PASSABLE = ('kerb', 'steps', 'seam', 'flight')
 EDGE_KINDS = ['wall', 'parapet', 'retain', 'drop', 'steps', 'kerb', 'flight', 'flight-side']
+
+
+def solid(piece):
+    """How wide and deep a kit piece blocks (u): its `stem` where it has one, since a tree's crown hangs over ground one
+    walks on, else its footprint.
+    why: code/2027-01-02-trees-block-by-their-stems"""
+    return piece.get('stem', piece['footprint'])
+
+
+def root_walls(piece, cx, cy, rot, k=1):
+    """The walls along a tree's thick roots (kit.json `roots`: from and to, each u across its front and toward it)."""
+    fx, fy = cos_sin(rot)
+    at = lambda u, v: (cx + (u * fy + v * fx) * k, cy + (-u * fx + v * fy) * k)
+    return [at(a, b) + at(c, d) for a, b, c, d in piece.get('roots', ())]
 
 
 def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
@@ -466,8 +480,8 @@ def export(name, r=None):
     for it in foot:
         pc = kit.KIT['pieces'][it['p']]
         k = 1 if 'vary' in pc else it.get('scale', 1)    # a placed piece's own scale; a varied piece blocks at its kit size
-        fw, fd = pc['footprint'][0] * k, pc['footprint'][1] * k
-        for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())):
+        fw, fd = (v * k for v in solid(pc))
+        for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())) + root_walls(pc, it['x'], it['y'], it['rot'], k):
             if it.get('low'): prop_low.append(len(prop_rock))
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
     for b in r.get('buildings', []):

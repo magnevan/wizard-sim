@@ -155,7 +155,7 @@ function setPiece(f: Obj, has: (k: string) => boolean): Pick<Challenge, 'rooms' 
 /** `layout` (one of LAYOUTS, moved by `shift`) may stand for `rocks` and `indoors`. */
 function build(v: unknown): Challenge {
   const f = obj(v, 'the fight'), has = (k: string): boolean => f[k] !== undefined && f[k] !== false, flag = <K extends string>(k: K): { [Q in K]?: true } => (has(k) ? (f[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${k} is true or left out`)) : {});
-  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'players', 'guess']);
+  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'sends', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'players', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
@@ -188,12 +188,21 @@ function build(v: unknown): Challenge {
   let spent: Challenge['spent'], again: Challenge['again'], aim: Challenge['aim'];
   if (has('spent')) { const s = obj(f.spent, 'spent'); only(s, 'spent', ['conc', 'runes']); spent = { conc: num(s.conc, 'spent.conc', 0, 1000), runes: list(s.runes, 'spent.runes', 0, RUNES.length).map((e) => one(e, 'spent.runes', RUNES)) as NonNullable<Challenge['spent']>['runes'] }; }
   if (has('again')) { const a = obj(f.again, 'again'); only(a, 'again', ['every', 'who']); if (!groups.some((g) => g.who.some(([who]) => who === 'necromancer'))) no('again lasts as long as a necromancer stands, and there is none'); if (!twist) no('again needs a twist'); again = { every: num(a.every, 'again.every', 3, 120), who: foes(a.who, 'again.who') }; }
+  let sends: Challenge['sends'];
+  if (has('sends')) {
+    const q = obj(f.sends, 'sends'); only(q, 'sends', ['while', 'every', 'most', 'groups']);
+    const by = one(q.while, 'sends.while', Object.keys(FOE_ARCH) as Foe[]), more = list(q.groups, 'sends.groups', 1, 8).map((g, k) => foes(g, `sends.groups[${k}]`));
+    if (!groups.some((g) => g.who.some(([who]) => who === by))) no(`sends lasts as long as a ${by} stands, and there is none`);
+    if (more.some((g) => g.some(([who]) => FOE_ARCH[who] === FOE_ARCH[by]))) no(`whoever sends.groups brings can't be a ${by}: it would never end`);
+    if (!has('rule')) no('rule is missing: the player has to be told that more come for as long as they stand');
+    sends = { while: by, every: num(q.every, 'sends.every', 3, 120), most: num(q.most, 'sends.most', 1, 40, true), groups: more };
+  }
   if (has('aim')) { const a = obj(f.aim, 'aim'); only(a, 'aim', ['feel', 'most', 'beside']); aim = { feel: one(a.feel, 'aim.feel', FEELINGS), most: one(a.most, 'aim.most', PRESSURES), ...(a.beside === undefined ? {} : { beside: one(a.beside, 'aim.beside', PRESSURES) }) }; }
   return {
     id: id.startsWith('gm-') ? id : `gm-${id}`, name: text(f.name, 'name', 40), ...(has('made') ? { made: /^\d{4}-\d\d-\d\d$/.test(String(f.made)) ? String(f.made) : no('made is a day, as 2027-01-31') } : {}), place: one(f.place, 'place', Object.keys(PLACES) as (keyof typeof PLACES)[]),
     ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
     ...(f.sees === undefined ? {} : { sees: num(f.sees, 'sees', 1, 30) }), ...flag('sudden'), ...(f.ready === undefined ? {} : { ready: num(f.ready, 'ready', 1, 120) }), ...(spent ? { spent } : {}), ...flag('hurls'), ...(twist ? { twist } : {}), ...(has('rule') ? { rule: text(f.rule, 'rule', 400) } : {}),
-    ...flag('roams'), ...(again ? { again } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), ...(has('players') && num(f.players, 'players', 1, 2, true) === 2 ? { players: 2 as const } : {}), guess: guess(f.guess),
+    ...flag('roams'), ...(again ? { again } : {}), ...(sends ? { sends } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), ...(has('players') && num(f.players, 'players', 1, 2, true) === 2 ? { players: 2 as const } : {}), guess: guess(f.guess),
   };
 }
 
@@ -264,7 +273,7 @@ function within(f: Challenge): { acts: boolean[]; reach: (x: number, y: number) 
     const there = (id: string): boolean => !!f.things?.some((t) => t.id === id && t.at?.some((at) => by(t, at))) || acts.some((a, k) => can[k] && a.does.some((e) => e.do === 'put' && e.thing === id && (!e.at || reach(...e.at))));
     const who = [...f.groups.flatMap((g) => g.who), ...acts.flatMap((a, k) => (can[k] ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
     // (and those who come again and again are as many as it takes)
-    const ever = [...f.again?.who ?? [], ...(f.twist?.includes('stone') ? f.groups.slice(1).flatMap((g) => g.who) : []), ...acts.flatMap((a, k) => (can[k] && timesOf(a) > 1 ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
+    const ever = [...f.again?.who ?? [], ...f.sends?.groups.flat() ?? [], ...(f.twist?.includes('stone') ? f.groups.slice(1).flatMap((g) => g.who) : []), ...acts.flatMap((a, k) => (can[k] && timesOf(a) > 1 ? a.does.flatMap((e) => (e.do === 'bring' ? e.who : [])) : []))];
     acts.forEach((a, k) => {
       if (can[k]) return;
       const q = a.when;
@@ -324,8 +333,8 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   for (const a of f.acts ?? []) for (const e of a.does) if (e.do === 'put' && e.at) { const what = wrong(e.thing, ...e.at); if (what) out.push(`${e.thing} at ${e.at.join(', ')} of an act ${what}`); }
   for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
-  const again = (f.again?.who ?? []).flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
-  for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again ${what}: they come from both sides of the start, so both have to be free`); }
+  const again = [...f.again?.who ?? [], ...f.sends?.groups.flat() ?? []].flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
+  for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again or sends ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
     if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && Math.min(...CHALLENGE.seats.slice(0, f.players ?? 1).map(([a, b]) => len(x - sx - a, y - sy - b))) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start${f.players ? ' and from 1.6 u to its right, where the second wizard stands' : ''}, or sudden`);

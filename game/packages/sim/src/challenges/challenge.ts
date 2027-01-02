@@ -102,6 +102,11 @@ export interface Challenge {
   /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
   readonly again?: { readonly every: number; readonly who: readonly Foes[] };
   /**
+   * As long as one of `while` stands, more come every so many s from the beginning on: one of `groups` for each who does, in turn, from either side in turn, and none while `most` are about. Who sends them is so
+   * the way to end it, and beating the small ones isn't. Needs a `rule` that says so. why: design/2027-01-02-more-come-while-they-stand
+   */
+  readonly sends?: { readonly while: Foe; readonly every: number; readonly most: number; readonly groups: readonly (readonly Foes[])[] };
+  /**
    * The shaman of its hedge sings from outside the ring, with more health than others: whoever of the first group stands out there keeps their place until a wizard is near them or hurts one. Who comes later
    * crawls out of the thorns, across the ring from the wizards, and nobody more does once the shaman is down. With everybody inside beaten the thorns wither too.
    */

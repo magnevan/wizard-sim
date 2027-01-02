@@ -159,6 +159,15 @@ function pushOn(w: World, f: Challenge, push: NonNullable<Challenge['push']>): v
   if (nth >= 0) bring(w, groups[nth < groups.length ? nth : groups.length - 3 + ((nth - groups.length) % 3)].map(([who, x, y, el]): Foes => [who, nth % 2 ? 2 * sx - x : x, y, el]));
 }
 
+/** More come for as long as somebody who sends them stands (Challenge.sends). */
+function sent(w: World, f: Challenge, { while: who, every, most, groups }: NonNullable<Challenge['sends']>): void {
+  const b = w.bodies, t = w.enc.state[2], [sx] = f.start ?? [0, 0];
+  if (t % T(every)) return;
+  let senders = 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === FOE_ARCH[who] && b.hp[i] > 0) senders++;
+  for (let c = 0, nth = t / T(every) - 1; c < senders && left(w) < most; c++, nth++) bring(w, groups[nth % groups.length].map(([q, x, y, el]): Foes => [q, nth % 2 ? 2 * sx - x : x, y, el]));
+}
+
 function director(w: World): void {
   const st = w.enc.state, f = fightOf(w);
   st[0] = 1;
@@ -173,6 +182,7 @@ function director(w: World): void {
   st[2]++;
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
+  if (f.sends) sent(w, f, f.sends);
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w, f);
   if (k < 0) {
     if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }

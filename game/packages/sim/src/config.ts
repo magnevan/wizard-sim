@@ -511,9 +511,9 @@ export const SHAPES = {
   streamShuffle: 1,
   novaRadius: 4.2,
   patchRadius: 2, patchLife: 8,
-  /** A trial: a wizard's harmful placed spells land this many times as wide. Not caltrops, steam, springs or heals, nor what an enemy caster or a fixture places. why: design/2027-01-02-stronger-placed-spells */
+  /** A trial: a player's harmful placed spells land this many times as wide. Not caltrops, steam, springs or heals, nor what an enemy or a fixture places. why: design/2027-01-02-stronger-placed-spells */
   placeWide: 1,
-  /** What a Fire patch deals as it lands, × the spell. The other patches deal half. */
+  /** What a player's Fire patch deals as it lands, × the spell. The other patches deal half, and an enemy's too. */
   patchHit: 0.5,
   /** How long a Healing spring lasts, s, whatever its runes: they make it stronger and wider. */
   springLife: 8,
@@ -846,7 +846,7 @@ export const STRUCT = {
   glyphCharges: 3, glyphRearm: 1.5, snareTime: 1.5,
   /** Each time a glyph goes off, it is its Place spell at this power, and what it leaves behind (fire, fog, rain, a spring) lasts glyphLasts of the cast's: all three together beat the cast by half, for the wait and the Binding. */
   glyphPower: 0.5, glyphLasts: 0.5,
-  /** A trial: above 0, a glyph led by Arcane with another element in it goes off under anybody. One of Arcane alone still sleeps under who holds no magic. why: design/2027-01-02-stronger-placed-spells */
+  /** A trial: above 0, a player's glyph led by Arcane with another element in it goes off under anybody. One of Arcane alone still sleeps under who holds no magic. why: design/2027-01-02-stronger-placed-spells */
   glyphWake: 0,
   /** Orbitals: ring radius, turns a second, and how far from an orb (to the enemy's edge) it strikes: 3 u, so a foe is struck about 4 u from you, not when it walks into the orb. why: design/2026-12-23-playtest-numbers */
   orbitRadius: 1.3, orbitSpeed: 0.38, orbitStrike: 3,

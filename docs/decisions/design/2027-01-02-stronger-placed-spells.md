@@ -7,7 +7,7 @@ topic: Balance and tuning
 
 **A trial, off by default.** Two more entries in the switch of [the Blink trials](2026-12-31-a-blink-priced-by-distance.md), in the fights to rate: "Stronger placed spells" on today's rules, and the same on top of [New combat](2027-01-01-new-combat-as-one-switch.md). The normal game doesn't change, and the user decides whether any of it stays.
 
-- **Wider.** What a wizard places on the ground to harm lands 1.35 times as wide, by hand or from a glyph: fire, rain, fog, the Arcane blast, the geyser and the Lightning strike. Caltrops, steam clouds, springs and heals stay as they are, and so does what enemy casters place. The aim mark and the help panel show the new size.
+- **Wider.** What you place on the ground to harm lands 1.35 times as wide, by hand or from a glyph: fire, rain, fog, the Arcane blast, the geyser and the Lightning strike. Caltrops, steam clouds, springs and heals stay as they are, and so does everything that enemies place, enemy wizards' spells too. The aim mark and the help panel show the new size.
 - **Fire lands harder.** A Fire patch hits in full as it lands, not at half.
 - **Mixed Arcane glyphs wake for anybody.** Today a glyph led by Arcane sleeps until somebody who holds magic steps on it, also when it carries Fire and Lightning. In the trial only a glyph of Arcane alone still does.
 

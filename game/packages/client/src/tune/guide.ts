@@ -230,7 +230,7 @@ function sigil(s: Spell): HowLine[] {
   ];
   // what lingers keeps its own strength
   const power = `${e === 'ice' || (e === 'life' && !els.includes('lightning')) ? '' : ' Each hits at × {structures.glyphPower}.'}${e === 'lightning' || e === 'arcane' || e === 'earth' ? '' : ' What it leaves behind lasts × {structures.glyphLasts}.'}`;
-  return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', els.length > 1 ? 'Led by Arcane, only targets holding magic set it off, or anybody while {structures.glyphWake} is above 0.' : 'Only targets holding magic set it off.'] as const] : [])];
+  return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', els.length > 1 ? 'Led by Arcane, only targets holding magic set it off, unless {!structures.glyphWake} is above 0.' : 'Only targets holding magic set it off.'] as const] : [])];
 }
 
 const hurts = (els: readonly string[]): HowLine[] => (els.length ? [['Damage', `Hits you for 60% of ${els.map((e) => gear(e).replace(/^\{/, '{!')).join(' + ')}.`]] : []);

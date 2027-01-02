@@ -25,7 +25,7 @@ import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
 import { boon } from './set-piece';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
-import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
+import { burstEvent, channelTick, fireSpell, jumpTarget, nearest, yours } from './effects';
 import { breakWindup, heldBlow } from './blows';
 import { coreWakes } from './ice';
 import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
@@ -749,7 +749,7 @@ export function tickStructures(w: World): void {
     } else if (type === DEVICE.glyph || type === DEVICE.lineglyph) {
       if (dv.timer[k] > 0) { dv.timer[k]--; continue; }
       const dormant = runesIn(dv.els, k) > 0 && formOf(dv.els, k) === EL.arcane // why: code/2026-12-21-arcane-gear
-        && !(STRUCT.glyphWake > 0 && runesIn(dv.els, k) > dv.els[k * N_EL + EL.arcane - 1]);
+        && !(STRUCT.glyphWake > 0 && yours(w, owner) && runesIn(dv.els, k) > dv.els[k * N_EL + EL.arcane - 1]);
       const allies = dv.heal[k] === 1; // the Life glyph is for allies only; the rest wait for enemies
       for (let i = 0; i < b.kind.length; i++) {
         if (!alive(w, i)) continue;

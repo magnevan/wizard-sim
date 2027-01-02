@@ -37,10 +37,11 @@ describe('more runes, more ground', () => {
   });
 
   it('a Fire patch lands at patchHit, a Cold one at half whatever that is', () => {
-    const hit = (e: Element): number => { const w = room(); put(w, MAX_SEATS, 6); fireSpell(w, 0, compile([e], 'place'), 0, 6, 0); return 4000 - w.bodies.hp[MAX_SEATS]; };
-    const fire = hit('fire'), cold = hit('cold');
+    const hit = (e: Element, src = 0): number => { const w = room(); put(w, MAX_SEATS, 6); if (src) { put(w, src, 0, 20); w.bodies.team[src] = 1; } fireSpell(w, src, compile([e], 'place'), 0, 6, 0); return 4000 - w.bodies.hp[MAX_SEATS]; };
+    const fire = hit('fire'), cold = hit('cold'), foes = hit('fire', MAX_SEATS + 1);
+    expect(foes).toBeGreaterThan(0);
     SHAPES.patchHit = 1;
-    try { expect(hit('fire') / fire).toBeCloseTo(2, 1); expect(hit('cold')).toBe(cold); } finally { SHAPES.patchHit = 0.5; }
+    try { expect(hit('fire') / fire).toBeCloseTo(2, 1); expect(hit('cold')).toBe(cold); expect(hit('fire', MAX_SEATS + 1)).toBe(foes); } finally { SHAPES.patchHit = 0.5; }
   });
 
   it('a harmful cone aimed far stops at its cap and widens, never past the close one', () => {

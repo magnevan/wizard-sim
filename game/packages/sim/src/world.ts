@@ -1519,7 +1519,7 @@ export const anyRunes = (): number => (FRONT.arms ? FRONT.any : 0);
 /** Does seat i hold one? */
 export const trialArm = (w: World, i: number): boolean => w.seats.weapon[i] > 0 && w.seats.weaponUses[i] > 0 && takesRunes(w, w.seats.weapon[i]);
 
-/** With FRONT.gear the sword and the Bulwark are things you carry, which no spell wears away or sends off: is the weapon seat i holds one, and the guard? */
+/** With FRONT.gear the sword and the Bulwark are things you carry, which hold no Binding and no spell wears away or sends off: is the weapon seat i holds one, and the guard? */
 export const carriedArm = (w: World, i: number): boolean => FRONT.gear > 0 && trialArm(w, i);
 export const carriedGuard = (w: World, i: number): boolean => FRONT.gear > 1 && w.seats.guard[i] === GUARD.bulwark;
 

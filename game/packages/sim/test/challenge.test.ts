@@ -2,9 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, GUARD, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, N_EL, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { ARMS, CASTING, FRONT } from '../src/config';
 import { disruptSeat } from '../src/held';
+import { compile } from '../src/compile';
 import { thornsClip } from '../src/thorns';
-import { dismissAt, dismissShieldAt } from '../src/structures';
-import { damageWall, landAlong, wallAt } from '../src/walls';
+import { BIND, bindingSlots, dismissAt, dismissShieldAt, needsBinding } from '../src/structures';
+import { damageWall, heldBindings, landAlong, wallAt } from '../src/walls';
 import { AI, WILD } from '../src/world';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -195,12 +196,15 @@ it('a fight begins with the sword and the shield in hand, as often as it is trie
         const w = fight('crowd-open'), s = w.seats, els = (a: Uint8Array): number[] => [...a.subarray(0, N_EL)].flatMap((n, e) => (n ? [e + 1] : []));
         expect([s.weapon[0], s.guard[0]]).toEqual([gear ? EL.fire : 0, guard]);
         if (gear) expect(els(s.weaponEls).sort()).toEqual([EL.fire, EL.lightning].sort());
-        run(w, 1); disruptSeat(w, 0, 500);
+        run(w, 1); expect([heldBindings(w, 0), bindingSlots(w, 0).every(([kind]) => kind === BIND.free)]).toEqual([0, true]); // (what you carry takes no Binding)
+        disruptSeat(w, 0, 500);
         const { x, y } = w.bodies;
         expect([dismissAt(w, 0, x[0], y[0]), dismissShieldAt(w, 0, x[0], y[0])]).toEqual([false, false]); // (and Sigil or Shield twice on yourself leaves them)
         expect([s.weapon[0], s.guard[0], w.bodies.hp[0]]).toEqual([gear ? EL.fire : 0, guard, w.bodies.maxHp[0]]);
       }
     }
+    { Object.assign(FRONT, { arms: 1, gear: 2 }); // (one of fire in its place takes a Binding, so it needs a free one)
+      const w = fight('crowd-open'), ember = compile(['shield', 'fire'], 'conjure')!; expect([ember.shape, needsBinding(w, 0, ember)]).toEqual(['guard', true]); }
     Object.assign(FRONT, { arms: 0, gear: 2 });
     expect(fight('crowd-open').seats.weapon[0]).toBe(0);
   } finally { Object.assign(FRONT, was); }

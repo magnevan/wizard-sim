@@ -340,7 +340,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'weapon': return takesRunes(w, spec.sub) ? false : trialArm(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && wardFrom(w, on, seat, WARD.stone) < 0; // stone armour
-    case 'guard': return !s.guard[seat]; // a new guard replaces the one held
+    case 'guard': return !s.guard[seat] || carriedGuard(w, seat); // a new guard replaces the one held, and the one you carry held none
     case 'aura': return true; // the same buff twice is two of them
     default: return false;
   }
@@ -934,7 +934,7 @@ export function bindingsHeld(w: World, seat: number): Held[] {
   if (s.weapon[seat] && !trialArm(w, seat)) out.push({ kind: BIND.weapon, at: seat });
   else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
   for (const j of wearers(w)) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
-  if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
+  if (s.guard[seat] && !carriedGuard(w, seat)) out.push({ kind: BIND.guard, at: seat });
   for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
   for (let k = 0; k < MAX_SKIES; k++) if (w.weather.owner[k] === seat) out.push({ kind: BIND.weather, at: k });
   return out;

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ARCH, CHALLENGES, FOE_ARCH, KIND, MAX_SEATS, createWorld, spawnEnemy } from '@wizard-sim/sim';
+import { ARCH, CHALLENGES, FOE_ARCH, KIND, MAX_SEATS, createWorld, fightBehind, spawnEnemy, stepAt } from '@wizard-sim/sim';
 import { BodyTrack, foeModels, modelOf } from '../src/view3d/bodies-track';
 import { foesAhead, foesOf } from '../src/view3d/foes-ahead';
 
@@ -19,7 +19,10 @@ it("a fight's enemies are known from its start, also those who come later", () =
   for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) expect(ahead.has(w.bodies.arch[i])).toBe(true);
 });
 
-it('elsewhere the warband is fetched, and nobody where nobody comes', () => {
+it('elsewhere the warband is fetched, and in the hall whoever waits behind the door one stands before', () => {
   expect([...foesAhead(createWorld(3, 1, { room: 'practice' }))]).toContain(ARCH.swarmer);
-  expect([...foesAhead(createWorld(3, 1, { room: 'lobby' }))]).toEqual([]);
+  const hall = createWorld(3, 1, { room: 'lobby' }), step = stepAt(hall, 1);
+  hall.bodies.x[0] = step.x; hall.bodies.y[0] = step.y + 2 * step.r + 1; expect([...foesAhead(hall)]).toEqual([]);
+  hall.bodies.y[0] = step.y; expect(new Set(foesAhead(hall))).toEqual(foesOf(fightBehind(hall, 1)));
+  expect(foesOf(fightBehind(hall, 1)).size).toBeGreaterThan(0);
 });

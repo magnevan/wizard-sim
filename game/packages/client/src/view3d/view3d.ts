@@ -1211,7 +1211,7 @@ export class View3D implements GameView {
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
-      if (w.clock[0] < this.foesAsked || w.clock[0] - this.foesAsked > 60) { this.foesAsked = w.clock[0]; for (const arch of foesAhead(w)) for (const slug of foeModels(arch)) model(slug); } // (whoever still comes is fetched before they stand there)
+      if (w.clock[0] < this.foesAsked || w.clock[0] - this.foesAsked >= 30) { this.foesAsked = w.clock[0]; for (const arch of foesAhead(w)) for (const slug of foeModels(arch)) model(slug); } // (whoever still comes is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
       if (onRoad && markerOf(w.def, 'barrow')) this.graveMagic ??= new GraveMagic(this.spells.stage.scene, (m) => this.spells.pieces.later(m));

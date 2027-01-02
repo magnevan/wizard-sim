@@ -39,13 +39,25 @@ export const grid = () => {
 export const behindBank = ({ walk, level, fields, W }, k) => !!walk[k] && !fields?.[k] && !!walk[k + W + 1] && !fields?.[k + W + 1] && level[k + W + 1] > level[k];
 
 /**
+ * Whose ground a point (`u`, `v`: 0 to 1) of a cell is, as the compiler cuts cells (compile.py, marching squares): 0 to 3, from the corner at 0, 0 by the one at 1, 0. Of `ranks`, the order of
+ * the four corners' grounds, each from the highest down covers half the cell, or a corner of it, or all but a corner.
+ */
+export function cornerOf(ranks, u, v) {
+  const by = [u + v, 1 - u + v, 2 - u - v, u + 1 - v], far = [0, 1, 2, 3].sort((a, b) => by[a] - by[b]);
+  for (const k of [...new Set(ranks)].sort((a, b) => b - a)) {
+    const on = ranks.map((r) => r >= k), n = on.filter(Boolean).length, one = on.indexOf(n === 1);
+    if (n === 4 || (n === 2 ? (on[0] === on[1] ? (v < 0.5) === on[0] : (u < 0.5) === on[0]) : (by[one] < 0.5) === (n === 1))) return far.find((q) => ranks[q] === k);
+  }
+}
+
+/**
  * Lays it into `objects` and says how many pieces it took. Water (kind W) is waded, so its far shore is an end too where
- * the ground is level with it; where its own water is `shut`, boulders lie across it (`deep`: m it lies under its banks). `stony`: rocks in place of bushes. `turned`: the land changes bushes here for stones up to this large beside them (lands.mjs dressLand). Of the scene, by cells (`W` + 1 to a row, `G` u each, their places `X`, `Y`): which are
+ * the ground is level with it; where its own water is `shut`, boulders lie across it (`deep`: m it lies under its banks). `rank`: the compiler's order of grounds; without it, what one gets to lies over the rest. `stony`: rocks in place of bushes. `turned`: the land changes bushes here for stones up to this large beside them (lands.mjs dressLand). Of the scene, by cells (`W` + 1 to a row, `G` u each, their places `X`, `Y`): which are
  * walked on, their kind, level and height in m (`high`), and those beside a ramp (`sided`): 1 where its own side shows, 2
  * at its low end; 3 is ground closed behind a bank, too narrow for a boulder or a log; 4 a ramp's low end where boulders
  * lie, or bushes on both sides look like gateposts. 2 to 4 always get some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
  */
-export function brush({ walk, kind, level, joined = (a, b) => level[a] === level[b], sided, W, G, X, Y, high, at, roadNear, wave, seed, bare = () => '', loose = () => false, shut, deep = 0.9, stony = false, turned = 0 }, objects) {
+export function brush({ walk, kind, level, joined = (a, b) => level[a] === level[b], sided, W, G, X, Y, high, at, roadNear, wave, seed, bare = () => '', loose = () => false, shut, rank, deep = 0.9, stony = false, turned = 0 }, objects) {
   const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
   const edge = grid();   // (the same by how wide they look: a log as five, along it)
   const show = (piece, x, y, scale, bearing = 0) => { const a = (bearing * Math.PI) / 180, r = (WIDE[piece] ?? 0.95) * scale; for (const q of piece === 'dress.mossy-log' ? [-1.8, -0.9, 0, 0.9, 1.8] : [0]) edge.push([x + Math.cos(a) * q * scale, y + Math.sin(a) * q * scale, r]); };
@@ -56,7 +68,13 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
   while (to.length) { const k = to.pop(); for (const o of [k - 1, k + 1, k - row, k + row]) if (o >= 0 && o < walk.length && !wade[o] && kind[o] === 'W' && !shut?.[o]) { wade[o] = 1; to.push(o); } }
   const ends = (k) => [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, b]) => { const o = k + a + b * row; return o >= 0 && o < walk.length && !wade[o] && sided[o] !== 1 && (walk[k] ? joined(o, k) : level[o] === level[k]); });
   let n = 0;
-  const onFoot = (x, y) => { const i = Math.round((x - X(0)) / G), j = Math.round((y - Y(0)) / G); return i >= 0 && i <= W && j >= 0 && j * row + i < walk.length && !!wade[j * row + i]; };
+  /** Whether that is ground or water one gets to. */
+  const onFoot = (x, y) => {
+    const u = (x - X(0)) / G, v = (y - Y(0)) / G, i = Math.floor(u), j = Math.floor(v);
+    if (i < 0 || j < 0 || i >= W || (j + 2) * row > walk.length) return false;
+    const q = [j * row + i, j * row + i + 1, (j + 1) * row + i + 1, (j + 1) * row + i];
+    return !!wade[q[cornerOf(q.map(rank ?? ((k) => wade[k])), u - i, v - j)]];
+  };
   const hard = (piece) => HARD.is.test(piece) || (turned > 0 && /bush/.test(piece));
   /** Where it may lie, moved back along (a, b) if it has to be, or null. */
   const off = (piece, x, y, scale, a, b) => {

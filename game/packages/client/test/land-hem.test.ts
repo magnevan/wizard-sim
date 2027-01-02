@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { createTerrain } from '../../sim/src/terrain';
-import { brush } from '../../../../tools/wilds/hem.mjs';
+import { brush, cornerOf } from '../../../../tools/wilds/hem.mjs';
 import { stopFaults } from '../../../scripts/land-stops.mjs';
 
 const W = 60, G = 2, row = W + 1;
@@ -47,6 +47,13 @@ describe('the end of open ground', () => {
   });
   it('has no stone or log where one walks or wades, nor a bush that the land changes for a stone', () => {
     for (const more of [{}, { stony: true }, { turned: 0.9 }]) expect(meadow(more).filter((o) => /boulder|outcrop|log/.test(o.piece) || ('turned' in more && /bush/.test(o.piece))).filter((o) => onMeadow(o.at))).toEqual([]);
+  });
+  it('tells whose ground a point of a cell is, as the compiler cuts it', () => {
+    // (one corner that lies higher has only the half of its quarter, one that lies lower too)
+    expect(cornerOf([1, 2, 1, 1], 0.9, 0.2)).toBe(1); expect(cornerOf([1, 2, 1, 1], 0.65, 0.3)).toBe(0);
+    expect(cornerOf([2, 1, 2, 2], 0.9, 0.2)).toBe(1); expect(cornerOf([2, 1, 2, 2], 0.65, 0.3)).toBe(0);
+    // (and between a higher and a lower one, ground reaches along under the higher)
+    expect(cornerOf([5, 7, 3, 3], 0.9, 0.45)).toBe(0); expect(cornerOf([5, 7, 3, 3], 0.9, 0.55)).toBe(2);
   });
   it('gets a land thrown away where much of it is shown by nothing', () => {
     const { room, kit } = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/landb1046f2f.json.gz'))).toString());

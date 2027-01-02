@@ -608,14 +608,14 @@ const BAND = (w: World): Band => ({
 });
 
 /** What was shouted last, as long as it can still be read: by whom, and the words. */
-export function gangLine(w: World): { key: string; who: string; text: string; body: number; at: [number, number] } | undefined {
+export function gangLine(w: World): { key: string; who: string; text: string; body: number; at: [number, number]; shout: true } | undefined {
   const g = w.gang, n = g?.now;
-  if (!g || !n || n[NOW.saidT] > T(2) || n[NOW.sayer] < 0 || !lives(w, n[NOW.sayer]) || !n[NOW.said]) return undefined;
+  if (!g || !n || n[NOW.saidT] > T(1.5) || n[NOW.sayer] < 0 || !lives(w, n[NOW.sayer]) || !n[NOW.said]) return undefined;
   const from = (n[NOW.said] === SAID.calls ? CALLS : FAILS)[n[NOW.saidPlan]], i = n[NOW.sayer];
-  return from?.length ? { key: `gang/${n[NOW.says]}`, who: ARCHETYPES[w.bodies.arch[i]].name, text: from[n[NOW.says] % from.length], body: i, at: [w.bodies.x[i], w.bodies.y[i]] } : undefined;
+  return from?.length ? { key: `gang/${n[NOW.says]}`, who: ARCHETYPES[w.bodies.arch[i]].name, text: from[n[NOW.says] % from.length], body: i, at: [w.bodies.x[i], w.bodies.y[i]], shout: true } : undefined;
 }
-const CALLS: readonly (readonly string[])[] = [[], ['To the rope with that one!', 'The rope! Drive them onto it!', 'Push them over to the lads!'], ['Behind the door, all of you!', 'The door goes first!'], ['Hold it... all together!', 'Nobody shoots until I say!'], ['Fweeeet!'], ['Got them! Get in there!', 'Now! Before they are up!']];
-const FAILS: readonly (readonly string[])[] = [[], ['The rope is down!', 'No good, they saw it!', 'Wrong way! Leave it!'], ['There goes the door!', 'Back, back!'], ['Who shot?'], [], []];
+const CALLS: readonly (readonly string[])[] = [[], ['To the rope!', 'The rope, now!', 'Drive them over!'], ['Behind the door!', 'The door first!'], ['Hold it...', 'All together!'], ['Fweeeet!'], ['Get in there!', 'Now!']];
+const FAILS: readonly (readonly string[])[] = [[], ['No good!', 'Leave it!', 'Lost them!'], ['Back, back!', 'The door!'], ['Who shot?'], [], []];
 
 // ---- For enemies.ts ----
 

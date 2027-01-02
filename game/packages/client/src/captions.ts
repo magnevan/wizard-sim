@@ -20,6 +20,8 @@ const CSS = `
   background: #1a0d18; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
   font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .speech.on { opacity: 1; }
+.speech.shout { padding: .15em .6em .25em; font-weight: 700; }
+.speech.shout b { display: none; }
 .speech b { display: block; font-size: .84em; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #ffe2a0; }
 .speech-sound { left: 50%; top: 1.85vh; transform: translateX(-50%); max-width: min(34em, 90%); background: #1a0d18b3; }
 .speech-sound.title { top: 9vh; max-width: none; border: 0; background: none; box-shadow: none; font-size: clamp(30px, 6vh, 84px); line-height: 1.1;
@@ -191,7 +193,7 @@ export class GoalArrow {
 }
 
 /** What a box shows. */
-interface Words { key: string; who: string; text: string; title?: boolean }
+interface Words { key: string; who: string; text: string; title?: boolean; shout?: true }
 const words = (w: World, l: Line): Words => ({ key: l.key, who: lineWho(l, w), text: l.text, title: l.title });
 
 /** A name over some words. Writes only when the line changes, and knows its size. */
@@ -218,7 +220,8 @@ class Box {
     this.root.classList.toggle('on', !!line);
     if (!line) return false;
     this.root.classList.toggle('title', !!line.title);
-    this.who.textContent = line.who; this.words.textContent = line.text;
+    this.root.classList.toggle('shout', !!line.shout);
+    this.who.textContent = line.shout ? '' : line.who; this.words.textContent = line.text;
     this.fit();
     this.old = false;
     return fresh;

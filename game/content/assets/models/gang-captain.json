@@ -5,12 +5,12 @@
   "walk": {
    "source": "walk",
    "duration": 1.0333,
-   "stride": 1.4988
+   "stride": 1.8102
   },
   "run": {
    "source": "run",
    "duration": 0.6333,
-   "stride": 3.3343
+   "stride": 4.0488
   },
   "idle": {
    "source": "idle",
@@ -50,7 +50,7 @@
  "yaw": {},
  "release": {},
  "soft": [],
- "height": 2.8,
+ "height": 3.4,
  "props": [],
  "tris": 9998,
  "bones": [

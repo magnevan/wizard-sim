@@ -60,12 +60,12 @@ const WHO = {
     attacks: { batter: [0, 1.42, 2.4], swat: [0, 0.68, 1.4], sitswat: [0, 0.57, 1.2] }, props: { ladle: ['RightHand', false] } },
   'bell-cook': { file: 'cook', tall: 3, own: true, tris: 12000, moves: { ...same('idle', 'hammer', 'splash', 'swing', 'rush', 'bare', 'plead', 'drop', 'dazed', 'getup'), death: 'fall' },
     attacks: { splash: [0, 0.7, 1.4], swing: [0, 0.55, 1.1] }, props: { ladle: ['RightHand', false], lid: ['LeftHand', false] } },
-  // (the coachmen on the roads, sim gang.ts, client view3d/gang.ts: gang_moves.py, and the crossbowman with the lake robber's own moves. Her door is the game's to draw)
+  // (the coachmen on the roads, sim gang.ts, client view3d/gang.ts: gang_moves.py, then gang_paint.py, and the crossbowman with the lake robber's own moves. Her door is the game's to draw)
   'gang-crossbow': { file: 'gang-crossbow', lift: 1.35, tall: 2.45, own: true, tris: 9000, moves: { idle: 'stand', ...same('shoot', 'reload', 'shove', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.9, 1.3] },
   'gang-roper': { file: 'gang-roper', lift: 1.35, tall: 2.3, own: true, tris: 9000, moves: { ...same('idle', 'pull', 'hold', 'attack0', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.55, 1.05] },
   'gang-doorwoman': { file: 'gang-doorwoman', lift: 1.35, tall: 2.65, own: true, tris: 9000, moves: { idle: 'bare', walk: 'barewalk', ...same('set', 'lift', 'attack0', 'call'), death: 'fall', rise: 'rise' }, runs: 'barerun', attack: [0, 0.75, 1.4] },
   'gang-fencer': { file: 'gang-fencer', lift: 1.35, tall: 2.65, own: true, tris: 9000, moves: { ...same('idle', 'attack0', 'lunge', 'step', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.4, 0.95], props: { sword: ['RightHand', true] } },
-  'gang-captain': { file: 'gang-captain', lift: 1.35, tall: 2.8, own: true, tris: 10000, moves: { ...same('idle', 'attack0', 'whistle', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.8, 1.5] },
+  'gang-captain': { file: 'gang-captain', lift: 1.35, tall: 3.4, own: true, tris: 10000, moves: { ...same('idle', 'attack0', 'whistle', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.8, 1.5] },
 };
 
 const KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array };

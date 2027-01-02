@@ -166,6 +166,21 @@ def clear_part(s, others):
     return (s[0], s[1], s[0] + (s[2] - s[0]) * end, s[1] + (s[3] - s[1]) * end)
 
 
+def root_parts(trees, every):
+    """What blocks of the roots of old trees: `trees` has the root_walls of each, `every` all that is solid besides, as
+    (which of the trees it belongs to or -1, its wall)."""
+    out, every = [], list(every)
+    for n, roots in enumerate(trees):
+        others, cut = np.array([s for m, s in every if m != n], dtype=float).reshape(-1, 4), None
+        for whole in roots:
+            part = None if cut and math.dist(cut, whole[:2]) < 1e-6 else clear_part(whole, others)
+            if part is None or math.dist(part[2:], whole[2:]) > 1e-6: cut = whole[2:]    # (what grows on from its end goes with it)
+            if part is None: continue
+            out.append([snap(v) for v in part])
+            every.append((n, out[-1]))
+    return out
+
+
 def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
     """A footprint (fw across its front, fd deep, centred on cx, cy, its front toward rot) -> wall segments in scene u, as
     content's footprintWalls does it: one segment if up to 0.6 deep, two side by side up to 1, else a closed outline
@@ -526,16 +541,9 @@ def export(name, r=None):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
 
     # ---- old trees' roots: each only as far as it leaves a way past everything else solid ----
-    every = [(-1, s) for s in rock + [c[0] for c in cliffs]] + [(next((n for n, (_, a, b) in enumerate(rooted) if a <= i < b), -1), s) for i, s in enumerate(prop_rock)]
-    for n, (roots, _, _) in enumerate(rooted):
-        others, cut = np.array([s for m, s in every if m != n], dtype=float).reshape(-1, 4), None
-        for s in roots:
-            whole = (s[0] - ox, s[1] - oy, s[2] - ox, s[3] - oy)
-            part = None if cut and math.dist(cut, whole[:2]) < 1e-6 else clear_part(whole, others)
-            if part is None or math.dist(part[2:], whole[2:]) > 1e-6: cut = whole[2:]    # (what grows on from its end goes with it)
-            if part is None: continue
-            prop_rock.append([snap(v) for v in part])
-            every.append((n, prop_rock[-1]))
+    of = lambda i: next((n for n, (_, a, b) in enumerate(rooted) if a <= i < b), -1)
+    prop_rock += root_parts([[(s[0] - ox, s[1] - oy, s[2] - ox, s[3] - oy) for s in roots] for roots, _, _ in rooted],
+                            [(-1, s) for s in rock + [c[0] for c in cliffs]] + [(of(i), s) for i, s in enumerate(prop_rock)])
 
     # ---- markers and starts ----
     tags = json.load(open(TAGS, encoding='utf-8')).get('markers', {})

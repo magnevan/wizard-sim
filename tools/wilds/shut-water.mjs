@@ -5,15 +5,20 @@
 /** u from open ground that a river is waded at the least, past its own width. */
 const SPARE = 5;
 
+/** Half the width of the water round every corner, u, from the middle out to its edges. */
+export function widthOf(bankD, row) {
+  const wide = Float32Array.from(bankD), N = bankD.length;
+  for (let pass = 0; pass < 8; pass++) { const was = wide.slice(); for (let k = row; k < N - row; k++) if (bankD[k]) wide[k] = Math.max(was[k], was[k - 1], was[k + 1], was[k - row], was[k + row]); }
+  return wide;
+}
+
 /**
  * 1 for each corner whose water nobody gets to. Of the scene, by corners (`row` to a row): which are `walk`ed on, which are `water`, which of that is
  * `still` (a lake is waded all over), how far off open ground (`openD`, u) and dry land (`bankD`) lie, and the compiler's order of grounds (`rank`:
  * whole numbers; shut water comes just before the same water open).
  */
 export function shutWater({ row, walk, water, still, openD, bankD, rank }) {
-  const N = water.length, shut = new Uint8Array(N), by = [-1, 1, -row, row], wide = Float32Array.from(bankD), waded = (k) => water[k] && !shut[k];
-  // (half its width, from the middle out to its edges)
-  for (let pass = 0; pass < 8; pass++) { const was = wide.slice(); for (let k = row; k < N - row; k++) if (bankD[k]) wide[k] = Math.max(was[k], ...by.map((o) => was[k + o])); }
+  const N = water.length, shut = new Uint8Array(N), by = [-1, 1, -row, row], wide = widthOf(bankD, row), waded = (k) => water[k] && !shut[k];
   for (let k = 0; k < N; k++) if (water[k] && !still(k) && openD[k] > 2 * wide[k] + SPARE) shut[k] = 1;
   // (more is only ever shut, so this comes to an end)
   for (let again = true; again;) {

@@ -52,12 +52,12 @@ export function cornerOf(ranks, u, v) {
 
 /**
  * Lays it into `objects` and says how many pieces it took. Water (kind W) is waded, so its far shore is an end too where
- * the ground is level with it; where its own water is `shut`, boulders lie across it (`deep`: m it lies under its banks). `rank`: the compiler's order of grounds; without it, what one gets to lies over the rest. `stony`: rocks in place of bushes. `turned`: the land changes bushes here for stones up to this large beside them (lands.mjs dressLand). Of the scene, by cells (`W` + 1 to a row, `G` u each, their places `X`, `Y`): which are
+ * the ground is level with it; where its own water is `shut`, boulders lie across it (`deep`: m it lies under its banks). `rank`: the compiler's order of grounds; without it, what one gets to lies over the rest. `stony`: rocks in place of bushes. `turned`: the land changes bushes here for stones up to this large beside them (lands.mjs dressLand). `there`: what stands on a finished land already, [x, y, how wide it looks]: where that shows the end, nothing is laid. `foot`: its own word on whether one gets to a place. Of the scene, by cells (`W` + 1 to a row, `G` u each, their places `X`, `Y`): which are
  * walked on, their kind, level and height in m (`high`), and those beside a ramp (`sided`): 1 where its own side shows, 2
  * at its low end; 3 is ground closed behind a bank, too narrow for a boulder or a log; 4 a ramp's low end where boulders
  * lie, or bushes on both sides look like gateposts. 2 to 4 always get some. `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
  */
-export function brush({ walk, kind, level, joined = (a, b) => level[a] === level[b], sided, W, G, X, Y, high, at, roadNear, wave, seed, bare = () => '', loose = () => false, shut, rank, deep = 0.9, stony = false, turned = 0 }, objects) {
+export function brush({ walk, kind, level, joined = (a, b) => level[a] === level[b], sided, W, G, X, Y, high, at, roadNear, wave, seed, bare = () => '', loose = () => false, shut, rank, deep = 0.9, stony = false, turned = 0, there = [], gap = SHUT.gap, foot }, objects) {
   const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
   const edge = grid();   // (the same by how wide they look: a log as five, along it)
   const show = (piece, x, y, scale, bearing = 0) => { const a = (bearing * Math.PI) / 180, r = (WIDE[piece] ?? 0.95) * scale; for (const q of piece === 'dress.mossy-log' ? [-1.8, -0.9, 0, 0.9, 1.8] : [0]) edge.push([x + Math.cos(a) * q * scale, y + Math.sin(a) * q * scale, r]); };
@@ -69,12 +69,12 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
   const ends = (k) => [[0, 1], [1, 0], [-1, 0], [0, -1]].filter(([a, b]) => { const o = k + a + b * row; return o >= 0 && o < walk.length && !wade[o] && sided[o] !== 1 && (walk[k] ? joined(o, k) : level[o] === level[k]); });
   let n = 0;
   /** Whether that is ground or water one gets to. */
-  const onFoot = (x, y) => {
+  const onFoot = foot ?? ((x, y) => {
     const u = (x - X(0)) / G, v = (y - Y(0)) / G, i = Math.floor(u), j = Math.floor(v);
     if (i < 0 || j < 0 || i >= W || (j + 2) * row > walk.length) return false;
     const q = [j * row + i, j * row + i + 1, (j + 1) * row + i + 1, (j + 1) * row + i];
     return !!wade[q[cornerOf(q.map(rank ?? ((k) => wade[k])), u - i, v - j)]];
-  };
+  });
   const hard = (piece) => HARD.is.test(piece) || (turned > 0 && /bush/.test(piece));
   /** Where it may lie, moved back along (a, b) if it has to be, or null. */
   const off = (piece, x, y, scale, a, b) => {
@@ -84,6 +84,8 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
   };
   const lay = (piece, x, y, scale, k, down = 0) => { const bearing = Math.round(roll() * 360); n++; show(piece, x, y, scale, bearing); objects.push({ id: `hem-${n}`, kind: 'loose', piece, at: at(x, y), h: +(high(k) - down).toFixed(2), bearing, scale: +scale.toFixed(2) }); };
   const some = ([least, more]) => least + roll() * more, weir = (k, a, b) => kind[k] === 'W' && kind[k + a + b * row] === 'W';
+  const old = grid(), shown = (k, a, b) => there.length > 0 && [-0.7, 0, 0.7].every((v) => { const p = [X(k) + a * 1.5 + b * v, Y(k) + b * 1.5 + a * v]; return [...old.near(...p, 4)].some((t) => dist(t, p) < t[2] + gap); });
+  old.push(...there); edge.push(...there);
   /** Heaps along a shore and on rocky ground: what stands out, back from the line, now more and now less. */
   const heaps = grid(), heap = (k, a, b) => {
     const shore = !walk[k], own = shore ? SHORE : ROCKS, r = some(own.every) / 2, x = X(k) + a + b * (roll() - 0.5) * 2, y = Y(k) + b + a * (roll() - 0.5) * 2;
@@ -97,6 +99,7 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
     for (let q = 0, m = 1 + Math.floor(roll() * 3), u = big ? WIDE[stone] * size + 0.3 : 0; q < m; q++, u += 0.8 + roll() * 1.1) put('dress.dry-boulder', 0.24 + roll() * 0.26, u, back - 0.9 + roll() * 1.5);
   };
   for (let k = 0; k < walk.length; k++) if (wade[k]) for (const [a, b] of ends(k)) {
+    if (shown(k, a, b)) continue;
     if (!walk[k] || (stony && !sided[k + a + b * row])) { if (!weir(k, a, b)) heap(k, a, b); continue; }
     const o = k + a + b * row;
     const jx = (roll() - 0.5) * 0.8, jy = (roll() - 0.5) * 0.8, dice = roll() * (sided[o] === 4 ? HEM.stone : 1), tall = sided[o] === 3, big = !tall && dice < HEM.stone + HEM.log;
@@ -119,7 +122,7 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
     objects.push({ id: `hem-${n}`, kind: 'loose', piece: what, at: at(...spot), h: high(k), bearing: Math.round(bearing), scale: +size.toFixed(2) });
   }
   // (half a u past the line: that is where a body's front is when it stops)
-  const seen = ([x, y]) => [...edge.near(x, y, 4)].some((t) => dist(t, [x, y]) < t[2] + SHUT.gap), open = grid(), all = [];
+  const seen = ([x, y]) => [...edge.near(x, y, 4)].some((t) => dist(t, [x, y]) < t[2] + gap), open = grid(), all = [];
   for (let k = 0; k < walk.length; k++) if (wade[k]) for (const [a, b] of ends(k)) for (const v of [-0.7, 0, 0.7]) {
     const t = [X(k) + a * 1.5 + b * v, Y(k) + b * 1.5 + a * v, k, a, b];
     if (bare(t[0], t[1]) !== 'none' && !seen(t)) { all.push(t); open.push(t); }

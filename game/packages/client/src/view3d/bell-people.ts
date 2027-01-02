@@ -2,7 +2,7 @@
  * How the troll, the Cook and the goblins under lids move in "The supper bell" (sim bell-troll.ts, bell-cook.ts, bell-lids.ts), and what they are drawn with.
  * A move is timed so that a blow lands where the sim says it does. A model without a move is posed by hand, or stands as it would.
  */
-import { ARCH, BELL, BELL_PHASE, BELL_LAND, BELL_LINK, COOK, MAX_SEATS, TROLL, KIND, archesNow, bellPlace, bellSite, cookNow, quiltOff, trollRests, MOMENTS, moment, RUSH, rushNow, shivers, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
+import { ARCH, BELL, BODY, BELL_PHASE, BELL_LAND, BELL_LINK, COOK, MAX_SEATS, TROLL, KIND, archesNow, bellPlace, bellSite, cookNow, quiltOff, trollRests, MOMENTS, moment, RUSH, rushNow, shivers, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
 import { liveMeta } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 import type { BodyFx } from './fx/infusion';
@@ -105,7 +105,7 @@ export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
     /** Down on his seat, his head going round, and up again by `all`. */
     const down = (all: number): BodyFx => (t < DROPS ? act('drop', t) : t < all - GETS_UP ? act('dazed', t - DROPS) : act('getup', t - all + GETS_UP));
     if (m?.name === 'takesLadle') return m.t < TAKEN ? { ...still, ...plays(slug, 'plead', m.t + more / 60) } : act('bare', m.t + more / 60 - TAKEN);
-    if (holdsLid(w)) return act('rush', c.does === COOK.rushes ? (t * RUSH.speed) / RUNS : (clock * BELL.cook.walks) / RUNS);
+    if (holdsLid(w)) return act('rush', c.does === COOK.rushes ? (t * RUSH.speed * BODY.pace) / RUNS : (clock * BELL.cook.walks) / RUNS);
     switch (c.move) {
       case 'bare': case 'drop': return c.does === COOK.beaten ? down((w.bell.state[3] ? 5 : BELL.cook.up) + MOMENTS.kitchenShut.s) : down(BELL.cook.open);
       case 'splash': return act('splash', t);

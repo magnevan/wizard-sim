@@ -20,7 +20,7 @@
 import { doorsSaved, newOathLand } from './oath-land';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { aurasOn, isHaste } from './auras';
-import { T } from './config';
+import { BODY, T } from './config';
 import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, loseDoor, doorsNow, doorsUp, dropForm, formNow, heaveOver, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
@@ -312,7 +312,7 @@ function walks(w: World, site: OathSite): void {
   }
   const gx = site.mid.x + dx * far - f.x, gy = site.mid.y + dy * far - f.y, d = len(gx, gy), drag = dragged(w, FORM.ring);
   if (d < 0.1) { if (tires(w) >= 0) st[S.wind] = 1; else { to(w, OATH_PHASE.through); say(w, SAYS.through); } return; }
-  const u = Math.min(d, (OATH.walks / 60) * drag), a = f.a + drag / T(OATH.round);
+  const u = Math.min(d, ((OATH.walks * BODY.pace) / 60) * drag), a = f.a + drag / T(OATH.round);
   moveForm(w, FORM.ring, f.x + (gx / d) * u, f.y + (gy / d) * u, a - Math.floor(a));
 }
 function within(site: OathSite, far: number, x: number, y: number): readonly [number, number] {
@@ -322,7 +322,7 @@ function within(site: OathSite, far: number, x: number, y: number): readonly [nu
 
 /** Nobody holds him: out he walks, straight. True once he has got away. */
 function walksOut(w: World, site: OathSite): boolean {
-  const f = formNow(w, FORM.ring)!, [dx, dy] = wayOut(site), u = (OATH.walks / 60) * OATH.through.faster * dragged(w, FORM.ring);
+  const f = formNow(w, FORM.ring)!, [dx, dy] = wayOut(site), u = ((OATH.walks * BODY.pace) / 60) * OATH.through.faster * dragged(w, FORM.ring);
   moveForm(w, FORM.ring, f.x + dx * u, f.y + dy * u, f.a);
   return w.oath!.state[S.t] > T(OATH.through.takes);
 }
@@ -388,7 +388,7 @@ function lineUp(w: World, site: OathSite, k: number, i: number): void {
   // (the outer ones let those beside her go first, all of them round him by the same way)
   if (ended && king >= 0) [x, y] = k > 2 && st[S.t] < T(1.5) && !st[S.stage] ? [b.x[i], b.y[i]] : overHim(w, site, k, i);
   else { const [lx, ly] = lineAt(w, site), off = k ? side * (LINE.first + LINE.next * (Math.ceil(k / 2) - 1)) : 0; x = lx - dy * off - dx * Math.abs(off) * 0.12; y = ly + dx * off - dy * Math.abs(off) * 0.12; }
-  const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, OATH.runs / 60);
+  const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, (OATH.runs * BODY.pace) / 60);
   if (d > 1e-6) { b.x[i] += (ex / d) * u; b.y[i] += (ey / d) * u; }
   b.face[i] = d > 1.5 ? atan2Turns(ey, ex) : king >= 0 ? atan2Turns(b.y[king] - b.y[i], b.x[king] - b.x[i]) : atan2Turns(-dy, -dx);
 }
@@ -416,7 +416,7 @@ function tickAllies(w: World, site: OathSite): void {
       const u = (x - f.x) * dx + (y - f.y) * dy - ringEdge(f.n) - b.r[i];
       if (st[S.wind] || st[S.shove]) { x -= dx * u; y -= dy * u; pace = st[S.shove] ? 60 : 3; } else pace = 3.5;
     }
-    const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, pace / 60), runs = d > 2.5 && !st[S.shove];
+    const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, (pace * BODY.pace) / 60), runs = d > 2.5 && !st[S.shove];
     if (d > 1e-6) { b.x[i] += (ex / d) * u; b.y[i] += (ey / d) * u; }
     if (st[S.kneel + k] > T(OATH.kneels) && d < 0.3) st[S.kneel + k]--;
     b.face[i] = runs ? atan2Turns(ey, ex) : atan2Turns(-dy, -dx);
@@ -486,7 +486,7 @@ export function tickOath(w: World, site: OathSite): boolean {
 const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + DOORWAY];
 /** He runs for (x, y), and heaves over a cast wall in his way. True once he is there. */
 function runs(w: World, king: number, x: number, y: number, pace: number): boolean {
-  const b = w.bodies, dx = x - b.x[king], dy = y - b.y[king], d = len(dx, dy), u = Math.min(d, pace / 60);
+  const b = w.bodies, dx = x - b.x[king], dy = y - b.y[king], d = len(dx, dy), u = Math.min(d, (pace * BODY.pace) / 60);
   if (d < 0.05) return true;
   const st = w.oath!.state, ahead = Math.min(d, b.r[king] + 0.7), wall = wallBetween(w, b.x[king], b.y[king], b.x[king] + (dx / d) * ahead, b.y[king] + (dy / d) * ahead);
   if (wall >= 0) {

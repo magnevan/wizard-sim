@@ -4,7 +4,7 @@
  * why: design/2026-12-24-the-view-waits-for-a-gap
  */
 import { ARCHETYPES, ATTACK } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { len } from './geom';
 import { fromAfar } from './jobs';
 import { AI, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, type World } from './world';
@@ -23,7 +23,7 @@ function untilHit(w: World, i: number, t: number): number {
   if (ai === AI.windup && a.attack !== ATTACK.call) return a.windup - b.aiT[i] / T(1);
   if (a.attack === ATTACK.none || a.attack === ATTACK.call) return Infinity;
   const ranged = fromAfar(a.attack), short = ranged ? d - a.reach : d - b.r[i] - b.r[t] - a.reach;
-  const rests = ai === AI.cooldown ? Math.max(0, a.cooldown - b.aiT[i] / T(1)) : 0, walks = short > 0 ? short / Math.max(0.1, a.speed * b.speedMult[i]) : 0;
+  const rests = ai === AI.cooldown ? Math.max(0, a.cooldown - b.aiT[i] / T(1)) : 0, walks = short > 0 ? short / Math.max(0.1, a.speed * b.speedMult[i] * BODY.pace) : 0;
   return Math.max(rests, walks) + a.windup;
 }
 

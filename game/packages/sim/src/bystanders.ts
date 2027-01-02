@@ -13,7 +13,7 @@ import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
-import { T } from './config';
+import { BODY, T } from './config';
 import type { Kept } from './deeds';
 import { turnToward } from './enemies';
 import { churchOpens, landlordOver, lordBeaten } from './landlord';
@@ -719,7 +719,7 @@ function steps(w: World, g: number, n: number, i: number): void {
     }
   }
   turnToward(w, i, atan2Turns(uy, ux), B.turns);
-  const step = Math.min((ARCHETYPES[ARCH.bystander].speed * (f[at(g, S.phase)] === P.talks ? B.comes : B.pace)) / T(1), d);
+  const step = Math.min((ARCHETYPES[ARCH.bystander].speed * (f[at(g, S.phase)] === P.talks ? B.comes : B.pace) * BODY.pace) / T(1), d);
   b.x[i] += ux * step; b.y[i] += uy * step;
 }
 

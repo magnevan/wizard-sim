@@ -14,7 +14,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import { solidWall } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { heaveOver } from './doors';
 import { EL } from './elements';
 import { strike } from './enemies';
@@ -180,7 +180,7 @@ function tickBlock(w: World, site: Site, k: number, party: number): void {
     else if (!held(w, drum)) { b.vx[drum] = b.vy[drum] = 0; b.face[drum] = 0.25; }
   } else if (n[s + B.down] && n[HEAD.on] && ++n[s + B.down] > T(by(MARCH.drums.up, party))) drummer(w, site, k, party);
   if (beats && n[HEAD.on]) n[s + B.beat] = (n[s + B.beat] + 1) % T(MARCH.drums.beat);
-  const speed = MARCH.pace / 60, lurches = n[s + B.lurch] > 0;
+  const speed = (MARCH.pace * BODY.pace) / 60, lurches = n[s + B.lurch] > 0;
   let moves = 0;
   if (lurches) { const all = --n[s + B.lurch] < T(MARCH.shoves.lasts); moves = Math.min(all ? speed * MARCH.shoves.pace : 0, Math.max(0, site.mid.y + MARCH.to - half - at[k * 2 + 1])); }
   else if (beats && n[HEAD.on]) {

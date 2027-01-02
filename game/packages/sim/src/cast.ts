@@ -365,8 +365,8 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
     if (spec.shape === 'blink' && (blinkLocked(w, i) > 0 || blinkShort(w, i))) return false;
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
-  // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
-  if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
+  // with every Binding used, a queued Sigil is only good for swapping the weapon you hold, or for a light, which holds none
+  if (spec.form === EL.sigil && spec.shape !== 'weapon' && spec.shape !== 'light' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   if (spec.form === EL.sigil) {
     if (noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec)) return false;
     return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
@@ -498,7 +498,7 @@ const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) re
 /** Is the queued Force spell one that is held to aim: a beam, a spray, a stream, an arc, or a charged rock? */
 const goesOnAiming = (w: World, i: number): boolean => { const spec = compile(queueOf(w, i), 'force'); return spec.channel || spec.charge; };
 
-/** The target point for Place (and Blink, and a turret): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
+/** The target point for Place (and Blink, a turret and a floating light): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
 export function target(w: World, i: number): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
   const x = w.bodies.x[i], y = w.bodies.y[i], k = indoorsClip(w, x, y, x + w.seats.aimX[i], y + w.seats.aimY[i]);
@@ -542,7 +542,7 @@ function lockAim(w: World, i: number, into: Float64Array, self = false): void {
  */
 function asAimed<R>(w: World, i: number, from: Float64Array, spec: SpellSpec, f: () => R): R {
   const s = w.seats, k = i * AIM_AT, x = s.aimX[i], y = s.aimY[i], dx = from[k], dy = from[k + 1], nx = from[k + 2] - w.bodies.x[i], ny = from[k + 3] - w.bodies.y[i];
-  const keeps = spec.shape === 'arcwall' || spec.cast !== 'place' && spec.shape !== 'turret' && spec.shape !== 'blink' && Math.min(len(dx, dy), len(nx, ny)) <= SHAPES.selfBurst;
+  const keeps = spec.shape === 'arcwall' || spec.cast !== 'place' && spec.shape !== 'turret' && spec.shape !== 'light' && spec.shape !== 'blink' && Math.min(len(dx, dy), len(nx, ny)) <= SHAPES.selfBurst;
   const on = from[k + 4];
   s.aimX[i] = on >= 0 ? w.bodies.x[on] - w.bodies.x[i] : keeps ? dx : nx; s.aimY[i] = on >= 0 ? w.bodies.y[on] - w.bodies.y[i] : keeps ? dy : ny;
   try { return f(); } finally { s.aimX[i] = x; s.aimY[i] = y; }
@@ -963,7 +963,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         break;
       }
       const queued = compile(runes, CASTS[c]);
-      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
+      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell: nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       if (!asAimed(w, i, s.bufAim, queued, () => stylePays(w, i, queued))) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         if (queued.shape === 'blink' && blinkLocked(w, i) > 0) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'locked', refused: 1 }); break; }

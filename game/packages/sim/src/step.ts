@@ -3,7 +3,7 @@
  * netcode is concerned: same world + same inputs => same world, on every machine.
  *
  * In a moment (moment.ts) none of it runs: the world stands still, as it does in part of the steps under the Stillness (weather.ts). Else, in order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
- * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces -> weather ->
+ * director (its encounter) -> nav -> enemies -> movement -> missiles -> floating lights -> zones -> structures -> surfaces -> weather ->
  * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
 import { noteUsed } from './used';
@@ -14,6 +14,7 @@ import { TAP, steppingIn } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
+import { tickLights } from './lights';
 import { tickZones } from './zones';
 import { throughStillness } from './weather';
 import { tickWeather } from './weather-acts';
@@ -92,6 +93,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   }
 
   tickMissiles(w);
+  tickLights(w);
   tickZones(w);
   tickStructures(w);
   tickSurfaces(w);

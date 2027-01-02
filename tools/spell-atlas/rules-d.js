@@ -311,9 +311,8 @@
       force: (p, o) => {
         // (swapped with Place on the user's note: placing the lens is more intuitive, and a teleport needn't be a glyph)
         // Blink moved to Shield; Sigil alone stores a spell (the user chose it, 2026-11-11: the stored spell of ideas/spell-preparation)
-        // D (the spell pass): the Lens moves here and the stored spell is cut; Force with Sigil always plants a device.
-        // The Lens is cut (the user, 2026-12-14): Sigil alone has no Force spell.
-        if (!o.sub) return [null, 'Sigil alone has no Force spell, so nothing happens and the runes stay queued. Add an element and it plants a turret.'];
+        // Sigil alone: a light and nothing more (the user, 2027-01-02). It took the place the Lens left empty (2026-12-14).
+        if (!o.sub) return ['Floating light', 'Conjures a light that floats to the cursor and stays there. It holds no Binding, and you keep three: a fourth puts out the oldest. A spell that passes through it gives it its colour and pushes it about.'];
         const shot = o.subTitle.force, target = o.sub === 'life' ? 'whoever is hurt and nearest, you included' : 'the nearest enemy';
         return [`${shot} turret`, `Casts the ${shot.toLowerCase()} by itself at ${target}. Hold Force to aim it, and let go to plant it at the cursor. It carries all its elements. It holds a Binding, and each shot draws its elements from your runes, so it stalls only when you run dry of them and picks up again as they come back. Release fires one big shot, drawing a full queue.`];
       },
@@ -502,7 +501,7 @@
     if (s.id === 'none') return null;
     let k = 'cast';
     const matter = queue.includes('earth') || (queue.includes('ice') && s.cast !== 'self');
-    if (s.form === 'sigil') k = 'binding';
+    if (s.form === 'sigil') k = s.cast === 'force' && !s.sub ? 'cast' : 'binding'; // (the floating light holds none)
     else if (s.form === 'shield' && s.cast === 'conjure') k = 'binding'; // guards are Bindings, like weapons
     else if (s.form === 'shield' && s.cast === 'force') k = 'lump'; // Blink
     else if (s.form === 'shield' && s.cast === 'self') k = queue.includes('earth') ? 'binding' : 'concentration'; // stone armour is made

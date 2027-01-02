@@ -13,7 +13,7 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, segLen, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded, throughFriend } from './guards';
@@ -22,6 +22,7 @@ import { behindWheel, coverFor } from './jobs';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
+import { conjureLight, nearestLight, touchLights } from './lights';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
 import { castOnFloes, heldHeat } from './floes';
@@ -81,6 +82,7 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
  * `struck`, when given, collects the bodies hit, in body order. `wave`: it runs out from its caster (HitOpts). */
 export function disc(w: World, p: Payload, src: number, x: number, y: number, r: number, scale: number, skip: number, northOf?: number, push = 1, struck?: number[], wave = false): void {
   const b = w.bodies, arc = disruptOf(p.counts, p.at, scale, p.spell);
+  touchLights(w, p.counts, p.at, x, y, (px, py, pr) => (northOf === undefined || py <= northOf) && len(px - x, py - y) <= r + pr && !walledOff(w, x, y, px, py));
   if (arc > 0 && w.magic) struck ??= [];
   setHitKind(HIT_KIND.burst);
   for (let i = 0; i < b.kind.length; i++) {
@@ -175,6 +177,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       hit(w, i, p, ho);
       struck.push(i);
     }
+    touchLights(w, spec.counts, 0, x, y, (px, py, pr) => reaches(px, py, pr) && !walledOff(w, x, y, px, py));
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
     if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => reaches(px, py, 0));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => reaches(px, py, 0));
@@ -295,7 +298,9 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       burstEvent(w, src, x, y, r, spec.look);
       break;
     }
+    case 'light': conjureLight(w, src, tx, ty); break;
     case 'discharge':
+      touchLights(w, spec.counts, 0, x, y, (px, py, pr) => len(px - x, py - y) <= ringRadius(w, src, spec) + pr && !walledOff(w, x, y, px, py));
       castOnFloes(w, spec.counts, 0, (px, py) => len(px - x, py - y) <= ringRadius(w, src, spec));
       for (let i = 0; i < b.kind.length; i++) {
         if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && coverFor(w, i, src, b.x[i] - x, b.y[i] - y) < 0 && !walledOff(w, x, y, b.x[i], b.y[i])) zap(w, src, i, p, SHAPES.ringPower * k, src, true);
@@ -349,12 +354,13 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lasts), 0);
       if (!spec.scald) disc(w, p, src, tx, ty, r, 0.5 * k, -1); // a steam cloud is cover: it harms nobody (why: design/2026-12-23-steam-cloud-harmless)
+      else touchLights(w, spec.counts, 0, tx, ty, (px, py, pr) => len(px - tx, py - ty) <= r + pr);
       burstEvent(w, src, tx, ty, r, spec.look);
       break;
     }
     case 'blast': { const z = spawnZone(w, ZONE.blast, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * SHAPES.blastPower; break; } // the delayed blast keeps its cast's scale (a glyph's power)
     case 'geyser': { const z = spawnZone(w, ZONE.geyser, src, p, tx, ty, placeRadius(w, src, spec), T(SHAPES.delayedBlast), T(SHAPES.delayedBlast)); if (z >= 0) w.zones.scale[z] = k * SHAPES.blastPower; break; }
-    case 'spring': spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(SHAPES.springLife) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); castOnBay(w, spec.counts, 0, tx, ty, placeRadius(w, src, spec), (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec)); break;
+    case 'spring': touchLights(w, spec.counts, 0, tx, ty, (px, py, pr) => len(px - tx, py - ty) <= placeRadius(w, src, spec) + pr); spawnZone(w, ZONE.spring, src, p, tx, ty, placeRadius(w, src, spec), Math.round(T(SHAPES.springLife) * lingerLife(w, src) * (ex.lasts ?? 1)), 0); castOnBay(w, spec.counts, 0, tx, ty, placeRadius(w, src, spec), (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec)); break;
     case 'strike':
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
@@ -371,6 +377,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       for (let i = 0; i < b.kind.length; i++) {
         if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) && !walledOff(w, x, y, b.x[i], b.y[i])) hit(w, i, p, { ...hitOpts(p, src, SHAPES.palmPower * k, dx, dy), wave: true });
       }
+      touchLights(w, spec.counts, 0, x, y, (px, py, pr) => inCone(x, y, face, half, reach, px, py, pr) && !walledOff(w, x, y, px, py));
       w.events.push({ tick: w.clock[0], kind: 'burst', who: src, x: x + dx * reach / 2, y: y + dy * reach / 2, amount: reach / 2, half, look: EL.life });
       break;
     }
@@ -483,6 +490,7 @@ export function zap(w: World, from: number, to: number, p: Payload, scale: numbe
   setHitKind(HIT_KIND.arc);
   w.events.push({ tick: w.clock[0], kind: 'zap', who: from, x: b.x[from], y: b.y[from], x2: b.x[to], y2: b.y[to], look: p.look });
   const dx = b.x[to] - b.x[from], dy = b.y[to] - b.y[from], d = len(dx, dy) || 1;
+  touchLights(w, p.counts, p.at, b.x[from], b.y[from], (px, py, pr) => segLen(px, py, b.x[from], b.y[from], b.x[to], b.y[to]) <= pr);
   const stopped = wave && behindWheel(w, to, source, dx, dy); // a wheel's bearer passes nothing on through the water he stands in
   hit(w, to, p, { ...hitOpts(p, source, scale, dx / d, dy / d), wave });
   if (!stopped) surge(w, b.x[to], b.y[to], p, source);
@@ -552,6 +560,13 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   if (first < 0) { // a short crackle into the air, or against the wall in the way; an enemy's glass it reaches for, and wears
     const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && isEnemyGlass(w, pane), air = glass ? far : Math.min(far, 2.5);
     if (glass) batterWall(w, pane, wallDamage(w, pane, spec.counts, 0, scale, true), spec.counts[EL.fire - 1], x + cosTurns(face) * air, y + sinTurns(face) * air, disruptOf(spec.counts, 0, scale, true), src, 0);
+    // with nobody to strike, it leaps to a floating light
+    const lit = glass ? -1 : nearestLight(w, x, y, (px, py, pr) => inCone(x, y, face, 0.12, SHAPES.arcRange, px, py, pr) && clearLine(w, x, y, px, py, b.team[src])), l = w.lights;
+    if (lit >= 0) {
+      w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x, y, x2: l.x[lit], y2: l.y[lit], look: spec.look });
+      touchLights(w, spec.counts, 0, x, y, (px, py) => px === l.x[lit] && py === l.y[lit]);
+      return;
+    }
     w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x, y, x2: x + cosTurns(face) * air, y2: y + sinTurns(face) * air, look: spec.look });
     return;
   }
@@ -647,6 +662,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, reach, b.team[src]);
     if (wk >= 0) { reach = wallD; target = -1; batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate, true), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate, true), src, magicOf(spec.counts, 0, rate, true)); }
     setEnd(x + dx * reach, y + dy * reach);
+    touchLights(w, spec.counts, 0, x, y, (px, py, pr) => { const d = rayCircle(x, y, dx, dy, px, py, pr); return d >= 0 && d <= reach; }, true);
     if (flames(spec)) kindle(w, x + dx * reach, y + dy * reach, 0.8, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, reach);
     if (t % SPRAY_BAY === 0) castOnCore(w, spec.counts, 0, (px, py) => len(px - x - dx * reach, py - y - dy * reach) <= SPRAY_WIDE, undefined, heldHeat(SPRAY_BAY));
@@ -669,6 +685,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const [wallD, wk] = clipRay(w, x, y, dx, dy, range, b.team[src]);
     if (wk >= 0 && !spec.heal) batterWall(w, wk, wallDamage(w, wk, spec.counts, 0, rate, true), spec.counts[EL.fire - 1], x + dx * wallD, y + dy * wallD, disruptOf(spec.counts, 0, rate, true), src, magicOf(spec.counts, 0, rate, true));
     setEnd(x + dx * wallD, y + dy * wallD);
+    touchLights(w, spec.counts, 0, x, y, (px, py, pr) => inDrop(x, y, dx, dy, range, rb, px, py, pr) && (px - x) * dx + (py - y) * dy <= wallD, true);
     if (flames(spec)) kindle(w, x + dx * wallD * 0.8, y + dy * wallD * 0.8, 1, SPRAYED, { src });
     if (cools) coolSteamAlong(w, x, y, dx, dy, wallD);
     if (t % SPRAY_BAY === 0) {

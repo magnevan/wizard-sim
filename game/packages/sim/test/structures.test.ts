@@ -658,16 +658,6 @@ describe('casting styles: what each thing costs', () => {
 });
 
 describe('Sigil', () => {
-  it('Sigil alone on Force is no spell: nothing happens, the Sigil stays queued and holds no Binding', () => {
-    const { w, d } = arena();
-    d.aimAt(4, 1).queue('sigil');
-    d.cast(BTN.force, 1, 20);
-    expect(Array.from(w.devices.type).every((t) => t === DEVICE.none)).toBe(true);
-    expect(w.seats.queueLen[0]).toBe(1);
-    expect(w.seats.phase[0]).toBe(PHASE.idle);
-    expect(freeBindings(w, 0)).toBe(CASTING.bindings);
-  });
-
   it('Sigil alone on yourself is Haste: faster walking; on an ally, theirs', () => {
     const walked: number[] = [];
     for (const haste of [false, true]) {

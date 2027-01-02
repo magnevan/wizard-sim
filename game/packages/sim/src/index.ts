@@ -51,6 +51,7 @@ export { deedsBusy } from './deeds';
 export { keepRoad, roadHere, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';
+export { LIGHTS, MAX_LIGHTS, conjureLight, type Lights } from './lights';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
 export { fallOf, underSky } from './weather-acts';
 export { anySky, fogSight, foggy, grow, leadOf, makesSky, over as skyOver, pace, skyReach, skyRunes, willStandStill } from './weather';

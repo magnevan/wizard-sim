@@ -7,7 +7,7 @@ topic: Tools, checks and tests
 
 **Context.** The Check workflow runs the tests in three parts ([why](2026-12-29-checks-in-parts.md)). `vitest --shard` gives each the same number of files, whatever is in them. A few dozen of the 450 files hold most of the work, and on 2027-01-02 the parts took 327, 433 and 651 s: the whole check waited for the last.
 
-**Decision.** `test-times.json` holds the seconds each slow file takes, and `vitest.shards.ts` deals the files by them: the longest first, each to the part with the least so far. Each machine works out the same shares by itself. Within a run the slow files also start first, so none is left running alone at the end.
+**Decision.** `test-times.json` holds the seconds each slow file takes, and `vitest.shards.ts` deals the files by them: the longest first, each to the part with the least so far. Each machine works out the same shares by itself. On each of them the slow files also start first, so none is left running alone at the end.
 
 **Why it is safe.** A file that isn't in the list counts as a quick one and still runs; a file that's gone is ignored. `test-times.test.ts` checks that every file lands in exactly one part.
 

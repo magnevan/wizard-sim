@@ -2,7 +2,8 @@
 // Two friends' pages have played different things before they meet, so whatever the sim keeps outside a world's state (kept ways, marks,
 // scratch) must never show. Each room is played by two scripted wizards who are set down all over it:
 //   alone, then beside other matches and with every sixth tick gone back to, as rollback does: the state must be the same every tick;
-//   on a page that has just played it with every tunable number changed: the state must be that of a fresh page.
+//   on a page that has just played it with (nearly) every tunable number changed: the state must be as on the page without that. The
+//   two pages take the rooms in opposite order, so that what one room leaves for another shows too.
 // All rooms take about a minute and a half; it stops with an error if any differs. why: code/2027-01-02-quicker-steps
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -56,9 +57,11 @@ async function child(mode, rooms) {
 
 async function main(rooms) {
   const got = {}, parts = Math.max(1, Math.min(4, availableParallelism()) >> 1);
-  if (!rooms.length) rooms = [...(await import('node:fs')).readFileSync(join(GAME, 'packages/sim/src/rooms.gen.ts'), 'utf8').matchAll(/^ {2}'?([a-z0-9-]+)'?: \{/gm)].map((m) => m[1]);
+  if (!rooms.length) rooms = [...(await import('node:fs')).readFileSync(join(GAME, 'packages/sim/src/rooms.gen.ts'), 'utf8').matchAll(/^ {2}'?([\w-]+)'?: \{/gm)].map((m) => m[1]);
+  if (!rooms.length) throw new Error('found no rooms in rooms.gen.ts');
   const run = (mode, k) => new Promise((done, no) => {
     const mine = rooms.filter((_, q) => q % parts === k);
+    if (mode === 'tuned') mine.reverse();
     if (!mine.length) return done();
     const p = spawn(process.execPath, [SELF, `--${mode}`, ...mine], { cwd: GAME, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     p.on('message', (m) => { (got[m.room] ??= {})[m.mode] = m; });

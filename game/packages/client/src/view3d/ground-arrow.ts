@@ -13,7 +13,7 @@ const FIRST = 1.8, STEP = 0.9, SHORT = 0.8;
 const OVER = 3, BOB = 0.25;
 
 /** A chevron pointing along +x, in the plane of the screen. */
-function chevron(): THREE.BufferGeometry {
+export function chevron(): THREE.BufferGeometry {
   const s = new THREE.Shape([new THREE.Vector2(0.55, 0), new THREE.Vector2(-0.15, 0.6), new THREE.Vector2(-0.5, 0.6), new THREE.Vector2(0.2, 0), new THREE.Vector2(-0.5, -0.6), new THREE.Vector2(-0.15, -0.6)]);
   return new THREE.ShapeGeometry(s);
 }

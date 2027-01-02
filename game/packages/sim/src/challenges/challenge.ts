@@ -119,8 +119,8 @@ export interface Challenge {
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
   /**
-   * A guard post with doors that can be barred (post.ts): the fight is won when `help` comes, so many s after it began, or when everybody who comes is beaten. Each of `doors` is the line across its doorway
-   * and where its bar is, on the side it is barred from; `hatch` is where the groups marked so come up; `bell` is only something to see.
+   * A guard post whose doors wizards walk through and nobody else (post.ts): the fight is won when `help` comes, so many s after it began, or when everybody who comes is beaten. Each of `doors` is the line across its doorway
+   * and a place on its inner side; `hatch` is where the groups marked so come up; `bell` is only something to see.
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */

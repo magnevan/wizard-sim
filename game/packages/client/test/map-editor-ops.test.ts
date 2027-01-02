@@ -39,6 +39,10 @@ describe('map editor ops', () => {
     const { scene } = applyOps(from, [{ op: 'insert_rows', at: 1, n: 2 }, { op: 'insert_cols', at: 3, n: 1 }]);
     expect(scene.objects.slice(-2)).toMatchObject([{ area: [1, 3, 4, 4] }, { swap_area: [0, 0, 2, 3] }]);
     expect(from.objects.at(-1)).toMatchObject({ swap_area: [0, 0, 2, 1] });
+    const tall = applyOps(from, [{ op: 'insert_rows', at: 2, n: 8 }]).scene;
+    tall.objects.at(-2)!.area = [1, 4, 3, 6];
+    expect(applyOps(tall, [{ op: 'remove_rows', at: 5, n: 3 }]).scene.objects.at(-2)).toMatchObject({ area: [1, 4, 3, 5] });
+    expect(from.objects.at(-2)).toMatchObject({ area: [1, 1, 3, 2] });
   });
 
   it('undoes an older group without losing later edits elsewhere', () => {

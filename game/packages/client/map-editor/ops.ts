@@ -246,7 +246,7 @@ export function applyOps(scene: Scene, ops: Op[]): { scene: Scene; minted: strin
             return c;
           });
           const d = ins ? n : -n, k = axis === 'y' ? 1 : 0;
-          for (const obj of sc.objects) eachPoint(obj, (p) => { const q: [number, number] = [p[0], p[1]]; if (q[k] >= at - 1e-9) q[k] += d; return q; });
+          for (const obj of sc.objects) eachPoint(obj, (p) => { const q: [number, number] = [p[0], p[1]]; if (q[k] >= at - 1e-9) q[k] = ins ? q[k] + n : Math.min(Math.max(at, q[k] - n), len - n - 1); return q; });   // (what stood on a removed strip comes to where it was cut)
           shifts.push({ axis, at, n: d });
           break;
         }

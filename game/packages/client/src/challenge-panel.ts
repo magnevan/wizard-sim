@@ -4,9 +4,10 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { DOOR, FEELINGS, ROUNDS, T, challengeNow, checkpointOf, doorOpening, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { DOOR, FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, isMade, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
+import { BOON_LOOK } from './view3d/set-piece';
 import { climb, climbText, kindsOf, nextStep, offered, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
@@ -33,6 +34,9 @@ function postText(w: World, ready: number): string {
   if (!secs) return `They come in ${clockText(Math.max(0, Math.ceil(ready - w.clock[0] / T(1))))}. ${w.post!.is.includes(DOOR.open) ? 'Stand by the bar behind a door to shut it.' : 'The doors are barred.'}`;
   return `Help comes in ${clockText(Math.ceil(p.help))}.${p.rattles && !p.open ? ' Something is under the cellar hatch!' : ''}`;
 }
+
+/** The boons a wizard has (a fight's own acts): what, how much, and how long still. */
+const boonText = (w: World, seat: number): string => boonsOf(w, seat).map((q) => `${BOON_LOOK[q.kind].word} ${q.kind === 'mend' ? `${q.by > 0 ? '+' : ''}${q.by} a second` : `×${q.by}`}: ${Math.ceil(q.secs)} s.`).join(' ');
 
 const CSS = `
 .cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
@@ -83,7 +87,7 @@ const CSS = `
 .cf td:first-child { text-align: right; color: #cdb9a0; }
 .cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; box-sizing: border-box; width: max-content; max-width: 96vw; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
 .cf-sign button { pointer-events: auto; padding: 1px 10px; white-space: nowrap; }
-.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty { display: none; }
+.cf-sign .named { display: flex; flex-direction: column; } .cf-sign .rule { color: #cdb9a0; font-size: 13px; line-height: 1.25; max-width: 34em; } .cf-sign .rule:empty, .cf-sign .told:empty, .cf-sign .has:empty { display: none; } .cf-sign .has { color: #ffe2a0; } .cf-sign .told { color: #ffe2a0; font-size: 16px; } .cf-sign .told:not(:empty) + .rule { display: none; }
 .cf-replay { display: flex; gap: 10px; align-items: center; }
 .cf-replay[hidden] { display: none; }
 .cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
@@ -129,6 +133,10 @@ export class ChallengePanel {
   private signText = h('span');
   /** The fight's own rule, under its name. */
   private signRule = h('span', 'rule');
+  /** What one of the fight's acts says. While it stands there the rule gives way to it. */
+  private signTold = h('span', 'told');
+  /** The boons they have. */
+  private signHas = h('span', 'has');
   private signButton: HTMLButtonElement;
   /** How far a replay is; a click on its bar goes there. */
   private replay = h('div', 'cf-replay');
@@ -165,7 +173,7 @@ export class ChallengePanel {
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
     this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
-    const named = h('span', 'named'); named.append(this.signText, this.signRule);
+    const named = h('span', 'named'); named.append(this.signText, this.signTold, this.signRule, this.signHas);
     this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
     document.body.append(css, this.card, this.sign);
@@ -236,6 +244,10 @@ export class ChallengePanel {
       if (this.signText.textContent !== text) this.signText.textContent = text;
       const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
+      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? '' : '';
+      if (this.signTold.textContent !== told) this.signTold.textContent = told;
+      const has = now && !now.over ? boonText(host.world, who.seat) : '';
+      if (this.signHas.textContent !== has) this.signHas.textContent = has;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
     // (a panel over the card only hides it)
@@ -343,11 +355,10 @@ export class ChallengePanel {
     return line;
   }
 
-  /** The game master's fights: the one that waits, then those rated on this machine, the newest first. Alone only: a friend's page has none of them. */
+  /** The game master's fights: the one that waits, the one the great door has (a friend's page knows of no other), then those rated on this machine, the newest first. */
   private masters(all: readonly FightRating[]): Challenge[] {
-    if (this.host.who().players > 1) return [];
-    const ready = this.host.master()?.fight, seen = new Map<string, Challenge>();
-    if (ready) seen.set(ready.id, ready);
+    const seen = new Map<string, Challenge>();
+    for (const f of [this.host.master()?.fight, this.host.world.made]) if (f) seen.set(f.id, f);
     for (const r of [...all].reverse()) if (r.made && !seen.has(r.id)) { const f = readMade(r.made); if (typeof f !== 'string') seen.set(f.id, f); }
     return [...seen.values()];
   }
@@ -466,7 +477,7 @@ export class ChallengePanel {
       h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
       h('p', '', 'What did it feel like? Any that fit, or none.'), this.feelings(),
       ...(went.end === 'lost' ? this.lost() : []),
-      words, row, h('p', 'dim', 'Saving sends your answers with a recording of this fight, the game\'s version, and your browser and graphics card. No name.'),
+      words, row, h('p', 'dim', `Saving sends your answers with a recording of this fight, the game's version, and your browser and graphics card. No name.${who.players > 1 && isMade(f) ? ' If a game master is here, it reads them at once.' : ''}`),
     ];
   }
 
@@ -527,8 +538,8 @@ export class ChallengePanel {
     });
     met.append(...buttons);
     const row = h('div', 'row'), kind = this.kind(f), up = kind && offered(kind) && climb(ratings(), kind, who.players, this.trial()).next;
-    const master = who.players === 1 ? this.host.master() : null, ready = master?.fight, making = !ready && !!master?.here;
-    if (ready) row.append(this.button(`The game master's next: ${ready.name}`, () => this.play(ready), 'main'));
+    const master = this.host.master(), ready = master?.fight, making = !ready && !!master?.here;
+    if (ready && who.leads) row.append(this.button(`The game master's next: ${ready.name}`, () => this.play(ready), 'main'));
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), ready || making ? '' : 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
@@ -538,7 +549,7 @@ export class ChallengePanel {
       // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
-      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', 'The game master may be making your next fight. It comes to this card, and to the great door in the hall.')] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', `The game master may be making your next fight. It comes to ${who.leads ? 'this card, and to ' : ''}the great door in the hall.`)] : ready && !who.leads ? [h('p', 'dim', `The game master has a fight for you: ${ready.name}. It waits behind the great door in the hall, where whoever hosts can take you.`)] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 

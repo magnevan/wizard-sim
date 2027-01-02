@@ -2,6 +2,7 @@
   "schema": 1,
   "name": "lobby",
   "G": 2,
+  "wholeFloors": true,
   "notes": "The lobby of the fights (sim lobby.ts, ?room=lobby): a hall with seven doors along its far wall, the book before the great one, practice dummies to the right and a place to sit to the left. Q is floor; view3d/lobby.ts draws the walls from the sim's rock, and the doors. Sim x, y = the scene's u less (36, 25).",
   "terraces": [
     {"id": "t-out", "glyph": "X", "name": "outside", "h": -1.2, "mat": "rock", "edge": "open", "walk": false},
@@ -72,6 +73,8 @@
     {"id": "v-barrel2", "kind": "vignette", "piece": "dress.barrel", "at": [5, 19], "front": "S", "name": ""},
     {"id": "v-crates", "kind": "vignette", "piece": "dress.crates", "at": [4.6, 17.1], "front": "E", "name": ""},
     {"id": "v-bench1", "kind": "vignette", "piece": "dress.leaning-bench", "at": [13.5, 20.75], "front": "N", "name": "a bench to wait on"},
-    {"id": "v-bench2", "kind": "vignette", "piece": "dress.leaning-bench", "at": [20.5, 20.75], "front": "N", "name": ""}
+    {"id": "v-bench2", "kind": "vignette", "piece": "dress.leaning-bench", "at": [20.5, 20.75], "front": "N", "name": ""},
+    {"id": "star", "kind": "roundel", "design": "honours", "at": [18, 12.5], "name": "the academy's star, which the paving runs round"},
+    {"id": "walk", "kind": "ribbon", "pts": [[18, 12.5], [18, 5.9]], "name": "the walk from the star past the book to the great door"}
   ]
 }

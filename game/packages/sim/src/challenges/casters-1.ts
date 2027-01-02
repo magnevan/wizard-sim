@@ -11,13 +11,13 @@ export const CASTERS_1: Round = {
       id: 'walls-of-fire', name: 'Walls of fire', place: 'verge', start: [0, 4], sudden: true,
       groups: [{ who: [['brute', 0, -10.5], ...row('goblin', 8, 0, -12, 1.7), ['shaman', -5, -14, 'fire'], ['shaman', 5, -14, 'fire']] }],
       aim: { feel: 'Tested', most: 'escape', beside: 'react' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'Turn when the ground cracks ahead of you, blink over the fire, or go for the two behind it first.', why: 'The scripted wizard at the player\'s level won 8 of 8 for 0.3 of a health bar, and 0.2 with the casters as they were. The brute and the goblins are easy by themselves, so the question is whether the walls make running a worse answer.' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'Turn when the ground cracks ahead of you, blink over the fire, or go for the two behind it first.', why: 'The scripted wizard at the player\'s level won 8 of 8 for 0.2 of a health bar, and 0.2 with the casters as they were. The brute and the goblins are easy by themselves, so the question is whether the walls make running a worse answer.' },
     },
     {
       id: 'frost-and-glass', name: 'Frost and glass', place: 'verge', start: [0, 4], sudden: true,
       groups: [{ who: [...row('archer', 4, 0, -12, 3), ...row('goblin', 4, 0, -10, 2.5), ['shaman', -3, -14.5, 'shield'], ['shaman', 4, -14, 'cold']] }],
       aim: { feel: 'Clever', most: 'room', beside: 'far' },
-      guess: { looks: 4, hard: 4, fun: 3, choice: 'Round the glass to the one who walks it, or beat it down, while the frost is after you.', why: 'The scripted wizard won 8 of 8 for 0.5 of a health bar, and 0.4 with the casters as they were. Archers you can\'t hit from where you stand may feel slow, so fun 3.' },
+      guess: { looks: 4, hard: 4, fun: 3, choice: 'Round the glass to the one who carries it, or beat it down, while the frost is after you.', why: 'The scripted wizard won 8 of 8 for 0.3 of a health bar, and 0.4 with the casters as they were. Archers you can\'t hit from where you stand may feel slow, so fun 3.' },
     },
     {
       id: 'who-heals-whom', name: 'Two bruisers and a healer', place: 'verge', start: [0, 4], sudden: true,

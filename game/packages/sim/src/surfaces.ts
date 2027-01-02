@@ -15,6 +15,7 @@ import { boilPuddle } from './zones';
 import { possessed } from './possess';
 import { workAdd } from './work';
 import { liveAdd } from './surf-state';
+import { inOwnWall } from './trades';
 import { EV, KIND, MAX_SEATS, SURF, alive, type World } from './world';
 
 /** The surface cell under (x, y) in this world's grid, or -1 off the floor. */
@@ -133,7 +134,7 @@ export function tickSurfaces(w: World): void {
     // ice bites at the feet: it chills, and a wet body standing on it freezes
     if (k === SURF.ice && !(i < MAX_SEATS && warm(w, i))) { b.burn[i] = 0; addChill(w, i, SURFACE.iceChill / 60); if (b.wet[i]) tryFreeze(w, i); }
     // a fire floor: a touch lights you, and standing in it keeps feeding the burn, both by the Fire that made it
-    if (k === SURF.fire && !(b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].burnImmune || ARCHETYPES[b.arch[i]].wadesFire))) {
+    if (k === SURF.fire && !(b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].burnImmune || ARCHETYPES[b.arch[i]].wadesFire)) && !inOwnWall(w, i)) {
       const heat = formCurve(EL.fire, Math.max(1, w.surf.heat[cellAt(w, b.x[i], b.y[i])]), COMBAT.formScaling);
       ignite(w, i, heat * (b.burn[i] ? STATUS.burnFloorRate / 60 : STATUS.burnFloorTouch), b.burn[i] ? b.burnSrc[i] : -1);
     }

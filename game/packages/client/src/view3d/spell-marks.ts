@@ -3,7 +3,7 @@
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
-import { burstLineHalf, CELL, EL, EV, MAX_SEATS, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { burstLineHalf, CELL, challengeNow, EL, EV, MAX_SEATS, PLACES, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
 import { healingSprays } from './fx/life';
@@ -25,6 +25,8 @@ const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.
 const NARROW = 0.5;
 /** Ticks back on the clock that no netcode rewind reaches (ROLLBACK_FAR in net/netplay.ts), so it is a new start. */
 const AGAIN = 400;
+/** u past itself that a mark's frayed edge can reach. */
+const FRAYS = 1;
 /** u round a bolt's foot that is burnt. */
 const BOLT = 0.95;
 
@@ -53,6 +55,8 @@ interface Spread { key: string; m: Mark; k: number; t: number; soft?: number; sh
 export class MarksFromSim {
   private spreading: Spread[] = [];
   private last = 0;
+  /** The floors of a made fight's rooms, as boxes in the scene: they take no mark, for the layer would lie over them as torn land. */
+  private floors: [number, number, number, number][] = [];
   constructor(readonly marks: SpellMarks) {}
 
   clear(): void { this.spreading = []; this.marks.clear(); }
@@ -62,12 +66,19 @@ export class MarksFromSim {
     if (!this.spreading.some((s) => s.key === key)) this.spreading.push({ key, m, k, t: w.clock[0], shape, soft });
   }
 
+  /** Whether a scene point is on a floor, or within `by` u of one. */
+  private floored(x: number, z: number, by: number): boolean { return this.floors.some(([x0, z0, x1, z1]) => x > x0 - by && x < x1 + by && z > z0 - by && z < z1 + by); }
+
+  private blow(key: string, x: number, z: number, r: number, k: number, t: number): void { if (!this.floored(x, z, r)) this.marks.blow(key, x, z, r, k, t); }
+
   /** After each sim step, shown or replayed: a step played again makes the same marks again, on themselves. */
   afterStep(w: World): void {
     const tick = w.clock[0], wet = w.terrain.water, d = w.dims;
-    const dry = (x: number, z: number): boolean => !wet[Math.floor((simY(z) + d.h / 2) / CELL) * d.gw + Math.floor((simX(x) + d.w / 2) / CELL)];
+    const dry = (x: number, z: number): boolean => !wet[Math.floor((simY(z) + d.h / 2) / CELL) * d.gw + Math.floor((simX(x) + d.w / 2) / CELL)] && !this.floored(x, z, FRAYS);
     if (tick < this.last - AGAIN) this.clear();   // (the same land begun again)
     this.last = tick;
+    const f = w.piece ? challengeNow(w)?.fight : null, [px, py] = f ? PLACES[f.place] : [0, 0];
+    this.floors = (f?.rooms ?? []).map((r) => [sceneX(px + r.from[0]), sceneZ(py + r.from[1]), sceneX(px + r.to[0]), sceneZ(py + r.to[1])]);
     for (const e of w.events) this.heard(w, e);
     if (this.spreading.length) {
       this.spreading = this.spreading.filter((s) => {
@@ -111,7 +122,7 @@ export class MarksFromSim {
       if (quake) this.spread(w, id, 'torn', 1, (g) => disc(x, z, r * TORN * g));
       const b = BLOWS[quake ? EL.earth : look];
       if (b && !(look === EL.water && e.who < 0))   // (not ice that breaks or a body that falls in: ice.ts splashAt)
-        this.marks.blow(`${w.clock[0]}:${id}`, x, z, Math.max(2, r * b[1]), b[0] * (spec?.shape === 'patch' ? 0.5 : 1), t);
+        this.blow(`${w.clock[0]}:${id}`, x, z, Math.max(2, r * b[1]), b[0] * (spec?.shape === 'patch' ? 0.5 : 1), t);
       return;
     }
     if (e.kind === 'move' && e.text === 'imbue' && e.els && e.x2 !== undefined && e.y2 !== undefined) {   // (a weapon's burst: a cone, or Earth's line)
@@ -122,7 +133,7 @@ export class MarksFromSim {
       const b = BLOWS[lead];
       // (a line throws the grass down in a row of rounds along it, a cone in one)
       const rounds = line ? LINE_BLOWS : 1, r = line ? Math.max(len * 0.27, wide * 1.6) : len * 0.75;
-      if (b) for (let k = 0; k < rounds; k++) { const u = (k + 0.5) / rounds; this.marks.blow(`${w.clock[0]}:${id}:${k}`, x + (x2 - x) * u, z + (z2 - z) * u, r, b[0] * 0.8, t); }
+      if (b) for (let k = 0; k < rounds; k++) { const u = (k + 0.5) / rounds; this.blow(`${w.clock[0]}:${id}:${k}`, x + (x2 - x) * u, z + (z2 - z) * u, r, b[0] * 0.8, t); }
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { Element } from '@wizard-sim/rules';
 import type { PostDoor } from '../post';
+import type { Act, Door, Hall, Thing } from './set-piece';
 import type { TwistKind } from '../twists';
 
 /**
@@ -124,6 +125,15 @@ export interface Challenge {
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
   readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
+  /**
+   * Rooms to fight in, with doors between them (set-piece.ts): their walls stop every spell and Blink, as `indoors`. `dark`: nothing but the rooms is to be seen, as under ground, so everybody has to be in them.
+   * Things on the ground, made of plain shapes, and what happens and when: what is taken, what goes off at a time or when somebody falls, and what that does.
+   */
+  readonly rooms?: readonly Hall[];
+  readonly doors?: readonly Door[];
+  readonly dark?: true;
+  readonly things?: readonly Thing[];
+  readonly acts?: readonly Act[];
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];
@@ -131,6 +141,8 @@ export interface Challenge {
   readonly aim?: { readonly feel: Feeling; readonly most: Pressure; readonly beside?: Pressure };
   /** One of several fights of one kind, each harder than the last: which kind, which step (from 1), and whether to begin there. `rest`: the kind is no longer offered as the next one, only picked. */
   readonly step?: { readonly of: string; readonly n: number; readonly first?: true; readonly rest?: true };
+  /** How many wizards a made fight (made.ts) is made and guessed for, where it isn't one. A listed fight's round says it. */
+  readonly players?: 2;
   readonly guess: Guess;
 }
 

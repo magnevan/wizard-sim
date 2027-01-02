@@ -62,6 +62,10 @@ describe('a made fight', () => {
     const flaws = (groups: unknown, more = {}): string => fightFlaws(made({ groups, ...more }), w).join('\n');
     expect(flaws([{ who: [['goblin', -11, 5]] }])).toMatch(/stands in a wall of the fight/);
     expect(flaws([{ who: [['goblin', 0, 9.5]] }], { ready: undefined, sees: undefined })).toMatch(/notices the wizards at once/);
+    // (made for two, the second wizard's place counts too)
+    const near = [{ who: [['goblin', 8.5, 0]] }], from = { place: 'crossroads', layout: 'open', start: [0, 0], ready: undefined, sees: 7.5 };
+    expect([flaws(near, from), flaws(near, { ...from, players: 2 })]).toEqual(['', expect.stringMatching(/second wizard stands/)]);
+    expect([made({ players: 1 }).players, made({ players: 2 }).players, wrong({ players: 3 })]).toEqual([undefined, 2, expect.stringMatching(/players/)]);
     expect(flaws([{ who: [['goblin', 25, 9]] }])).toMatch(/off the screen/);
     expect(flaws([{ who: [['goblin', 0, -6]] }, { who: [['goblin', 9, 0]] }])).toMatch(/appear in sight/);
     expect(flaws([{ who: [['war drum', 0, -6]] }])).toMatch(/nobody to beat/);
@@ -110,5 +114,14 @@ describe('a made fight', () => {
     expect(doorOpening(w)).toEqual({ door: 0, k: 1 });
     expect(w.mode.leaveTo!(w)).toEqual({ room: 'challenge', checkpoint: checkpointOf(f) });
     expect(CHALLENGES.length).toBeLessThan(MADE);
+  });
+
+  it('can be turned to by any of several, and the door is the same for who has not heard which it is', () => {
+    const w = createWorld(7, 2, { room: 'lobby' }), other = createWorld(7, 2, { room: 'lobby' }), f = made({ players: 2 }), [press0, say, word] = turnBook(f);
+    w.made = f;
+    for (const v of [w, other]) run(v, 1, [NO_INPUT, { ...NO_INPUT, press0, press1: say + 1, ...aimWord(word) }]);
+    expect([turnedToMade(w), turnedToMade(other), fightBehind(w, 0), fightBehind(other, 0)]).toEqual([true, true, f, undefined]);
+    const q = stepAt(w, 0); for (const v of [w, other]) { for (const s of [0, 1]) { v.bodies.x[s] = q.x; v.bodies.y[s] = q.y; } run(v, T(LOBBY.opens) + 2); }
+    expect(doorOpening(w)).toEqual({ door: 0, k: 1 }); expect(hashWorld(other)).toBe(hashWorld(w));
   });
 });

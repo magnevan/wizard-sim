@@ -30,7 +30,7 @@ export const LOBBY = {
 export const LOBBY_DOORS = 7;
 /** What a CAMP_PRESS in the lobby says in press1, its aim a fight's number: the book was turned to it. */
 const TURNS = 1;
-/** Is the great door turned to the made fight (World.made)? The page that has none of it still opens: whoever hosts knows where it leads. */
+/** Is the great door turned to the made fight (World.made)? No step depends on which one that is, for a friend's page may hear of it a moment later; whoever hosts says where the door leads. */
 export const turnedToMade = (w: World): boolean => w.enc.state[1] === MADE + 1;
 /** The input (press0, press1 - 1 and the word in the aim's place) that turns the great door to this fight. */
 export const turnBook = (f: Challenge): [kind: number, say: number, word: number] => [CAMP_PRESS, TURNS - 1, isMade(f) ? MADE : CHALLENGES.indexOf(f)];
@@ -70,7 +70,7 @@ export const LOBBY_MODE: Mode = {
     for (const s of party(w)) {
       const q = inputs[s];
       idle[s] = q && (q.moveX || q.moveY || q.buttons || q.press0 || q.aimX || q.aimY) ? 0 : Math.min(idle[s] + 1, T(LOBBY.awayAfter));
-      if (q && turns(q) && (CHALLENGES[q.aimX] || (q.aimX === MADE && party(w).length === 1))) w.enc.state[1] = q.aimX + 1;
+      if (q && turns(q) && (CHALLENGES[q.aimX] || q.aimX === MADE)) w.enc.state[1] = q.aimX + 1;
     }
   },
   hands: (w, i, given) => (turns(given) ? { ...given, press0: 0, press1: 0, aimX: Math.round(w.seats.aimX[i] / AIM_UNIT), aimY: Math.round(w.seats.aimY[i] / AIM_UNIT) } : given),

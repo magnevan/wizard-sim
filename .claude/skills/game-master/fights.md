@@ -1,6 +1,6 @@
 # Making the next fight while somebody plays
 
-For somebody by themselves in the hall of doors (`#lobby`) or at the fights to rate (`#challenge`), on the dev server. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it. Not with friends yet.
+For whoever is in the hall of doors (`#lobby`) or at the fights to rate (`#challenge`) on the dev server, alone or with friends. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it.
 
 **While anybody plays, never edit under `game/packages/`, switch branch or pull**: the page reloads, and the fight they are in is gone. Drafts go in `game/gm-log/`, which git ignores.
 
@@ -17,6 +17,16 @@ Make the first guess at a next fight while they still play, and send it when the
 
 Stop when they say so, or when three waits in a row bring nothing and nobody is there.
 
+## With friends
+
+- **Getting them in:** "Play with a friend" in `npm run servers` (`f`; `tools/servers/README.md`) gives the user this dev server and the friend a built copy, by a link. The host picks the hall of doors in the lobby. Start you at the host's computer: you sit beside the page on this machine, and the friend needs nothing.
+- `look` says how many play. Write `"players": 2` in the fight, also for three or four; then your guess is for two, `try` sends two scripted wizards, and the flaws count the second one's place. Without it you are told so.
+- Everybody walks onto the door's step, so a fight waits until they are all done with the last.
+- Each rates on their own page: `PLAYER 1 RATED`, `PLAYER 2 RATED`. Wait for both before you make the next. When they disagree, ask why: one of them may have had nothing to do.
+- **Two change a fight.** They split the enemies, one draws and one casts, and one gets the other up. So a single threat is easier than it looks, and what makes it a fight for two is a reason to part: a bell to hold while the door is held, threats from two sides, a heart that one of them gives up.
+- A pickup goes to who takes it; `boon` with `to: "wizards"` is for all. `stand` counts anybody.
+- They fight by today's rules: trials are off in a match, so leave `--rules` out.
+
 ## A fight
 
 ```json
@@ -32,12 +42,40 @@ Stop when they say so, or when three waits in a row bring nothing and nobody is 
 }
 ```
 
-- Every field, place and enemy: `game/packages/sim/src/challenges/challenge.ts`. Layouts: `layouts.ts` beside it. What `twist` can be: `packages/sim/src/twists.ts`. A step, a push or the closing hedge can't be made here.
+- Every field, place and enemy: `game/packages/sim/src/challenges/challenge.ts`. Layouts: `layouts.ts` beside it. What `twist` can be: `packages/sim/src/twists.ts`. Rooms, things to take and events: below. A step, a push or the closing hedge can't be made here.
 - x runs right and y **down** the screen, from the middle of the place. They see about 21 u to the sides, 19 up and 10 down. The first group is in view and 8 u or more away; who comes later begins 23 u or more to a side, or farther than 20 up, and walks in.
 - `layout` brings rocks, walls and the start; `shift` moves all of it. At `verge` a room has to sit low (`[0, 6]`), or later groups start in view.
 - Give an element to shamans only. A cult priest or necromancer with one doesn't cast it, and a priest with one may only stand there (#1265).
 - `sees`, `sudden` or `ready` decide how it begins: they wait for you, they are on you, or you have so many seconds.
+- `players: 2` is for a fight made for two (With friends, above).
 - A new `id` for every fight, also for one you changed after they played it. The name and the rule say what can be seen, never how hard it is.
+
+## Rooms, things and what happens
+
+A fight can bring its own rooms, things made of plain shapes, and acts: what happens, and when. All of it is data in the same JSON, so **nothing in the code has to change** for an idea. Every field with its meaning: `game/packages/sim/src/challenges/set-piece.ts`. Read it once before your first.
+
+```json
+"dark": true, "start": [-10, 0], "sees": 5,
+"rooms": [{ "from": [-14, -5], "to": [-4, 5], "floor": "stone" }, { "from": [-4, -8], "to": [12, 6], "floor": "tiles" }],
+"doors": [{ "at": [-4, 0] }],
+"things": [
+  { "id": "heart", "label": "35 health", "lies": 12, "moves": "floats", "parts": [{ "shape": "gem", "size": [0.6, 0.8, 0.6], "at": [0, 0.5, 0], "color": "#ff4a6a", "glows": true }] },
+  { "id": "moss", "at": [[0, 4]], "label": "Runes", "again": 20, "parts": [{ "shape": "disc", "size": [1.2, 0.15, 1.2], "color": "#4fb8a8", "glows": true }] }],
+"acts": [
+  { "when": { "falls": "any", "nth": 4 }, "does": [{ "do": "put", "thing": "heart" }] },
+  { "when": { "take": "heart" }, "does": [{ "do": "heal", "health": 35 }] },
+  { "when": { "take": "moss" }, "does": [{ "do": "boon", "kind": "runes", "by": 2, "secs": 8 }] },
+  { "when": { "at": 40 }, "does": [{ "do": "say", "text": "A drum, far below. Everybody quickens." }, { "do": "boon", "kind": "pace", "by": 1.3, "secs": 15, "to": "all" }] }]
+```
+
+- **Rooms** (at most 12) make a fight indoors: spells and Blinks stop at the walls. Each needs a door, and only what stands in a room can be walked to. `dark` paints everything outside the rooms black and lights them as under ground; without it they stand in the daylight of the place. About 31 u to the sides, 21 up and 16 down of the middle of `verge` can be used. From inside one room they see into the next, so rooms hide nobody: `sees` decides who wakes when.
+- **Doors** are open gaps unless `shut`. One with an `id` is an iron gate that only an act moves; one with a `bar` is wooden, the wizard bars it by standing there, and brutes break it.
+- **Things** are 1 to 12 plain shapes. A wizard is 1.8 u tall. A label is for what the player has to know before they choose ("35 health"), never for decoration. Glow is for what can be taken. `solid` ones are cover.
+- **Acts.** A pickup is a thing and an act `take`; something they have to stay by is `stand`; a clock is `at`, with `every` to repeat. `boon` goes to whoever did it unless you give `to`: `wizards`, `foes` or `all`. What bursts or brings enemies shows a ring first.
+- With an act that does `win`, beating everybody doesn't win: say in the rule what does.
+- **What an act can't do yet:** move a thing or a wall, carry something, follow a wizard, give a new spell, count, or ask for two things at once (chain with `after`, or a gate that the first opens). If an idea needs one of these, make the nearest that works, tell them afterwards, and file it.
+- One set piece that changes what they do beats five that decorate. Give it a price: the heart lies where the archers shoot, the well heals and draws a blast.
+- `try` plays it with a scripted wizard who goes for pickups, bells and gates. If it never wins, a gate may not open or a thing can't be reached.
 
 ## Judgment
 

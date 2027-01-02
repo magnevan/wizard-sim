@@ -27,8 +27,8 @@ const KNOCK_MS = 9000;
 const SIGNAL_MS = 15000;
 /** A page told of the others may still be connecting: the next one in hears of it for this long (ms). */
 const FRESH_MS = 30000;
-/** PeerJS refuses a JSON message over 16300 bytes, so a longer one goes in parts this long. */
-const PART = 12000;
+/** PeerJS refuses a JSON message over 16300 bytes, and ends the connection with it. So a longer one goes in parts that are this many bytes at most as they are sent. */
+const PART_BYTES = 15000;
 /** Unfinished long messages held per connection: a stranger can't fill the memory with halves. */
 const MAX_HALVES = 4;
 const MAX_PARTS = 512;
@@ -83,9 +83,15 @@ export function joiner(): (raw: unknown) => unknown {
 /** A message as what goes on the wire: whole, or in parts. */
 export function inParts(msg: unknown, id: number): object[] {
   const s = pack(msg);
-  if (s.length <= PART) return [{ s }];
-  const n = Math.ceil(s.length / PART);
-  return Array.from({ length: n }, (_, i) => ({ id, i, n, s: s.slice(i * PART, (i + 1) * PART) }));
+  // (the text is written as JSON once more on the way: a quote counts two, half an emoji cut off from the other six)
+  const cuts = [0]; let bytes = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i), b = c === 34 || c === 92 ? 2 : c < 32 || (c >= 0xd800 && c < 0xe000) ? 6 : c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
+    if (bytes + b > PART_BYTES) { cuts.push(i); bytes = 0; }
+    bytes += b;
+  }
+  const n = cuts.length;
+  return n === 1 ? [{ s }] : cuts.map((at, i) => ({ id, i, n, s: s.slice(at, cuts[i + 1]) }));
 }
 
 /** A peer on the signalling server, kept there until `closed`: a blip in its socket would shut the room to newcomers. */

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, bonds, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
+import { PLACES, challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, bonds, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type OwnPlace, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -93,6 +93,7 @@ import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { CARRIED } from './fx/lights';
+import { PlaceView, lookOf, moodOf } from './places';
 import { IndoorLight, indoorWay, type IndoorWay } from './indoor-light';
 import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
@@ -294,6 +295,9 @@ export class View3D implements GameView {
   private indoorLight: IndoorLight | null = null;
   /** The way of ?indoorlight= the drawn world is lit by, if it is. */
   private indoors: IndoorWay | undefined;
+  /** The fight's own place that is drawn instead of the land, if it has one (places.ts), and the one the land being loaded is for. */
+  private look: OwnPlace | undefined; private wanted: World | null = null;
+  private places: PlaceView | null = null;
   private lobby: LobbyView | null = null;
   /** The land stories, each with what it draws (view3d/stories/). */
   private readonly stories: Stories;
@@ -618,6 +622,7 @@ export class View3D implements GameView {
     this.heightMap?.dispose(); this.dawnMap?.dispose(); this.heightMap = this.dawnMap = null; noContact();
     for (const g of [...this.lampGlow.children]) { this.lampGlow.remove(g); if ((g as THREE.Sprite).isSprite) ((g as THREE.Sprite).material as THREE.SpriteMaterial).dispose(); else if (g !== this.wayGlow) (g as THREE.InstancedMesh).dispose(); }
     for (const g of [...this.wayGlow.children]) { this.wayGlow.remove(g); (g as THREE.InstancedMesh).dispose(); }
+    if (this.look) return;   // (nothing of the land is drawn: places.ts)
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
     // trees come out of their batches for a bake, so they can be left out of it
     const trees = this.kit.canopies, batch = this.kit.batch, apart = [...trees];
@@ -696,7 +701,7 @@ export class View3D implements GameView {
   private setLight(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
-    const m = (this.mood = applyMood((this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    const m = (this.mood = applyMood((this.look && !opt('mood') ? moodOf(this.look) : this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.hour = undefined; this.under = false;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
@@ -712,6 +717,22 @@ export class View3D implements GameView {
     if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
   }
 
+  /** To a fight's own place and back to the land (places.ts). */
+  private goPlace(w: World): void {
+    this.wanted = w;
+    if (!this.kit.ready || this.kit.name !== sceneOf(w.def.id)) return;
+    const look = lookOf(w), other = look !== this.look;
+    this.look = look;
+    if (other) { this.setMood(); this.spells.stage.rewarm(); }
+    this.kit.root.visible = !look;
+    if (!look) { this.kit.over = null; return; }
+    const { fight } = challengeNow(w)!, [px, py] = PLACES[fight.place];
+    if (!this.kit.over) { const h = this.kit.levelAt(sceneX(px), sceneZ(py)); this.floorAt = Number.isNaN(h) ? 0 : h; }
+    this.kit.over = (x, z) => this.floorAt + (this.places?.ground(simX(x), simY(z)) ?? 0);
+  }
+  /** The height a fight's own place lies at. */
+  private floorAt = 0;
+
   /** The light on trial in the barrow (indoor-light.ts), or its own. One way to the other changes no material; on and off does. */
   private goIndoors(w: World): void {
     if (!this.kit.ready || this.kit.name !== sceneOf(w.def.id)) return;
@@ -724,7 +745,8 @@ export class View3D implements GameView {
   private follow(w: World): void {
     this.goUnder(w);
     this.goIndoors(w);
-    this.spells.lights.dark = nightK(this.mood) * (this.mood === MOODS.lamplit ? INDOOR_DARK : 1);
+    this.goPlace(w);
+    this.spells.lights.dark = nightK(this.mood) * (this.mood === MOODS.lamplit || this.look ? INDOOR_DARK : 1);
     const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? SCENE_HOUR[this.kit.name] ?? HOUR.gold) : undefined;
     if (at === undefined || at === this.hour) return;
     this.hour = at;
@@ -743,6 +765,7 @@ export class View3D implements GameView {
     this.oldGate?.dispose();
     this.barrow?.dispose();
     this.lobby?.dispose();
+    this.places?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -764,6 +787,8 @@ export class View3D implements GameView {
   async load(scene: string): Promise<void> {
     const enabled = this.fader.enabled;
     this.loading = scene;
+    const own = this.wanted && sceneOf(this.wanted.def.id) === scene ? this.wanted : null;
+    this.look = own ? lookOf(own) : undefined; this.kit.over = null;
     loadTiming.begin(scene);
     const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
@@ -789,6 +814,7 @@ export class View3D implements GameView {
         stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors);
       };
       await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp } : undefined), this.bodies.loadWardrobe()]);
+      if (own && this.look) await (this.places ??= new PlaceView(this.scene, this.spells.stage)).prepare(own);   // (after the kit's, which asks for its models the same way)
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -960,6 +986,7 @@ export class View3D implements GameView {
       const scene = sceneOf(w.def.id);
       // (also back to the scene still up while another loads: loads go in order, so the last asked for ends up shown)
       if (scene && scene !== this.loading && (scene !== this.kit.name || this.loading !== '')) {
+        this.wanted = w;
         void this.load(scene).catch((err) => {
           console.error(`the ${scene} scene didn't load`, err);
           // (not for a room since left)
@@ -1206,7 +1233,7 @@ export class View3D implements GameView {
       if (w.harbor && yardFireCalled(w)) loadHarborFolk();
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
-      const onRoad = !!w.trip || w.mode.id === 'challenge'; // (the fights to rate are on the first road)
+      const onRoad = (!!w.trip || w.mode.id === 'challenge') && !this.look; // (the fights to rate are on the first road)
       if (w.mode.id === 'wilds' || onRoad) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
       if (onRoad && optOn('woodmist') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
       if (onRoad && optOn('woodlight') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodLight ??= new WoodLight(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood, this.wizardsAt(w, alpha)); else this.woodLight?.hide();
@@ -1219,6 +1246,7 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)
+      if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha)); else this.places?.hide();
       if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha)); else this.post?.hide();
       if (w.piece && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.piece ??= new SetPieceView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.piece?.hide();
       if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();

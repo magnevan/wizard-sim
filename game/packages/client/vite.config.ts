@@ -10,6 +10,7 @@ import { mapEditor } from './map-editor/plugin';
 import { packArt, packedFiles } from './pack-art';
 import { builds, changes } from '../../tools/challenges/changes.mjs';
 import { kitArtFor, kitArtPaths } from './src/view3d/kit-art-for';
+import { placeArtPaths } from './src/view3d/places/art';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -202,7 +203,9 @@ function sceneArt(): Map<string, { scene: string; art: string[]; looks: boolean 
   // the scenes the game imports (kit-scene.ts SCENES)
   for (const [, room, scene] of readFileSync(join(here, 'src/view3d/kit-scene.ts'), 'utf8').matchAll(/(\w+): \(\) => import\('\.\.\/world\/kit-([\w-]+)\.json'\)/g)) {
     const data = JSON.parse(readFileSync(join(here, `src/world/kit-${scene}.json`), 'utf8'));
-    out.set(room, { scene, looks: wearsLook(data), art: [...new Set(kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f)))))] });
+    // (and where the fights to rate are, what those with a place of their own stand in it)
+    const own = room === 'challenge' ? placeArtPaths((f) => existsSync(join(gen, f))) : [];
+    out.set(room, { scene, looks: wearsLook(data), art: [...new Set([...kitArtPaths(kitArtFor(data, pieces, (f) => existsSync(join(gen, f)))), ...own])] });
   }
   if (!out.size) throw new Error('sceneArt: no scene imports found in view3d/kit-scene.ts');
   return out;

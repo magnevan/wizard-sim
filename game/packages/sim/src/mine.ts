@@ -33,7 +33,11 @@ export const MINE = {
   /** The parts a block breaks in, and how many of them a keg or a slam by it takes. */
   parts: 4, blown: 1,
   /** Every part of a block that goes throws down the crowd within so many u, for so long, and the last one for `last`: that is when to breathe, or to strike. */
-  bursts: { reach: 5, secs: 1, last: 1.5 },
+  bursts: { reach: 5, secs: 1, last: 3 },
+  /** For each wizard past the first: by how much more rock takes, and by how many more come, as a share. */
+  party: { rock: 0.6, crowd: 0.5 },
+  /** u from a wizard within which burrows are used first. */
+  near: 30,
   /** s a burrow shows that somebody is coming, s between two who come out of it, and s it takes one to climb out. */
   stirs: 1.2, apart: 0.35, climbs: 0.35,
 } as const;
@@ -53,6 +57,10 @@ export const newMine = (fight: Challenge): Mine => ({ fight, st: {
 
 const standing = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
 const wayOf = (w: World): MineWay => w.mine!.fight.mine!;
+/** How many times as much it is with this many wizards, at `more` for each past the first. */
+const forParty = (w: World, more: number): number => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) n += w.seats.active[s] ? 1 : 0; return 1 + more * Math.max(0, n - 1); };
+/** What block k can take. */
+const holdsOf = (w: World, k: number): number => wayOf(w).blocks[k].holds * forParty(w, MINE.party.rock);
 
 function raise(w: World, x1: number, y1: number, x2: number, y2: number): number {
   const wl = w.walls;
@@ -68,8 +76,8 @@ function raise(w: World, x1: number, y1: number, x2: number, y2: number): number
 export function beginMine(w: World): void {
   const m = w.mine!.st, way = wayOf(w), [px, py] = PLACES[w.mine!.fight.place];
   m.edge[0] = way.from; m.n[MN.since] = T(99); m.n[MN.stand] = -1;
-  way.blocks.forEach(({ holds, at: [x1, y1, x2, y2] }, k) => {
-    m.hp[k] = holds; m.hit[k] = T(9);
+  way.blocks.forEach(({ at: [x1, y1, x2, y2] }, k) => {
+    m.hp[k] = holdsOf(w, k); m.hit[k] = T(9);
     [x1, x2].forEach((x, side) => { m.slots[k * 2 + side] = raise(w, px + x, py + y1, px + x, py + y2) + 1; });
   });
 }
@@ -98,7 +106,7 @@ function clearBlock(w: World, block: number): void {
 
 /** A blow of `dmg` on a block from body `by`. Only a wizard's counts; what the crowd does to it by the way is blowMine's. */
 export function hitMine(w: World, block: number, dmg: number, by: number): void {
-  const m = w.mine!.st, { at, holds } = wayOf(w).blocks[block], [px, py] = PLACES[w.mine!.fight.place], part = (hp: number): number => Math.ceil((hp / holds) * MINE.parts - 1e-9);
+  const m = w.mine!.st, { at } = wayOf(w).blocks[block], holds = holdsOf(w, block), [px, py] = PLACES[w.mine!.fight.place], part = (hp: number): number => Math.ceil((hp / holds) * MINE.parts - 1e-9);
   if (by >= MAX_SEATS || m.hp[block] <= 0) return;
   const was = part(m.hp[block]);
   m.hit[block] = 0; m.hp[block] -= dmg * (by >= 0 ? boon(w, by, 'harm') : 1);
@@ -112,8 +120,8 @@ export function hitMine(w: World, block: number, dmg: number, by: number): void 
 /** A keg goes off or a brute's fists come down at (x, y), and reach `r` u: that breaks rock as no spell does. */
 export function blowMine(w: World, x: number, y: number, r: number): void {
   const [px, py] = PLACES[w.mine!.fight.place];
-  wayOf(w).blocks.forEach(({ at: [x1, y1, x2, y2], holds }, k) => {
-    if (w.mine!.st.hp[k] > 0 && [x1, x2].some((q) => segLen(x, y, px + q, py + y1, px + q, py + y2) <= r)) hitMine(w, k, (holds * MINE.blown) / MINE.parts, -1);
+  wayOf(w).blocks.forEach(({ at: [x1, y1, x2, y2] }, k) => {
+    if (w.mine!.st.hp[k] > 0 && [x1, x2].some((q) => segLen(x, y, px + q, py + y1, px + q, py + y2) <= r)) hitMine(w, k, (holdsOf(w, k) * MINE.blown) / MINE.parts, -1);
   });
 }
 
@@ -177,23 +185,29 @@ function waves(w: World, far: number): void {
   way.stands.forEach((s, k) => { if (far >= s.past) at = k; });
   if (at < 0) return;
   if (at !== n[MN.stand]) { n[MN.stand] = at; n[MN.wave] = 0; n[MN.out] = 0; n[MN.next] = T(way.stands[at].first ?? MINE.stirs); }
-  const s = way.stands[at], wave = waveOf(way, at, n[MN.wave]);
+  const s = way.stands[at], wave = waveOf(way, at, n[MN.wave]), many = Math.ceil(wave.length * forParty(w, MINE.party.crowd));
   if (!wave.length || --n[MN.next] > 0) return;
   if (-n[MN.next] % T(MINE.apart) === 0) {
     let about = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) about++;
-    if (about >= s.most) { n[MN.next]++; return; } // (the rest wait below)
+    if (about >= s.most * forParty(w, MINE.party.crowd)) { n[MN.next]++; return; } // (the rest wait below)
     // (out of each of them that the roof hasn't buried, in turn, two at a time where there are many)
-    const open = s.from.map((k) => way.burrows[k]).filter(([x]) => x > edge[0] + 2);
-    for (let q = 0; q < 2 && open.length && n[MN.out] < wave.length; q++) {
-      const [x, y] = open[(n[MN.out] + n[MN.wave]) % open.length], who = wave[n[MN.out]++], i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(-y, 1) });
+    const all = s.from.map((k) => way.burrows[k]).filter(([x]) => x > edge[0] + 2), close = all.filter((at) => nearBurrow(w, at)), open = close.length ? close : all;
+    for (let q = 0; q < 2 && open.length && n[MN.out] < many; q++) {
+      const [x, y] = open[(n[MN.out] + n[MN.wave]) % open.length], who = wave[n[MN.out]++ % wave.length], i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(-y, 1) });
       if (i < 0) continue;
       b.down[i] = T(MINE.climbs);
       if (who === 'powder goblin' && w.twist) w.twist.has[i] = 1;
       if (who === 'shaman') giveElement(w, i, EL.fire);
     }
-    if (n[MN.out] >= wave.length || !open.length) { n[MN.wave]++; n[MN.out] = 0; n[MN.next] = T(s.every); }
+    if (n[MN.out] >= many || !open.length) { n[MN.wave]++; n[MN.out] = 0; n[MN.next] = T(s.every); }
   }
+}
+/** Is a wizard near enough to burrow `at` for the crowd to come out of that one rather than another? */
+function nearBurrow(w: World, [x, y]: MineWay['burrows'][number]): boolean {
+  const b = w.bodies, [px, py] = PLACES[w.mine!.fight.place];
+  for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - px - x, b.y[s] - py - y) < MINE.near) return true;
+  return false;
 }
 /** Its waves one after the other, and the last three again and again. */
 function waveOf(way: MineWay, stand: number, k: number): MineWay['stands'][number]['waves'][number] {
@@ -239,11 +253,11 @@ export function mineLeft(w: World, x: number): number {
   return s;
 }
 /** How much of block k is left, 0 to 1, and s since it was last hit. */
-export const mineBlock = (w: World, k: number): { whole: number; hit: number } => ({ whole: Math.max(0, w.mine!.st.hp[k] / wayOf(w).blocks[k].holds), hit: w.mine!.st.hit[k] / T(1) });
+export const mineBlock = (w: World, k: number): { whole: number; hit: number } => ({ whole: Math.max(0, Math.min(1, w.mine!.st.hp[k] / holdsOf(w, k))), hit: w.mine!.st.hit[k] / T(1) });
 /** How much burrow k stirs, 0 to 1: somebody is about to come out of it. */
 export function mineStirs(w: World, k: number): number {
   const { n } = w.mine!.st, way = wayOf(w), s = way.stands[n[MN.stand]];
-  return s?.from.includes(k) && waveOf(way, n[MN.stand], n[MN.wave]).length && way.burrows[k][0] > w.mine!.st.edge[0] + 2 ? Math.max(0, Math.min(1, 1 - n[MN.next] / T(MINE.stirs))) : 0;
+  return s?.from.includes(k) && (nearBurrow(w, way.burrows[k]) || !s.from.some((q) => nearBurrow(w, way.burrows[q]))) && waveOf(way, n[MN.stand], n[MN.wave]).length && way.burrows[k][0] > w.mine!.st.edge[0] + 2 ? Math.max(0, Math.min(1, 1 - n[MN.next] / T(MINE.stirs))) : 0;
 }
 /** The stones in the air: where each comes down, and the share of its warning that is over. */
 export function mineStones(w: World): { k: number; x: number; y: number; t: number }[] {

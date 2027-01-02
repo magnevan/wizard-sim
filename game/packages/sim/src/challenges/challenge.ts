@@ -97,6 +97,10 @@ export interface MineWay {
   readonly stands: readonly { readonly past: number; readonly first?: number; readonly every: number; readonly most: number; readonly from: readonly number[]; readonly waves: readonly (readonly Foe[])[] }[];
   /** Past this x a wizard is out. */
   readonly out: number;
+  /** Where its carts ran, corner by corner, straight along x or y; it stops nobody. */
+  readonly track: readonly (readonly [x: number, y: number])[];
+  /** Of the fight's things, those you have to walk back from: the picture says so with the seconds to them. */
+  readonly deadEnds?: readonly string[];
 }
 
 export interface Challenge {

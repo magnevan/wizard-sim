@@ -57,6 +57,6 @@ export function mineStep(w: World, x: number, y: number, far = true): { x: numbe
   return Math.hypot(gx - x, gy - y) < 0.6 ? { x: x + 2, y, breaks: -1 } : { x: gx, y: gy, breaks: -1 };
 }
 
-/** The long way round in each fight's mine, corner by corner, the fight's own u. */
-const DETOURS: Readonly<Record<string, readonly (readonly [number, number])[]>> = { 'out-of-the-mine': [[8.5, -1], [8.5, -10.5], [20, -11], [27.5, -10.5], [27.5, 0]] };
-export function mineDetour(w: World): [number, number][] { const { id, place } = w.mine!.fight, [px, py] = PLACES[place]; return (DETOURS[id] ?? []).map(([x, y]) => [px + x, py + y]); }
+/** The ways that aren't the shortest in each fight's mine, corner by corner, the fight's own u: round by the light (`long`), into the pocket and out again (`pocket`), or one after the other (`both`). */
+const DETOURS: Readonly<Record<string, Readonly<Record<'long' | 'pocket', readonly (readonly [number, number])[]>>>> = { 'out-of-the-mine': { long: [[13, 9], [13, -33], [48, -33], [59, -33], [59, 10]], pocket: [[-13.5, 9], [-13.5, -14.5], [-13.5, 9]] } };
+export function mineDetour(w: World, which: 'long' | 'pocket' | 'both'): [number, number][] { const { id, place } = w.mine!.fight, [px, py] = PLACES[place], d = DETOURS[id]; return (!d ? [] : which === 'both' ? [...d.pocket, ...d.long] : d[which]).map(([x, y]) => [px + x, py + y]); }

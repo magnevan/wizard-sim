@@ -10,6 +10,8 @@ import { N_EL } from '../src/elements';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT), ID = 'out-of-the-mine';
 const [px, py] = PLACES.deep, way = CHALLENGES.find((f) => f.id === ID)!.mine!;
+/** The middle of its galleries from the first hall on, y; and a spot in the one behind the first rock. */
+const mid = 11, BACK = way.blocks[0].at[2] + 20;
 const mine = (players = 1): World => createWorld(7, players, { room: 'challenge', checkpoint: ID });
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
 /** Nobody in it but the wizards. */
@@ -25,61 +27,65 @@ describe('a mine that comes down', () => {
   const roof = (w: World, edge: number, secs = 8): void => { w.mine!.st.n[0] = T(secs); w.mine!.st.edge[0] = edge; };
   it('is still, then falls in and comes on, and buries who is under it', () => {
     const w = empty(), b = w.bodies;
-    put(w, 0, -54.5, 0);
+    const x = way.to - 1; put(w, 0, x, 0);
     run(w, way.begins - 0.2); expect([mineNow(w)!.begun, b.hp[0]]).toEqual([false, b.maxHp[0]]);
-    expect(mineLeft(w, -54.5)).toBeCloseTo(0.2, 1);
+    expect(mineLeft(w, x)).toBeCloseTo(0.2, 1);
     run(w, 0.4); expect([mineNow(w)!.begun, b.downed[0]]).toEqual([true, 1]);
     expect(indoorsClip(w, px + way.to + 1, py, px + way.to - 4, py)).toBeLessThan(0.5); // (no way back)
   });
   it('tells how long it will be', () => {
-    const w = empty(); roof(w, -50); put(w, 0, -36, 0); w.bodies.hp[0] = w.bodies.maxHp[0] = 1e6;
-    const secs = mineLeft(w, -36); let t = 0; while (mineNow(w)!.to < -36 && t < T(30)) { step(w, still); t++; }
+    const w = empty(), x = BACK + 14; roof(w, BACK); put(w, 0, x, mid); w.bodies.hp[0] = w.bodies.maxHp[0] = 1e6;
+    const secs = mineLeft(w, x); let t = 0; while (mineNow(w)!.to < x && t < T(30)) { step(w, still); t++; }
     expect(t / T(1)).toBeCloseTo(secs, 0);
   });
   it('hurries while everybody is far ahead, and not for one who is, with another behind', () => {
-    const far = empty(); roof(far, -50); put(far, 0, -12, 0); run(far, 2);
-    const near = empty(2); roof(near, -50); put(near, 0, -12, 0); put(near, 1, -40, 0); run(near, 2);
-    expect(mineNow(far)!.edge + 50).toBeGreaterThan(2 * (mineNow(near)!.edge + 50));
+    const far = empty(); roof(far, BACK - 50); put(far, 0, BACK, mid); run(far, 2);
+    const near = empty(2); roof(near, BACK - 50); put(near, 0, BACK, mid); put(near, 1, BACK - 30, mid); run(near, 2);
+    expect(mineNow(far)!.edge - BACK + 50).toBeGreaterThan(2 * (mineNow(near)!.edge - BACK + 50));
   });
   it('drops marked stones ahead of its edge, on everybody', () => {
-    const w = empty(), b = w.bodies; roof(w, -50); put(w, 0, -20, 0); run(w, 0.5);
-    const s = mineStones(w)[0]; expect(s.x).toBeGreaterThan(px - 50);
+    const w = empty(), b = w.bodies; roof(w, BACK - 15); put(w, 0, BACK + 15, mid); run(w, 0.5);
+    const s = mineStones(w)[0]; expect(s.x).toBeGreaterThan(px + BACK - 15);
     b.x[0] = s.x; b.y[0] = s.y; const hp = b.hp[0];
     for (let t = 0; t < T(MINE.stones.warns) && b.hp[0] === hp; t++) { b.x[0] = s.x; b.y[0] = s.y; step(w, still); }
     expect(hp - b.hp[0]).toBe(MINE.stones.harm);
   });
   it('has blocks that stop a Blink until a wizard breaks them; an enemy\'s blow does nothing, a keg and a slam a part each', () => {
-    const w = empty(), [x1, , x2] = way.blocks[0].at, { holds } = way.blocks[0], at = (): number => indoorsClip(w, px + x1 - 2, py, px + x2 + 3, py);
+    const w = empty(), [x1, , x2] = way.blocks[0].at, { holds } = way.blocks[0], at = (): number => indoorsClip(w, px + x1 - 2, py + mid, px + x2 + 3, py + mid);
     expect(at()).toBeLessThan(0.5);
     damageWall(w, side(w, 0), 50, 0, NaN, NaN, 0, 0, 30); expect(mineBlock(w, 0).whole).toBe(1);
-    blowMine(w, px + x1 - 2, py, 3); expect(mineBlock(w, 0).whole).toBeCloseTo(1 - 1 / MINE.parts);
-    blowMine(w, px + x1 - 6, py, 3); expect(mineBlock(w, 0).whole).toBeCloseTo(1 - 1 / MINE.parts); // (too far)
+    blowMine(w, px + x1 - 2, py + mid, 3); expect(mineBlock(w, 0).whole).toBeCloseTo(1 - 1 / MINE.parts);
+    blowMine(w, px + x1 - 6, py + mid, 3); expect(mineBlock(w, 0).whole).toBeCloseTo(1 - 1 / MINE.parts); // (too far)
     damageWall(w, side(w, 0), holds, 0, NaN, NaN, 0, 0, 0); expect([side(w, 0), at()]).toEqual([-1, 1]);
   });
   it('goes with the roof, and with it whatever wall a wizard has put up', () => {
-    const w = empty(); roof(w, way.blocks[0].at[0] - 0.1, 20); put(w, 0, 0, 0); const k = ice(w, way.blocks[0].at[0] - 1);
+    const w = empty(); roof(w, way.blocks[0].at[0] - 0.1, 20); put(w, 0, BACK, mid); const k = ice(w, way.blocks[0].at[0] - 1);
     run(w, 2.5); expect([side(w, 0), w.walls.type[k]]).toEqual([-1, WALL.none]);
   });
   it('throws the crowd by it down as it gives, and the mine then chases its wizard out without reaching who runs', () => {
-    const w = empty(), b = w.bodies, [x1] = way.blocks[1].at, i = 20; roof(w, x1 - 25, 30); put(w, 0, x1 - 2, 0);
-    b.kind[i] = KIND.enemy; b.arch[i] = 0; b.hp[i] = b.maxHp[i] = 50; b.r[i] = 0.3; put(w, i, x1 - 4, 1);
-    damageWall(w, side(w, 1), way.blocks[1].holds, 0, NaN, NaN, 0, 0, 0); expect(b.down[i]).toBeGreaterThan(0);
-    for (let t = 0; t < T(6) && !challengeNow(w)!.over; t++) { b.hp[0] = b.maxHp[0]; step(w, [{ ...NO_INPUT, moveX: 127, aimX: 127 }, ...still.slice(1)]); }
+    const w = empty(), b = w.bodies, last = way.blocks.length - 1, [x1] = way.blocks[last].at, i = 20; roof(w, x1 - 25, 30); put(w, 0, x1 - 2, mid);
+    b.kind[i] = KIND.enemy; b.arch[i] = 0; b.hp[i] = b.maxHp[i] = 50; b.r[i] = 0.3; put(w, i, x1 - 4, mid + 1);
+    damageWall(w, side(w, last), way.blocks[last].holds, 0, NaN, NaN, 0, 0, 0); expect(b.down[i]).toBeGreaterThan(0);
+    for (let t = 0; t < T(8) && !challengeNow(w)!.over; t++) { b.hp[0] = b.maxHp[0]; step(w, [{ ...NO_INPUT, moveX: 127, aimX: 127 }, ...still.slice(1)]); }
     expect([challengeNow(w)!.over, b.downed[0]]).toEqual(['won', 0]); expect(mineNow(w)!.edge).toBeGreaterThan(x1 - 5);
   });
   it('can be struck open with a weapon and by Lightning', () => {
-    const w = empty(), x = way.blocks[0].at[0]; put(w, 0, x - 1, 0);
+    const w = empty(), x = way.blocks[0].at[0]; put(w, 0, x - 1, mid);
     weaponBlow(w, 0, 0, { dmg: 15, scale: 1, reach: 3, half: 0.15, knock: 0, look: 0, p: null, move: 'strike' } as Blow);
     const { whole } = mineBlock(w, 0); expect(whole).toBeLessThan(1);
     chain(w, 0, compile(['lightning', 'lightning'], 'force'), 0, 1); expect(mineBlock(w, 0).whole).toBeLessThan(whole);
   });
   it('sends the crowd up out of burrows that show it first, and shuts those the roof has passed', () => {
-    const w = empty(), b = w.bodies; roof(w, -50); put(w, 0, 40, 0); put(w, 0, 34, 0);
+    const w = empty(), b = w.bodies, hall = way.blocks[way.blocks.length - 1].at[0] - 15; roof(w, hall - 50, 60); put(w, 0, hall, mid);
     const { from, most } = way.stands[way.stands.length - 1], stirred = new Set<number>(), came: number[] = [];
     for (let t = 0; t < T(14); t++) { const had = [...b.kind]; b.hp[0] = b.maxHp[0]; step(w, still); way.burrows.forEach((_, k) => { if (mineStirs(w, k) > 0.5) stirred.add(k); }); for (let i = MAX_SEATS; i < had.length; i++) if (b.kind[i] === KIND.enemy && !had[i]) came.push(way.burrows.findIndex(([x, y]) => Math.hypot(b.x[i] - px - x, b.y[i] - py - y) < 1.5)); }
     expect(came.length).toBeGreaterThan(8); expect(came.every((k) => stirred.has(k) && from.includes(k))).toBe(true);
     expect([...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.hp[i] > 0).length).toBeLessThanOrEqual(most);
-    roof(w, 60, 40); expect(way.burrows.every((_, k) => mineStirs(w, k) === 0)).toBe(true);
+    roof(w, way.out - 1, 90); expect(way.burrows.every((_, k) => mineStirs(w, k) === 0)).toBe(true);
+  });
+  it('has harder rock for more wizards', () => {
+    const w = empty(3), { holds } = way.blocks[0]; damageWall(w, side(w, 0), holds, 0, NaN, NaN, 0, 0, 0);
+    expect(mineBlock(w, 0).whole).toBeCloseTo(1 - 1 / (1 + 2 * MINE.party.rock));
   });
   it('is won by who gets out, with everybody who stands, and not by beating all', () => {
     const w = empty(2);

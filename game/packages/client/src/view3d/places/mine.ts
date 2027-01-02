@@ -12,6 +12,8 @@ import { MineDust } from './mine-dust';
 
 /** u: a cell of the rock, how high it stands at the most, how high it may for each u it lies south of a floor, and how far round the rooms it is drawn. */
 const CELL = 0.5, TALL = 3.8, RISE = 0.9, ROUND = 7;
+/** u from the wizard to each side within which lamps burn and fallen rock is drawn. */
+const SEEN = 42;
 /** A frame: how high, how thick its timber, how far its beam reaches from the wall, u between two; u past it that a wizard is when it goes, and s it takes to fall. */
 const HIGH = 2.7, BEAM = 0.32, STUB = 0.9, EACH = 4.6, PAST = 2.6, TOPPLES = 0.7;
 /** The roof's rocks: to a square u, from how high they come, s they take. */
@@ -43,7 +45,9 @@ class MinePlace implements Place {
   private readonly rays: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly ghosts: THREE.Mesh[] = [];
   private readonly dust = new MineDust();
-  private readonly o = new THREE.Object3D();
+  private readonly o = new THREE.Object3D(); private readonly tone = new THREE.Color();
+  /** About where the wizard is, x, in steps, so that which lamps burn changes seldom. */
+  private about = 0;
   private down = -1; private parts: number[] = []; private trembled = 0; private moving = false;
 
   constructor(private readonly fight: Challenge, private readonly way: MineWay) {
@@ -74,7 +78,7 @@ class MinePlace implements Place {
     // the day behind the last rock, and what of it comes in as that sinks
     const last = way.blocks[way.blocks.length - 1].at;
     for (let k = 0; k < 7; k++) {
-      const y = last[1] + 0.5 + ((last[3] - last[1] - 1) * (k + 0.5)) / 7, long = 9 + 6 * hash(k, 21), half = 0.16 + 0.14 * hash(k, 22), open = half * 4.5, lean = (y / 3.5) * 2.4 + (hash(k, 23) - 0.5) * 1.5;
+      const y = last[1] + 0.5 + ((last[3] - last[1] - 1) * (k + 0.5)) / 7, long = 9 + 6 * hash(k, 21), half = 0.16 + 0.14 * hash(k, 22), open = half * 4.5, lean = ((y - (last[1] + last[3]) / 2) / 3.5) * 2.4 + (hash(k, 23) - 0.5) * 1.5;
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -half, 0, 0, half, -long, 0, lean - open, -long, 0, lean + open], 3)).setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0], 4)).setIndex([0, 2, 1, 1, 2, 3]);
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: DAY, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       m.position.set(last[0], 0.06, y); m.renderOrder = 4; m.raycast = () => {}; this.group.add(m); this.rays.push(m);
@@ -87,7 +91,7 @@ class MinePlace implements Place {
 
   /** The rock round the rooms, and their floor. */
   private hew(): void {
-    const rooms = this.fight.rooms!, { from, out } = this.way, last = this.way.blocks[this.way.blocks.length - 1].at, mouth = Math.min(out - 1, last[2] + 4);
+    const rooms = this.fight.rooms!, { from, out } = this.way, last = this.way.blocks[this.way.blocks.length - 1].at, mouth = Math.min(out - 1, last[2] + 9);
     const xs = rooms.flatMap((r) => [r.from[0], r.to[0]]), ys = rooms.flatMap((r) => [r.from[1], r.to[1]]), x0 = Math.min(from, ...xs) - ROUND + CELL / 2, y0 = Math.min(...ys) - ROUND + CELL / 2, nx = Math.ceil((Math.max(...xs) + 24 - x0) / CELL), ny = Math.ceil((Math.max(...ys) + ROUND - y0) / CELL);
     const floored = (x: number, y: number): boolean => inRooms(rooms, x, y);
     const far = (x: number, y: number): number => { let d = Infinity; for (const r of rooms) d = Math.min(d, Math.hypot(Math.max(0, r.from[0] - x, x - r.to[0]), Math.max(0, r.from[1] - y, y - r.to[1]))); return d; };
@@ -118,7 +122,7 @@ class MinePlace implements Place {
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, flatShading: flat })); m.receiveShadow = true; m.castShadow = flat; m.raycast = () => {}; m.renderOrder = -2; this.group.add(m);
     };
-    add(pos, col, true); add(sheet, tint, false); this.outside(mouth);
+    add(pos, col, true); add(sheet, tint, false); this.outside(mouth, (last[1] + last[3]) / 2);
     // what stops light: round every room, where another one doesn't go on
     for (const r of rooms) for (const [ax, ay, bx, by] of [[r.from[0], r.from[1], r.to[0], r.from[1]], [r.from[0], r.to[1], r.to[0], r.to[1]], [r.from[0], r.from[1], r.from[0], r.to[1]], [r.to[0], r.from[1], r.to[0], r.to[1]]] as const) {
       const n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 0.5)), flat = ay === by; let begun = -1;
@@ -131,10 +135,10 @@ class MinePlace implements Place {
   }
 
   /** What lies before the mouth: grass and a path in full daylight, which no lamp in here has a part in, as far as can be seen. */
-  private outside(mouth: number): void {
+  private outside(mouth: number, mid: number): void {
     const pos: number[] = [], col: number[] = [], index: number[] = [], c = new THREE.Color(), nx = 44, ny = 56, blades: number[] = [], tints: number[] = [], rnd = dice('mine grass'), glare = (x: number): number => 0.78 - 0.6 * smooth(1, 20, x - mouth);
     for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
-      const y = j - ny / 2, x = mouth - 0.5 + i, n = noise(x * 0.35, y * 0.35), path = smooth(1.5, 2.9, Math.abs(y) + 0.8 * noise(x, y));
+      const y = mid + j - ny / 2, x = mouth - 0.5 + i, n = noise(x * 0.35, y * 0.35), path = smooth(1.5, 2.9, Math.abs(y - mid) + 0.8 * noise(x, y));
       c.copy(PATH).lerp(TURF, path).multiplyScalar(0.95 + 0.5 * n + 0.1 * hash(i, j)).lerp(GLARE, glare(x));
       pos.push(x, 0.03, y); col.push(c.r, c.g, c.b);
       if (i < nx && j < ny) { const a = j * (nx + 1) + i; index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
@@ -143,10 +147,10 @@ class MinePlace implements Place {
     const lay = (p: number[], q: number[], ix?: number[]): void => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); if (ix) g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.raycast = () => {}; m.renderOrder = -2; this.group.add(m); };
     lay(pos, col, index); lay(blades, tints);
     // the track goes on out there, and the glare stands over the edge of the rock (drawn after the ground and before whoever walks on it)
-    const track: number[] = [], hue: number[] = [], bar = (x1: number, x2: number, y1: number, y2: number, up: number, tone: string): void => { for (const [x, y] of [[x1, y1], [x1, y2], [x2, y2], [x1, y1], [x2, y2], [x2, y1]]) { track.push(x, up, y); c.set(tone).lerp(GLARE, glare(x) * 0.8); hue.push(c.r, c.g, c.b); } };
+    const track: number[] = [], hue: number[] = [], bar = (x1: number, x2: number, y1: number, y2: number, up: number, tone: string): void => { for (const [x, y] of [[x1, y1], [x1, y2], [x2, y2], [x1, y1], [x2, y2], [x2, y1]]) { track.push(x, up, mid + y); c.set(tone).lerp(GLARE, glare(x) * 0.8); hue.push(c.r, c.g, c.b); } };
     for (let x = this.railsEnd(); x < mouth + 40; x += 0.95) { bar(x, x + 0.3, -1.15, 1.15, 0.06, '#6a5a4c'); for (const y of [-0.72, 0.72]) bar(x, x + 0.95, y - 0.05, y + 0.05, 0.12, '#4a4a50'); }
     lay(track, hue);
-    const over = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-3.5, 0.5, 4].flatMap((x) => [-ny / 2, -4, 4, ny / 2].flatMap((y) => [mouth + x, 0.1, y])), 3)).setAttribute('color', new THREE.Float32BufferAttribute([0, 1, 0].flatMap((a) => [0.45, 1, 1, 0.45].flatMap((v) => [1, 1, 1, a * v])), 4)).setIndex([0, 1, 2, 4, 5, 6].flatMap((k) => [k, k + 1, k + 4, k + 4, k + 1, k + 5]));
+    const over = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-3.5, 0.5, 4].flatMap((x) => [-ny / 2, -4, 4, ny / 2].flatMap((y) => [mouth + x, 0.1, mid + y])), 3)).setAttribute('color', new THREE.Float32BufferAttribute([0, 1, 0].flatMap((a) => [0.45, 1, 1, 0.45].flatMap((v) => [1, 1, 1, a * v])), 4)).setIndex([0, 1, 2, 4, 5, 6].flatMap((k) => [k, k + 1, k + 4, k + 4, k + 1, k + 5]));
     const m = new THREE.Mesh(over, new THREE.MeshBasicMaterial({ color: GLARE, vertexColors: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); m.renderOrder = -1; m.raycast = () => {}; this.group.add(m);
   }
 
@@ -166,20 +170,25 @@ class MinePlace implements Place {
         this.frames.push({ x, y, side, post, lamp: side < 0 && n % 2 ? hang(x + 0.35, y + 0.35, 1.95, 7, post) : -1, went: Infinity });
       }
     }
-    // (in the wider rooms, on hooks up the screen, where no frame is)
+    // (in galleries that run up the screen, and in the wider rooms, on hooks at the wall, where no frame is)
+    for (const r of this.fight.rooms!) if (r.to[0] - r.from[0] <= 7.5 && r.to[1] - r.from[1] > 12) for (let y = r.from[1] + 9; y < r.to[1] - 5; y += 11) { const g = new THREE.Group(); g.position.set(r.from[0] + 0.2, 0, y); this.group.add(g); hang(r.from[0] + 0.5, y, 2.1, 7, g); }
     for (const r of this.fight.rooms!) if (r.to[1] - r.from[1] > 7.5 && r.to[0] - r.from[0] > 7.5 && r.from[0] < blocks[blocks.length - 1].at[0]) for (const u of r.to[0] - r.from[0] > 16 ? [0.22, 0.6] : [0.5]) {
       const x = r.from[0] + (r.to[0] - r.from[0]) * u, g = new THREE.Group(); g.position.set(x, 0, r.from[1] + 0.3); this.group.add(g); hang(x, r.from[1] + 0.55, 2.2, 9, g);
     }
   }
 
   /** To where the track is lit by the place's lamps; past it, it lies in the day (outside). */
-  private railsEnd(): number { return this.way.blocks[this.way.blocks.length - 1].at[2] + 5; }
+  private railsEnd(): number { return this.way.blocks[this.way.blocks.length - 1].at[2] + 9; }
 
   /** The carts' track, from the stope out towards the day, with sleepers gone here and there. */
   private rails(): void {
-    const q = new Masonry(), rnd = dice('mine rails'), from = this.way.to + 2, end = this.railsEnd(), n = Math.floor((end - from) / 0.95);
-    for (let k = 0; k < n; k++) if (rnd() > 0.1) { const x = from + k * 0.95, d = 0.16 * (rnd() - 0.5); q.timber([x - d, -1.15, 0.05], [x + d, 1.15, 0.05], 0.3, 0.1, [0, 0, 1], rnd() > 0.5 ? '#6a5a4c' : '#5c5048', rnd); }
-    for (const y of [-0.72, 0.72]) for (let x = from; x < end; x += 6) q.box('iron', x + 0.03, Math.min(end, x + 6) - 0.03, y - 0.05, y + 0.05, 0.08, 0.17);
+    const q = new Masonry(), rnd = dice('mine rails'), end = this.railsEnd(), { track } = this.way;
+    for (let t = 0; t + 1 < track.length; t++) {
+      const [ax, ay] = track[t], [bx, by] = track[t + 1], along = ay === by, a = along ? ax : ay, b = along ? Math.min(end, bx) : by, at = along ? ay : ax;
+      const spot = (u: number, v: number, up: number): [number, number, number] => (along ? [u, at + v, up] : [at + v, u, up]);
+      for (let u = a; u < b; u += 0.95) if (rnd() > 0.1) { const d = 0.16 * (rnd() - 0.5); q.timber(spot(u - d, -1.15, 0.05), spot(u + d, 1.15, 0.05), 0.3, 0.1, [0, 0, 1], rnd() > 0.5 ? '#6a5a4c' : '#5c5048', rnd); }
+      for (const v of [-0.72, 0.72]) for (let u = a - 0.72; u < b; u += 6) { const u2 = Math.min(b + (t + 2 < track.length ? 0.72 : 0), u + 6) - 0.03; if (along) q.box('iron', u + 0.03, u2, at + v - 0.05, at + v + 0.05, 0.08, 0.17); else q.box('iron', at + v - 0.05, at + v + 0.05, u + 0.03, u2, 0.08, 0.17); }
+    }
     for (const m of q.meshes(stuffs())) { m.castShadow = false; this.group.add(m); }
   }
 
@@ -216,9 +225,9 @@ class MinePlace implements Place {
   }
 
   lamps(w: World): readonly PlaceLamp[] {
-    const last = this.way.blocks.length - 1, { whole } = mineBlock(w, last), [x1, y1, x2, y2] = this.way.blocks[last].at, out: PlaceLamp[] = this.lanterns.filter((l) => l.on).map((l) => l.lamp);
+    const last = this.way.blocks.length - 1, { whole } = mineBlock(w, last), [x1, y1, x2, y2] = this.way.blocks[last].at, out: PlaceLamp[] = this.lanterns.filter((l) => l.on && Math.abs(l.lamp.x - this.about) < SEEN).map((l) => l.lamp);
     // (the day stands outside; while rock is in the way its light comes through between the stones)
-    out.push({ x: x2 + 8, y: 0, up: 5, color: DAY, strength: 44, r: 1.8 });
+    out.push({ x: x2 + 13, y: (y1 + y2) / 2, up: 5, color: DAY, strength: 44, r: 1.8 });
     const open = Math.round((1 - whole) * 8) / 8;
     if (whole > 0 && open) for (const u of [0.25, 0.7]) out.push({ x: x1 - 0.5, y: y1 + (y2 - y1) * u, up: 2, color: DAY, strength: 4 + 22 * open, r: 0.3 });
     this.holes.forEach((_, k) => { if (mineStirs(w, k) > 0.15) { const [x, y] = this.way.burrows[k]; out.push({ x, y, up: 1, color: 0xff6a28, strength: 5, r: 0.25 }); } });
@@ -236,17 +245,21 @@ class MinePlace implements Place {
     this.ghosts.forEach((m, s) => { let by = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 1.7) by++; m.visible = by >= CROWDS && b.kind[s] === KIND.wizard && !b.downed[s]; if (m.visible) m.position.set(at(s)[0] - px, NEARER * 0.8, at(s)[1] - py + NEARER * 0.6); });
     for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard) { const x = at(s)[0] - px; if (x > first) first = x; if (seat < 0) seat = s; }
     const mine = seat < 0 ? 0 : at(seat)[0] - px, near = Math.max(0, mine - q.to);
+    this.about = Math.round(mine / 12) * 12;
 
     // the roof
     const lump = q.begun ? Math.round((q.to - way.to) / MINE.lump) + 1 : 0, moves = q.since < FALLS + 0.4, whole = this.down !== lump;
     if (whole && !jumped && lump > this.down && this.down >= 0) { jolt?.(lump === 1 ? 0.75 : Math.max(0.05, 0.42 - near * 0.017)); this.dust.cloud(now, q.to, spans(this.fight, q.to - 1), 1); }
     if (whole || moves || this.moving) {
-      const newest = this.lumps[lump - 1], end = newest?.to ?? 0;
-      for (let i = whole ? 0 : newest?.from ?? 0; i < end; i++) {
+      // (only what can be in sight, the newest of it last)
+      const newest = this.lumps[lump - 1], begin = this.lumps[Math.max(0, lump - 1 - Math.ceil(SEEN / MINE.lump))]?.from ?? 0, end = newest?.to ?? 0;
+      for (let i = whole ? begin : newest?.from ?? 0; i < end; i++) {
         const r = this.lie[i], t = i >= (newest?.from ?? 0) ? Math.max(0, Math.min(1, (q.since - r.late) / FALLS)) : 1;
-        o.position.copy(r.at); o.position.y += ABOVE * (1 - t * t); o.quaternion.copy(r.turn); o.scale.copy(r.size); o.updateMatrix(); this.rocks.setMatrixAt(i, o.matrix);
+        o.position.copy(r.at); o.position.y += ABOVE * (1 - t * t); o.quaternion.copy(r.turn); o.scale.copy(r.size); o.updateMatrix(); this.rocks.setMatrixAt(i - begin, o.matrix);
+        if (whole) this.rocks.setColorAt(i - begin, this.tone.copy(ROCK).multiplyScalar(0.75 + 0.5 * hash(i, 3)));
       }
-      this.rocks.count = end; this.rocks.instanceMatrix.needsUpdate = true; this.moving = moves;
+      if (whole && this.rocks.instanceColor) this.rocks.instanceColor.needsUpdate = true;
+      this.rocks.count = end - begin; this.rocks.instanceMatrix.needsUpdate = true; this.moving = moves;
     }
     this.down = lump;
 

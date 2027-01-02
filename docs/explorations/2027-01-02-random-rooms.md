@@ -48,4 +48,13 @@ The same draw with another thing changed each time, again with the expectation w
 - Archers did less harm within walls: -0.18 ± 0.17 in 28 rooms here and -0.07 ± 0.08 in 106 above, about -0.09 ± 0.07 together.
 - The smaller groups in the table were looked at after the fact, so a difference in one of them is a hint and not a finding.
 
+**Waves again, because an older test disagrees.** [Fights that make you choose](2026-12-28-fights-that-make-you-choose.md) found that waves 16 s apart halve the fights lost (24 % against 48 %, 48 fights each). The rooms above showed nothing of it, but their later waves came in at a fixed spot, and by newer rules. So 130 other rooms were played on open ground with pillars, each later wave coming in beside the screen of where the wizards were by then, by both sets of rules.
+
+| Rules | Lost (or not over in 120 s), at once | 16 s apart | Health bars, at once | 16 s apart | Extra |
+| --- | --- | --- | --- | --- | --- |
+| New combat | 22 (5) of 130 | 22 (3) | 0.68 | 0.78 | +0.10 ± 0.09 |
+| The older ones | 11 (0) of 130 | 9 (5) | 0.50 | 0.59 | +0.09 ± 0.07 |
+
+So neither the spot nor the rules explain it. What is left: the older test had three groups made by hand, whose waves differed from each other and came from two sides in turn, and an older scripted wizard; or it was partly luck. Here every wave was alike. Until somebody finds out, waves aren't a way to make a fight easier. The script heals as it goes, so a longer fight can cost more health in all without being more dangerous.
+
 **How far to trust it.** The scripted wizard Blinks less and shorter than the user does. A wizard who falls stops losing health, so the extra is a little low where fights are lost.

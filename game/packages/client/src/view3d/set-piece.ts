@@ -9,6 +9,7 @@ import { tag } from '../census';
 import { GroundRings } from './ground-rings';
 import { CUT, GLOW } from './indoor-walls';
 import { Mown } from './mown';
+import { PLACES_OF } from './places';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u: a wall's height, its least, its thickness, and how much height it may have for each u it stands south of a floor, so that it hides none of it. */
@@ -75,7 +76,7 @@ export class SetPieceView {
 
   private build(f: Challenge, ground: Ground): void {
     const [px, py] = this.at;
-    if (f.rooms) this.lay(f, ground);
+    if (f.rooms && !(f.look && PLACES_OF[f.look])) this.lay(f, ground); // (a place of its own draws its rooms itself)
     this.kinds = (f.things ?? []).map((thing): Kind => {
       const many = thing.solid ? thing.at!.length : PIECE.things, o = this.o;
       let top = 0;

@@ -18,7 +18,7 @@ import { sceneX, sceneZ } from './scene-map';
 /** Something that gives light: where (the fight's u), how high, its colour and how strong (a wall lamp some 40, a great fire 120), and how wide it is, u. */
 export interface PlaceLamp { readonly x: number; readonly y: number; readonly up: number; readonly color: number; readonly strength: number; readonly r?: number }
 /** What a place may read each frame. `now`: s of the world, `dt`: since the last frame (0 after a jump), `at`: where a body is drawn, in the world's u. */
-export interface PlaceFrame { readonly w: World; readonly now: number; readonly dt: number; readonly at: (i: number) => readonly [number, number]; /** Where its middle is in the world, and the height of its floor in the scene: for what is drawn with the effects. */ readonly from: readonly [x: number, y: number, up: number] }
+export interface PlaceFrame { readonly w: World; readonly now: number; readonly dt: number; readonly at: (i: number) => readonly [number, number]; /** Where its middle is in the world, and the height of its floor in the scene: for what is drawn with the effects. */ readonly from: readonly [x: number, y: number, up: number]; /** Shake the view once, so many u. */ readonly jolt?: (size: number) => void }
 export interface Place {
   /** All that is drawn of it, in the fight's own u: x east, z south, y up from its floor. */
   readonly group: THREE.Object3D;
@@ -37,7 +37,9 @@ export interface Place {
 export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): Place }
 
 /** Every place there is: its light (world/mood.ts), and its file. */
-export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {};
+export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  mine: { mood: 'mine', load: () => import('./places/mine') },
+};
 /** The place this world's fight has of its own, if it is one that can be drawn. */
 export const lookOf = (w: World): OwnPlace | undefined => { const l = challengeNow(w)?.fight.look; return l && PLACES_OF[l] ? l : undefined; };
 export const moodOf = (l: OwnPlace): string => PLACES_OF[l]!.mood;
@@ -81,7 +83,7 @@ export class PlaceView {
   ground(x: number, y: number): number { const f = this.fight; return f && this.place?.ground ? this.place.ground(x - PLACES[f.place][0], y - PLACES[f.place][1]) : 0; }
 
   /** `base`: the height its floor lies at in the scene. */
-  sync(w: World, now: number, base: number, at: PlaceFrame['at']): void {
+  sync(w: World, now: number, base: number, at: PlaceFrame['at'], jolt?: PlaceFrame['jolt']): void {
     void this.prepare(w);
     const p = this.place, f = this.fight;
     if (!p || !f) { this.on = false; return; }
@@ -89,7 +91,7 @@ export class PlaceView {
     this.last = now; this.on = true;
     this.home.position.set(sceneX(px), base, sceneZ(py));
     if (!this.home.parent) this.scene.add(this.home);
-    p.frame?.({ w, now, dt, at, from: [px, py, base] });
+    p.frame?.({ w, now, dt, at, from: [px, py, base], jolt });
     this.asked = { lamps: p.lamps(w), shut: p.shut?.(w) ?? [] };
   }
 

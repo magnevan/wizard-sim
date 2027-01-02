@@ -1,0 +1,44 @@
+---
+status: proposed
+date: 2027-01-02
+topic: Enemies
+fights: [out-of-the-mine]
+fights-line: A new fight indoors, a dark mine that comes down behind you while a crowd keeps you from the rock that shuts the way out
+supersedes: [design/2027-01-02-a-mine-that-falls-in-behind-you]
+---
+# The wall, the crowd and the roof
+
+**Decision.** The falling mine is replaced by `out-of-the-mine` ("Out of the mine", in `#challenge`). Three things want all you have at the same moment: the rock in front, the goblins who came up beside it, and the roof behind. Rules: `packages/sim/src/mine.ts`; the fight: `challenges/mine-1.ts`; how it looks: `packages/client/src/view3d/places/mine.ts`.
+
+**Why.** The user on the recording of the first one (2027-01-02): "this is a very bad attempt." It set its problems out one after the other, in groups too small to matter, in plain blocks. They asked for "a very like dimly lit place", "screen shaking", "things sort of like collapsing as you walk past them", "some sort of marker on your on the edge of the screen", "a little side path" with a reward, and "trying to bang down a wall while like you know a constant barrage of enemies sort of hitting you", so that "you have to choose between sort of like getting that pressure down, or you know, getting the wall down so you can quickly escape".
+
+**What it should feel like.** You are never ready. Near silence, then the crash; a first wall under attack; a breath with one lantern; a turning to weigh up with the seconds in sight; then the last wall, with daylight coming through it a little more for each part you break.
+
+**What you choose.**
+- *At a wall:* runes on the rock, or on the crowd. They climb out of holes beside it, so they stand between you and it however you turn. A keg that goes off by the rock, or a brute's slam, breaks a quarter of it: bringing them there is a plan. Each quarter that goes throws down whoever of the crowd is by it, so the rock also answers the crowd, and you get a second or so to cast in peace.
+- *At the fork:* straight on, or the long way round for a light that makes spells strike twice as hard for 30 s, on goblins and rock alike. It costs about five seconds and a fight with three.
+- *The number at the left edge* is how many seconds until the roof is where you stand, always in sight, amber under 20 and red under 10. Off the screen it lies on the edge; on it, it rides on the roof.
+
+**How the roof works.** It comes on all the time, 2.5 u at once, and faster while the last of you is far ahead, so a lead can't be saved up. Once the last rock gives, the whole mine goes at 15 u/s until it is 9 u behind you: the end is a run. It kills whoever it falls on, goblins too. Only what is marked and lit hurts: the single stones ahead of it have a ring, while frames that give way behind you, dust and grit never harm.
+
+**For a party.** One breaks the rock while another holds the crowd, which alone you can't.
+
+**What the scripts showed.** They compare ways to play, and don't say how hard it is for a person. At the player's level, by the trial rules the user plays with:
+
+| How it plays | Out |
+| --- | --- |
+| Weighs the crowd against the rock, straight on | 6 of 24 |
+| The same, the long way round | 8 of 24 |
+| Shoots only the rock, under a ward | 0 of 24 |
+| Beats everybody in sight before it goes on | 2 of 24 |
+| Never aims at the rock: lets kegs, brutes and its own stray spells break it | 0 of 24 |
+
+**What two critics broke before it was built.** With burrows only behind you, a ward and your back to the wall won. Goblins came four at a time, which never looked like a crowd; they come in surges of four to nine now, with a few seconds between two to hit the rock. A marker that only shows what is off the screen vanishes when it matters most. A middle hall with no wall in it was crossed with Haste and fell out.
+
+**What a critic broke once it stood.** It was given only pictures of four plays, one a second, and no word of the design. It named the place, the goal and both choices, and sent it back for three things. The last rock was one long squeeze in a heap of goblins: now each quarter throws them down. The wizard was lost in the crowd: now their shape shows in gold through whoever stands before them. And the land outside looked unfinished: now it is a blaze of light that you can't see into until you are there.
+
+**The cost.** Three things at once is a lot to read in the dark. Bright floors under dark goblins, lit eyes, and no words on the ground but on the two things to pick up are there for that.
+
+**Rejected.**
+- A roof that takes a third of your health and throws you out ahead, as the first had: then the best plan is to let it.
+- Shaking all the time: after ten seconds it is nothing but tiring. The view jolts when something falls, and trembles only while the roof is near.

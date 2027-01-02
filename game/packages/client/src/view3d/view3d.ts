@@ -80,7 +80,6 @@ import { castsNow } from './lamp-shade';
 import { TownLamps, townLamps } from './town-lamps';
 import { PostView } from './post';
 import { SetPieceView } from './set-piece';
-import { MineView } from './mine';
 import { TwistView } from './twists';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
@@ -281,7 +280,6 @@ export class View3D implements GameView {
   private twists: TwistView | null = null;
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
-  private mine?: MineView;
   private under = false;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
@@ -1255,12 +1253,11 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)
-      if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.placeView().sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha)); else this.places?.hide();
+      if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.placeView().sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha), (size) => this.camera.jolt(size)); else this.places?.hide();
       const lit = !this.indoors ? undefined : this.look ? this.places?.lit() : inBarrow(w) ? this.barrow?.lit(w) : undefined;
       if (lit) (this.indoorLight ??= new IndoorLight(this.scene, this.spells.stage, this.spells.lights)).sync(w, (w.clock[0] + alpha) / 60, lit, ground, (i) => this.drawnAt(w, i, alpha), this.camera.floorSeen()); else this.indoorLight?.off();
       if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha)); else this.post?.hide();
       if (w.piece && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.piece ??= new SetPieceView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.piece?.hide();
-      if (w.mine && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.mine ??= new MineView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt); else this.mine?.hide();
       if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)

@@ -6,7 +6,7 @@
  * thought that knew of them would leave the last goblin alive to keep them away. What an enemy has begun, it reads better than a person does.
  */
 import {
-  ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
+  ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, PLACES, challengeNow, bindingsHeld, createWorld, freeBindings, mineBlock, mineLeft, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import { takesRunes } from '../../packages/sim/src/world';
 import { OFF_HAND, carries } from '../../packages/sim/src/gear';
@@ -15,7 +15,7 @@ import { elementName } from '../../packages/sim/src/elements';
 import { rules } from '@wizard-sim/rules';
 import { pieceWants } from '../../packages/sim/src/set-piece';
 import { twistWants } from '../../packages/sim/src/twists';
-import { mineFar, mineLeft, mineStep } from './mine-way';
+import { mineDetour, mineFar, mineStep } from './mine-way';
 import { walledOff } from '../../packages/sim/src/indoors';
 import { clearWay } from '../../packages/sim/src/nav';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -71,6 +71,10 @@ export interface Skill {
   ward?: string; aura?: string; weapon?: string; turret?: string;
   /** Carries a guard of these runes ('SE') and holds it up towards whoever is near whenever its hands are free or swinging, unless it is walking away. */
   shield?: string;
+  /** In a mine that comes down: beats the crowd before it goes on (`crowd`), goes on whoever is about, under a ward (`wall`), never touches the rock (`never`), or weighs them (left out). */
+  mine?: 'crowd' | 'wall' | 'never';
+  /** Goes the long way round in a mine, by what lies there. */
+  detour?: boolean;
   /** Ticks between two bouts of blows; left out: as long as between spells. */
   swing?: number;
 }
@@ -94,6 +98,8 @@ export const SKILLS = {
 
 /** Ways to play, whoever plays: what it keeps to, by what it may cast and how near it is content to be. Written `master+front`. Nobody has tuned one against another. */
 export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
+  /** In a mine that comes down (Skill.mine, Skill.detour): only the rock, only the crowd, never the rock, and by the long way round. */
+  rock: { mine: 'wall' }, crowd: { mine: 'crowd' }, patient: { mine: 'never' }, detour: { detour: true },
   /** From afar: away again as soon as they come near. */
   kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'shoot C', 'blows', 'charge'] },
   /** Among them, and stays: rings, blows, wards, walls and heals. */
@@ -372,17 +378,31 @@ export class Mind {
     this.done(input); return input;
   }
   private clears = 0;
-  /** In a mine that falls in: on along the way out, and shooting what shuts it, while nobody near is awake or the roof is about to come down here. Null: it fights. */
+  /** In a mine: places of the world to go by on the way out, once past the first wall. */
+  via: [x: number, y: number][] = [];
+  private routed: unknown = null;
+  /** In a mine that comes down: on along the way out, and shooting what shuts it, while few are near or the roof is about to come down here. Null: it fights. */
   private outward(foes: number[]): PlayerInput | null {
     const w = this.w, b = w.bodies, s = w.seats, me = this.me, x = b.x[me], y = b.y[me];
-    const near = foes.some((i) => w.mine!.st.woke[i] && Math.hypot(b.x[i] - x, b.y[i] - y) < 11 && !walledOff(w, b.x[i], b.y[i], x, y)), late = mineLeft(w, x) < 5;
+    const left = mineLeft(w, x - PLACES[w.mine!.fight.place][0]), close = foes.filter((i) => Math.hypot(b.x[i] - x, b.y[i] - y) < 7 && !walledOff(w, b.x[i], b.y[i], x, y)).length, style = this.k.mine ?? 'both';
+    // (to get on: with nobody much about, rather more where the way is open, or the roof coming. `crowd` beats everybody first, `wall` nobody)
+    if (this.k.detour && this.routed !== w.mine!.fight) { this.routed = w.mine!.fight; this.via = mineDetour(w); }
+    const block = w.mine!.fight.mine!.blocks.find((_, k) => mineBlock(w, k).whole > 0), shut = !!block && PLACES[w.mine!.fight.place][0] + block.at[0] - x < 9;
+    const near = style === 'crowd' ? close > 0 : style === 'wall' ? false : close > (shut ? 2 : 5) && !(mineBlock(w, 0).whole <= 0 && this.via.length === 5 && left > 12), late = style === 'both' ? left < 10 : left < 2.5;
     if (this.clears) { // (what it has begun to shoot with it shoots)
       if (!this.s.act) this.clears = 0; else { const at = this.s.way; this.s.way = STAY; const i = this.act(w, this.s, []); this.s.way = at; return i; }
     }
     if ((near && !late) || this.s.act || s.queueLen[me] || s.phase[me] !== PHASE.idle) return null;
-    let to = mineStep(w, x, y);
+    if (style === 'wall' && !s.ward[me] && !this.s.rest) { this.ward(); return this.act(w, this.s, []); }
+    const px = PLACES[w.mine!.fight.place][0];
+    if (left < 7 || (this.via.length && x - px > 30)) this.via.length = 0;
+    const on = mineBlock(w, 0).whole > 0 ? undefined : this.via[0]; // (somewhere it was told to go first)
+    if (on && Math.hypot(on[0] - x, on[1] - y) < 1) this.via.shift();
+    let to = on ? { x: on[0], y: on[1], breaks: -1 } : mineStep(w, x, y);
     if (to && to.breaks >= 0 && walledOff(w, x, y, to.x - 0.6, to.y)) to = mineStep(w, x, y, false);
     if (!to) return null;
+    if (!on && !close && left > 15 && this.runes(w) < 6) return quantize({ ...NO_INPUT, aimX: 32 }); // (there is time to let them come back)
+    if (style === 'never' && to.breaks >= 0) return null;
     const dx = to.x - x, dy = to.y - y, d = Math.hypot(dx, dy);
     if (to.breaks >= 0 && d < 6) {
       if (this.s.rest > 0) { this.s.rest--; return quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32 }); }

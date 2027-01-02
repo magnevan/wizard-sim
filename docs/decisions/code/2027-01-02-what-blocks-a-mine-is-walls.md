@@ -13,4 +13,4 @@ topic: Sim and determinism
 
 **Rejected.** A body with health that doesn't move: enemies would be pushed about by it, and aiming would snap to it instead of to a goblin.
 
-**Consequences.** Nine wall slots for four blocks. A new spell path that harms an area has to call `burstOnMine` itself.
+**Consequences.** Five wall slots for two blocks. The crowd's blows do nothing to a block; a keg and a brute's slam come by `blowMine`. A new spell path that harms an area has to call `burstOnMine` itself.

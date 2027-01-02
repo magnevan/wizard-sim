@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: superseded
+superseded-by: design/2027-01-02-the-wall-the-crowd-and-the-roof
 date: 2027-01-02
 topic: Enemies
 fights: [the-falling-mine]

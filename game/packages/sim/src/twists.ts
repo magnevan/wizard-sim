@@ -19,6 +19,7 @@ import { BODY, CASTERS, RUNES, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { burstPot } from './jobs';
+import { blowMine } from './mine';
 import { postWants } from './post';
 import { spawnEnemy } from './spawn';
 import { THORNS, putThorns } from './thorns';
@@ -268,7 +269,7 @@ function shortOf(w: World, s: number): number {
 /** An enemy of `arch` went down at (x, y). */
 function fell(w: World, i: number, arch: number, x: number, y: number): void {
   const q = w.twist!;
-  if (q.has[i]) { q.has[i] = 0; burstPot(w, i, x, y, TWIST.keg.reach, TWIST.keg.harm); }
+  if (q.has[i]) { q.has[i] = 0; burstPot(w, i, x, y, TWIST.keg.reach, TWIST.keg.harm); if (w.mine) blowMine(w, x, y, TWIST.keg.reach); }
   if (hasTwist(w, 'bones') && isDead(arch)) lay(w, SPOT.bones, x, y, arch);
   if (hasTwist(w, 'motes')) {
     const s = Math.max(0, nearestWizard(w, x, y)[0]), n = Math.min(TWIST.motes.most, Math.ceil(ARCHETYPES[arch].hp / TWIST.motes.per));

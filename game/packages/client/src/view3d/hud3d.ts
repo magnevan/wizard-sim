@@ -9,6 +9,7 @@
  */
 import { waitingSpots } from './homecoming';
 import { graduateSpots } from './teaching';
+import { paintRoof } from './roof-marker';
 import * as THREE from 'three';
 import { EL, WELL, onwardDark, selfWorks, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
@@ -224,6 +225,7 @@ export class Hud3D {
     o.clearRect(0, 0, this.canvas.width, this.canvas.height);
     o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, this.hudW * k, this.hudH * k);
+    if (w.mine) paintRoof(o, w, this.seat, at(this.seat)[0], this.sw, play.y1, t, (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y, g.z, true); });
   }
 
   /** The screen going dark as a camp falls asleep (sim night-camp.ts), under the HUD. */

@@ -10,7 +10,7 @@ import type { TwistKind } from '../twists';
  */
 
 /** The places a fight can have of its own, each drawn by a file of that name in the client's view3d/places/. */
-export type OwnPlace = 'post' | 'cistern' | 'barn';
+export type OwnPlace = 'post' | 'cistern' | 'barn' | 'mine';
 
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
@@ -73,18 +73,23 @@ export type Pressure = 'close' | 'far' | 'room' | 'escape' | 'react' | 'cover' |
 export const FEELINGS = ['Powerful', 'Clever', 'Tested', 'Stretched', 'Powerless', 'Relieved'] as const;
 export type Feeling = (typeof FEELINGS)[number];
 
-export interface MineBlock {
-  /** Rock that has come down already, or a tangle of timber. */
-  readonly kind: 'rocks' | 'timber';
-  /** From wall to wall across the way, in the fight's own u: its left side, its right side, and from where to where down the screen. */
-  readonly at: readonly [x1: number, y1: number, x2: number, y2: number];
-}
-/** A way whose roof falls in behind you (mine.ts), laid in the fight's `rooms`. */
+/** A mine that comes down behind the wizards while the rest run with them (mine.ts), laid in the fight's `rooms`, in the fight's own u. */
 export interface MineWay {
-  /** Where it begins, x; then each section: to what x it goes, and how many s after the one before it falls (the first: after the fight began). */
+  /** Where it begins, x; s after which its roof begins to come down, and up to what x it does so at once. */
   readonly from: number;
-  readonly sections: readonly (readonly [to: number, secs: number])[];
-  readonly blocks: readonly MineBlock[];
+  readonly begins: number;
+  readonly to: number;
+  /** By where the last wizard is, up to what x: how fast the roof comes, u/s, and how many u they may be ahead of it before it hurries. */
+  readonly roof: readonly (readonly [to: number, pace: number, lead: number])[];
+  /** Rock across the way, from wall to wall: its left side, its right side, and from where to where down the screen; and what it can take. */
+  readonly blocks: readonly { readonly at: readonly [x1: number, y1: number, x2: number, y2: number]; readonly holds: number }[];
+  /** Holes that the crowd comes out of: where they stand once they are out, and the way that leads from there into the hole (one in the floor: 0, 0). */
+  readonly burrows: readonly (readonly [x: number, y: number, dx: number, dy: number])[];
+  /**
+   * Who comes once the first wizard is past an x: s until the first wave, a wave every so many s after the one before is out, no more than `most` at once, out of which burrows, and the waves (the last three again and
+   * again; none: a breath).
+   */
+  readonly stands: readonly { readonly past: number; readonly first?: number; readonly every: number; readonly most: number; readonly from: readonly number[]; readonly waves: readonly (readonly Foe[])[] }[];
   /** Past this x a wizard is out. */
   readonly out: number;
 }
@@ -163,8 +168,8 @@ export interface Challenge {
   readonly things?: readonly Thing[];
   readonly acts?: readonly Act[];
   /**
-   * A way whose roof comes down behind you, a section at a time (mine.ts): the fight is won by who gets out at its far end, and not by beating everybody. Needs `rooms`. Everybody in it keeps their place until
-   * they see a wizard; whoever stands beyond the first screen comes in a group with `past`, before the wizards can see that place.
+   * A mine that comes down behind you (mine.ts): the fight is won by who gets out at its far end, and not by beating everybody. Needs `rooms`. Its first group keeps their places until the roof begins to fall;
+   * whoever stands beyond the first screen comes in a group with `past`, before the wizards can see that place.
    */
   readonly mine?: MineWay;
   /** Times everybody's health. */

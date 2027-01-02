@@ -23,7 +23,7 @@ import { WAVES } from './waves';
 export { LAYOUTS, type Layout } from './layouts';
 export { FEELINGS, PLACES } from './challenge';
 export { BOONS, FLOORS, SHAPES, WHOM, type Act, type Boon, type Door, type Effect, type Hall, type Part, type Spot, type Thing, type When } from './set-piece';
-export type { Challenge, Feeling, OwnPlace, Foe, Foes, Group, Guess, MineBlock, MineWay, Pressure, Round } from './challenge';
+export type { Challenge, Feeling, OwnPlace, Foe, Foes, Group, Guess, MineWay, Pressure, Round } from './challenge';
 export const ROUNDS: readonly Round[] = [MINE_1, MORE_1, CASTERS_1, POST_1, MIGHT_1, ROOMS_1, RULES_3, RULES_1, RULES_2, SIDES_1, EDGE_1, AFTER_1, GROUNDS_1, HURLS_1, THORNS_1, THORNS_2, PAIRS_1, ROUND_1, PLANS_1, WAVES];
 export const CHALLENGES: readonly Challenge[] = ROUNDS.flatMap((r) => r.fights);
 /** The six fights for the player's next sitting: on top of the fights' list (client fight-session.ts), and behind the lobby's small doors (lobby.ts). */

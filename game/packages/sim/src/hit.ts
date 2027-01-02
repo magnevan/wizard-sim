@@ -23,9 +23,10 @@ import { bulldozes, openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
 import { BURN } from './tally';
-import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
+import { isRival, EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
 import { helped } from './worn';
 import { healedInFight, metInFight } from './fighting';
+import { noMoreFreezes, rivalHarm } from './rivals';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -143,6 +144,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (w.bell && hitsBell(w, t, els, at, o)) return 0;
   const given = o; // (what leaks through a guard is hit for again, and takes the mode's share then)
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
+  if (!o.heal && w.rivals) o = { ...o, scale: o.scale * rivalHarm(w, o.source) };
   if (w.shades && !o.heal) { const k = solidShare(w, t); if (!k) return 0; if (k !== 1) o = { ...o, scale: o.scale * k, statusScale: (o.statusScale ?? 1) * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
@@ -450,11 +452,11 @@ export function dry(w: World, t: number, amount: number): void {
 /** A wet body cold enough freezes. `src`: whose cold or water it is, -1 the ground's. */
 export function tryFreeze(w: World, t: number, src = -1): void {
   const b = w.bodies;
-  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t)) freezeBody(w, t, src);
+  if (b.wet[t] > 0 && !b.frozen[t] && b.chill[t] >= STATUS.freezeMin && freezeTime(w, t) >= STATUS.freezeLeast && !w.mode.noFreeze?.(w, t) && !noMoreFreezes(w, src)) freezeBody(w, t, src);
 }
 
 /** Wizards and the guards beside them thaw sooner than enemies: they can do nothing meanwhile. */
-export const thawsSoon = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.wizard || w.bodies.kind[t] === KIND.ally;
+export const thawsSoon = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.wizard || w.bodies.kind[t] === KIND.ally || isRival(w, t);
 
 /** s that body t would freeze for now: longer the colder it is, longer the wetter, shorter the more of late it was frozen. */
 export function freezeTime(w: World, t: number): number {
@@ -466,7 +468,7 @@ export function freezeTime(w: World, t: number): number {
 /** The freeze uses up the wet and part of the chill; the rest (STATUS.freezeKeeps) waits in the ice for the thaw. */
 export function freezeBody(w: World, t: number, src = -1): void {
   const b = w.bodies;
-  const foe = b.kind[t] === KIND.wizard && src >= MAX_SEATS && b.kind[src] === KIND.enemy;
+  const foe = b.kind[t] === KIND.wizard && (src >= MAX_SEATS || isRival(w, src)) && b.kind[src] === KIND.enemy;
   b.frozen[t] = T(foe ? Math.min(STATUS.freezeByFoe, freezeTime(w, t)) : freezeTime(w, t));
   b.chill[t] *= STATUS.freezeKeeps;
   b.wet[t] = 0;

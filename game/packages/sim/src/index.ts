@@ -106,6 +106,8 @@ export * from './homecoming';
 export { glassBetween, isCoachDoor, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
+export { PLAYS, rivalPlay, rivalTier } from './rivals';
+export { RIVAL, RIVAL_TIER, type Rivals, type RivalTier } from './rival-tiers';
 export { SPOT, SPOTS, TWIST, newTwist, callsBones, type Bones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
 export { PIECE, boonsOf, pieceDoor, hasPiece, inRooms, layRooms, pieceSays, pieceWall, pieceWalls, pieceWants, soonOf, stoodBy } from './set-piece';
 export { MINE, mineBlock, mineNow, mineWall } from './mine';

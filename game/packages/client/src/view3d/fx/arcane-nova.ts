@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { burstLineHalf, DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { OnHill, leanAt } from './lean';
 import { GeyserWatch } from './geyser';
@@ -910,7 +910,7 @@ export class ArcaneNovas {
     }
     this.charging = [];
     for (let i = 0; i < MAX_SEATS; i++) {
-      const sp = w.seats.active[i] && w.seats.chargeT[i] > 0 ? chargingSpec(w, i) : null;
+      const sp = inSeat(w, i) && w.seats.chargeT[i] > 0 ? chargingSpec(w, i) : null;
       if (!sp || sp.form !== EL.arcane) { this.pressed.delete(i); continue; }
       const full = chargeTicks(sp), ticks = w.seats.chargeT[i];
       // still filling, first seen, or rewound to before this press was full: the counter says when it began. Once full it
@@ -952,7 +952,7 @@ export class ArcaneNovas {
       }
     }
     // a thrown spark homes on whoever it was thrown at until it strikes
-    for (const b of this.bursts.items) if (b.dispel && tick <= b.rec.tick && (b.rec.who < MAX_SEATS ? w.seats.active[b.rec.who] === 1 : w.bodies.kind[b.rec.who])) { b.rec.x = w.bodies.x[b.rec.who]; b.rec.y = w.bodies.y[b.rec.who]; }
+    for (const b of this.bursts.items) if (b.dispel && tick <= b.rec.tick && (b.rec.who < MAX_SEATS ? inSeat(w, b.rec.who) : w.bodies.kind[b.rec.who])) { b.rec.x = w.bodies.x[b.rec.who]; b.rec.y = w.bodies.y[b.rec.who]; }
     this.bursts.prune(tick);
     const liveKey = (k: string): boolean => this.rings.recs.some((r) => `${r.tick}:${r.who}` === k) || this.carriedRings.recs.some((r) => `${r.tick}:${r.who}` === k);
     for (const k of this.faces.keys()) if (!liveKey(k)) this.faces.delete(k);

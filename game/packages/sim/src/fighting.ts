@@ -6,7 +6,7 @@
  */
 import { drillBody, standsBy } from './archetypes';
 import { RUNES, T } from './config';
-import { KIND, MAX_SEATS, type World } from './world';
+import { isRival, KIND, MAX_SEATS, type World } from './world';
 
 const wizard = (w: World, i: number): boolean => i >= 0 && i < MAX_SEATS && w.bodies.kind[i] === KIND.wizard;
 /** An enemy who fights: not one that only stands there to be hit. */
@@ -18,6 +18,7 @@ export const fighting = (w: World, i: number): boolean => w.seats.fought[i] > 0 
 /** Body `src` hits body `t`, whatever stops the blow: if one is a wizard and the other an enemy who fights, that wizard is fighting. */
 export function metInFight(w: World, src: number, t: number): void {
   if (wizard(w, src) ? foe(w, t) : wizard(w, t) && foe(w, src)) w.seats.fought[wizard(w, src) ? src : t] = w.clock[0] + 1;
+  for (const [i, j] of [[src, t], [t, src]]) if (isRival(w, i) && j >= 0 && w.bodies.team[i] !== w.bodies.team[j]) w.seats.fought[i] = w.clock[0] + 1;
 }
 
 /** Body `src` heals body `t`: whoever heals a friend in a fight is in it as long as that friend is. */

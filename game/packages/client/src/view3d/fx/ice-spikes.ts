@@ -26,7 +26,7 @@
  */
 import * as THREE from 'three';
 import { DEPTH } from './glsl';
-import { burstLineHalf, EL, MAX_SEATS, ZONE, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, ZONE, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { caltropCount } from './caltrops-extra';
 import { GeyserWatch } from './geyser';
@@ -637,7 +637,7 @@ export class IceSpikesFx {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;
         this.bursts.push({ kind: 'burst', rec: { tick, who: e.who, x: e.x, y: e.y, r, seed: tick % 9973, path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2, T: Q.burstFront * Math.max(0.8, r / 2.5), spikes: null, density: 1, ver: 0, end: ENDS.burst });
       }
-      if (e.kind === 'cast' && w.seats.active[e.who] && isImpale(specOf(w, e.who)) && !has(e.who, 'impale')) {
+      if (e.kind === 'cast' && inSeat(w, e.who) && isImpale(specOf(w, e.who)) && !has(e.who, 'impale')) {
         const x = w.bodies.x[e.who], y = w.bodies.y[e.who];
         this.bursts.push({ kind: 'impale', rec: { tick, who: e.who, x, y, r: I.r, seed: (tick * 7 + e.who) % 9973, path: [] }, face: 0, half: Math.PI, T: I.front, spikes: null, density: 1, ver: 0, end: ENDS.impale });
       }

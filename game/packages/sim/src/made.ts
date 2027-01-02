@@ -5,6 +5,7 @@
  * why: code/2027-01-01-a-made-fight-is-its-checkpoint
  */
 import { standsBy } from './archetypes';
+import { ARCH } from './archetypes';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { BOONS, CHALLENGES, FEELINGS, FLOORS, LAYOUTS, PLACES, SHAPES, WHOM, type Act, type Challenge, type Door, type Effect, type Foe, type Foes, type Group, type Guess, type Hall, type Part, type Spot, type Thing, type When } from './challenges';
 import { len } from './geom';
@@ -286,7 +287,7 @@ function within(f: Challenge): { acts: boolean[]; reach: (x: number, y: number) 
   }
   return { acts: can, reach };
 }
-const fallsFor = (falls: string, who: string): boolean => (falls === 'any' ? !standsBy(FOE_ARCH[who as keyof typeof FOE_ARCH]) : FOE_ARCH[who as keyof typeof FOE_ARCH] === FOE_ARCH[falls as keyof typeof FOE_ARCH]);
+const fallsFor = (falls: string, who: string): boolean => (falls === 'any' ? !standsBy(FOE_ARCH[who as keyof typeof FOE_ARCH]) : FOE_ARCH[who as keyof typeof FOE_ARCH] === FOE_ARCH[falls as keyof typeof FOE_ARCH] && (who === falls || FOE_ARCH[who as keyof typeof FOE_ARCH] !== ARCH.rival));
 /** Does somebody who falls bring as many more as it takes to bring them again, with no end to it? */
 const endless = (f: Challenge): boolean => !wonByAct(f) && !!f.acts?.some(({ when: q, times, does }) => times === undefined && 'falls' in q && does.reduce((n, e) => n + (e.do === 'bring' ? e.who.filter(([w]) => fallsFor(q.falls, w)).length : 0), 0) >= (q.nth ?? 1));
 /** What is wrong with where a fight's rooms are: something of the place stands in one, or a part of them has no way in. */

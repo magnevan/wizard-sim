@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { burstLineHalf, EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
@@ -218,7 +218,7 @@ export class SteamFx {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);
         this.bursts.push({ kind: 'burst', rec: { tick: tick + heldTicks(e.els), cast: tick, who: e.who, x: e.x, y: e.y, r: e.amount ?? 3, seed: tick % 9973, n: Math.min(5, specOf(w, e.who).power), path: [] }, face, half: (e.half ?? 0.17) * Math.PI * 2 });
       }
-      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isScaldSelf(specOf(w, e.who))) {
+      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && isScaldSelf(specOf(w, e.who))) {
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who];
         if (!has(bx, by, e.who)) this.bursts.push({ kind: 'self', rec: { tick, who: e.who, x: bx, y: by, r: 0.9, seed: tick % 9973, path: [] }, face: 0, half: Math.PI });
       }

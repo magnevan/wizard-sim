@@ -29,7 +29,7 @@ import { socketHeight, turretChannels } from './turret';
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
-import { EL, MAX_SEATS, PHASE, SHAPES, alive, specOf, workAdd, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, PHASE, SHAPES, alive, specOf, workAdd, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import type { Offsets } from '../corrections';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
@@ -112,7 +112,7 @@ export function arcaneBeams(w: World, devices = true): BeamIn[] {
     out.push({ slot, n, age, x, z: y, ang: fresh || reach < 0.05 ? aim : Math.atan2(ey - y, ex - x), reach, hit: !fresh && reach < SHAPES.beamRange - 0.05, el, ...lesser });
   }
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+    if (!inSeat(w, i) || s.phase[i] !== PHASE.channel) continue;
     const spec = specOf(w, i), age = s.chanTicks[i] / 60;
     one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }

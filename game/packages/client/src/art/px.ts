@@ -153,3 +153,8 @@ export const TEAMS: TeamPal[] = [
   { main: '#8048d0', light: '#ac80f0', dark: '#46267e', deep: '#28143e', trim: '#e6d8ff', name: 'Violet' },
 ];
 
+/** An enemy wizard's robe, which no player has: soot with a red band. */
+export const RIVAL_ROBE: TeamPal = { main: '#3b3f4c', light: '#78808f', dark: '#1d2029', deep: '#101219', trim: '#d8402c', name: 'Soot' };
+/** The robe of a wizard's palette number: a seat's, or from TEAMS.length on an enemy's. */
+export const robeOf = (pal: number): TeamPal => TEAMS[pal] ?? RIVAL_ROBE;
+

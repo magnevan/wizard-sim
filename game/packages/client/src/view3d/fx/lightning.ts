@@ -24,7 +24,7 @@ import { socketHeight, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { auraReach, aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, STRUCT, wearersAbout, type World } from '@wizard-sim/sim';
+import { auraReach, aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, STRUCT, wearersAbout, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -541,7 +541,7 @@ export class LightningFx {
     }
     for (const p of caltropPops(w, EL.lightning)) this.add({ tick, kind: 'zing', x: p.x, y: p.y, x2: p.x, y2: p.y, who: p.who, fromStaff: false, n: p.n, seed: p.seed, look: EL.lightning, carry: 0 });
     for (const e of w.events) {
-      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who]) {
+      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who)) {
         const cast = specOf(w, e.who), area = blinkArea(w, e.who, cast);
         const sp = area?.spec ?? cast, nl = sp.counts[EL.lightning - 1];
         if (sp.shape === 'discharge') {
@@ -565,7 +565,7 @@ export class LightningFx {
       }
       const shot = devicePayload(e) ?? turretZap(w, e);
       if (shot === 'cue') continue;
-      const seat0 = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who], sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
+      const seat0 = e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who), sp0 = shot ?? (seat0 ? specOf(w, e.who) : null);
       // a Life heal held as an arc or placed as a strike (Lightning lending Life its shape) draws in Life's arc look, whatever look its zaps carry
       const lifeArc: boolean = seat0 ? !!sp0?.heal && sp0.form === EL.life && (sp0.shape === 'arc' || sp0.shape === 'strike') : lifeChain;
       if (seat0) lifeChain = lifeArc;
@@ -581,7 +581,7 @@ export class LightningFx {
         continue;
       }
       if (look !== EL.lightning && !this.carried.has(look)) continue;   // the stand-ins draw it
-      const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
+      const seat = e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who);
       const area = blinkArea(w, e.who, sp0), sp = area?.spec ?? sp0;
       if (sp?.heal && !lifeArc) continue;
       if (sp) { n = Math.max(1, sp.counts[EL.lightning - 1]); carry = look === EL.lightning ? 0 : sp.counts[look - 1]; shape = sp.shape; }

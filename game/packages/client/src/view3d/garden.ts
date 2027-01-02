@@ -25,7 +25,7 @@ export function gardenGlow(w: World, alpha: number, at: (i: number) => [number, 
   const i = gardenBody(w);
   if (i < 0) return;
   const [x, y] = at(i), t = (gardenTicks(w) + alpha) / 60;
-  lights.add(x, height(x, y) + GLOW.up, y + GLOW.out, GLOW.color, GLOW.strength * ease(t / 0.15) * (1 - ease((t - GARDEN.dive) / (GARDEN.for - GARDEN.dive))), GLOW.reach);
+  lights.still(x, height(x, y) + GLOW.up, y + GLOW.out, GLOW.color, GLOW.strength * ease(t / 0.15) * (1 - ease((t - GARDEN.dive) / (GARDEN.for - GARDEN.dive))), GLOW.reach);
 }
 
 /** s into its run that the guard starts to look, that he looks for, and that his head takes to go round and back; and as far as it goes (radians). */

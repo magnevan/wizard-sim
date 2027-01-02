@@ -2357,7 +2357,11 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
 #endif
 `;
 /** The shade cloudify puts on a lit surface's `reflectedLight`: clouds, leaf shade, contact shade, upright faces (it reads `normal`, `diffuseColor`, `vViewPosition` and clShadow's clSh). */
-const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
+const CLOUD_LIGHT = `{ // (the sun's light and the lamp map's: what the point lights give, as spells do, is put back at the end)
+  #ifdef CL_POINTS
+  reflectedLight.directDiffuse -= clPoints;
+  #endif
+  // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
   vec3 clW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz); float clS = cloudShade(clW);
   reflectedLight.directDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SUN), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SKY), clS);
@@ -2413,6 +2417,9 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
   reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.92, 0.92, 1.0), clDk);
   #endif
+  #endif
+  #ifdef CL_POINTS
+  reflectedLight.directDiffuse += clPoints;
   #endif
 }`;
 const cloudy = new WeakSet<THREE.Material>();

@@ -39,6 +39,14 @@ function wallOn(w: World, ax: number, ay: number, bx: number, by: number, over: 
 
 /** Does a wall of the place stand between two points? Never outdoors. */
 export const walledOff = (w: World, ax: number, ay: number, bx: number, by: number): boolean => (underRoof(w) && wallOn(w, ax, ay, bx, by, false) >= 0) || waterBetween(w, ax, ay, bx, by);
+/** From how far into a room, u, and how far to either side of its nearest spot, `seesInto` looks. */
+const LOOKS = { in: 0.7, aside: [0, -2, 2, -4, 4] } as const;
+/** Can somebody at (x, y) see into this room (x0, y0, x1, y1 of its floor) from `within` u off: is there a clear line to a spot of it near them? A room in the dark is shown from then on, before anybody is in it. */
+export function seesInto(w: World, x: number, y: number, [x0, y0, x1, y1]: readonly [number, number, number, number], within: number): boolean {
+  const into = (v: number, a: number, b: number): number => Math.max(a + LOOKS.in, Math.min(b - LOOKS.in, v));
+  for (const d of LOOKS.aside) for (const [qx, qy] of [[into(x + d, x0, x1), into(y, y0, y1)], [into(x, x0, x1), into(y + d, y0, y1)]]) if (len(qx - x, qy - y) < within && !walledOff(w, x, y, qx, qy)) return true;
+  return false;
+}
 /** Does a wall of water stand between them (lake.ts)? */
 function waterBetween(w: World, ax: number, ay: number, bx: number, by: number): boolean { const d = w.lake ? len(bx - ax, by - ay) : 0; return d > 1e-6 && waterOn(w, ax, ay, (bx - ax) / d, (by - ay) / d, d) < d; }
 

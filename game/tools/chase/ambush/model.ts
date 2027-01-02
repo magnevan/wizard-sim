@@ -26,7 +26,7 @@ export const BANK: Box[] = [
 ];
 export const STACKS: Box[] = [[-21, -9, 3.4, 1.4], [-21.5, 8, 3.4, 1.4], [18, -9.5, 3.4, 1.4], [17.5, 8, 3.4, 1.4]];
 export const DOORS = [{ x: -IX, y: 0, ux: -1, uy: 0 }, { x: 4, y: -IY, ux: 0, uy: -1 }, { x: IX, y: 0, ux: 1, uy: 0 }, { x: -4, y: IY, ux: 0, uy: 1 }] as const;
-const SOLID = [...BANK, ...STACKS];
+const SOLID = [...BANK, ...STACKS], COACH: Box = [-OX - 1.1, -GAP, 2.2, GAP * 2];
 
 const inBox = (b: Box, x: number, y: number, m: number): boolean => x > b[0] - m && x < b[0] + b[2] + m && y > b[1] - m && y < b[1] + b[3] + m;
 function cuts(b: Box, p: P, q: P, m: number): boolean {
@@ -133,7 +133,7 @@ const innerDoor = (q: P): P => { let best: P = DOORS[0], d = Infinity; for (cons
 
 export function hurt(w: World, q: Body, much: number): void {
   if (q.role === 'roper') q.rest = 100; q.hp -= much; q.down = q.role === 'captain' ? 0.3 : 0.9; q.does = 0;
-  if (q.role === 'captain' && q.hp > 0 && w.guardRest <= 0 && (w.since > 7 || (w.since > 2 && q.hp < q.max * 0.6))) call(w, ORDER.guard);
+  if (q.role === 'captain' && q.hp > 0 && w.order !== ORDER.run && w.guardRest <= 0 && (w.since > 7 || (w.since > 2 && q.hp < q.max * 0.6))) call(w, ORDER.guard);
 }
 function call(w: World, order: number): void { w.order = order; w.since = 0; w.told = 0; w.log.push({ t: w.t, order }); w.volley = 0; w.volleys = 0; if (order === ORDER.guard) w.guardRest = 22; }
 function strike(w: World, much: number): void { w.you.hp -= much; w.you.lost += much; }
@@ -293,7 +293,8 @@ export function step(w: World, inp: Input): void {
   w.t += DT; y.held -= DT; y.burst -= DT; y.shoot -= DT; y.mind = Math.min(100, y.mind + 5 * DT); y.hp = Math.min(100, y.hp + 1.5 * DT);
   if (w.order !== ORDER.quiet) w.coach = Math.min(1, w.coach + DT / 2);
   const l = Math.hypot(inp.mx, inp.my), v = y.held > 0 ? 0 : WALK / Math.max(1, l); y.vx = inp.mx * v; y.vy = inp.my * v;
-  if (inp.blink && y.mind >= 40 && y.held <= 0) { y.mind -= 40; const [ux, uy] = unit(inp.blink.x - y.x, inp.blink.y - y.y); let far = Math.min(BLINK, dist(inp.blink, y)); for (; far > 0; far -= 0.5) { const p = { x: y.x + ux * far, y: y.y + uy * far }; if (![INN, ...SOLID].some((b) => inBox(b, p.x, p.y, 0.5))) break; } y.x += ux * far; y.y += uy * far; }
+  // Blink goes past the inn and the stacks, not over the bank or the coach.
+  if (inp.blink && y.mind >= 40 && y.held <= 0) { y.mind -= 40; const [ux, uy] = unit(inp.blink.x - y.x, inp.blink.y - y.y); let far = Math.min(BLINK, dist(inp.blink, y)); for (; far > 0; far -= 0.5) { const p = { x: y.x + ux * far, y: y.y + uy * far }; if (![INN, ...SOLID].some((b) => inBox(b, p.x, p.y, 0.5)) && ![...BANK, ...(w.coach >= 1 ? [COACH] : [])].some((b) => cuts(b, y, p, 0.3))) break; } y.x += ux * far; y.y += uy * far; }
   y.x += y.vx * DT; y.y += y.vy * DT; solid(y, 0.45, false, w);
   if (inp.shoot && y.shoot <= 0 && y.held <= 0) { y.shoot = 0.75; const [ux, uy] = unit(inp.shoot.x - y.x, inp.shoot.y - y.y); w.bolts.push({ x: y.x, y: y.y, vx: ux * 24, vy: uy * 24, left: 18, yours: true }); }
   if (inp.burst && y.burst <= 0 && y.held <= 0) { y.burst = 5; w.booms.push({ x: y.x, y: y.y, r: BURST, t: -1 }); for (const q of w.gang) if (live(q) && dist(q, y) < BURST + 0.5 && clear(q, y)) hurt(w, q, 60); }
@@ -328,9 +329,11 @@ export function player(w: World, mem: { exit: number; t: number }, soft = false,
   const block = roped(mem.exit) && dist(e, y) < 9; if (block && !soft) { const a = w.t * 0.9; mx = Math.cos(a) * 0.9; my = Math.sin(a) * 0.9; }
   for (const k of w.kegs) if (k.lit && !k.gone && dist(k, y) < KEGR + 1.5) { const [ux, uy] = unit(y.x - k.x, y.y - k.y); mx = ux + mx * 0.3; my = uy + my * 0.3; }
   for (const f of foes) if (f.role === 'fencer' && dist(f, y) < 2.6) { const [ux, uy] = unit(y.x - f.x, y.y - f.y); mx += ux * 0.5; my += uy * 0.5; }
-  if (soft) return { mx, my };
+  // (over the rope: through the gap in one Blink, from as far as it carries)
+  const past = { x: e.x + e.ux * 3.2, y: e.y + e.uy * 3.2 }, blink = blinks && y.mind >= 40 && dist(past, y) < BLINK && clear(past, y, 0.35) ? past : null;
+  if (soft) return { mx, my, blink };
   const at = (block ? foes.find((f) => f.role === 'roper' && dist(f, e) < 6) : null) ?? foes.find((f) => dist(f, y) < 13);
-  return { mx, my, shoot: at ? { x: at.x + at.vx * 0.2, y: at.y + at.vy * 0.2 } : null, burst: foes.filter((f) => dist(f, y) < BURST).length >= 2, blink: blinks && y.mind >= 80 && foes.length > 3 && dist(foes[2], y) < 5 ? { x: y.x + mx * 14, y: y.y + my * 14 } : null };
+  return { mx, my, shoot: at ? { x: at.x + at.vx * 0.2, y: at.y + at.vy * 0.2 } : null, burst: foes.filter((f) => dist(f, y) < BURST).length >= 2, blink };
 }
 
 /** Somebody who stays and fights: goes for whoever is in the open, keeps off at arm's length of a spell, walks round the inn to find them, and out of an aimed shot. */

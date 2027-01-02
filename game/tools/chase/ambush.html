@@ -33,25 +33,33 @@ const TELLS = {
   [O.bows]: ['“Bows!”', 'The crossbows come out of the nearest doors together, behind their shields, and shoot on one word.'],
   [O.clear]: ['“Get clear!”', 'The fencers go indoors. Somebody has lit the powder near you.'],
   [O.guard]: ['“To me!”', 'You got to the captain. He goes through the inn, and one shield with its crossbows comes between.'],
-  [O.all]: ['“All of you, now!”', 'More fencers come out, and everybody who can fight comes at you.'],
+  [O.all]: ['“All of you, now!”', 'More fencers come out, and all of them go for you while the crossbows change doors.'],
   [O.run]: ['“Run!”', 'The captain is down, or nobody is left to fight. They leave by the ways out.'],
 };
 $('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${COL[k]}"></b>${NAME[k]}</span>`).join('');
 const touchy = matchMedia('(pointer:coarse)').matches, HELP = touchy ? 'Drag to run. Tap to shoot.' : 'WASD to run, click to shoot, Space for a burst, Shift to blink to the mouse.';
-let w, seed = 1, mem, auto = '', roof = false, go = [0, 0], touch = null, shoot = null, wantsBurst = false, wantsBlink = false, mouse = { x: 0, y: 0 }, view = { x: 0, y: 0, z: 20 }, over = 0, used = false;
+let w, seed = 1, mem, auto = '', roof = false, go = [0, 0], touch = null, shoot = null, wantsBurst = false, wantsBlink = false, mouse = null, view = { x: 0, y: 0, z: 20 }, over = 0, used = false;
 const again = () => { w = M.create(seed++); mem = { exit: 2, t: 0 }; over = 0; show(); };
 function show() { $('run').setAttribute('aria-pressed', auto === 'run'); $('fight').setAttribute('aria-pressed', auto === 'fight'); $('roof').setAttribute('aria-pressed', roof); $('say').textContent = used || auto ? '' : HELP; }
-$('again').onclick = again; $('burst').onclick = () => { wantsBurst = true; }; $('blink').onclick = () => { wantsBlink = true; };
+$('again').onclick = again;
+$('burst').onpointerdown = () => { wantsBurst = true; }; $('blink').onpointerdown = () => { wantsBlink = true; }; // (pointerdown: a second finger gives no click while the first one runs)
+for (const [i, f] of [['burst', () => { wantsBurst = true; }], ['blink', () => { wantsBlink = true; }]]) $(i).onkeydown = (e) => { if (e.code === 'Enter') f(); };
 $('run').onclick = () => { auto = auto === 'run' ? '' : 'run'; again(); }; $('fight').onclick = () => { auto = auto === 'fight' ? '' : 'fight'; again(); }; $('roof').onclick = () => { roof = !roof; show(); };
 const world = (e) => { const r = c.getBoundingClientRect(); return { x: view.x + (e.clientX - r.left - r.width / 2) / view.z, y: view.y + (e.clientY - r.top - r.height / 2) / view.z }; };
-c.onpointerdown = (e) => { if (e.pointerType === 'mouse') { shoot = world(e); touch = { mouse: true }; } else touch = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false }; c.setPointerCapture(e.pointerId); };
-c.onpointermove = (e) => {
-  mouse = world(e); if (!touch) return; if (touch.mouse) { shoot = mouse; return; }
-  const x = e.clientX - touch.x, y = e.clientY - touch.y, l = Math.hypot(x, y); if (Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0) > 10) { touch.far = true; used = true; show(); }
-  go = l < 8 ? [0, 0] : [x / l, y / l]; if (l > 60) { touch.x = e.clientX - x / l * 60; touch.y = e.clientY - y / l * 60; }
+let fires = false, lastGo = [1, 0]; // (the mouse is kept as a place on the screen: the yard moves under it)
+c.onpointerdown = (e) => {
+  c.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') { mouse = e; fires = true; return; }
+  if (touch) { tap(e); return; } // (another finger shoots while the first one runs)
+  touch = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false };
 };
-c.onpointerup = (e) => { if (touch && !touch.mouse && !touch.far && performance.now() - touch.at < 350) { shoot = world(e); setTimeout(() => { shoot = null; }, 60); } else shoot = null; touch = null; go = [0, 0]; };
-c.onpointercancel = () => { touch = shoot = null; go = [0, 0]; }; c.oncontextmenu = (e) => e.preventDefault();
+const tap = (e) => { shoot = world(e); setTimeout(() => { shoot = null; }, 60); };
+c.onpointermove = (e) => {
+  if (e.pointerType === 'mouse') { mouse = e; return; } if (touch?.id !== e.pointerId) return;
+  const x = e.clientX - touch.x, y = e.clientY - touch.y, l = Math.hypot(x, y); if (Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0) > 10) { touch.far = true; used = true; show(); }
+  go = l < 8 ? [0, 0] : [x / l, y / l]; if (l >= 8) lastGo = go; if (l > 60) { touch.x = e.clientX - x / l * 60; touch.y = e.clientY - y / l * 60; }
+};
+c.onpointerup = (e) => { if (e.pointerType === 'mouse') { fires = false; return; } if (touch?.id !== e.pointerId) return; if (!touch.far && performance.now() - touch.at < 350) tap(e); touch = null; go = [0, 0]; };
+c.onpointercancel = (e) => { if (e.pointerType === 'mouse') fires = false; else if (touch?.id === e.pointerId) { touch = null; go = [0, 0]; } }; c.oncontextmenu = (e) => e.preventDefault();
 const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 onkeydown = (e) => { if (e.code === 'Space') { wantsBurst = true; e.preventDefault(); } if (e.key === 'Shift' && !e.repeat) wantsBlink = true; if (e.code === 'KeyR') again(); if (KEY[e.code]) { keys.add(e.code); used = true; show(); e.preventDefault(); } }; onkeyup = (e) => keys.delete(e.code); onblur = () => keys.clear();
 
@@ -100,7 +108,7 @@ function frame(now) {
     due -= M.DT * 1000; if (tells()) continue; if (!used && !auto) continue;
     let inp;
     if (auto === 'run') inp = M.player(w, mem, true); else if (auto === 'fight') inp = M.fighter(w);
-    else { let v = go; if (keys.size) { v = [...keys].reduce((q, k) => [q[0] + KEY[k][0], q[1] + KEY[k][1]], [0, 0]); const l = Math.hypot(...v) || 1; v = [v[0] / l, v[1] / l]; } inp = { mx: v[0], my: v[1], shoot, burst: wantsBurst, blink: wantsBlink ? (touchy ? { x: w.you.x + v[0] * 16, y: w.you.y + v[1] * 16 } : mouse) : null }; }
+    else { let v = go; if (keys.size) { v = [...keys].reduce((q, k) => [q[0] + KEY[k][0], q[1] + KEY[k][1]], [0, 0]); const l = Math.hypot(...v) || 1; v = [v[0] / l, v[1] / l]; if (v[0] || v[1]) lastGo = v; } inp = { mx: v[0], my: v[1], shoot: fires ? world(mouse) : shoot, burst: wantsBurst, blink: wantsBlink ? (mouse ? world(mouse) : { x: w.you.x + lastGo[0] * 16, y: w.you.y + lastGo[1] * 16 }) : null }; }
     wantsBurst = wantsBlink = false; M.step(w, inp);
   }
   draw(); requestAnimationFrame(frame);

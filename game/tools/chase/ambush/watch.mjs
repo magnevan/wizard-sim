@@ -10,8 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url)), out = join(here, '../../..
 mkdirSync(out, { recursive: true });
 const run = (cmd, args, cwd) => new Promise((ok, no) => { const p = execFile(cmd, args, { cwd, maxBuffer: 1e8 }, (e, text, err) => (e ? no(new Error(`${cmd}: ${err || e.message}`)) : ok(text))); p.stdin?.end(); });
 const b = await rolldown({ input: join(here, 'play.ts'), platform: 'node', logLevel: 'silent' }); await b.write({ file: join(out, 'play.mjs'), format: 'esm' });
-// who flees; who shoots their way out; who stays and fights; and who flees from a gang placed by chance
-console.log((await Promise.all(['1,0,0', '0,0,0', '0,0,2', '1,1,0'].map((a) => run('node', [join(out, 'play.mjs'), a, out])))).join('\n'));
+// who flees; the same with Blink; who shoots their way out; who stays and fights; and who flees from a gang placed by chance
+console.log((await Promise.all(['1,0,0', '1,0,1', '0,0,0', '0,0,2', '1,1,0'].map((a) => run('node', [join(out, 'play.mjs'), a, out])))).join('\n'));
 await Promise.all(['flees-1', 'escapes-3', 'fights-3'].map(async (n) => {
   const png = join(out, `${n}.png`); await run('python3', [join(here, 'strip.py'), join(out, `${n}.json`), '3', '1.5', png, '20']);
   for (let k = 1; k <= readers; k++) { const dir = mkdtempSync(join(tmpdir(), 'reader-')); copyFileSync(png, join(dir, 'film.png')); writeFileSync(join(out, `${n}-reader-${k}.txt`), await run('claude', ['-p', '--model', 'opus', '--setting-sources', '', '--strict-mcp-config', '--allowedTools', 'Read', '--', readFileSync(join(here, 'ask.txt'), 'utf8')], dir)); }

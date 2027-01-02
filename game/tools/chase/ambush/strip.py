@@ -2,7 +2,7 @@
 import json,sys
 from PIL import Image,ImageDraw,ImageFont
 f=json.load(open(sys.argv[1]))['film'];a=float(sys.argv[2]);st=float(sys.argv[3]);out=sys.argv[4];n=int(sys.argv[5]) if len(sys.argv)>5 else 12;words='w' in sys.argv
-C={'crossbow':'#c2461f','roper':'#2f7d4f','door':'#7a3fa0','fencer':'#1f6f8f','captain':'#b8860b'}
+C={'crossbow':'#c2461f','door':'#7a3fa0','fencer':'#1f6f8f','captain':'#b8860b'}
 S=9;W,H=62*S,36*S;A=4;ft=ImageFont.load_default(18)
 OX,OY,G=27,14,3
 B=[[-29,-16,30,2],[7,-16,22,2],[-29,14,22,2],[-1,14,30,2],[-29,-14,2,11],[-29,3,2,11],[27,-14,2,11],[27,3,2,11],[-21,-9,3.4,1.4],[-21.5,8,3.4,1.4],[18,-9.5,3.4,1.4],[17.5,8,3.4,1.4]]

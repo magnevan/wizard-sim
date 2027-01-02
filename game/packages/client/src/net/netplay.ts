@@ -38,6 +38,8 @@
  *   tune    {n, at, map}                  every peer swaps to `map` (the whole tuning) at tick `at`
  * and the match keeps the schedule, so every tick, replays included, runs with the tuning it had
  * (beforeTick). A change heard after its tick rewinds to it.
+ * A trial's rules (trial-rules.ts) are part of that tuning: whoever leads picks them for the next match to begin in the fights' rooms, and
+ * `own` beside the map is what the tuning was without them. why: code/2027-01-02-a-trial-goes-with-the-matchs-tuning
  * In the lobby of the fights,
  *   made    {f, e, made: {n, by, fight}}  the game master's fight, whole, for the great door to be turned to. No step depends on it, so it needs no tick.
  *   rated   {f, e, rating}                what a player said of such a fight, for the game master beside another's page
@@ -47,7 +49,7 @@ import { RollbackSession, type AimPrediction, type Handover, type Transport } fr
 import { SIM_BUILD } from '../build-id';
 import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, checkpointOf, createWorld, inLobby, keepsGround, loadRoom, madeFight, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type Challenge, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
-import { dropTrial } from '../trial-rules';
+import { dropTrial, ownAfter, ruledBy, type Trial } from '../trial-rules';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import type { MatchJourney } from '../journeys';
 import { fromB64, toB64, type Bus } from './bus';
@@ -102,6 +104,8 @@ const REJOIN_MS = 15_000;
 const SAY_MS = [0, 250, 700, 2000];
 /** And a made fight again this often while it waits in the lobby (ms): the host has to have it before the door can lead anywhere. */
 const MADE_MS = 4000;
+/** Where a trial's rules can be picked; leaving them, the match goes by its own tuning again. */
+const FIGHT_ROOMS: readonly string[] = ['challenge', 'lobby'];
 /** A newcomer's seat starts this many ticks after the coordinator's present, so the news reaches everyone first. */
 const RESUME_AHEAD = 45;
 /** What was said during an outage arrives all at once, oldest first or shuffled: wait this long and judge by the newest. */
@@ -260,6 +264,8 @@ export class NetPlay {
   /** The match's tuning schedule, oldest first, and which entry is in force in the world now. */
   private tunes: TuneAt[] = [];
   private tuneOn = -1;
+  /** The rules this page's player has picked for the next match, while they lead. */
+  private rules: Trial | null = null;
   /** The made fight that the lobby has, and when this page last said it. */
   private made: MadeSaid | null = null;
   private saidMade = 0;
@@ -441,7 +447,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
-    dropTrial(); // (a trial is for whoever fights alone)
+    dropTrial(); // (picked alone: in the match whoever leads picks anew)
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides(), journey: this.callsIt(!!this.party?.road) };
     this.sayStart(msg);
     this.startMsg = msg;
@@ -498,16 +504,26 @@ export class NetPlay {
     for (const m of this.lobbyRoom?.members ?? []) if (players.length < MAX_SEATS && !players.includes(m.id)) players.push(m.id);
     const cheats = this.cheatsBySeat(), { from, stay } = this.seatsNext();
     if (party?.road) party = { ...party, road: onwardSeats(party.road, from.map((p, i) => (i < stay ? p : -1))) };
-    const prev = this.match;
+    const prev = this.match, tuned = this.tuningIn(room);
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev, journey: this.callsIt(!!party?.road) };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, ...tuned, prev, journey: this.callsIt(!!party?.road) };
     this.sayStart(msg);
     this.startMsg = msg; this.startSent = 0;
     this.reports.clear(); this.rejoin = null;
     this.begin(msg);
     this.message = `Moved the match to ${scenarioOfRoom(room).name}.`;
     return true;
+  }
+
+  /** Whoever leads picks the rules for the next match they begin in the fights' rooms; until they do, those go on that are on. */
+  pickRules(t: Trial): void { this.rules = t; }
+  /** The tuning of the next match, in `room`: under the rules picked for the fights, and elsewhere without them. */
+  private tuningIn(room: string): { tuning: Record<string, number>; own?: Record<string, number> } {
+    const map = this.tuning, t = this.rules, [first] = this.tunes;
+    const own = !first?.own ? map : this.tunes.length > 1 && !Object.keys(map).length ? {} : ownAfter(first.own, first.map, map);
+    if (!FIGHT_ROOMS.includes(roomOf(room))) return { tuning: own };
+    return t ? { tuning: ruledBy(own, t), own } : { tuning: map, own: first?.own && own };
   }
 
   /** The cheats on now, for the next match's seats: they follow their players, who close up over the seats of any who left. */
@@ -629,7 +645,7 @@ export class NetPlay {
   private beginNow(m: StartMsg): void {
     // The host's tuning, before the world is made (spawn-time numbers read it).
     dropTrial();
-    this.tunes = [{ n: 0, at: 0, map: m.tuning ?? {} }]; this.tuneOn = -1;
+    this.tunes = [{ n: 0, at: 0, map: m.tuning ?? {}, own: m.own }]; this.tuneOn = -1; this.rules = null;
     this.applyTuning(0);
     this.seat = m.players.indexOf(this.bus.self);
     this.players = m.players.length;
@@ -922,15 +938,17 @@ export class NetPlay {
     // A layout that doesn't come (a dealt land, on a poor line) is asked for again with the next welcome.
     if (!await loadRoom(roomOf(m.room)).then(() => true, () => false)) { r.answered = false; this.message = 'That room could not be loaded. Trying again.'; this.render(); return; }
     if (this.rejoin !== r || this.state !== 'joining') return;
+    // (made under the tuning it was made with for the others)
+    dropTrial();
+    this.tunes = m.tunes.slice(); this.tuneOn = -1; this.rules = null; this.applyTuning(0);
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room), checkpoint: m.checkpoint }); // the snapshot's layout
-    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }
+    if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { this.restoreOwnTuning(); r.answered = false; return; }
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
     this.room = m.room; this.checkpoint = m.checkpoint; this.journey = m.journey ?? { name: '' };
     const seats = m.players.map((_, i) => i);
     r.transport.self = m.seat; r.transport.since = m.at;
     this.transport = r.transport;
-    this.tunes = m.tunes.slice(); this.tuneOn = -1;
     replaceWorld(this.world, fresh);
     this.made = null;
     this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW, ROLLBACK_FAR);
@@ -1058,7 +1076,8 @@ export class NetPlay {
   proposeTuning(map: Record<string, number>): void {
     const s = this.session;
     if (!s || this.seat !== 0) return;
-    const t: TuneAt = { n: (this.tunes[this.tunes.length - 1]?.n ?? 0) + 1, at: s.tick + s.delay + 30, map };
+    const last = this.tunes[this.tunes.length - 1];
+    const t: TuneAt = { n: (last?.n ?? 0) + 1, at: s.tick + s.delay + 30, map };
     this.addTune(t);
     const msg = { t: 'tune', m: this.match, ...t } satisfies Control;
     for (const ms of [0, 250, 700]) setTimeout(() => this.bus.emit('nc', msg), ms);

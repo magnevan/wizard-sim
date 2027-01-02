@@ -2,7 +2,7 @@
 status: proposed
 date: 2027-01-02
 topic: Weapons and guards
-fights: [weapons, shields]
+fights: [shields]
 fights-line: Trial, off: you carry two of five weapons and an off hand that you choose
 ---
 # Weapons you choose and carry

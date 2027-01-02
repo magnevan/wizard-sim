@@ -34,7 +34,7 @@ import { HeatSlot, InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, T
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
-import { dropTrial, rulesOn } from './trial-rules';
+import { dropTrial, rulesIn, rulesOn } from './trial-rules';
 import { GearPanel } from './gear-panel';
 import { gearChoice } from './gear-look';
 import { TuningSaid } from './net/tuning-said';
@@ -351,6 +351,9 @@ async function boot(): Promise<void> {
       tools.online = () => n.state === 'playing';
       tools.nameOf = (seat) => (party.room && n.state === 'playing' ? n.who(seat) : `Player ${seat + 1}`);
       const said = new TuningSaid(() => (n.state === 'playing' && n.seat > 0 ? n.began.tunes[0]?.map ?? {} : null), overrides, (from, to) => {
+        const was = rulesIn(from), rules = rulesIn(to);
+        // (at the fights a sign says so all the time)
+        if (rules && rules !== was) { if (world.mode.id !== 'challenge' && !inLobby(world)) flashNote(`Rules for everybody: ${rules.name}`, 6000); return; }
         void import('./gm/knobs').then(({ changesText }) => { const text = changesText(from, to); if (text) flashNote(`Changed for everybody: ${text}`, 6000); });
       });
       n.onTuning = () => { tune.refresh(); said.changed(); };
@@ -514,7 +517,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, trial: _trial, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, weapons: () => arms.show(), toLobby: () => switchScenario(scenarioById('lobby')!), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, weapons: () => arms.show(), toLobby: () => switchScenario(scenarioById('lobby')!), rules: (t) => { if (net?.state !== 'playing') return false; net.pickRules(t); return true; }, tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

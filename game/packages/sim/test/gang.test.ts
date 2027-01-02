@@ -61,7 +61,7 @@ describe('the gang\'s plans', () => {
   it('can fail, which is said aloud and leaves them at a loss', () => {
     const w = fight('behind-the-coach-door'); let failed = 0, lost = 0;
     for (let k = 1; k < T(40); k++) {
-      if (k % T(6) === 0) for (const i of all(w, ARCH.roper)) w.bodies.down[i] = T(0.7);
+      if (now(w, 'plan') === PLAN.rope && now(w, 'told') && now(w, 't') === T(2)) w.bodies.hp[all(w, ARCH.roper)[0]] = 0; // (and the rope has nobody at its other end)
       step(w, still);
       if (now(w, 'said') !== SAID.fails || now(w, 'saidT')) continue;
       failed++;

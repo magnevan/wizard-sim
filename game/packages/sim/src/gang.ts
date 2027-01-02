@@ -42,11 +42,13 @@ export const GANG = {
     /** Crossed faster than this, u/s, it floors you for `floors` s; slower and it holds your foot for `holds` s. What either hurts. */
     fast: 7.6, floors: 0.7, holds: 0.3, hurts: 5,
     /** s before the two try again: after it caught somebody, and after one of them was hit. */
-    again: 5, hit: 3,
+    again: 5, hit: 1.6,
     /** At somebody who stands still they stop this far before them, u, and then walk it through them at this pace, u/s, until this far behind them. */
     before: 2.6, sweeps: 4.4, past: 2,
-    /** How far off they wait until somebody calls for the rope, u. */
-    lurks: 8,
+    /** At somebody who was coming and then wasn't they run it too, from no further off than this, u. */
+    runs: 6,
+    /** How far off they wait until somebody calls for the rope, and how far off the wizard has to get for them to give it up, u. */
+    lurks: 8, gives: 24,
   },
   door: {
     /** Its strength, half its width, and how far before her it is, u; how fast she turns with it, turns/s. */
@@ -292,7 +294,7 @@ function ropes(w: World, strike: Strike): void {
     const held = g.does[i] === GANGS.pulls || g.does[i] === GANGS.taut, hurt = w.clock[0] - Math.max(b.lastHit[i], b.lastHit[j]) <= 1 && w.clock[0] > 1;
     if (g.rest[i] > 0) g.rest[i]--;
     if (g.rest[j] > 0) g.rest[j]--;
-    if (held && (hurt || !able(w, i) || !able(w, j))) { letLie(w, i, R.hit); note(w, EV.ropeDrops, i); continue; }
+    if (held && (hurt || !able(w, i) || !able(w, j))) { letLie(w, i, R.hit); if (planOf(w, i) === PLAN.rope) g.now[NOW.mark]++; note(w, EV.ropeDrops, i); continue; }
     const mx = (b.x[i] + b.x[j]) / 2, my = (b.y[i] + b.y[j]) / 2, [t] = quarry(w, i, mx, my), l = len(b.x[j] - b.x[i], b.y[j] - b.y[i]);
     const on = planOf(w, i) === PLAN.rope && planOf(w, j) === PLAN.rope;
     if (t >= 0 && !on) { if (held) letLie(w, i, 0); lurk(w, i, j, t); continue; }
@@ -321,7 +323,12 @@ function ropes(w: World, strike: Strike): void {
     }
     if (g.does[i] !== GANGS.taut) continue;
     const sweeping = g.x[i] !== 0 || g.y[i] !== 0, along = (b.x[t] - mx) * g.x[i] + (b.y[t] - my) * g.y[i];
-    if (sweeping ? along < -R.past || g.t[i] > T(3) : g.t[i] > T(R.waits) && !(walks(w, t) && comesOver(w, i, j, t, R.waits + 1))) letLie(w, i, 0.3);
+    if (sweeping) { if (along < -R.past || g.t[i] > T(3)) letLie(w, i, 0.3); continue; }
+    if (g.t[i] <= T(R.waits) || (walks(w, t) && comesOver(w, i, j, t, R.waits + 1))) continue;
+    // he isn't coming: they run it at him, if he stands before it and not at the end of it
+    const rx = b.x[t] - mx, ry = b.y[t] - my, nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, off = rx * nx + ry * ny;
+    if (Math.abs(off) > R.runs || Math.abs(rx * ny - ry * nx) > l / 2 + 1) { letLie(w, i, 0.3); continue; }
+    g.t[i] = g.t[j] = 0; g.x[i] = g.x[j] = off < 0 ? -nx : nx; g.y[i] = g.y[j] = off < 0 ? -ny : ny;
   }
 }
 
@@ -524,15 +531,15 @@ const walker = (w: World): number => { for (let i = MAX_SEATS; i < MAX_BODIES; i
 
 const P = GANG.plans;
 const PLANS: readonly (Plan | null)[] = [null,
-  { // ROPE
+  { // ROPE. `mark`: how often it was made to drop. They take it up again once; the second time the plan is off
     calls: P.calls, lasts: 9, again: 5, hears: P.hears.led,
     worth: (w) => (pairOf(w) >= 0 ? 3 : 0),
     caller: voice,
     goes: (w, t, s) => {
       if (held(w, t)) return PLAN.rush;
-      const i = pairOf(w), m = ropeMid(w);
+      const m = ropeMid(w);
       if (s < 1) return GOES.on;
-      return i < 0 || !m || len(m[0] - w.bodies.x[t], m[1] - w.bodies.y[t]) > 15 ? GOES.failed : GOES.on;
+      return !m || w.gang!.now[NOW.mark] > 1 || len(m[0] - w.bodies.x[t], m[1] - w.bodies.y[t]) > GANG.rope.gives ? GOES.failed : GOES.on;
     },
   },
   { // DOOR

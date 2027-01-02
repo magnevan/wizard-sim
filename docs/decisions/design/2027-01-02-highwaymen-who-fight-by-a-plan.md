@@ -31,13 +31,16 @@ Believable here means that you can see it happen. A group whose every member sim
 - **The whistle:** they all come at once for a few seconds, and the crossbows shoot without a wait. Only the captain has one.
 - **Get in there:** you are floored or held, and whoever is near goes for you. Nobody has to stand and point for this one.
 
-**What you can do about it.** Floor, stun or freeze the one who calls before the word is out, and there is no plan. Break what it needs (a roper, the door) and it fails: they stand at a loss for a moment, and the next isn't the same again. Beat the captain and it is over.
+**What you can do about it.** Floor, stun or freeze the one who calls before the word is out, and there is no plan. Break what it needs (a roper, the door), or make them drop the rope twice, and it fails: they stand at a loss for a moment, and the next isn't the same again. Beat the captain and it is over.
 
 **The trade-off.** One plan at a time leaves some of them doing less than they could. Two at once would be harder, and nobody could tell them apart. Nobody is grabbed for long either: the rope holds a walker for 0.3 s and floors a runner for 0.7 s, since the user finds having your body taken over tiring "if it happens too much" (doc comment, 2026-12-31).
 
 **Rejected.**
 - *Each does their own clever thing:* the first version. Every one of them was new, and together they were five enemies in the same field.
 - *A plan that nobody calls:* it looks like luck, and there is nothing to break.
+- *A rope that is given up at the first hit:* nearly every plan with it was over within three seconds of the call, and a gang whose plans never work doesn't look clever. Now they take it up again once, and run it at you when you turn away from it.
 - *Pirates in tricorns, and two more looks:* the user picked the coachmen.
+
+**Measured** (scripted wizard, rules of New combat, 6 tries a fight). At the user's level it wins 18 of 24 and loses a health bar in about 70 s: 6 of 6 in "A rope across the road", 5 behind the door, 4 in the street, 3 against the captain. The expert won 24 of 24 before the rope was made more stubborn.
 
 **Record.** How it is built: [a gang with one plan](../code/2027-01-02-a-gang-with-one-plan.md). The looks are in `docs/reference/highwaymen/`, the fights in `game/packages/sim/src/challenges/gang-1.ts`.

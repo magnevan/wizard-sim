@@ -17,8 +17,12 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const TALL = 2.9, LOW = 0.9, THICK = 0.6, RISE = 0.9;
 /** A door's planks, its height and thickness, u (thick, as from the camera a shut one shows little more than its upper edge); s it swings. */
 const PLANKS = 6, HIGH = 2.1, LEAF = 0.46, SWINGS = 0.14;
-/** u either way of a door's middle that a wizard has it open. */
-const OPENS = 1;
+/** u a door hangs in from the middle of its frame, away from whoever beats on it. */
+const INSET = 0.13;
+/** u before a door that its first chevron lies, and between them. */
+const AHEAD = 3, EACH = 0.85;
+/** u before a door's middle and behind it that a wizard has it open (less behind than one stands who leans on it from the inside). */
+const OPENS = 1, SHUTS = 0.62;
 const GOLD = new THREE.Color('#ffd76a'), PALE = new THREE.Color('#d8c79f'), RED = new THREE.Color('#ff1030');
 /** The floors, from the gate inward. */
 const FLOORS = ['#6f6a66', '#7d5f45', '#75604c'] as const;
@@ -88,14 +92,14 @@ export class PostView {
     // the doors: hung at their upper end, and they swing inward
     post.doors.forEach(([x1, y1, , y2]) => {
       const long = y2 - y1, hinge = new THREE.Group(), q = ground(px + x1, py + y1);
-      hinge.position.copy(q); this.group.add(hinge);
+      hinge.position.set(q.x + INSET, q.y, q.z); this.group.add(hinge);
       const planks = Array.from({ length: PLANKS }, (_, k) => this.box(hinge, LEAF, HIGH - 0.12 * hash(k, x1), long / PLANKS - 0.04, k % 2 ? wood : pale, 0, 0.05, (k + 0.5) * (long / PLANKS)));
       for (const y of [y1, y2]) { const e = ground(px + x1, py + y); this.box(this.group, THICK + 0.14, y === y1 ? TALL - 0.3 : LOW + 0.25, 0.26, wood, e.x, e.y, e.z); }
       const way = [0, 1, 2].map((k) => {
-        const g = ground(px + x1 - 3 + k * 0.85, py + (y1 + y2) / 2), m = new THREE.Mesh(chevron().rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALE, transparent: true, depthWrite: false }));
+        const g = ground(px + x1 - AHEAD + k * EACH, py + (y1 + y2) / 2), m = new THREE.Mesh(chevron().rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALE, transparent: true, depthWrite: false }));
         m.position.set(g.x, g.y + 0.06, g.z); m.scale.setScalar(1.15); m.renderOrder = 2; m.raycast = () => {}; this.group.add(m); return m;
       });
-      const sign = plate('Way back: they can\'t follow'), s = ground(px + x1, py + y1); sign.position.set(s.x, s.y + TALL + 0.5, s.z); this.group.add(sign);
+      const sign = plate('Way back: holds them off a while'), s = ground(px + x1, py + y1); sign.position.set(s.x, s.y + TALL + 0.5, s.z); this.group.add(sign);
       this.leaves.push({ hinge, planks, way, sign, k: -1 });
     });
 
@@ -132,14 +136,16 @@ export class PostView {
     const p = w.post!, t = postNow(w)!, gap = now - this.last, dt = this.last < 0 || gap < -0.5 || gap > 1 ? 1e3 : Math.max(0, gap);
     this.last = now; this.rings.begin();
     const falls = Array.from({ length: MAX_SEATS }, (_, s) => local(s) && fallsBack(w, s)), mid = (d: number): [number, number] => [(p.at[d * 6] + p.at[d * 6 + 2]) / 2, (p.at[d * 6 + 1] + p.at[d * 6 + 3]) / 2];
-    this.arrow.sync(now * 1000, (s) => (falls[s] ? mid(roomAt(w, w.bodies.x[s])) : undefined), at, ground, false);
+    // (the wizard's own arrows lead to where those on the floor begin, so that the two never lie on each other)
+    const start = (d: number): [number, number] => { const [x, y] = mid(d); return [x - AHEAD, y]; };
+    this.arrow.sync(now * 1000, (s) => (falls[s] && at(s)[0] < start(roomAt(w, w.bodies.x[s]))[0] ? start(roomAt(w, w.bodies.x[s])) : undefined), at, ground, false);
     this.leaves.forEach((l, d) => {
       const is = p.is[d], shut = is === DOOR.shut, whole = p.hp[d] / doorHp(w), since = p.hit[d] / SIM_HZ, jolt = since < 0.35 ? (1 - since / 0.35) * Math.sin(since * 70) : 0, [mx, my] = mid(d);
       let through = false, before = false, falling = false;
       for (let s = 0; s < MAX_SEATS; s++) {
         if (w.bodies.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
         const [x, y] = at(s);
-        through ||= Math.abs(x - mx) < OPENS && Math.abs(y - my) < (p.at[d * 6 + 3] - p.at[d * 6 + 1]) / 2;
+        through ||= x > mx - OPENS && x < mx + SHUTS && Math.abs(y - my) < (p.at[d * 6 + 3] - p.at[d * 6 + 1]) / 2;
         if (local(s) && roomAt(w, x) === d) { before = true; falling ||= falls[s]; }
       }
       const to = +(shut && !through);
@@ -149,7 +155,7 @@ export class PostView {
       const gone = is === DOOR.broken ? PLANKS - 1 : Math.floor((1 - whole) * (PLANKS - 1) + 1e-6);
       l.planks.forEach((m, k) => { const order = [2, 4, 1, 3, 5, 0].indexOf(k); m.visible = order >= gone; m.position.x = 0.12 * jolt * (k % 2 ? 1 : 0.5); m.rotation.y = 0.05 * jolt * (k % 2 ? 1 : -1); });
       l.sign.visible = shut && before && !through;
-      l.way.forEach((m, k) => { m.visible = shut; m.material.color.copy(falling ? GOLD : PALE); m.material.opacity = falling ? 0.45 + 0.5 * Math.max(0, Math.sin(now * 6.5 - k * 1.1)) : before ? 0.7 : 0.3; });
+      l.way.forEach((m, k) => { m.visible = shut; m.material.color.copy(falling ? GOLD : PALE); m.material.opacity = falling ? 0.45 + 0.5 * Math.max(0, Math.sin(now * 6.5 - k * 1.1)) : before ? 0.7 : 0.45; });
     });
     const shakes = t.rattles > 0 && !t.open;
     if (this.lid) this.lid.rotation.x = t.open ? -1.9 * clamp((t.rattles - GUARD_POST.rattles) / 0.2) : shakes ? -0.16 * Math.abs(Math.sin(now * 19)) * (Math.sin(now * 5) > -0.3 ? 1 : 0) : 0;

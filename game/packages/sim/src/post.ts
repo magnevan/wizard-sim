@@ -69,8 +69,10 @@ export function slip(w: World, i: number, k: number, min: number): boolean {
   if (d < 0 || b.kind[i] !== KIND.wizard) return false;
   const q = d * 6, [x1, y1, x2, y2, ix, iy] = p.at.subarray(q, q + 6), l = len(x2 - x1, y2 - y1) || 1, side = (x: number, y: number): number => ((x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)) / l;
   const way = side(ix, iy) > 0 ? 1 : -1, in1 = side(b.x[i], b.y[i]) * way;
-  if (!p.n[PN.on] || in1 <= 0 || in1 >= min || segLen(b.x[i], b.y[i], x1, y1, x2, y2) >= min) return true;
-  const back = -way * (b.vx[i] * (y2 - y1) - b.vy[i] * (x2 - x1)) / l / T(1), far = Math.min(GUARD_POST.slides + Math.max(0, back), min - in1) * way;
+  // (how far outward this tick took it, by its feet or by a knock: whoever was inside before it is put back)
+  const out = Math.max(0, -way * ((b.vx[i] + b.kx[i]) * (y2 - y1) - (b.vy[i] + b.ky[i]) * (x2 - x1)) / l / T(1));
+  if (!p.n[PN.on] || in1 + out <= 0 || in1 >= min || segLen(b.x[i], b.y[i], x1, y1, x2, y2) >= min) return true;
+  const far = Math.min(GUARD_POST.slides + out, min - in1) * way;
   b.x[i] += ((y2 - y1) / l) * far; b.y[i] -= ((x2 - x1) / l) * far;
   return true;
 }
@@ -143,11 +145,18 @@ export function postNow(w: World): { help: number; rattles: number; open: boolea
 
 /** Which room of the row somebody at `x` is in: how many doors lie to their left, whole or broken. */
 export function roomAt(w: World, x: number): number { const p = w.post!; let n = 0; for (let d = 0; d < POST_DOORS; d++) if (p.is[d] !== DOOR.none && x > p.at[d * 6]) n++; return n; }
+/** Is there a shut door between the rooms of these two places? */
+function behindDoor(w: World, x1: number, x2: number): boolean {
+  const p = w.post!, a = roomAt(w, x1), b = roomAt(w, x2);
+  for (let d = Math.min(a, b); d < Math.max(a, b); d++) if (p.is[d] === DOOR.shut) return true;
+  return false;
+}
+
 /** Is wizard `s` losing the room they are in: too many about (a big one counts for four), somebody under the hatch in it, or little health left? It is only told, and nothing in the fight goes by it. */
 export function losing(w: World, s: number): boolean {
   const p = w.post!, b = w.bodies;
   let about = 0;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 7) about += ARCHETYPES[b.arch[i]].heavy ? 4 : 1;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 7 && !behindDoor(w, b.x[i], b.x[s])) about += ARCHETYPES[b.arch[i]].heavy ? 4 : 1;
   return about > 5 || (p.n[PN.group] > 0 && roomAt(w, p.hatch[0]) === roomAt(w, b.x[s])) || b.hp[s] < b.maxHp[s] * 0.4;
 }
 

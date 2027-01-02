@@ -4,7 +4,7 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, isMade, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, isMade, roomAt, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BOON_LOOK } from './view3d/set-piece';
@@ -259,12 +259,14 @@ export class ChallengePanel {
     if (ask) this.draw();
   }
 
-  private fellAt = -1e9;
-  /** Is this wizard to be told to fall back, now or a moment ago? It stays long enough to be read. */
+  private fellAt = -1e9; private fellIn = -1;
+  /** Is this wizard to be told to fall back, now or a moment ago in the same room? It stays long enough to be read. */
   private falls(w: World, seat: number): boolean {
     const t = w.clock[0];
-    if (fallsBack(w, seat)) this.fellAt = t;
-    return t >= this.fellAt && t - this.fellAt < T(1.5);
+    if (!w.post) return false;
+    const room = roomAt(w, w.bodies.x[seat]);
+    if (fallsBack(w, seat)) { this.fellAt = t; this.fellIn = room; }
+    return room === this.fellIn && t >= this.fellAt && t - this.fellAt < T(1.5);
   }
 
   private draw(): void {

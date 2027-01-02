@@ -15,22 +15,22 @@ Measured, the bar could hardly have worked when it was needed. With one brute be
 
 **An enemy at your heels** stays outside: the door is a wall to everybody but you, and you slide through it faster than you walk. So there is nothing to win or wait for first.
 
-**No slipping back and forth.** One way settles it: each door can save you once. What's left is hiding, which has to lose. Each door is now a good deal frailer than the barred one.
+**No slipping back and forth.** One way settles it: each door can save you once. A Retreat or a blow doesn't carry you back out either. What's left is hiding, which has to lose. Each door is now a good deal frailer than the barred one.
 
 | Plan (scripts, which prepare nothing) | The bars | The doors you walk through |
 | --- | --- | --- |
 | Behind both doors, and nothing else | Beaten at 75 s | First door gone at 17 s, second at 30 s, beaten at 43 s |
 | The player's level, holding the gate hall | Won 4 of 24 | Won 6 of 24 |
 | The same, holding the bell room | Won 2 of 24 | Won 5 of 24 |
-| The same, falling back | Won 3 of 16 | Won 8 of 24 |
+| The same, falling back | Won 3 of 16 | Won 7 of 24 |
 
-So it is about as hard as it was, perhaps a little easier, and falling back is the best plan of the three, by a margin that 24 tries can't prove.
+So it is about as hard as it was, perhaps a little easier. 24 tries don't tell the three plans apart.
 
 **Rejected.**
 - A door that can be shot through: "probably an auto win, because you can kill everything until the brute".
 - A door you can walk through both ways: stepping out, hitting and stepping in again would be free.
 - Keeping the bars beside it: a second rule for the same door. The live game master's made rooms still have doors you bar.
 
-**Open.** In co-op a friend who is left outside can still walk in, since the door lets every wizard through.
+**Open.** In co-op a friend who is left outside can still walk in, since the door lets every wizard through. But one who goes down outside can't be reached from the inside, by foot or by spell, until the door is broken.
 
 **Record.** The fight as a whole: [A guard post held room by room](2027-01-01-a-guard-post-held-room-by-room.md).

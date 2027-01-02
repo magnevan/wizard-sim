@@ -29,7 +29,7 @@ export const POST_1: Round = {
       aim: { feel: 'Stretched', most: 'room', beside: 'grows' },
       guess: {
         looks: 2, hard: 3, fun: 4, choice: 'Which room to hold and for how long: fight on where you stand, or walk back through the next door, with no way to return.',
-        why: "The scripted wizard at the player's level won 8 of 24 by falling back, 6 by holding the gate hall and 5 by holding the bell room, for 1.5 to 1.7 health bars. But it prepares nothing in the 45 seconds, and the stone it also won a third of was a 2 to the player: so a 3. Who only hides is beaten after 43 s. Fun 4 if a door saves you at least once, and less if the gate hall does it all.",
+        why: "The scripted wizard at the player's level won 7 of 24 by falling back, 6 by holding the gate hall and 5 by holding the bell room, for 1.5 to 1.7 health bars. But it prepares nothing in the 45 seconds, and the stone it also won a third of was a 2 to the player: so a 3. Who only hides is beaten after 43 s. Fun 4 if a door saves you at least once, and less if the gate hall does it all.",
       },
     },
   ],

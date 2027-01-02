@@ -31,6 +31,14 @@ describe('the guard post', () => {
     expect(w.post!.is[0]).toBe(DOOR.shut);
   });
 
+  it('is not left again by a knock or a Retreat', () => {
+    for (const from of [7.6, 8.2, 9, 11]) for (const v of [10, 20, 30, 36]) {
+      const w = world(); w.enc.state[2] = 1; tough(w); run(w, 0.1); for (const i of foes(w)) w.bodies.hp[i] = 0;
+      put(w, from, 2.3); w.bodies.kx[0] = -v; run(w, 0.8);
+      expect(w.bodies.x[0] - px, `from ${from} at ${v}`).toBeGreaterThan(7.5);
+    }
+  });
+
   it('lets a wizard back out while they make ready', () => {
     const w = world(); put(w, 10, 2.3); expect(walk(w, 1, -1)).toBeLessThan(6);
   });
@@ -83,6 +91,8 @@ describe('the guard post', () => {
     expect(fallsBack(w, 0)).toBe(false); expect(fallsBack(w, 1)).toBe(false);
     for (let k = 0; k < 6; k++) spawnEnemy(w, ARCH.swarmer, px - 1, py - 3 + k);
     expect(fallsBack(w, 0)).toBe(true);
+    for (const i of foes(w)) { w.bodies.x[i] = px + 6.5; w.bodies.y[i] = py + 2; } put(w, 9, 2.3); expect(fallsBack(w, 0)).toBe(false); // (they are behind a shut door)
+    hitDoor(w, 0, 1e3, foes(w)[0]); expect(fallsBack(w, 0)).toBe(true);
     put(w, 23, 0); expect(fallsBack(w, 0)).toBe(false);
   });
 

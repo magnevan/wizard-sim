@@ -23,7 +23,7 @@
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { bulldozes, openPrice } from './auras';
 import { hasteOf } from './structures';
-import { DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
+import { BODY, DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -352,7 +352,7 @@ export function tickEnemies(w: World): void {
       }
     } else if (b.ai[i] === AI.windup) {
       if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab || a.burrows) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
-        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? (a.burrows ? a.slamSpeed! : 0), [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
+        const flies = a.bolt ? a.bolt.speed * BODY.pace : a.grab ? a.grab.dashSpeed * BODY.pace : a.burrows ? a.slamSpeed! : 0, [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
@@ -364,7 +364,7 @@ export function tickEnemies(w: World): void {
       const bent = runs && bends(w, i);
       if (bent) { const k = (d + PAST) / (d || 1); b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; }
       else if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
-        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
+        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed * BODY.pace) : [0, 0];
         markCharge(w, i, sx + ax, sy + ay);
       }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
@@ -409,13 +409,13 @@ function manBow(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, 
     swingBow(w, i, b.face[i]);
     if (Math.abs(b.slamX[i]) > JOBS.greatSet || b.root[i]) return; // straight ahead first
     turnToward(w, i, way);
-    b.vx[i] = cosTurns(b.face[i]) * speed; b.vy[i] = sinTurns(b.face[i]) * speed;
+    b.vx[i] = cosTurns(b.face[i]) * speed * BODY.pace; b.vy[i] = sinTurns(b.face[i]) * speed * BODY.pace;
   }
 }
 
 /** Turns the bow on its post towards `want`, as far as it goes, `rate` turns a second. */
 function swingBow(w: World, i: number, want: number, rate = JOBS.greatSwings): void {
-  const b = w.bodies, most = rate / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
+  const b = w.bodies, most = (rate * BODY.pace) / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
   b.slamX[i] += Math.max(-most, Math.min(most, to - b.slamX[i]));
 }
 
@@ -425,7 +425,7 @@ function heave(w: World, i: number, a: (typeof ARCHETYPES)[number], want: number
   if (Math.abs(off) <= (heaves ? JOBS.greatSet : JOBS.greatCone) || b.root[i]) return false;
   b.slamY[i] = off < 0 ? -1 : 1;
   swingBow(w, i, b.face[i], a.turn); // as fast as the barrow comes round under it, so it never swings away from whom he is after
-  const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), a.turn! / 60), far = JOBS.greatWheel * 60;
+  const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), (a.turn! * BODY.pace) / 60), far = JOBS.greatWheel * 60;
   b.vx[i] = (cosTurns(was) - cosTurns(face)) * far; b.vy[i] = (sinTurns(was) - sinTurns(face)) * far;
   b.face[i] = face;
   return true;
@@ -535,17 +535,17 @@ const SQUARE = 0.04;
 function lookFrom(w: World, i: number, faced: number, face: number): void { w.bodies.face[i] = faced; turnToward(w, i, face, WALK_TURN); }
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */
 export function turnToward(w: World, i: number, face: number, most = 0): void {
-  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn ?? most;
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], own = a.guard?.turnRate ?? a.turn, rate = own === undefined ? most : own * BODY.pace;
   if (!rate) { b.face[i] = face; return; }
   const step = rate / 60, d = angleDiff(face, b.face[i]);
   b.face[i] += Math.max(-step, Math.min(step, d));
 }
 
-/** Walks body i towards a spot. True: a wall is in the way, and it is going round. */
+/** Walks body i towards a spot, at `speed` u/s before BODY.pace. True: a wall is in the way, and it is going round. */
 function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): boolean {
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
-  const v = speed * (detour ? 0.8 : 1);
+  const v = speed * BODY.pace * (detour ? 0.8 : 1);
   if (len(tx - b.x[i], ty - b.y[i]) < 0.3 || shunsFire(w, i, ux, uy)) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
   return detour;
@@ -621,14 +621,14 @@ function wallInReach(w: World, i: number, reach: number): number {
 
 /** A shaman or a priest looses a bolt along (dx, dy), a unit vector: what it does is an arrow's, but it is slower, and magic to look at. */
 function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
-  const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
+  const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed * BODY.pace;
   if (j < 0) return;
   w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = ARROW_R; w.missiles.life[j] = T(BOLT_REACH / v);
 }
 
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
-  const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
+  const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed * BODY.pace, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
   if (j < 0) return;
   m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = ARROW_R;
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
@@ -720,7 +720,7 @@ function bend(w: World, i: number, ux: number, uy: number): boolean {
   if (!spot) return false;
   const tx = spot[0] - b.x[i], ty = spot[1] - b.y[i], far = len(tx, ty);
   if (tx * ux + ty * uy < 0) { setAi(w, i, AI.approach); return true; }
-  const most = HUNT.bend / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - b.aiT[i] / 60));
+  const most = (HUNT.bend * BODY.pace) / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - (b.aiT[i] * BODY.pace) / 60));
   b.lockX[i] = b.x[i] + (ux * cos - uy * sin) * on; b.lockY[i] = b.y[i] + (ux * sin + uy * cos) * on;
   b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
   return false;
@@ -731,7 +731,7 @@ function runDown(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
   if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
   if (bends(w, i) && bend(w, i, ux, uy)) return;
-  const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
+  const step = Math.min(d, (c.speed * b.speedMult[i] * BODY.pace) / 60);
   b.x[i] += ux * step; b.y[i] += uy * step;
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s] || isApart(w, s)) continue;
@@ -740,13 +740,13 @@ function runDown(w: World, i: number): void {
     setAi(w, i, AI.cooldown);
     return;
   }
-  if (b.aiT[i] >= T(c.time / b.speedMult[i]) || d <= 0.1) setAi(w, i, AI.cooldown);
+  if (b.aiT[i] >= T(c.time / b.speedMult[i] / BODY.pace) || d <= 0.1) setAi(w, i, AI.cooldown);
 }
 
 function dash(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], g = a.grab!;
   const tx = b.lockX[i] - b.x[i], ty = b.lockY[i] - b.y[i], tl = len(tx, ty);
-  const step = g.dashSpeed / 60;
+  const step = (g.dashSpeed * BODY.pace) / 60;
   if (tl > 0.05) { const k = Math.min(1, step / tl); b.x[i] += tx * k; b.y[i] += ty * k; }
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s] || b.heldBy[s] >= 0) continue;
@@ -764,7 +764,7 @@ function dash(w: World, i: number): void {
     setAi(w, i, AI.grab);
     return;
   }
-  if (b.aiT[i] >= T(g.dashTime) || tl <= 0.05) setAi(w, i, AI.cooldown);
+  if (b.aiT[i] >= T(g.dashTime / BODY.pace) || tl <= 0.05) setAi(w, i, AI.cooldown);
 }
 
 function grab(w: World, i: number): void {
@@ -778,7 +778,7 @@ function grab(w: World, i: number): void {
   const toX = Math.abs(ex - b.x[i]) < Math.abs(ey - b.y[i]);
   const dx = toX ? Math.sign(ex - b.x[i]) : 0, dy = toX ? 0 : Math.sign(ey - b.y[i]);
   const atEdge = toX ? Math.abs(ex - b.x[i]) < 0.3 : Math.abs(ey - b.y[i]) < 0.3;
-  if (!atEdge) { b.vx[i] = dx * g.dragSpeed; b.vy[i] = dy * g.dragSpeed; }
+  if (!atEdge) { b.vx[i] = dx * g.dragSpeed * BODY.pace; b.vy[i] = dy * g.dragSpeed * BODY.pace; }
   // (pulled in behind it, not there at once)
   const hx = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05) - b.x[t], hy = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05) - b.y[t], k = Math.min(1, PULL / 60 / (len(hx, hy) || 1));
   b.x[t] += hx * k; b.y[t] += hy * k;

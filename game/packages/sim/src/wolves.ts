@@ -8,7 +8,7 @@
  */
 import { ARCH } from './archetypes';
 import { carterWalks } from './carter-state';
-import { T } from './config';
+import { BODY, T } from './config';
 import { isDark } from './day';
 import { EL, N_EL } from './elements';
 import { marker, taleEnded } from './folk';
@@ -120,7 +120,7 @@ function trots(w: World, k: number, tx: number, ty: number, speed: number, looks
   a[o + P.face] = (a[o + P.face] + Math.max(-0.014, Math.min(0.014, angleDiff(way, a[o + P.face]))) + 1) % 1;
   if (a[o + P.go] < 0.3) return;
   for (const off of [0, 0.08, -0.08, 0.17, -0.17]) {
-    const turn = a[o + P.face] + off, ux = cosTurns(turn), uy = sinTurns(turn), step = a[o + P.go] / 60;
+    const turn = a[o + P.face] + off, ux = cosTurns(turn), uy = sinTurns(turn), step = (a[o + P.go] * BODY.pace) / 60;
     if (!clearWay(w, x, y, x + ux * (step + 0.6), y + uy * (step + 0.6))) continue;
     a[o + P.x] = x + ux * step; a[o + P.y] = y + uy * step;
     return;

@@ -418,7 +418,7 @@ function raise(w: World): void {
 
 /** The wind out of the store holds a wizard who walks up the quay to half a wizard's pace: chill can slow them no further by much. */
 function blow(w: World): void {
-  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), most = BODY.walkSpeed * ICE.wind;
+  const b = w.bodies, [ox, oy] = byStore(w, [0, 0]), most = BODY.walkSpeed * BODY.pace * ICE.wind;
   if (harborPhase(w) !== ICE_PHASE.quay || !w.ice!.state[IS.laid]) return;
   for (let i = 0; i < MAX_SEATS; i++) {
     const x = b.x[i] - ox, y = b.y[i] - oy;

@@ -7,7 +7,7 @@
  * why: design/2026-12-29-the-village-stands-there
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { faceTo, FOLK_DOES, marker, nearest, taleOf } from './folk';
 import { len } from './geom';
 import { clearWay, wayNear } from './nav';
@@ -88,7 +88,7 @@ export function tickNeighbours(w: World, stood: boolean): void {
     if (stands(w, i, n)) { faceTo(w, i, f[S.x], f[S.y]); continue; }
     const [x, y] = placeOf(w, n);
     // (their own place may be hard by a tent: until they see it they go to him)
-    const [tx, ty] = clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : wayNear(w, i, f[S.x], f[S.y]), e = len(tx - b.x[i], ty - b.y[i]) || 1, step = Math.min(e, (ARCHETYPES[ARCH.bystander].speed * NEIGHBOURS.pace) / T(1));
+    const [tx, ty] = clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : wayNear(w, i, f[S.x], f[S.y]), e = len(tx - b.x[i], ty - b.y[i]) || 1, step = Math.min(e, (ARCHETYPES[ARCH.bystander].speed * NEIGHBOURS.pace * BODY.pace) / T(1));
     faceTo(w, i, tx, ty); b.x[i] += ((tx - b.x[i]) / e) * step; b.y[i] += ((ty - b.y[i]) / e) * step;
   }
   if (!some) f.fill(0);

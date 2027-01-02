@@ -16,7 +16,7 @@ import { ARCHETYPES } from './archetypes';
 import { bulldozes } from './auras';
 import { keepOut } from './body-ticks';
 import { WALL } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { HIT_KIND, addKnock, chillSlowOf } from './hit';
@@ -120,7 +120,7 @@ export function runBoar(w: World, i: number, strike: Strike): boolean {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy);
   if (b.aiT[i] <= 1) { b.slamX[i] = b.x[i]; b.slamY[i] = b.y[i]; }
   if (b.root[i] > 0 || d <= 0.1) return true;
-  const ux = dx / d, uy = dy / d, step = Math.min(d, (c.speed * b.speedMult[i] * (1 - chillSlowOf(b.chill[i])) * wadePace(w, i)) / 60);
+  const ux = dx / d, uy = dy / d, step = Math.min(d, (c.speed * b.speedMult[i] * BODY.pace * (1 - chillSlowOf(b.chill[i])) * wadePace(w, i)) / 60);
   // what is in front of its head; hedges give way to it
   for (let tries = 0; tries < 8; tries++) {
     const [free, k] = clipRay(w, b.x[i], b.y[i], ux, uy, b.r[i] + step + 0.05, b.team[i]);
@@ -150,7 +150,7 @@ export function runBoar(w: World, i: number, strike: Strike): boolean {
     if (!b.burn[i]) growThorns(w, b.slamX[i], b.slamY[i], ex, ey);
     b.slamX[i] = ex; b.slamY[i] = ey;
   }
-  return b.aiT[i] >= T(c.time);
+  return b.aiT[i] >= T(c.time / BODY.pace);
 }
 /** Is some of hedge k still in front of boar i? (Its own line starts right behind it.) */
 function ahead(w: World, k: number, i: number, ux: number, uy: number): boolean {

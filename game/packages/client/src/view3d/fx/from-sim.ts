@@ -15,7 +15,7 @@ import { otherChannels } from './foe-casts';
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CASTING, CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, blinkCharged, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CASTING, CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, blinkCharged, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { sprayDrop } from '../../spray-drop';
 
@@ -86,7 +86,7 @@ export function sprays(w: World, devices = true): SprayIn[] {
     out.push({ seat, kind, age, n, ...drop, reach, x, z: y, ang, heat });
   }
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+    if (!inSeat(w, i) || s.phase[i] !== PHASE.channel) continue;
     add(i, specOf(w, i), s.chanTicks[i] / 60, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], Math.atan2(s.aimY[i], s.aimX[i]));
   }
   if (devices) for (const { slot, spec, age, x, y, ex, ey } of otherChannels(w))

@@ -20,7 +20,7 @@
  * Stateless in the kit's sense: every frame is a function of the clock, the event and the kept path.
  */
 import * as THREE from 'three';
-import { burstLineHalf, EL, MAX_SEATS, possessed, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, possessed, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { OnHill } from './lean';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
@@ -600,7 +600,7 @@ export class FireWaves {
     // ring of the wave standing where it was placed (zone-sigil.ts draws its fuse)
     // Arcane on yourself (the dispel): a small quick ring of the wave round the caster as it goes off
     if (this.element === EL.arcane) for (const e of w.events) {
-      if (e.kind !== 'cast' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
+      if (e.kind !== 'cast' || e.who < 0 || e.who >= MAX_SEATS || !inSeat(w, e.who)) continue;
       const sp = specOf(w, e.who);
       if (!selfDraws(sp, EL.arcane)) continue;
       if (this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) continue;

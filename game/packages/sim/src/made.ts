@@ -5,6 +5,7 @@
  * why: code/2027-01-01-a-made-fight-is-its-checkpoint
  */
 import { standsBy } from './archetypes';
+import { ARCH } from './archetypes';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 import { BOONS, CHALLENGES, FEELINGS, FLOORS, LAYOUTS, PLACES, SHAPES, WHOM, type Act, type Challenge, type Door, type Effect, type Foe, type Foes, type Group, type Guess, type Hall, type Part, type Spot, type Thing, type When } from './challenges';
 import { len } from './geom';
@@ -22,7 +23,7 @@ export const MADE = 254;
 /** The longest a fight may be, as text. */
 export const MADE_MOST = 12000;
 /** What a made fight can't have: these need a field laid out by hand. */
-const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'water', 'next', 'look', 'mine', 'past'];
+const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'water', 'next', 'look', 'mine', 'past', 'straw'];
 
 /** Thrown while a fight is read, and caught there. */
 class Flaw extends Error {}
@@ -155,7 +156,7 @@ function setPiece(f: Obj, has: (k: string) => boolean): Pick<Challenge, 'rooms' 
 /** `layout` (one of LAYOUTS, moved by `shift`) may stand for `rocks` and `indoors`. */
 function build(v: unknown): Challenge {
   const f = obj(v, 'the fight'), has = (k: string): boolean => f[k] !== undefined && f[k] !== false, flag = <K extends string>(k: K): { [Q in K]?: true } => (has(k) ? (f[k] === true ? { [k]: true } as { [Q in K]?: true } : no(`${k} is true or left out`)) : {});
-  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'sends', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'things', 'acts', 'groups', 'aim', 'players', 'guess']);
+  only(f, 'the fight', ['id', 'name', 'made', 'place', 'start', 'layout', 'shift', 'rocks', 'indoors', 'thorns', 'sees', 'sudden', 'ready', 'spent', 'hurls', 'twist', 'rule', 'roams', 'again', 'sends', 'stone', 'might', 'tough', 'rooms', 'doors', 'dark', 'night', 'things', 'acts', 'groups', 'aim', 'players', 'guess']);
   const id = text(f.id, 'id', 50), ground = has('layout') ? LAYOUTS[one(f.layout, 'layout', Object.keys(LAYOUTS))] : undefined;
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) no('id should be lower-case words with dashes');
   if (!id.startsWith('gm-') && id.length > 47) no('id should be 47 characters at most: gm- comes before it');
@@ -203,7 +204,7 @@ function build(v: unknown): Challenge {
   if (has('aim')) { const a = obj(f.aim, 'aim'); only(a, 'aim', ['feel', 'most', 'beside']); aim = { feel: one(a.feel, 'aim.feel', FEELINGS), most: one(a.most, 'aim.most', PRESSURES), ...(a.beside === undefined ? {} : { beside: one(a.beside, 'aim.beside', PRESSURES) }) }; }
   return {
     id: id.startsWith('gm-') ? id : `gm-${id}`, name: text(f.name, 'name', 40), ...(has('made') ? { made: /^\d{4}-\d\d-\d\d$/.test(String(f.made)) ? String(f.made) : no('made is a day, as 2027-01-31') } : {}), place: one(f.place, 'place', Object.keys(PLACES) as (keyof typeof PLACES)[]),
-    ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
+    ...(start ? { start: [start[0], start[1]] as const } : {}), ...(rocks ? { rocks } : {}), ...(ground?.indoors ? { indoors: true as const } : flag('indoors')), ...flag('night'), ...(has('thorns') ? { thorns: lines(f.thorns, 'thorns') } : {}),
     ...(f.sees === undefined ? {} : { sees: num(f.sees, 'sees', 1, 30) }), ...flag('sudden'), ...(f.ready === undefined ? {} : { ready: num(f.ready, 'ready', 1, 120) }), ...(spent ? { spent } : {}), ...flag('hurls'), ...(twist ? { twist } : {}), ...(has('rule') ? { rule: text(f.rule, 'rule', 400) } : {}),
     ...flag('roams'), ...(again ? { again } : {}), ...(sends ? { sends } : {}), ...(stone ? { stone } : {}), ...(might ? { might } : {}), ...set, ...(f.tough === undefined ? {} : { tough: num(f.tough, 'tough', 0.25, 4) }), groups, ...(aim ? { aim } : {}), ...(has('players') && num(f.players, 'players', 1, 2, true) === 2 ? { players: 2 as const } : {}), guess: guess(f.guess),
   };
@@ -286,7 +287,7 @@ function within(f: Challenge): { acts: boolean[]; reach: (x: number, y: number) 
   }
   return { acts: can, reach };
 }
-const fallsFor = (falls: string, who: string): boolean => (falls === 'any' ? !standsBy(FOE_ARCH[who as keyof typeof FOE_ARCH]) : FOE_ARCH[who as keyof typeof FOE_ARCH] === FOE_ARCH[falls as keyof typeof FOE_ARCH]);
+const fallsFor = (falls: string, who: string): boolean => (falls === 'any' ? !standsBy(FOE_ARCH[who as keyof typeof FOE_ARCH]) : FOE_ARCH[who as keyof typeof FOE_ARCH] === FOE_ARCH[falls as keyof typeof FOE_ARCH] && (who === falls || FOE_ARCH[who as keyof typeof FOE_ARCH] !== ARCH.rival));
 /** Does somebody who falls bring as many more as it takes to bring them again, with no end to it? */
 const endless = (f: Challenge): boolean => !wonByAct(f) && !!f.acts?.some(({ when: q, times, does }) => times === undefined && 'falls' in q && does.reduce((n, e) => n + (e.do === 'bring' ? e.who.filter(([w]) => fallsFor(q.falls, w)).length : 0), 0) >= (q.nth ?? 1));
 /** What is wrong with where a fight's rooms are: something of the place stands in one, or a part of them has no way in. */

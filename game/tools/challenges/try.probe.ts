@@ -4,7 +4,7 @@
  * `lost` counts healths, a fall and the health got back after it too. README.md beside this file says how far to trust it.
  */
 import { it } from 'vitest';
-import { ARCHETYPES, CHALLENGES, KIND, MAX_SEATS, NO_INPUT, ROUNDS, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import { firstFoe, isRival, ARCHETYPES, CHALLENGES, KIND, MAX_SEATS, NO_INPUT, ROUNDS, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
 import { PILOTS, newMem, pilot, type Pilot } from '../packs/bench';
 
 const ids = process.env.FIGHTS?.split(',') ?? ROUNDS.find((r) => !r.players)!.fights.map((f) => f.id), N = Number(process.env.N ?? 8), CAP = 120;
@@ -20,14 +20,14 @@ function play(id: string, p: Pilot, seed: number) {
   let lost = 0, falls = 0, t = 0;
   for (; t < most(id) * 60 && !challengeNow(w)!.over; t++) {
     const foes: number[] = [];
-    for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
+    for (let i = firstFoe(w); i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
     const was = Math.max(0, b.hp[0]);
     step(w, [foes.length && !b.downed[0] ? pilot(w, p, foes, mem) : NO_INPUT, ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]);
     lost += Math.max(0, was - Math.max(0, b.hp[0])) / b.maxHp[0];
     for (const e of w.events) {
       if (e.who === 0 && e.text === 'downed') falls++;
       const from = e.by ?? e.src ?? -1;
-      if (e.kind === 'hit' && e.who === 0 && e.amount && from >= MAX_SEATS) { const k = ARCHETYPES[b.arch[from]].name; by[k] = (by[k] ?? 0) + e.amount / b.maxHp[0]; }
+      if (e.kind === 'hit' && e.who === 0 && e.amount && (from >= MAX_SEATS || isRival(w, from))) { const k = ARCHETYPES[b.arch[from]].name; by[k] = (by[k] ?? 0) + e.amount / b.maxHp[0]; }
     }
   }
   return { secs: t / 60, over: challengeNow(w)!.over, lost, falls, by };

@@ -50,18 +50,30 @@ const APART = 0.32;
 /** How much of its time it spends walking to somewhere else, and how close is there (u). */
 const WANDERS = 0.45, THERE = 0.25;
 
-interface Model { scene: THREE.Object3D; clips: Record<string, THREE.AnimationClip>; lengths: Record<string, number>; scale: number; pelt?: PeltSpec }
+/** `step`: m of ground under one round of a gait, in those whose file tells it. */
+interface Model { scene: THREE.Object3D; clips: Record<string, THREE.AnimationClip>; lengths: Record<string, number>; scale: number; pelt?: PeltSpec; step?: Record<string, number> }
 const models = new Map<string, Model | null>();
 const loader = modelLoader();
-function modelOf(kind: string): Model | null {
+function modelOf(kind: string, url = KINDS[kind].url): Model | null {
   if (!models.has(kind)) {
     models.set(kind, null);
-    loader.load(KINDS[kind].url, (g) => {
+    loader.load(url, (g) => {
       g.scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } });
       models.set(kind, { scene: g.scene, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])), lengths: Object.fromEntries(g.animations.map((c) => [c.name, c.duration])), ...(g.asset.extras as { scale: number; pelt?: PeltSpec }) });
     }, undefined, (err) => console.warn(`no ${kind}`, err));
   }
   return models.get(kind) ?? null;
+}
+
+/** The small wild ones' models (wildlife.ts), and the doe's. */
+const WILD_URLS: Record<string, string> = Object.fromEntries(Object.entries(import.meta.glob<string>('../../../../content/assets/wildlife/*.glb', { query: '?url', import: 'default', eager: true })).map(([p, url]) => [p.replace(/^.*\/|\.glb$/g, ''), url]));
+/** A wild one's model once it has loaded, or null; `ask`: only whether there is one, and it starts loading. */
+export function beastModel(kind: string, ask: true): boolean;
+export function beastModel(kind: string): Model | null;
+export function beastModel(kind: string, ask?: true): Model | null | boolean {
+  const url = WILD_URLS[kind] ?? KINDS[kind]?.url; if (!url) return ask ? false : null;
+  const m = modelOf(kind, url); if (m && !m.step) m.step = KINDS[kind]?.step;
+  return ask ? true : m;
 }
 
 /** One for whoever moves it by a story of its own: its body, its moves and s of each. Null until it has loaded. */

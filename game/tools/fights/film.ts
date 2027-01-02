@@ -2,7 +2,7 @@
  * Films a fight for the storyboard (board.mjs): who was where ten times a second, every spell, and every loss of health. It only reads the
  * world, so a replayed report and a scripted fight are filmed the same way.
  */
-import { ARCHETYPES, ATTACK, EL, KIND, MAX_SEATS, N_EL, WALL, type World } from '../../packages/sim/src';
+import { firstFoe, isRival, ARCHETYPES, ATTACK, EL, KIND, MAX_SEATS, N_EL, WALL, type World } from '../../packages/sim/src';
 import { AI, AURA_SLOTS, PHASE, WARD_SLOTS, concMax } from '../../packages/sim/src/world';
 import { auraReach, isHaste } from '../../packages/sim/src/auras';
 import { queueOf, specOf } from '../../packages/sim/src/cast';
@@ -107,7 +107,7 @@ export class Camera {
   private attacks(w: World, t: number): void {
     const b = w.bodies, m = w.missiles;
     for (let i = 0; i < m.alive.length; i++) {
-      const id = m.alive[i] && m.owner[i] >= MAX_SEATS ? this.who.get(m.owner[i]) : undefined, q = this.air.get(i);
+      const id = m.alive[i] && (m.owner[i] >= MAX_SEATS || isRival(w, m.owner[i])) ? this.who.get(m.owner[i]) : undefined, q = this.air.get(i);
       if (id === undefined) { this.air.delete(i); continue; }
       if (q && q[2] === id && Math.hypot(m.x[i] - q[5], m.y[i] - q[6]) < 2) { q[1] = t; q[5] = r1(m.x[i]); q[6] = r1(m.y[i]); } else { const shot: Film['shots'][number] = [t, t, id, r1(m.x[i]), r1(m.y[i]), r1(m.x[i]), r1(m.y[i])]; this.air.set(i, shot); this.film.shots.push(shot); }
     }
@@ -167,7 +167,7 @@ export class Camera {
     const b = w.bodies, t = r2(this.t / 60), s = w.seats;
     let runes = 0; for (let e = 0; e < N_EL; e++) runes += s.runes[e];
     this.film.you.at.push([t, r2(b.x[0]), r2(b.y[0]), r1(this.hp), r1(runes), r1(s.conc[0])]);
-    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    for (let i = firstFoe(w); i < b.kind.length; i++) {
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0 || (this.only && !this.only(w, i) && !this.last.has(i))) continue;
       let u = this.last.get(i);
       if (!u) { const a = ARCHETYPES[b.arch[i]]; u = { unit: { id: this.film.units.length, kind: a.id, max: r1(b.maxHp[i]), r: r2(b.r[i]), at: [] }, hp: b.hp[i] }; this.film.units.push(u.unit); this.last.set(i, u); this.who.set(i, u.unit.id); }

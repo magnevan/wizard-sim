@@ -24,7 +24,7 @@ export const cellAt = (w: World, x: number, y: number): number => {
   return cx < 0 || cy < 0 || cx >= d.gw || cy >= d.gh ? -1 : cy * d.gw + cx;
 };
 
-const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k === SURF.ice ? SURFACE.ice : SURFACE.fire);
+export const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k === SURF.ice ? SURFACE.ice : SURFACE.fire);
 
 /**
  * An element reaching the floor. Water floods, cold freezes water (or frosts the ground), fire burns or melts.

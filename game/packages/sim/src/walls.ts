@@ -22,11 +22,12 @@ import { terrainAlong, terrainNear } from './terrain';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
 import { HEX, hitGlass } from './enemy-magic';
+import { GANG, dropDoor } from './gang';
 import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World, inSeat } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -82,15 +83,18 @@ export const isField = (w: World, k: number): boolean => k < MAX_WALLS && (w.wal
 export const fieldTeam = (w: World, k: number) => w.walls.owner[k] === TERRAIN ? TEAM.players : w.bodies.team[w.walls.owner[k]];
 /** Is wall k a pane of glass held by an enemy's body (enemy-magic.ts)? Its pool is Walls.hp. */
 export const isEnemyGlass = (w: World, k: number): boolean => k < MAX_WALLS && w.walls.type[k] === WALL.barrier && w.walls.owner[k] >= MAX_SEATS;
+/** Is enemy's pane k no glass but a highwayman's coach door (gang.ts)? Its strength is Walls.hp. */
+export const isCoachDoor = (w: World, k: number): boolean => isEnemyGlass(w, k) && w.bodies.arch[w.walls.owner[k]] === ARCH.doorwoman;
 /** The pane enemy body i holds, or -1. */
 export function paneOf(w: World, i: number): number {
   const wl = w.walls;
-  for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === i && isEnemyGlass(w, k)) return k;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === i && isEnemyGlass(w, k) && !isCoachDoor(w, k)) return k;
   return -1;
 }
 /** An enemy's pane k is gone: burst, or let go by whoever held it (`let`). It is a while before he raises another. */
 export function breakGlass(w: World, k: number, letGo = false): void {
   const wl = w.walls, i = wl.owner[k];
+  if (isCoachDoor(w, k)) { dropDoor(w, k); return; }
   if (w.magic) w.magic.glassT[i] = T(HEX.again);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: letGo ? EV.dismiss : EV.wallBreak });
   wl.type[k] = WALL.none;
@@ -237,6 +241,7 @@ export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN,
   if (block >= 0) { hitMine(w, block, dmg, fire, by); return; }
   if (w.twist && by >= MAX_SEATS && wl.owner[k] === WILD) return; // (the ring that closes on a fight: only a wizard opens it, twists.ts)
   if (w.klass && shieldHit(w, k, dmg, disrupt)) return;
+  if (isCoachDoor(w, k)) { if ((wl.hp[k] -= fire > 0 ? dmg * GANG.door.fire : dmg) <= 0) dropDoor(w, k, true); return; } // (wood: Arcane does it no more than any blow)
   if (isEnemyGlass(w, k)) { hitGlass(w, k, dmg, disrupt); return; }
   // a force field has no hp of its own: it is held by its caster's concentration, which the blow drains, and it gives
   // way whole when that runs out (structures.ts)
@@ -489,7 +494,7 @@ export function heldBindings(w: World, seat: number): number {
 export function settleWardLife(w: World, i: number): void {
   const b = w.bodies, s = w.seats, normal = normalHp(w, i), at = wearPlace(w, i), seat = i < MAX_SEATS;
   if (at < 0) return;
-  const extra = (seat ? s.active[i] : b.kind[i]) && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (seat ? w.mode.extraLife?.(w, i) ?? 0 : 0)) : 0;
+  const extra = (seat ? inSeat(w, i) : b.kind[i]) && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (seat ? w.mode.extraLife?.(w, i) ?? 0 : 0)) : 0;
   if (Math.abs(extra - s.lifeHp[at]) < 1e-6) return;
   b.maxHp[i] = normal + extra; s.lifeHp[at] = extra;
   b.hp[i] = Math.min(b.hp[i], b.maxHp[i]);

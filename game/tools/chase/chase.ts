@@ -19,9 +19,9 @@ const CHARGERS = [ARCH.deadKnight, ARCH.cultBruiser], OWN = CHARGERS.map((a) => 
 export function chargeFrom(far: number): void { CHARGERS.forEach((a, k) => { const c = ARCHETYPES[a].charge!; c.to = OWN[k].to * far; c.time = OWN[k].time * far; }); }
 /** How fast the big ones run after you, u/s (0: as today). A trial of the page's own. */
 export function chargersRun(v: number): void { const run = HUNT.run as Record<string, number>; CHARGERS.forEach((a, k) => { run[ARCHETYPES[a].id] = v || PACE[k]; }); }
-type Line = [number, number, number, number];
+export type Line = [number, number, number, number];
 const boulder = (x: number, y: number, r: number, turn: number): Line[] => Array.from({ length: 6 }, (_, k): Line => { const p = (q: number): [number, number] => { const a = (q / 6 + turn) * 2 * Math.PI, s = r * (q % 2 ? 0.85 : 1); return [x + Math.cos(a) * s, y + Math.sin(a) * s]; }; return [...p(k), ...p((k + 1) % 6)]; });
-const BOULDERS = [[-7, 4, 1.8, 0.1], [-5, -6, 2.2, 0], [5, -4.5, 1.6, 0.05], [7, 4.5, 2.3, 0.12], [0, 9, 1.9, 0.02], [14, -2, 2, 0.1], [-15, -1, 2.1, 0.03], [13, -11, 2.4, 0.07], [-14, 11, 2.2, 0.09], [1, -13, 2, 0], [15, 11, 1.8, 0.04], [-17, -12, 1.9, 0.1], [22, 3, 2.2, 0.02], [-23, 4, 2, 0.06]] as const;
+export const BOULDERS = [[-7, 4, 1.8, 0.1], [-5, -6, 2.2, 0], [5, -4.5, 1.6, 0.05], [7, 4.5, 2.3, 0.12], [0, 9, 1.9, 0.02], [14, -2, 2, 0.1], [-15, -1, 2.1, 0.03], [13, -11, 2.4, 0.07], [-14, 11, 2.2, 0.09], [1, -13, 2, 0], [15, 11, 1.8, 0.04], [-17, -12, 1.9, 0.1], [22, 3, 2.2, 0.02], [-23, 4, 2, 0.06]] as const;
 /** What may stand on the field (u from its middle, where the wizard begins). */
 export const GROUNDS: Record<string, Line[]> = {
   open: [],

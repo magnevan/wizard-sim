@@ -4,7 +4,7 @@
  * runs in node too (test/recording-tape.test.ts).
  * why: code/2026-12-30-recordings-are-replays
  */
-import { KIND, MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, tickOf, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, tickOf, type PlayerInput, type Snapshot, type World, firstFoe, isRival } from '@wizard-sim/sim';
 import { legInputs, type LegFile } from '../match-log';
 import { checkLeg, legWorld } from '../match-replay';
 import { unpackSnap } from '../net/peer-msg';
@@ -80,9 +80,9 @@ export class Tape {
       if ((t - leg.first) % KEEP === 0) { this.kept.push({ tick: t, snap: snapshot(w) }); seen(w); }
       if (t >= this.end) break;
       const foes: number[] = [];
-      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[this.seat] && b.hp[i] > 0) foes.push(i);
+      for (let i = firstFoe(w); i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[this.seat] && b.hp[i] > 0) foes.push(i);
       this.step();
-      for (const e of w.events) if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && e.text) this.all.push({ tick: t, who: e.who, kind: 'cast', text: e.text, el: e.look ?? 0 });
+      for (const e of w.events) if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && !isRival(w, e.who) && e.text) this.all.push({ tick: t, who: e.who, kind: 'cast', text: e.text, el: e.look ?? 0 });
       for (const i of us) {
         if (b.kind[i] !== KIND.wizard) continue;
         if (!this.players.includes(i)) this.players.push(i);

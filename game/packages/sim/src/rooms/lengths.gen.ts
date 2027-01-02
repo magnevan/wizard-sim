@@ -5,5 +5,5 @@
 import type { RoomDef } from '../room';
 import { ROOM as FROM } from './trip4.gen';
 
-/** The lengths room's layout: the trip4 room's (091dc10a with what is changed). */
+/** The lengths room's layout: the trip4 room's (43abacf4 with what is changed). */
 export const ROOM = { ...FROM, id: 'lengths', ...{"starts":[[149.8,27],[151.6,27],[149.8,25.4],[151.6,25.4]]} } as const satisfies RoomDef;

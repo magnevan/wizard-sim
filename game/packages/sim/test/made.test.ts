@@ -23,7 +23,7 @@ describe('a made fight', () => {
   it('can be anything a listed one is, but for what is laid out by hand', () => {
     const bad: string[] = [];
     let n = 0;
-    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && !q.water && !q.mine && ![q.twist].flat().includes('hedge'))) {
+    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && !q.water && !q.mine && !q.straw && !q.look && ![q.twist].flat().includes('hedge'))) {
       const { step: _, ...rest } = f, back = readMade(JSON.stringify(rest)); n++;
       if (typeof back === 'string') { bad.push(`${f.id}: ${back}`); continue; }
       if (!isDeepStrictEqual(back, { ...rest, id: `gm-${f.id}`, ...(f.twist ? { twist: [f.twist].flat() } : {}) })) bad.push(`${f.id} came back another fight`);
@@ -88,7 +88,7 @@ describe('a made fight', () => {
   });
 
   it('is told a free spot for whoever stands in something, and has no flaw with them there', () => {
-    const w = createWorld(1, 1, { room: 'challenge' }), who = [['brute', -26, 0], ['powder goblin', -25, -3]], at = { layout: undefined, shift: undefined, ready: undefined, rule: undefined, place: 'crossroads' };
+    const w = createWorld(1, 1, { room: 'challenge' }), who = [['brute', -26, 0], ['powder goblin', -26, -1]], at = { layout: undefined, shift: undefined, ready: undefined, rule: undefined, place: 'crossroads' };
     const crowd = (later: unknown): Challenge => made({ ...at, groups: [{ who: [['goblin', 0, -11]] }, { who: later }] }), flaws = fightFlaws(crowd(who), w);
     expect(flaws).toHaveLength(2);
     const moved = flaws.map((f, k) => { const [, x, y] = /: (-?\d+), (-?\d+) is free$/.exec(f)!; return [who[k][0], Number(x), Number(y)]; });

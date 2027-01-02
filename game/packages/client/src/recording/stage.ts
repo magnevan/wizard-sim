@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, challengeNow, chiefOf, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, KIND, MAX_BODIES, MAX_SEATS, QUEUE_MAX, challengeNow, chiefOf, HOUR, isDark, moment, townLamp, hasTwist, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { Captions } from '../captions';
@@ -30,12 +30,16 @@ import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
 import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
-import { MOODS, applyMood, skyOf, sunAt, type Mood } from '../world/mood';
+import { MOODS, applyMood, nightK, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
 import { MineView } from '../view3d/mine';
 import { TwistView } from '../view3d/twists';
+import { GangView, gangBodyFx } from '../view3d/gang';
+import { highwaymanBodyFx } from '../view3d/highwayman-moves';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
+import { setHour } from '../world/hours';
+import { setGrade } from '../view3d/fx/stage';
 import { setupStage } from '../world/stage-lights';
 import grassUrl from '../../../../content/generated/textures/lawn.png?url';
 
@@ -92,12 +96,15 @@ export class Stage implements Watched {
   private readonly hurls = new HurlView();
   private drums: WarDrums | null = null;
   private twists: TwistView | null = null;
+  private gang: GangView | null = null;
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private mine?: MineView;
   private places: PlaceView | null = null;
-  /** The light of a fight's own place, while one is drawn. */
+  /** The light of a fight's own place, while one is drawn, or the night's. */
   private own: Mood | null = null;
+  /** Which light it is: a mood's name, `day` or `night`. */
+  private light = 'day';
   /** Is it dimmed for a fight under ground, and the sun and sky as they are without. */
   private under = false; private was: [number, number] | null = null;
   private risen: DeadRise | null = null;
@@ -235,7 +242,7 @@ export class Stage implements Watched {
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
     this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
-    this.magic?.rewind(w); this.shades?.startOver(); this.lamps?.startOver();
+    this.magic?.rewind(w); this.gang?.rewind(w.clock[0]); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
   }
@@ -268,6 +275,7 @@ export class Stage implements Watched {
     if (hasTwist(w, 'bones') || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
+    if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w);
     this.spells.afterStep(w);
     this.core.noteStep(w);
     for (const e of w.events) {
@@ -307,7 +315,7 @@ export class Stage implements Watched {
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? momentBodyFx(w, i, more) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? momentBodyFx(w, i, more) ?? highwaymanBodyFx(w, i, alpha) ?? gangBodyFx(w, i, alpha) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
@@ -325,6 +333,7 @@ export class Stage implements Watched {
     if (w.piece) (this.piece ??= new SetPieceView(this.scene)).sync(w, now, at, ground, 0); else this.piece?.hide();
     if (w.mine) (this.mine ??= new MineView(this.scene)).sync(w, now, ground, 0); else this.mine?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
+    if (GangView.shows(w)) (this.gang ??= new GangView(this.scene)).sync(w, now, alpha, at, ground); else this.gang?.hide();
     this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();
@@ -335,8 +344,14 @@ export class Stage implements Watched {
 
   /** To a fight's own place and back to the field. */
   private goPlace(w: World, now: number, at: (i: number) => readonly [number, number]): void {
-    const look = lookOf(w), to = look ? MOODS[moodOf(look)] : null;
-    if (to !== this.own) { applyMood(look ? moodOf(look) : 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }); this.own = to; this.under = false; this.was = null; }
+    const look = lookOf(w), night = !look && (!!challengeNow(w)?.fight.night || isDark(w)), to = look ? moodOf(look) : night ? 'night' : 'day';
+    if (to !== this.light) {
+      const st = { renderer: this.renderer, scene: this.scene, sun: this.sun }, m = applyMood(night ? 'golden' : to, st);
+      setGrade(0); this.own = night ? setHour(HOUR.late, st, true) : look ? m : null;
+      this.light = to; this.under = false; this.was = null; this.spells.lights.dark = nightK(this.own ?? MOODS.day);
+    }
+    // (by night a light goes with each wizard, as in the game)
+    if (night) this.spells.lights.carried(Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && w.bodies.kind[s] === KIND.wizard).map((s) => { const [x, y] = at(s); return new THREE.Vector3(sceneX(x), 0, sceneZ(y)); }), 1);
     this.field.visible = !look; if (this.stones) this.stones.visible = !look;
     if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at); else this.places?.hide();
   }

@@ -9,7 +9,7 @@ const { looses: LOOSES, kicks: KICK } = CROSSBOW;
 
 export function highwaymanBodyFx(w: World, i: number, alpha: number): BodyFx | null {
   const b = w.bodies;
-  if (b.arch[i] !== ARCH.highwayman || b.kind[i] !== KIND.enemy || !alive(w, i) || b.frozen[i] || b.stun[i] > 0) return null;
+  if ((b.arch[i] !== ARCH.highwayman && b.arch[i] !== ARCH.crossbow) || b.kind[i] !== KIND.enemy || !alive(w, i) || b.frozen[i] || b.stun[i] > 0) return null;
   const t = (b.aiT[i] + alpha) / SIM_HZ, reload = liveMeta(HIGHWAYMAN_MODEL)?.clips.reload?.duration ?? 1.6;
   const fx = (move: string, at: number): BodyFx => ({ lift: 0, lean: 0, away: [1, 0], flash: 0, move, t: at, loop: false });
   if (b.ai[i] === AI.windup) return fx('shoot', Math.min(1, t / windupOf(w, i)) * LOOSES);

@@ -7,7 +7,7 @@
  * Stateless: each frame is a function of the seat's windup timer (and the sub-tick alpha), so rollback draws it the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, PHASE, RHYTHM, T, hasteOf, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, PHASE, RHYTHM, T, hasteOf, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { ParticleBatch } from './particles';
 import { palOf } from './standins';
 
@@ -83,7 +83,7 @@ export class WindupTells {
     const s = w.seats;
     for (let i = 0; i < MAX_SEATS; i++) {
       const b = this.batches[i];
-      if (!s.active[i] || s.phase[i] !== PHASE.windup) { b.mesh.visible = false; continue; }
+      if (!inSeat(w, i) || s.phase[i] !== PHASE.windup) { b.mesh.visible = false; continue; }
       let spec;
       try { spec = specOf(w, i); } catch { b.mesh.visible = false; continue; }
       if (spec.shape === 'blink') { b.mesh.visible = false; continue; }

@@ -13,7 +13,7 @@ import { Mind, SKILLS } from '../wizard/mind';
 import { LAYOUTS } from '../../packages/sim/src/challenges/layouts';
 import { fightsOf } from './companies';
 
-const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; rules: Record<string, number>; trial?: string; shard: number; of: number; film?: string };
+const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; from: number; rules: Record<string, number>; trial?: string; shard: number; of: number; film?: string };
 for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (typeof t?.[last] !== 'number') throw new Error(`no number ${path} in config.ts`); t[last] = v; }
 if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial} in trial-rules.ts`); for (const [id, v] of Object.entries(t.set)) findTunable(id)!.set(v); }
 const first = CHALLENGES.length, fights = fightsOf(o.layouts, o.companies);
@@ -22,10 +22,10 @@ if (CHALLENGES.length > MADE) throw new Error(`${CHALLENGES.length - first} figh
 await loadRoom('challenge');
 let i = 0;
 for (let k = 0; k < o.n; k++) for (const f of fights) for (const way of o.ways) if (i++ % o.of === o.shard) {
-  const seed = 11 + k * 7, w = createWorld(seed, 1, { room: 'challenge', checkpoint: f.id }), b = w.bodies, [px, py] = PLACES[f.place], layout = LAYOUTS[f.id.split(':')[0]];
+  const seed = 11 + (o.from + k) * 7, w = createWorld(seed, 1, { room: 'challenge', checkpoint: f.id }), b = w.bodies, [px, py] = PLACES[f.place], layout = LAYOUTS[f.id.split(':')[0]];
   b.x[0] += ((seed * 7) % 5) * 0.4 - 0.8; b.y[0] += ((seed * 3) % 5) * 0.3 - 0.6;
-  // (the one who holds is pulled back to a spot, as strongly as by a stone it was told to charge: mind.ts)
-  const hold = layout.hold!, ground = way === 'holds' ? { waits: () => false, toward: () => undefined, middle: () => [px + hold[0], py + hold[1]] as const, r: 2 } : undefined;
+  // (the one who holds is pulled back to a spot, and the one who blocks to the middle of the wall's opening, as strongly as by a stone it was told to charge: mind.ts)
+  const hold = way === 'blocks' ? [0, -4] : layout.hold!, ground = way === 'holds' || way === 'blocks' ? { waits: () => false, toward: () => undefined, middle: () => [px + hold[0], py + hold[1]] as const, r: way === 'blocks' ? 1 : 2 } : undefined;
   const mind = new Mind(w, SKILLS[o.skill], seed, 0, undefined, undefined, ground), cam = new Camera(w);
   let inside = 0, on = 0;
   for (let t = 0; t < 150 * 60 && !challengeNow(w)!.over; t++) {

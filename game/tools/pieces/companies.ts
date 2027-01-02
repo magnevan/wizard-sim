@@ -22,3 +22,4 @@ export const fightsOf = (layouts: readonly string[], companies: readonly string[
   const at = LAYOUTS[l], who = COMPANIES[c].who.map(([kind, x, y, el], k): Foes => (at.other && k % 2 ? [kind, x + at.other[0], y + at.other[1], el] : [kind, x, y, el]));
   return { id: `${l}:${c}`, name: `${at.says}: ${COMPANIES[c].says}`, place: 'verge', start: [0, 4], sudden: true, ...(at.rocks && { rocks: at.rocks }), ...(at.indoors && { indoors: true }), groups: [{ who }], guess: { looks: 3, hard: 3, fun: 3, choice: '-', why: '-' } };
 }));
+export { LAYOUTS };

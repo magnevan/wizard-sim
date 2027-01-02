@@ -11,7 +11,7 @@ import type { Place, PlaceFrame, PlaceLamp } from '../places';
 import { MineDust } from './mine-dust';
 
 /** u: a cell of the rock, how high it stands at the most, how high it may for each u it lies south of a floor, and how far round the rooms it is drawn. */
-const CELL = 0.5, TALL = 3.8, RISE = 0.9, ROUND = 7;
+const CELL = 0.5, TALL = 3.8, RISE = 0.9, ROUND = 8;
 /** u from the wizard to each side within which lamps burn and fallen rock is drawn. */
 const SEEN = 42;
 /** A frame: how high, how thick its timber, how far its beam reaches from the wall, u between two; u past it that a wizard is when it goes, and s it takes to fall. */
@@ -83,9 +83,15 @@ class MinePlace implements Place {
     // the day behind the last rock, and what of it comes in as that sinks
     const last = way.blocks[way.blocks.length - 1].at;
     for (let k = 0; k < 7; k++) {
-      const y = last[1] + 0.5 + ((last[3] - last[1] - 1) * (k + 0.5)) / 7, long = 9 + 6 * hash(k, 21), half = 0.16 + 0.14 * hash(k, 22), open = half * 4.5, lean = ((y - (last[1] + last[3]) / 2) / 3.5) * 2.4 + (hash(k, 23) - 0.5) * 1.5;
-      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -half, 0, 0, half, -long, 0, lean - open, -long, 0, lean + open], 3)).setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0], 4)).setIndex([0, 2, 1, 1, 2, 3]);
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: DAY, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      const y = last[1] + 0.5 + ((last[3] - last[1] - 1) * (k + 0.5)) / 7, long = 9 + 6 * hash(k, 21), half = 0.3 + 0.2 * hash(k, 22), open = half * 4, lean = ((y - (last[1] + last[3]) / 2) / 3.5) * 2.4 + (hash(k, 23) - 0.5) * 1.5;
+      // soft across and along: a hard edge on the floor would read as the mark of a blow
+      const at: number[] = [], tint: number[] = [], index: number[] = [], A = 8, B = 6;
+      for (let a = 0; a <= A; a++) for (let b = 0; b <= B; b++) {
+        const u = a / A, v = (b / B) * 2 - 1; at.push(-long * u, 0, lean * u + v * (half + (open - half) * u)); tint.push(1, 1, 1, (1 - v * v) ** 2 * (1 - u) ** 1.5 * smooth(0, 0.1, u));
+        if (a < A && b < B) { const q = a * (B + 1) + b; index.push(q, q + B + 1, q + 1, q + 1, q + B + 1, q + B + 2); }
+      }
+      const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('color', new THREE.Float32BufferAttribute(tint, 4)).setIndex(index);
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfff0dc, vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
       m.position.set(last[0], 0.06, y); m.renderOrder = 4; m.raycast = () => {}; this.group.add(m); this.rays.push(m);
     }
     this.group.add(this.dust.points);
@@ -122,6 +128,12 @@ class MinePlace implements Place {
           }
         }
       }
+    }
+    // the southern rim goes down to the ground, or whatever a spell does out there shows from under it
+    const drawn = (i: number, j: number): boolean => j < ny && Math.min(D[at(i, j)], D[at(i, j + 1)], D[at(i + 1, j + 1)], D[at(i + 1, j)]) <= ROUND - 1 && x0 + i * CELL <= mouth;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (drawn(i, j) && !drawn(i, j + 1)) {
+      const a = corner(i, j + 1), b = corner(i + 1, j + 1), low = (v: number[]): number[] => [v[0], -0.2, v[2]];
+      pos.push(...a, ...low(a), ...low(b), ...a, ...low(b), ...b); for (let k = 0; k < 6; k++) col.push(DEEP.r, DEEP.g, DEEP.b);
     }
     const add = (p: number[], q: number[], flat: boolean): void => {
       const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(q, 3)); g.computeVertexNormals();
@@ -194,7 +206,7 @@ class MinePlace implements Place {
       for (let u = a; u < b; u += 0.95) if (rnd() > 0.1) { const d = 0.16 * (rnd() - 0.5); q.timber(spot(u - d, -1.15, 0.05), spot(u + d, 1.15, 0.05), 0.3, 0.1, [0, 0, 1], rnd() > 0.5 ? '#6a5a4c' : '#5c5048', rnd); }
       for (const v of [-0.72, 0.72]) for (let u = a - 0.72; u < b; u += 6) { const u2 = Math.min(b + (t + 2 < track.length ? 0.72 : 0), u + 6) - 0.03; if (along) q.box('iron', u + 0.03, u2, at + v - 0.05, at + v + 0.05, 0.08, 0.17); else q.box('iron', at + v - 0.05, at + v + 0.05, u + 0.03, u2, 0.08, 0.17); }
     }
-    for (const m of q.meshes(stuffs())) { m.castShadow = false; this.group.add(m); }
+    for (const m of q.meshes(stuffs())) { m.castShadow = false; m.renderOrder = -2; this.group.add(m); } // before the glare at the mouth, which lies over it
   }
 
   /** Rock across the way: pale, in rows that lie on one another. The top of its middle goes first, so that a gap opens in it; the lowest row stays to the last, since nobody gets through till then. */
@@ -207,7 +219,7 @@ class MinePlace implements Place {
         e.set(h(2) * 6, h(3) * 6, h(4) * 6); o.position.set(x + 0.3 * (h(5) - 0.5), 0.3 + row * 0.78, y + 0.3 * (h(6) - 0.5)); o.quaternion.setFromEuler(e); o.scale.set(s, s * 0.85, s); o.updateMatrix();
         at.push(o.matrix.clone()); goes.push(row ? 0.15 * row + 0.42 * (1 - Math.min(1, Math.abs(y - (y1 + y2) / 2) / ((y2 - y1) / 2))) + 0.13 * h(7) : 0.3 * h(7)); shade.push(0.8 + 0.4 * h(8));
       }
-      const mesh = new THREE.InstancedMesh(stone, rock('#ffffff'), at.length); at.forEach((m, k) => { mesh.setMatrixAt(k, m); mesh.setColorAt(k, c.set('#7f7d79').multiplyScalar(shade[k])); });
+      const mesh = new THREE.InstancedMesh(stone, rock('#ffffff'), at.length); at.forEach((m, k) => { mesh.setMatrixAt(k, m); mesh.setColorAt(k, c.set('#74767e').multiplyScalar(shade[k])); });
       mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = () => {}; this.group.add(mesh); this.piles.push({ mesh, at, goes }); this.parts.push(MINE.parts);
     }
   }
@@ -289,7 +301,7 @@ class MinePlace implements Place {
       p.mesh.position.x = shakes * Math.sin(now * 75); p.mesh.visible = left > 0;
     });
     const last = mineBlock(w, way.blocks.length - 1).whole, open = last > 0 ? 1 - Math.ceil(last * MINE.parts - 1e-9) / MINE.parts : 1;
-    this.rays.forEach((r, k) => { const on = (k * 3) % 7 < open * 8; r.material.opacity = on ? (0.16 + 0.3 * open) * (0.9 + 0.1 * Math.sin(now * 1.7 + k)) : 0; r.visible = on; });
+    this.rays.forEach((r, k) => { const on = (k * 3) % 7 < open * 8; r.material.opacity = on ? (0.16 + 0.3 * open) * (0.9 + 0.1 * Math.sin(now * 1.7 + k)) : 0; r.visible = on; r.position.x = last > 0 ? way.blocks[way.blocks.length - 1].at[0] : this.railsEnd() + 0.5; });
 
     // the holes, and eyes in the dark
     this.holes.forEach((h, k) => { const s = mineStirs(w, k); h.glow.material.opacity = 0.75 * s * (0.85 + 0.15 * Math.sin(now * 17 + k)); h.eyes.visible = (s > 0.05 || !q.begun) && way.burrows[k][0] > q.edge + 2; });

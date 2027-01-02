@@ -59,6 +59,8 @@ The script only goes round when the countdown allows it. Most goes end at the fi
 
 **What the last look found.** A second person who knew nothing of it watched two plays that get out and would enjoy it, mostly in the last stretch. A pad of health that the wizard ran past a step away gave nothing, so things are taken from 2.5 u now. The countdown drops by eight when the last rock gives, which felt like cheating: the words under it say that all of it is coming down. Left as they are: a fight in a heap is hard to read, and the land outside is bare.
 
+**What the look review broke.** The daylight past the last rock was hard stripes on the floor, which read as the mark of a blow: it is soft now, and goes back to the mouth once the rock is gone. The rails stopped short on the glare. An Earthquake in a gallery showed its paving out in the black, from under the rim of the rock.
+
 **What a critic broke once it stood.** It was given only pictures of four plays, one a second, and no word of the design. It named the place, the goal and both choices, and sent it back for three things. The last rock was one long squeeze in a heap of goblins: now each quarter throws them down. The wizard was lost in the crowd: now their shape shows in gold through whoever stands before them. And the land outside looked unfinished: now it is a blaze of light that you can't see into until you are there.
 
 **The cost.** Three things at once is a lot to read in the dark. A dark floor under lit goblins, their eyes, and no words on the ground but on the two things to pick up are there for that.

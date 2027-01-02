@@ -55,7 +55,7 @@ const CSS = `
 .mp .mark.fight { box-shadow: 0 0 0 4px #ff8a3c; }
 .mp .mark.told { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 16px; line-height: 24px; box-shadow: 0 0 0 4px #ffd860, 0 0 14px 6px #ffb84a; }
 .mp .mark.won { background: #71805a; border-color: #333c22; }
-.mp .mark.left { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #a89b7c; border-color: #6d5f45; opacity: .8; }
+.mp .mark.left { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #857a63; border-color: #4f4633; opacity: .85; }
 .mp .mark.start { background: #3c5f8a; border-color: #14243a; }
 .mp .mark.home { background: #6d5a3c; border-color: #2e2412; }
 .mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }

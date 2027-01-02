@@ -40,14 +40,15 @@ describe('the map of a road through generated land', () => {
     expect(on.some((p) => /handcart/.test(p.name))).toBe(false);
   });
   it('gives no tick for a place whose people went home when the story ended, if the party never met them', () => {
-    const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('they-went-home' as Room, { ...def, id: 'they-went-home' as Room, markers: [...def.markers, ...['tale-war', 'drill', 'callers'].map((id) => ({ ...by, id }))] });
+    const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('they-went-home' as Room, { ...def, id: 'they-went-home' as Room, markers: [...def.markers, ...['tale-war', 'drill', 'callers', 'village'].map((id) => ({ ...by, id }))] });
     const w = createWorld(1, 1, { room: 'they-went-home' as Room }), S = 14, k = (id: string): number => STOPS.findIndex((q) => q.id === id), is = (id: string) => placesOn(w).find((p) => p.key === `stop${k(id)}`)!;
     w.trip!.stops[k('drill') * S] = w.trip!.stops[k('callers') * S] = STOP_PHASE.won; w.trip!.stops[k('callers') * S + 7] = 1;
     expect(is('drill').is).toBe('won'); // (the story isn't over)
     w.trip!.stops[k(taleOf(w)!.ends) * S] = STOP_PHASE.won;
     expect(taleEnded(w)).toBe(true);
-    expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(gone home\)$/)]);
+    expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(nobody there now\)$/)]);
     expect(is('callers').is).toBe('won');
+    w.trip!.stops[k('village') * S] = STOP_PHASE.won; expect([is('village').is, is('village').name]).toEqual(['home', 'The village']); // (they left it, and its people are at home)
   });
   it('rings the village of a land without a story once its trouble is over, as it has something for the party', () => {
     const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('quiet-now' as Room, { ...def, id: 'quiet-now' as Room, markers: [...def.markers, { ...by, id: 'calm' }, { ...by, id: 'camp' }] });

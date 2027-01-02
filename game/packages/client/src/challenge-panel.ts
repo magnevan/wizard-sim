@@ -4,7 +4,7 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { DOOR, FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, isMade, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, isMade, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BOON_LOOK } from './view3d/set-piece';
@@ -31,7 +31,7 @@ const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.fl
 /** What a guard post tells while it is held: how long until they come, or until help does, and the hatch. */
 function postText(w: World, ready: number): string {
   const p = postNow(w)!, { secs } = challengeNow(w)!;
-  if (!secs) return `They come in ${clockText(Math.max(0, Math.ceil(ready - w.clock[0] / T(1))))}. ${w.post!.is.includes(DOOR.open) ? 'Stand by the bar behind a door to shut it.' : 'The doors are barred.'}`;
+  if (!secs) return `They come in ${clockText(Math.max(0, Math.ceil(ready - w.clock[0] / T(1))))}. The doors open for you, not for them.`;
   return `Help comes in ${clockText(Math.ceil(p.help))}.${p.rattles && !p.open ? ' Something is under the cellar hatch!' : ''}`;
 }
 
@@ -244,7 +244,7 @@ export class ChallengePanel {
       if (this.signText.textContent !== text) this.signText.textContent = text;
       const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
-      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? '' : '';
+      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow until they break it.' : '') : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
       const has = now && !now.over ? boonText(host.world, who.seat) : '';
       if (this.signHas.textContent !== has) this.signHas.textContent = has;
@@ -257,6 +257,14 @@ export class ChallengePanel {
     this.shown = show;
     this.card.hidden = !ask;
     if (ask) this.draw();
+  }
+
+  private fellAt = -1e9;
+  /** Is this wizard to be told to fall back, now or a moment ago? It stays long enough to be read. */
+  private falls(w: World, seat: number): boolean {
+    const t = w.clock[0];
+    if (fallsBack(w, seat)) this.fellAt = t;
+    return t >= this.fellAt && t - this.fellAt < T(1.5);
   }
 
   private draw(): void {

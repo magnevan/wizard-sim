@@ -11,7 +11,7 @@
  * elements on whoever is in it.
  */
 import { WALL, solidWall } from './compile';
-import { doorAt, hitDoor } from './post';
+import { doorAt, hitDoor, slip } from './post';
 import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE, T } from './config';
 import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
@@ -398,6 +398,7 @@ export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Arra
     for (let q = 0; q < nr; q++) {
       const k = rocks[q];
       if (!solidWall(wl.type[k]) && b.team[i] === fieldTeam(w, k)) continue; // your team walks through your force field
+      if (w.post && i < MAX_SEATS && slip(w, i, k, min)) continue; // (a wizard walks through a guard post's door, inward)
       pushOut(b, i, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
     }
   }

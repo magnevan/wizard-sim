@@ -4,24 +4,28 @@
  * why: design/2027-01-01-a-guard-post-held-room-by-room
  */
 import * as THREE from 'three';
-import { DOOR, GUARD_POST, PLACES, POST_DOORS, SIM_HZ, challengeNow, postNow, type World } from '@wizard-sim/sim';
+import { DOOR, GUARD_POST, KIND, MAX_SEATS, PLACES, POST_DOORS, SIM_HZ, challengeNow, doorHp, fallsBack, postNow, roomAt, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { GroundRings } from './ground-rings';
+import { GroundArrow, chevron } from './ground-arrow';
 import { GLOW } from './indoor-walls';
 import { Mown } from './mown';
+import { plate } from './set-piece';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u: a wall's height, its least, and how thick it is; how much of its height it may have for each u it stands south of a floor or doorway, so that it hides none of it. */
 const TALL = 2.9, LOW = 0.9, THICK = 0.6, RISE = 0.9;
 /** A door's planks, its height and thickness, u (thick, as from the camera a shut one shows little more than its upper edge); s it swings. */
-const PLANKS = 6, HIGH = 2.1, LEAF = 0.46, SWINGS = 0.25;
-const GOLD = new THREE.Color('#ffd76a'), PALE = new THREE.Color('#b9a98c'), RED = new THREE.Color('#ff1030');
+const PLANKS = 6, HIGH = 2.1, LEAF = 0.46, SWINGS = 0.14;
+/** u either way of a door's middle that a wizard has it open. */
+const OPENS = 1;
+const GOLD = new THREE.Color('#ffd76a'), PALE = new THREE.Color('#d8c79f'), RED = new THREE.Color('#ff1030');
 /** The floors, from the gate inward. */
 const FLOORS = ['#6f6a66', '#7d5f45', '#75604c'] as const;
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
-interface Leaf { hinge: THREE.Group; planks: THREE.Mesh[]; bar: THREE.Mesh; idle: THREE.Mesh; k: number }
+interface Leaf { hinge: THREE.Group; planks: THREE.Mesh[]; /** What points through it on the floor before it, and the words over it. */ way: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; sign: THREE.Sprite; k: number }
 
 export class PostView {
   private readonly group = tag(new THREE.Group(), 'buildings');
@@ -34,8 +38,10 @@ export class PostView {
   private floors: readonly [number, number, number, number] | null = null;
   /** The land's small plants that stand where its floor is: they are put away while it stands. */
   private readonly mown = new Mown();
+  /** From a wizard who is losing their room to the door behind it. */
+  private readonly arrow: GroundArrow;
 
-  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'guard post'; }
+  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'guard post'; this.arrow = new GroundArrow(parent); }
 
   private box(to: THREE.Object3D, wide: number, high: number, deep: number, mat: THREE.Material, x: number, up: number, y: number): THREE.Mesh {
     const m = new THREE.Mesh(new THREE.BoxGeometry(wide, high, deep), mat);
@@ -79,16 +85,18 @@ export class PostView {
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3)).setIndex(index); g.computeVertexNormals();
     const floor = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })); floor.receiveShadow = true; floor.raycast = () => {}; this.group.add(floor);
 
-    // the doors: hung at the end away from the bar, open flat against the wall on the inner side
-    post.doors.forEach(([x1, y1, , y2, , by]) => {
-      const up = by < (y1 + y2) / 2, hy = up ? y2 : y1, way = up ? -1 : 1, long = y2 - y1, hinge = new THREE.Group(), q = ground(px + x1 + THICK / 2, py + hy);
+    // the doors: hung at their upper end, and they swing inward
+    post.doors.forEach(([x1, y1, , y2]) => {
+      const long = y2 - y1, hinge = new THREE.Group(), q = ground(px + x1, py + y1);
       hinge.position.copy(q); this.group.add(hinge);
-      const planks = Array.from({ length: PLANKS }, (_, k) => this.box(hinge, LEAF, HIGH - 0.12 * hash(k, x1), long / PLANKS - 0.04, k % 2 ? wood : pale, LEAF / 2, 0.05, way * (k + 0.5) * (long / PLANKS)));
+      const planks = Array.from({ length: PLANKS }, (_, k) => this.box(hinge, LEAF, HIGH - 0.12 * hash(k, x1), long / PLANKS - 0.04, k % 2 ? wood : pale, 0, 0.05, (k + 0.5) * (long / PLANKS)));
       for (const y of [y1, y2]) { const e = ground(px + x1, py + y); this.box(this.group, THICK + 0.14, y === y1 ? TALL - 0.3 : LOW + 0.25, 0.26, wood, e.x, e.y, e.z); }
-      const m = ground(px + x1 + THICK / 2 + LEAF + 0.1, py + (y1 + y2) / 2), bar = this.box(this.group, 0.2, 0.24, long + 0.5, iron, m.x, m.y + 1.05, m.z);
-      // (and when it isn't across the door it leans on the wall, where one stands to use it)
-      const r = ground(px + x1 + THICK / 2 + 0.22, py + by), idle = this.box(this.group, 0.2, 2.2, 0.24, iron, r.x, r.y, r.z); idle.rotation.z = 0.12;
-      this.leaves.push({ hinge, planks, bar, idle, k: -1 });
+      const way = [0, 1, 2].map((k) => {
+        const g = ground(px + x1 - 3 + k * 0.85, py + (y1 + y2) / 2), m = new THREE.Mesh(chevron().rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: PALE, transparent: true, depthWrite: false }));
+        m.position.set(g.x, g.y + 0.06, g.z); m.scale.setScalar(1.15); m.renderOrder = 2; m.raycast = () => {}; this.group.add(m); return m;
+      });
+      const sign = plate('Way back: they can\'t follow'), s = ground(px + x1, py + y1); sign.position.set(s.x, s.y + TALL + 0.5, s.z); this.group.add(sign);
+      this.leaves.push({ hinge, planks, way, sign, k: -1 });
     });
 
     const [hx, hy] = post.hatch, hole = ground(px + hx, py + hy); // the hatch: a frame, the dark under it, and its lid
@@ -107,15 +115,15 @@ export class PostView {
 
   private clear(): void {
     this.mown.back(); this.floors = null;
-    this.group.traverse((m) => { if (m instanceof THREE.Mesh && m !== this.rings.mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    this.group.traverse((m) => { if (m instanceof THREE.Sprite) { m.material.map?.dispose(); m.material.dispose(); } else if (m instanceof THREE.Mesh && m !== this.rings.mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     this.group.clear(); this.leaves.length = 0; this.lid = this.bell = null;
   }
 
   /** Is there a floor underfoot? */
   floored(x: number, y: number): boolean { const f = this.floors; return !!f && x > f[0] && x < f[2] && y > f[1] && y < f[3]; }
 
-  /** `now`: s of the world. `loadedAt`: of the land it stands on (kit-scene.ts), for it is laid on that ground and among those plants. */
-  sync(w: World, now: number, ground: Ground, loadedAt: number): void {
+  /** `now`: s of the world. `local`: does a seat play on this page, and `at`: where a body is drawn. `loadedAt`: of the land it stands on (kit-scene.ts), for it is laid on that ground and among those plants. */
+  sync(w: World, now: number, ground: Ground, loadedAt: number, local: (seat: number) => boolean, at: (i: number) => readonly [number, number]): void {
     const fight = challengeNow(w);
     if (!fight?.fight.post) return this.hide();
     const made = `${fight.fight.id} ${loadedAt}`;
@@ -123,19 +131,25 @@ export class PostView {
     if (!this.group.parent) this.parent.add(this.group);
     const p = w.post!, t = postNow(w)!, gap = now - this.last, dt = this.last < 0 || gap < -0.5 || gap > 1 ? 1e3 : Math.max(0, gap);
     this.last = now; this.rings.begin();
+    const falls = Array.from({ length: MAX_SEATS }, (_, s) => local(s) && fallsBack(w, s)), mid = (d: number): [number, number] => [(p.at[d * 6] + p.at[d * 6 + 2]) / 2, (p.at[d * 6 + 1] + p.at[d * 6 + 3]) / 2];
+    this.arrow.sync(now * 1000, (s) => (falls[s] ? mid(roomAt(w, w.bodies.x[s])) : undefined), at, ground, false);
     this.leaves.forEach((l, d) => {
-      const is = p.is[d], shut = is === DOOR.shut, whole = p.hp[d] / GUARD_POST.hp, since = p.hit[d] / SIM_HZ, jolt = since < 0.35 ? (1 - since / 0.35) * Math.sin(since * 70) : 0;
-      l.k = clamp(l.k < 0 ? +shut : l.k + (shut ? dt : -dt) / SWINGS);
-      const way = p.at[d * 6 + 5] < (p.at[d * 6 + 1] + p.at[d * 6 + 3]) / 2 ? 1 : -1;
-      l.hinge.rotation.y = way * (1 - l.k) * Math.PI * 0.98;
-      // (it loses a plank for each sixth of what it can take, from the middle outward; the last ones go with the door)
+      const is = p.is[d], shut = is === DOOR.shut, whole = p.hp[d] / doorHp(w), since = p.hit[d] / SIM_HZ, jolt = since < 0.35 ? (1 - since / 0.35) * Math.sin(since * 70) : 0, [mx, my] = mid(d);
+      let through = false, before = false, falling = false;
+      for (let s = 0; s < MAX_SEATS; s++) {
+        if (w.bodies.kind[s] !== KIND.wizard || !w.seats.active[s]) continue;
+        const [x, y] = at(s);
+        through ||= Math.abs(x - mx) < OPENS && Math.abs(y - my) < (p.at[d * 6 + 3] - p.at[d * 6 + 1]) / 2;
+        if (local(s) && roomAt(w, x) === d) { before = true; falling ||= falls[s]; }
+      }
+      const to = +(shut && !through);
+      l.k = clamp(l.k < 0 ? to : l.k + (to ? dt : -dt) / SWINGS);
+      l.hinge.rotation.y = (1 - l.k) * Math.PI * 0.48;
+      // (it loses a plank for each sixth of what it can take, from the middle outward; of a broken one the last hangs open)
       const gone = is === DOOR.broken ? PLANKS - 1 : Math.floor((1 - whole) * (PLANKS - 1) + 1e-6);
-      l.planks.forEach((m, k) => { const order = [2, 4, 1, 3, 5, 0].indexOf(k); m.visible = order >= gone; m.position.x = LEAF / 2 + 0.12 * jolt * (k % 2 ? 1 : 0.5); m.rotation.y = 0.05 * jolt * (k % 2 ? 1 : -1); });
-      l.bar.visible = shut; l.idle.visible = is === DOOR.open;
-      if (is === DOOR.broken) return;
-      // (the bright part of the ring's rim is how much of the door is left)
-      const near = p.bar[d] !== 0;
-      this.rings.add(ground(p.at[d * 6 + 4], p.at[d * 6 + 5]), GUARD_POST.near, near ? GOLD : PALE, near ? 1 : 0.75, p.bar[d] > 0 ? p.bar[d] / (GUARD_POST.takes * SIM_HZ) : 0, 0.5, whole, 0.12);
+      l.planks.forEach((m, k) => { const order = [2, 4, 1, 3, 5, 0].indexOf(k); m.visible = order >= gone; m.position.x = 0.12 * jolt * (k % 2 ? 1 : 0.5); m.rotation.y = 0.05 * jolt * (k % 2 ? 1 : -1); });
+      l.sign.visible = shut && before && !through;
+      l.way.forEach((m, k) => { m.visible = shut; m.material.color.copy(falling ? GOLD : PALE); m.material.opacity = falling ? 0.45 + 0.5 * Math.max(0, Math.sin(now * 6.5 - k * 1.1)) : before ? 0.7 : 0.3; });
     });
     const shakes = t.rattles > 0 && !t.open;
     if (this.lid) this.lid.rotation.x = t.open ? -1.9 * clamp((t.rattles - GUARD_POST.rattles) / 0.2) : shakes ? -0.16 * Math.abs(Math.sin(now * 19)) * (Math.sin(now * 5) > -0.3 ? 1 : 0) : 0;
@@ -144,5 +158,5 @@ export class PostView {
     this.rings.end();
   }
 
-  hide(): void { if (!this.made) return; this.group.removeFromParent(); this.clear(); this.made = ''; }
+  hide(): void { if (!this.made) return; this.group.removeFromParent(); this.arrow.hide(); this.clear(); this.made = ''; }
 }

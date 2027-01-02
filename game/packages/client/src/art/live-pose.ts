@@ -336,11 +336,11 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   // the wizard's changes of move blend from the pose on screen (model-pose blendPose); `settle` (a moveset's ready pose let go) eases slower
   let settle = 0, lift: number | undefined;
   if (s.kind === 'wizard') {
-    const p = wizardPose(), raised = s.block > 0 && s.guard && p.guardUp === undefined;
+    const p = wizardPose(), raised = s.block > 0 && s.guard && p.guardUp === undefined, sweeps = s.tb ? s.tb === 3 : s.blow === 2;
     // a two-handed weapon (the bow, the maul) carries the guard on its back
     return { ...p, drawBow: s.charge || bowFlex(p), ...inlays, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}),
-      // a blow from behind a raised guard (sim FRONT.swing): the guard stays where it stops blows; a carried one goes along with a blow only in part
-      ...(raised ? { guardUp: smooth01(Math.min(1, s.block / 60 / BLOCK_IN)), guardSquare: 1, ...(p.legs || !meta.clips.brace ? {} : { legs: 'brace', tl: dur('brace') * GUARD_HOLD, turn: 0 }) } : p.grip && s.guard && !twoHanded(s.weapon) && s.tb !== 3 && s.blow !== 2 ? { guardSquare: GUARD_STEADY * p.grip } : {}) };
+      // a blow from behind a raised guard (sim FRONT.swing): the guard stays where it stops blows; a carried one goes along with a blow only in part (a Sweep turns the whole body, guard and all)
+      ...(raised ? { guardUp: smooth01(Math.min(1, s.block / 60 / BLOCK_IN)), ...(sweeps ? {} : { guardSquare: 1 }), ...(sweeps || p.legs || !meta.clips.brace ? {} : { legs: 'brace', tl: dur('brace') * GUARD_HOLD, turn: 0 }) } : p.grip && s.guard && !twoHanded(s.weapon) && !sweeps ? { guardSquare: GUARD_STEADY * p.grip } : {}) };
   }
   /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
   function knockPose(): LivePose | null {

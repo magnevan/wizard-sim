@@ -10,7 +10,7 @@ topic: 3D view
 **Decision.** The clips stay. The pose is corrected after them, in `model-pose.ts` by `LivePose.guardSquare` (1 from behind a raised guard, `GUARD_STEADY` with one carried):
 - `squareUp` limits how far the chest turns and bows, and keeps the eyes ahead.
 - `placeGuard` sets the guard by the way the body faces instead of by the shoulders, and a little closer and further out while he strikes.
-- `gripGuard` bends the left arm so that its palm lies on the guard's back, wherever the clip has it.
+- `gripGuard` bends the left arm so that its palm lies on the guard's back, wherever the clip has it, and pulls the guard in a little when he leans out of its reach. It does so for every guard held up, also without a blow.
 - Standing behind a raised guard, the legs are the braced crouch's.
 - The sword's two cuts get keys of their own for the blade (`RIM_ARC`), since with a steadier chest the clip's blade no longer points at whoever is hit.
 

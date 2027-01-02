@@ -932,7 +932,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.cloak) cloak(inst, p.cloak);
   if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
-  if (p.guardSquare) squareUp(inst, p.guardSquare);
+  const square0 = (key ? blends.get(key)?.square : undefined) ?? p.guardSquare ?? 0;   // (eased: raised or lowered halfway a blow, its weight changes with no cut to blend)
+  if (square0) squareUp(inst, square0);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);
@@ -1184,7 +1185,7 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
  * (The numbers are GUARD_PLACE's.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
  * carryAngle from the front out to the side and its top offset by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
- * While he strikes from behind it: strikeIn u closer, so the arm that holds it reaches, and strikeOut u further to his left, out of the weapon's way; a carried one swingOut u, clear of his hat.
+ * Square to the facing (LivePose.guardSquare: a blow from behind it, a walk behind a tower): strikeIn u closer, so the arm that holds it reaches, and strikeOut u further to his left, out of the weapon's way; a carried one swingOut u, clear of his hat.
  */
 const GUARD_PLACE = {
   carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 0.68, carryTilt: -0.13,
@@ -1204,7 +1205,7 @@ function turnTo(out: THREE.Quaternion, up: THREE.Vector3, face: THREE.Vector3): 
 /**
  * Places each shown strapped guard (a soft prop off the forearm, with a face marker) by the body, not by the forearm's
  * every swing: carried at the side, or (by w, the block's ease) raised square in front of the chest. Its up is its soft
- * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). The arm's clip still moves the arm.
+ * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). gripGuard then lays the hand on it.
  */
 function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = 0): void {
   const G = GUARD_PLACE;
@@ -1305,6 +1306,8 @@ function squareUp(inst: Inst, w: number): void {
 
 /** How high a raised guard is held, in torso lengths over the hips. */
 const GRIP_UP = 0.8;
+/** How far (u) it comes to a hand that doesn't reach it. */
+const GRIP_PULL = 0.5;
 /** Puts the left palm on the back of the raised guard, by w (after placeGuard). */
 function gripGuard(inst: Inst, w: number): void {
   const c = inst.carriers.find((x) => !x.held && x.left && x.node.visible && x.face), [, arm, fore, hand] = inst.pin.bones;
@@ -1316,7 +1319,11 @@ function gripGuard(inst: Inst, w: number): void {
   const mid = c.node.localToWorld(c.mid.clone()), back = c.node.localToWorld(c.mid.clone().add(c.axes[2])).sub(mid), ahead = inst.root.getWorldDirection(new THREE.Vector3());
   if (back.dot(ahead) > 0) back.negate();
   const hips = at(inst.hips), goal = mid.clone().add(back).setY(hips.y + GRIP_UP * (s.y - hips.y));
-  const line = goal.clone().sub(s);
+  const line = goal.clone().sub(s), short = Math.min(GRIP_PULL, line.length() - (a + b) * 0.98);
+  if (short > 0) {   // out of reach (he leans back as he winds up): he pulls it to him
+    const pull = line.clone().setY(0).normalize().multiplyScalar(-short * w);
+    line.add(pull); placed.premultiply(new THREE.Matrix4().makeTranslation(pull));
+  }
   const d = Math.min(line.length(), (a + b) * 0.995);
   line.normalize();
   const bend = new THREE.Vector3(0, -1, 0).addScaledVector(s.clone().sub(at(inst.arms[1])).setY(0).normalize(), 0.8); bend.addScaledVector(line, -bend.dot(line)).normalize();

@@ -16,7 +16,7 @@ export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefine
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
-  width: max-content; padding: .4em .95em .5em; text-align: center; border-radius: .5em; text-wrap: balance;
+  box-sizing: content-box; width: max-content; padding: .4em .95em .5em; text-align: center; border-radius: .5em; text-wrap: balance;
   background: #1a0d18; border: .09em solid #c98b3c; box-shadow: 0 .15em .6em #000a, inset 0 0 0 .09em #3a2418;
   font: 400 clamp(15px, 1.95vh, 28px)/1.3 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 1px 2px #000; }
 .speech.on { opacity: 1; }

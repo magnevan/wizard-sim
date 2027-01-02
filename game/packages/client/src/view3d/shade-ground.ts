@@ -40,9 +40,9 @@ float smoke(vec3 p, float way) {
   float end = LONG * vArm.z, x = p.x;
   float d = min(limb(p, vec3(0.2, 3.3, 0.0), vec3(1.5, 3.5, -1.3 * way), 0.36, 0.3), limb(p, vec3(1.5, 3.5, -1.3 * way), vec3(min(3.2, end), 0.16, 0.0), 0.3, 0.3));
   float bend = sin(x * 0.9 + uClock * 2.0) * 0.14;
-  p.y *= mix(1.0, 1.6, smoothstep(2.9, 3.6, x));   // (where it lies it is flat, about your ankles: you are to see yourself in it)
+  p.y *= mix(1.0, 1.6, smoothstep(2.9, 3.6, x) * (1.0 - smoothstep(end - 2.0, end - 0.9, x)));   // (where it lies it is flat, about your ankles: you are to see yourself in it. Its hand is thick, since it strikes as far as the fingers go)
   if (end > 3.2) d = min(d, limb(p - vec3(0.0, 0.0, bend * smoothstep(3.2, 4.2, x)), vec3(3.2, 0.2, 0.0), vec3(end - 0.9, 0.2, 0.0), 0.37, 0.33));
-  for (int i = 0; i < 4; i++) { float s = float(i) - 1.5; d = min(d, limb(p - vec3(0.0, 0.0, bend), vec3(end - 1.0, 0.24, 0.16 * s), vec3(end + 0.15 - 0.12 * s * s, 0.14, 0.5 * s), 0.2, 0.08)); }
+  for (int i = 0; i < 4; i++) { float s = float(i) - 1.5; d = min(d, limb(p - vec3(0.0, 0.0, bend), vec3(end - 1.0, 0.24, 0.16 * s), vec3(end + 0.15 - 0.12 * s * s, 0.14, 0.5 * s), 0.25, 0.14)); }
   // what it drags after it, low over the ground
   float drag = clamp(-p.z * way / 1.5, 0.0, 1.0), low = step(p.z * way, 0.1) * smoothstep(3.0, 4.2, x) * (1.0 - smoothstep(end - 1.0, end, x)) * (1.0 - smoothstep(0.1, 0.75, p.y)) * (1.0 - drag) * vArm.w;
   if (d > 0.9 && low <= 0.0) return 0.0;

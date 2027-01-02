@@ -11,6 +11,13 @@ void main() { vP = position.xz; vCol = aCol; vLook = aLook; gl_Position = projec
 const RING_FRAG = /* glsl */ `
 varying vec2 vP; varying vec4 vCol; varying vec4 vLook;
 void main() {
+  if (vLook.w < 0.0) { // (a soft pool, with no edge)
+    float d = length(vP) * (1.0 + 0.06 * sin(atan(vP.y, vP.x) * 3.0 + vLook.x)), s = (1.0 - smoothstep(0.35, 1.0, d)) * vCol.a;
+    if (s <= 0.0) discard;
+    gl_FragColor = vec4(vCol.rgb, s);
+    #include <colorspace_fragment>
+    return;
+  }
   float r = length(vP), e = fwidth(r) * 1.5, in1 = 1.0 - smoothstep(1.0 - e, 1.0, r); if (in1 <= 0.0) discard;
   float rim = smoothstep(1.0 - vLook.w - e, 1.0 - vLook.w, r), turn = fract(atan(vP.x, -vP.y) / 6.2831853 + 1.0), lit = step(turn, vLook.z);
   float fill = (1.0 - smoothstep(vLook.x - e, vLook.x + e, r)) * vLook.y + 0.10;
@@ -40,6 +47,8 @@ export class GroundRings {
     const o = this.o; o.position.set(at.x, at.y + LIFT, at.z); o.scale.set(r, 1, r); o.updateMatrix();
     this.mesh.setMatrixAt(this.n, o.matrix); this.col.setXYZW(this.n, col.r, col.g, col.b, a); this.look.setXYZW(this.n++, fill, strong, round, rim);
   }
+  /** A soft pool out to r, strongest in its middle: light that falls on the ground, or a shade. */
+  soft(at: THREE.Vector3, r: number, col: THREE.Color, a: number): void { this.add(at, r, col, a, at.x, 0, 0, -1); }
   /** After the last of a frame. */
   end(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.col.needsUpdate = this.look.needsUpdate = true; }
 }

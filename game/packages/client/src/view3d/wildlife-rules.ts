@@ -106,7 +106,9 @@ function fright(a: Critter, K: Wild, w: Around): { x: number; y: number; wizard:
   for (const s of w.scares) say(s.x, s.y, s.r);
   for (const f of w.foes) say(f[0], f[1], WARY.foes);
   // (one on the wing looks where it lands, not at who walks under it)
-  if (!best && !((a.doing === 'comes' || a.doing === 'flits') && a.h > a.floor + 1.5)) for (const z of w.wizards) say(z.x, z.y, a.tame > 0 ? (z.still > 0.3 ? 0 : TAME.near) : K.shy * (z.still > STILL.after ? STILL.near : 1), true);
+  const on = K.flies && a.to && (a.doing === 'comes' || a.doing === 'flits') ? a.to : null;
+  // (and one on its way up and off minds nobody under it)
+  if (!best && !(a.doing === 'departs' && a.h > 1)) for (const z of w.wizards) if (!on || Math.hypot(on[0] - z.x, on[1] - z.y) < K.shy) say(z.x, z.y, a.tame > 0 ? (z.still > 0.3 ? 0 : TAME.near) : K.shy * (z.still > STILL.after ? STILL.near : 1), true);
   return best;
 }
 /** The way nearest to `want` that has room ahead. */
@@ -184,9 +186,10 @@ function waits(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): v
   if (w.scares.some((s) => by(s.x, s.y, s.r + 6)) || w.foes.some((f) => by(f[0], f[1], WARY.foes + 4))) { a.away = Math.max(a.away, WARY.back[0]); return; }
   const lure = w.lures.find((l) => by(l.x, l.y, WARY.hears));
   a.away -= lure ? dt * 8 : dt;
-  if (a.away > 0 || (!lure && w.wizards.some((z) => by(z.x, z.y, K.shy * 1.3)))) return;
+  if (a.away > 0) return;
   // (a bird comes back to another place than it left, in the picture if there is one)
-  if (K.visits && !K.perches && !lure) { const to = landing(a, w, rnd, a.den, [0, FLIT.den * 0.7]); if (to) { [a.home[0], a.home[1]] = to; a.floor = to[2]; return arrives(a, K, w, rnd); } }
+  if (K.visits && !K.perches && !lure) { const to = landing(a, w, rnd, a.den, [0, FLIT.den * 0.7]); if (!to) { a.away = 2; return; } [a.home[0], a.home[1]] = to; a.floor = to[2]; return arrives(a, K, w, rnd); }
+  if (!lure && w.wizards.some((z) => by(z.x, z.y, K.shy * 1.3))) return;
   if (!w.seen(hx, hy) && !lure) { a.x = hx; a.y = hy; a.h = 0; goes(a, 'calm', 'stand', rnd()); return; }
   arrives(a, K, w, rnd, lure);
 }

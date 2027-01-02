@@ -20,6 +20,8 @@ import { SQUARE, WARY, WILD, critter, dice, lives, lives1, outAt, wild, type Aro
 
 /** u from what the camera looks at within which a square's animals are there, and past which they are put away. */
 const NEAR = 32, PUT_AWAY = 42;
+/** u from one that takes fright to the others of its group that go with it. */
+const BESIDE = 9;
 /** u off that a thing is heard: a spell cast, a burst past its own edge, lightning, a blow that lands, a weapon swung. s it goes on frightening, and s a place of healing goes on drawing after the last of it. */
 const HEARD = { cast: 11, burst: 10, zap: 16, hit: 11, swing: 6 } as const, RINGS = 0.5, DRAWS = 6;
 /** What an owl sits on. */
@@ -103,8 +105,8 @@ export class WildlifeView {
       lives1(a.c, dt, { ...around, lengths: m.lengths, band: (g.band ??= g.all.map((o) => o.c)) });
       // (each time it opens its bill)
       if (a.c.move === 'sing' && a.c.doing === 'calm' && (move !== 'sing' || Math.floor(at / m.lengths.sing) !== Math.floor(a.c.at / m.lengths.sing)) && seen(a.c.x, a.c.y, a.c.h)) this.song = { x: a.c.x, y: a.c.y, kind: a.c.kind };
-      // (one that takes fright takes the others with it)
-      if (was !== 'flees' && a.c.doing === 'flees' && a.c.tame <= 0) for (const o of g.all) if (o !== a && o.c.doing !== 'flees' && o.c.doing !== 'gone') this.scares.push({ x: a.c.from[0], y: a.c.from[1], r: Math.hypot(o.c.x - a.c.from[0], o.c.y - a.c.from[1]) + 0.1, t });
+      // (one that takes fright takes those beside it with it)
+      if (was !== 'flees' && a.c.doing === 'flees' && a.c.tame <= 0) for (const o of g.all) if (o !== a && o.c.doing !== 'flees' && o.c.doing !== 'gone' && Math.hypot(o.c.x - a.c.x, o.c.y - a.c.y) < BESIDE) this.scares.push({ x: a.c.from[0], y: a.c.from[1], r: Math.hypot(o.c.x - a.c.from[0], o.c.y - a.c.from[1]) + 0.1, t });
       this.draw(a, g, dt, a.c.doing !== 'gone' && seen(a.c.x, a.c.y, a.c.h + g.perch), ground);
     }
     if (n) workAdd('wildlife', n);

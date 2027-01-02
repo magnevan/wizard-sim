@@ -50,6 +50,9 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Wolf howls | PD | US Fish and Wildlife Service | https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg | The wolves' howl on the lamps' land |
 | Dog | PD | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Dog.ogg | The ox's footfalls, deer that start and run, a wolf's leap and bite |
 | Yellowstone sound library: Grizzly Bear Eating 001 and 003 | PD | NPS & MSU Acoustic Atlas, Jennifer Jerrett | https://commons.wikimedia.org/wiki/Category:Yellowstone_sound_library | The supper bell's troll eating (`troll-eats-*`, 2026-12-30, by Astra, not heard by the user yet) |
+| Yellowstone sound library: American Robin 001 | PD | NPS & MSU Acoustic Atlas, Jennifer Jerrett | https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_American_Robin_-_001.mp3 | The robin's song (`bird-robin-*`, 2027-01-02). All birdsong here was cut and cleaned of hiss by Astra, which approved each take; a second listener who wasn't told what they were for passed them too |
+| Yellowstone sound library: Lazuli Bunting 001 | PD | NPS & MSU Acoustic Atlas, Jennifer Jerrett | https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Lazuli_Bunting_-_001.mp3 | The finch's song (`bird-finch-*`) |
+| Bird singing | PD | jc | https://commons.wikimedia.org/wiki/File:Bird_singing.ogg | The blue tit's song (`bird-tit-*`) |
 | Herd of goats bleating | PD | stephan (pdsounds.org) | https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg | The goats on the supper bell's sledge |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.

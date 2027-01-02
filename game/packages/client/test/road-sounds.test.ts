@@ -156,6 +156,16 @@ describe('the quiet land', () => {
     expect(heard(at(HOUR.dusk), 60, 'grass').some((what) => what === 'songbird')).toBe(false);
     expect(heard(at(HOUR.gold), 60, 'water')).toEqual([]);
   });
+  it('a bird in the picture sings from where it sits, one at a time, and the land waits for it', () => {
+    const land = new LandLife(seeded(3)), w = at(HOUR.gold), out: { t: number; name: string; x: number }[] = [];
+    for (let t = 0; t < T(60); t++) for (const b of land.step(w, DT, 0, () => 'grass', null, () => (t % 60 ? null : { x: 5, y: 1, kind: (t / 60) % 3 ? 'tit' : 'robin' }))) out.push({ t: t * DT, name: b.make().name, x: b.x });
+    expect(new Set(out.map((o) => o.name))).toEqual(new Set(['land:robinSong', 'land:titSong'])); expect(out.every((o) => o.x === 5)).toBe(true);
+    out.forEach((o, k) => { if (k) expect(o.t - out[k - 1].t).toBeGreaterThanOrEqual(LAND.songs - 1e-6); });
+  });
+  it('a bird in the picture is silent with an enemy near', () => {
+    const w = at(HOUR.gold), land = new LandLife(seeded(3)); put(w, A, ARCH.swarmer); w.bodies.x[A] = 8;
+    for (let t = 0; t < T(10); t++) expect(land.step(w, DT, 0, () => 'grass', null, () => ({ x: 3, y: 1, kind: 'robin' }))).toEqual([]);
+  });
   it('it is silent with an enemy near, and for a while after', () => {
     const w = at(HOUR.gold), land = new LandLife(seeded(3));
     put(w, A, ARCH.swarmer); w.bodies.x[A] = 8;

@@ -53,10 +53,11 @@ export function low(xs: readonly number[]): number {
   return s[l] + (i - l) * ((s[l + 1] ?? s[l]) - s[l]);
 }
 
-/** `ms` less one equal share each (none below nothing), so that they come to `rest` together; NaN stays. */
+/** `ms` less one equal share each (none below nothing), so that they come to `rest` together; as they are when they don't come to more. NaN stays. */
 export function level(ms: readonly number[], rest: number): number[] {
   const sum = (by: number) => ms.reduce((a, x) => a + (x - by > 0 ? x - by : 0), 0), real = ms.filter((x) => !Number.isNaN(x));
-  let few = Math.min(...real) - Math.max(0, rest), many = Math.max(...real);
+  if (!(sum(0) > rest)) return ms.map((x) => (x < 0 ? 0 : x));
+  let few = 0, many = Math.max(...real);
   for (let i = 0; i < 50; i++) { const by = (few + many) / 2; if (sum(by) > rest) few = by; else many = by; }
   return ms.map((x) => (Number.isNaN(x) ? x : Math.max(0, x - many)));
 }
@@ -65,7 +66,7 @@ export function level(ms: readonly number[], rest: number): number[] {
 export interface Holds { ok: boolean; why: null | 'lost' | 'sum' | 'noise'; ms: number[]; sum: number; doubt: number }
 /**
  * Each square's ms, and whether they can be shown at all. Together they must come to somewhere near `rest`, what the whole picture costs
- * beyond an empty one (disturbances add to every square, so up to three times as much is taken, and levelled), and every other round must tell
+ * beyond an empty one (disturbances add to every square, so up to three times as much is taken, more in a very cheap picture, and levelled), and every other round must tell
  * about the same as the rounds between: one square's doubt must be smaller than what a square takes on average. Else a tint would
  * show noise as if it were heat. In a picture so cheap that this asks too much, a doubt well under yellow (a fair share) will do.
  * `why` says which of the two fails, or that too few timings came back; squares that lost theirs count as the others' average.

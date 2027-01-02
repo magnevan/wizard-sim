@@ -96,7 +96,7 @@ export class ArrowsFx {
   constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     for (const m of [this.arrows, this.chips]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; m.visible = false; this.meshes.add(m); }
     this.beads.frustumCulled = false; this.beads.count = 0; this.beads.visible = false; this.beads.setColorAt(0, this.white);
-    this.group.add(this.streaks.group, this.beads);
+    this.group.add(this.streaks.group);
   }
 
   /**
@@ -166,6 +166,7 @@ export class ArrowsFx {
         this.put(n++, x, this.heightAt(x, z) + 0.06 + (FLY_H + 1.4 * k) * (1 - k), z, left * r.was.big);
       }
     }
+    if (w.gear && !this.beads.parent) this.group.add(this.beads);   // (only where weapons are carried: every node in the scene is walked every frame)
     if (w.gear) for (let i = 0; i < MAX_SEATS; i++) if (w.gear.still[i]) d = this.sand(w, i, td, alpha, d);
     this.show(this.arrows, n); this.show(this.chips, c); this.show(this.beads, d); if (d && this.beads.instanceColor) this.beads.instanceColor.needsUpdate = true;
     this.streaks.update(td, flying, this.ends.filter((r) => r.how !== 'ground' && td - r.tick / 60 < 0.2)

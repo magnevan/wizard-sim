@@ -108,9 +108,18 @@ describe('wild animals', () => {
   });
   it('give a wizard a wide berth on a journey', () => {
     for (let seed = 1; seed < 9; seed++) {
-      const a = critter('rabbit', -12, 0, 1, roll(seed)), w = around({ wizards: [wizard(0, 0, 0)], seen: nearly }, seed); let fled = 0;
-      run(a, 60, w, () => { if (a.doing === 'flees') fled++; }); expect(fled, `${seed}`).toBe(0);
+      const a = critter('rabbit', -12, 0, 1, roll(seed)), w = around({ wizards: [wizard(0, 0, 0)], seen: nearly }, seed); let fled = 0, went = 0;
+      run(a, 120, w, () => { if (a.doing === 'flees') fled++; if (a.doing === 'travels') went++; }); expect(fled, `${seed}`).toBe(0); expect(went, `${seed}`).toBeGreaterThan(60);
     }
+  });
+  it('set out for no place behind water, and end no journey or flight on a road', () => {
+    const wrong: string[] = [], free = (x: number): boolean => x < 3 || x > 7, off = (_x: number, y: number): boolean => Math.abs(y - 6) > 1.5;
+    for (const kind of ['rabbit', 'robin'] as const) for (let seed = 1; seed < 6; seed++) {
+      const a = critter(kind, -3, 0, 1, roll(seed)), w = around({ free, wild: off, seen: nearly }, seed + 20); let was: string = a.doing, trips = 0;
+      run(a, 120, w, () => { if (was !== a.doing && ['travels', 'flits', 'comes'].includes(a.doing)) { trips++; if (!off(...a.home)) wrong.push(`${kind} to the road`); if (kind === 'rabbit' && a.home[0] > 3) wrong.push('over the water'); } was = a.doing; });
+      if (!trips) wrong.push(`${kind} stayed`);
+    }
+    expect(wrong).toEqual([]);
   });
   it('as birds fly in, hunt for worms, sing, also on a stone, and fly off again, never there or gone in sight', () => {
     for (const kind of ['robin', 'tit', 'finch'] as const) {

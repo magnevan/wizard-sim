@@ -92,7 +92,7 @@ export const critter = (kind: WildKind, x: number, y: number, size = 1, rnd: () 
 export interface Around {
   wizards: readonly { x: number; y: number; still: number }[]; foes: readonly (readonly [number, number])[];
   scares: readonly { x: number; y: number; r: number }[]; lures: readonly { x: number; y: number }[];
-  free: (x: number, y: number) => boolean; seen: (x: number, y: number, h?: number) => boolean; lengths: Record<string, number>; rnd?: () => number; /** everybody, so that no two settle on one spot */ all?: readonly Critter[]; /** its own group, which goes with it */ band?: readonly Critter[]; /** stones to sit on */ stones?: readonly Spot[];
+  free: (x: number, y: number) => boolean; /** wild ground, off the roads and away from houses, where a journey or a flight may end */ wild?: (x: number, y: number) => boolean; seen: (x: number, y: number, h?: number) => boolean; lengths: Record<string, number>; rnd?: () => number; /** everybody, so that no two settle on one spot */ all?: readonly Critter[]; /** its own group, which goes with it */ band?: readonly Critter[]; /** stones to sit on */ stones?: readonly Spot[];
 }
 
 const turnOf = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -212,17 +212,23 @@ function landing(a: Critter, w: Around, rnd: () => number, by: readonly [number,
   let second: Spot | null = null;
   for (let n = 0; n < 10; n++) {
     const t = rnd() * Math.PI * 2, r = between(off, rnd), x = by[0] + Math.cos(t) * r, y = by[1] + Math.sin(t) * r;
-    if (!w.free(x, y) || !apart(x, y, 0.8) || Math.hypot(x - a.den[0], y - a.den[1]) > FLIT.den) continue;
+    if (!w.free(x, y) || w.wild?.(x, y) === false || !apart(x, y, 0.8) || Math.hypot(x - a.den[0], y - a.den[1]) > FLIT.den) continue;
     if (w.seen(x, y)) return [x, y, 0]; second ??= [x, y, 0];
   }
   return second;
+}
+/** Whether more stands in the straight way there than it can walk round: water, a wall, a cliff. */
+function walled(a: Critter, x: number, y: number, free: Around['free']): boolean {
+  const d = Math.hypot(x - a.x, y - a.y); let shut = 0;
+  for (let r = 0.8; r < d; r += 0.8) { shut = free(a.x + ((x - a.x) * r) / d, a.y + ((y - a.y) * r) / d) ? 0 : shut + 0.8; if (shut > 2.5) return true; }
+  return false;
 }
 /** It is time to go somewhere else, and its group goes too, each in its own moment. Whether it went. */
 function setsOut(a: Critter, K: Wild, w: Around, rnd: () => number): boolean {
   const call = (to: Spot | null, late: number, wide: number): void => {
     for (const o of w.band ?? []) if (o !== a && o.doing === 'calm' && !o.next) {
       const t = rnd() * Math.PI * 2, r = wide * (0.5 + 0.5 * rnd()), x = to ? to[0] + Math.cos(t) * r : 0, y = to ? to[1] + Math.sin(t) * r : 0;
-      if (to && !w.free(x, y)) continue;
+      if (to && (!w.free(x, y) || w.wild?.(x, y) === false || (!K.flies && walled(o, x, y, w.free)))) continue;
       o.next = to ? [x, y, 0] : [NaN, NaN, 0]; o.plan = late * (0.15 + rnd());
     }
   };
@@ -239,10 +245,10 @@ function setsOut(a: Critter, K: Wild, w: Around, rnd: () => number): boolean {
     // (out from its den, and then back; the way that shows most of it)
     const back = Math.hypot(a.home[0] - a.den[0], a.home[1] - a.den[1]) > G.far[0] * 0.6; let most = -1;
     for (let n = 0; n < (back ? 4 : 14); n++) {
-      const t = rnd() * Math.PI * 2, r = back ? 3 * rnd() : between(G.far, rnd), x = a.den[0] + Math.cos(t) * r, y = a.den[1] + Math.sin(t) * r; if (!w.free(x, y)) continue;
+      const t = rnd() * Math.PI * 2, r = back ? 3 * rnd() : between(G.far, rnd), x = a.den[0] + Math.cos(t) * r, y = a.den[1] + Math.sin(t) * r; if (!w.free(x, y) || w.wild?.(x, y) === false || walled(a, x, y, w.free)) continue;
       const on = [0.2, 0.4, 0.6, 0.8, 1].map((k) => [a.x + (x - a.x) * k, a.y + (y - a.y) * k]);
       if (on.some(([u, v]) => w.wizards.some((z) => Math.hypot(z.x - u, z.y - v) < K.shy * 1.15) || w.foes.some((f) => Math.hypot(f[0] - u, f[1] - v) < WARY.foes + 2))) continue;
-      const shows = on.filter(([u, v]) => w.seen(u, v)).length + on.filter(([u, v]) => w.free(u, v)).length + rnd(); if (shows > most) { most = shows; to = [x, y, 0]; }
+      const shows = on.filter(([u, v]) => w.seen(u, v)).length + rnd(); if (shows > most) { most = shows; to = [x, y, 0]; }
     }
     if (!to) { a.plan = 4; return false; }
     call(to, 2, 1.6);

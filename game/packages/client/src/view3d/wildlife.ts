@@ -92,7 +92,7 @@ export class WildlifeView {
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !standsBy(b.arch[i]) && !drillBody(b.arch[i]) && ARCHETYPES[b.arch[i]] && Math.abs(b.x[i] - ex) < 55 && Math.abs(b.y[i] - ey) < 55) foes.push([b.x[i], b.y[i]]);
     const free = (x: number, y: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && canStand(w, x, y, s)) return true; return false; };
     const seen = (x: number, y: number, h = 0): boolean => { const g = ground(x, y), p = this.v.set(g.x, g.y + h, g.z).project(cam); return Math.abs(p.x) < EDGE && Math.abs(p.y) < EDGE && p.z < 1; };
-    const around = { stones: this.stones, wizards, foes, scares: this.scares, lures: this.lures, free, seen, all: this.lures.length ? this.about() : undefined };
+    const around = { stones: this.stones, wizards, foes, scares: this.scares, lures: this.lures, free, wild: (x: number, y: number) => this.wildAt(x, y, hw, hh), seen, all: this.lures.length ? this.about() : undefined };
     if (!(Math.hypot(this.looked.x - eye.x, this.looked.z - eye.z) < 2 && Math.abs(this.looked.hour - hour) < 0.04)) { this.looked = { x: eye.x, z: eye.z, hour }; this.settle(ex, ey, hour, around, first, hw, hh); }
     let n = 0, made = false;
     for (const g of this.groups.values()) if (g) for (const a of g.all) {
@@ -102,7 +102,7 @@ export class WildlifeView {
       if (!a.body && !made) { made = true; a.body = this.bodyOf(a.c.kind); if (a.body) a.body.root.visible = false; }
       n++;
       const was = a.c.doing, at = a.c.at, move = a.c.move;
-      lives1(a.c, dt, { ...around, lengths: m.lengths, band: (g.band ??= g.all.map((o) => o.c)) });
+      lives1(a.c, dt, { ...around, seen: g.perch ? (x, y, h = 0) => seen(x, y, h + g.perch) : seen, lengths: m.lengths, band: (g.band ??= g.all.map((o) => o.c)) });
       // (each time it opens its bill)
       if (a.c.move === 'sing' && a.c.doing === 'calm' && (move !== 'sing' || Math.floor(at / m.lengths.sing) !== Math.floor(a.c.at / m.lengths.sing)) && seen(a.c.x, a.c.y, a.c.h)) this.song = { x: a.c.x, y: a.c.y, kind: a.c.kind };
       // (one that takes fright takes those beside it with it)
@@ -134,11 +134,16 @@ export class WildlifeView {
       }
     }
   }
+  /** Wild ground: no road, yard, wall or water, and nobody's house near. */
+  private wildAt(x: number, y: number, hw: number, hh: number): boolean {
+    const F = groundFields(); if (!F) return true;
+    const a = Math.floor((x + hw - F.x0) / 0.5), b = Math.floor((y + hh - F.y0) / 0.5), q = b * F.nx + a; if (a < 4 || b < 4 || a >= F.nx - 4 || b >= F.ny - 4) return false;
+    return !!F.lawn[q] && !F.walled[q] && F.soft[q] !== 3 && F.soil[q] < 0.3 && F.dHard[q] > 1 && F.dWear[q] > 1 && !(F.dBuilt && F.dBuilt[q] < 9);
+  }
   private found(i: number, j: number, hour: number, hw: number, hh: number): Group | null {
     const F = groundFields(); if (!F) return null;
     const at = (x: number, y: number): number => { const a = Math.floor((x + hw - F.x0) / 0.5), b = Math.floor((y + hh - F.y0) / 0.5); return a < 4 || b < 4 || a >= F.nx - 4 || b >= F.ny - 4 ? -1 : b * F.nx + a; };
-    // wild ground: no road, yard, wall or water, and nobody's house near
-    const good = (x: number, y: number): boolean => { const q = at(x, y); return q >= 0 && !!F.lawn[q] && !F.walled[q] && F.soft[q] !== 3 && F.soil[q] < 0.3 && F.dHard[q] > 1 && F.dWear[q] > 1 && !(F.dBuilt && F.dBuilt[q] < 9); };
+    const good = (x: number, y: number): boolean => this.wildAt(x, y, hw, hh);
     const perch = this.perches.get(`${i},${j}`);
     for (let n = 0; n < 6; n++) {
       const x = (i + 0.15 + 0.7 * dice(i, j, 20 + n)) * SQUARE, y = (j + 0.15 + 0.7 * dice(i, j, 40 + n)) * SQUARE;

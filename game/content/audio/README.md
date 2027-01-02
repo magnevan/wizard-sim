@@ -31,7 +31,7 @@ Licence read on each pack's own page at kenney.nl on 2026-11-06, and in each pac
 
 ### Wikimedia Commons (public domain or CC0)
 
-Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' public-domain tag; most of these came to Commons from pdsounds.org.
+Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' public-domain tag; most of these came to Commons from pdsounds.org. Rows with a later date had theirs read then, on the file's own page.
 
 | Recording | Licence | Author | Page | Used for |
 |---|---|---|---|---|

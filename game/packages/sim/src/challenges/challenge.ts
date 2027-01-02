@@ -156,6 +156,11 @@ export interface Challenge {
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
   /**
+   * A barn's stacks of straw (straw.ts), each the floor from one corner to the other: cover that burns, whoever lights it, and falls to ash. The fight is lost with fewer than `keep` of them left. Needs a `rule`
+   * that says so.
+   */
+  readonly straw?: { readonly stacks: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[]; readonly keep: number };
+  /**
    * Chest-deep water in the whole of `in` but where a walkway is `dry`: waded, and frozen with Cold (cistern.ts). Who is sent (`sends`) rises from it, at those of `rises` near the wizards. Whoever sends them keeps to the first
    * of `posts`, those of the `next` group to the second, and `gate` is shut until that group comes. With the last who sends, the rest fall, and the fight is won.
    */

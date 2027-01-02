@@ -23,7 +23,7 @@ export const MADE = 254;
 /** The longest a fight may be, as text. */
 export const MADE_MOST = 12000;
 /** What a made fight can't have: these need a field laid out by hand. */
-const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'water', 'next', 'look', 'mine', 'past'];
+const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'water', 'next', 'look', 'mine', 'past', 'straw'];
 
 /** Thrown while a fight is read, and caught there. */
 class Flaw extends Error {}

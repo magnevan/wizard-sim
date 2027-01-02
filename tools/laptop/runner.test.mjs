@@ -64,6 +64,12 @@ test('a runner that finds somebody at the laptop stays until they leave', async 
   await until(() => queue('show', id).stdout.includes('waiting')); laptop(FREE); await over;
   assert.match(queue('show', id).stdout, /done, 1 of 1/);
 });
+test('a runner started by a button stays when nothing waits, runs what comes, and goes at Off', async () => {
+  laptop(FREE); rmSync(join(DIR, 'began'), { force: true });
+  const child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME, '--wait'], { env: { ...env, LAPTOP_STAY: '1' }, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r)), idle = () => until(() => existsSync(join(HOME, 'now.txt')) && /^Nothing waits/.test(readFileSync(join(HOME, 'now.txt'), 'utf8')));
+  for (const title of ['First', 'Second']) { await idle(); const id = add({ ...slow, title }); await until(() => existsSync(join(DIR, 'began'))); rmSync(join(DIR, 'began')); await idle(); assert.match(queue('show', id).stdout, /done, 1 of 1/); assert.equal(child.exitCode, null); }
+  writeFileSync(join(HOME, 'paused'), ''); await over; rmSync(join(HOME, 'paused')); assert.ok(!existsSync(join(HOME, 'running')));
+});
 test('Stop gives the try back, and a run that nobody watches is ended', async () => {
   const began = join(DIR, 'began'), job = { ...slow, title: 'Stopped' }, tries = (id) => Object.values(JSON.parse(readFileSync(join(HOME, 'results', id, 'result.json'), 'utf8')).tries ?? {})[0] ?? 0;
   const during = async (what) => { rmSync(began, { force: true }); const child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r)); await until(() => existsSync(began)); what(); await over; };
@@ -115,6 +121,15 @@ test('a job still runs when its branch was deleted while it waited', () => {
   const clone = join(DIR, 'clone'), other = join(DIR, 'queue-2'); spawnSync('git', ['clone', '-q', `file://${REMOTE}`, clone]); for (const [k, v] of [['user.name', 'T'], ['user.email', 't@example.com']]) spawnSync('git', ['config', k, v], { cwd: clone }); mkdirSync(other); writeFileSync(join(other, 'queue.json'), JSON.stringify({ repo: clone }));
   spawnSync(process.execPath, [join(HERE, 'runner.mjs'), other], { env, timeout: 60e3 });
   assert.match(queue('show', id).stdout, /done, 1 of 1/);
+});
+test('a runner that stays goes on with main\'s newer files once nothing waits', async () => {
+  const clone = join(DIR, 'clone-3'), other = join(DIR, 'queue-3'), lock = join(other, 'running'); spawnSync('git', ['clone', '-q', REMOTE, clone]); for (const [k, v] of [['user.name', 'T'], ['user.email', 't@example.com']]) spawnSync('git', ['config', k, v], { cwd: clone });
+  cpSync(HERE, join(other, 'runner'), { recursive: true }); writeFileSync(join(other, 'queue.json'), JSON.stringify({ repo: clone })); const mine = join(other, 'runner/runner.mjs'); writeFileSync(mine, `${readFileSync(mine, 'utf8')}// old\n`);
+  laptop(FREE); const later = commit('later'); git('push', '-q', 'origin', 'HEAD:refs/heads/later'); git('reset', '-q', '--hard', NEW); git('fetch', '-q'); const id = add({ ...slow, builds: { new: later } });
+  const child = spawn(process.execPath, [mine, other, '--wait'], { env: { ...env, LAPTOP_STAY: '1' }, stdio: 'ignore' });
+  await new Promise((r) => child.on('exit', r)); await until(() => existsSync(lock) && readFileSync(lock, 'utf8') !== String(child.pid) && /^Nothing waits/.test(readFileSync(join(other, 'now.txt'), 'utf8')));
+  assert.match(queue('show', id).stdout, /done, 1 of 1/); assert.doesNotMatch(readFileSync(mine, 'utf8'), /\/\/ old/);
+  writeFileSync(join(other, 'paused'), ''); await until(() => !existsSync(lock));
 });
 test('a job that can\'t be got ready lets the others go first, and fails after three tries', () => {
   writeFileSync(join(REPO, 'game/scripts/build.mjs'), 'process.exit(1);'); const broken = commit('no build'); git('push', '-q', 'origin', 'HEAD:refs/heads/broken'); git('fetch', '-q'); git('reset', '-q', '--hard', NEW);

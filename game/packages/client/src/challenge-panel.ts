@@ -9,6 +9,8 @@ import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge
 import { BOON_LOOK } from './view3d/set-piece';
 import { climb, climbText, kindsOf, nextStep, offered, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
+import type { FeltLine } from './felt-line';
+import { LINE_CSS, LinePad, linePicture } from './felt-line-pad';
 import { doorNote } from './fight-doors';
 import { fightLog, together, type FightNote } from './fight-log';
 import { BUILD_COMMIT } from './build-id';
@@ -115,7 +117,7 @@ const CSS = `
 /* (clear of the panels' buttons in the corner) */
 @media (max-width: 1300px) { .cf-sign.replaying { top: 46px; } }
 .cf .felt { flex-wrap: wrap; }
-@media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
+${LINE_CSS}@media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
 `;
 
 export interface FightsHost {
@@ -165,6 +167,9 @@ export class ChallengePanel {
   private replay = h('div', 'cf-replay');
   private bar = h('div', 'bar');
   private time = h('span', 'time');
+  /** The pressure they felt: drawn while the go is shown again, and as it was drawn for this go. */
+  private pad = new LinePad(() => this.host.covered());
+  private line: FeltLine | null = null;
   private shown = '';
   /** The game master's fight as the card last had it. */
   private ready = '';
@@ -205,11 +210,12 @@ export class ChallengePanel {
     this.signButton = this.button('Leave', () => { if (inLobby(host.world)) this.openBook(); else if (this.run.watching) this.watchEnd(); else this.run.ask = 'list'; });
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
-    this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
+    this.pad.strip.addEventListener('click', (e) => { const r = this.pad.strip.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
+    this.replay.append(this.pad.strip, this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP), 'skip'), this.button(`Back ${SKIP} s (←)`, () => this.seek(this.run.at - SKIP), 'back'), h('span', 'pause', 'Click: pause'));
     const named = h('span', 'named'); named.append(this.signText, this.signTold, this.signRule, this.signHas);
     this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
-    document.body.append(css, this.card, this.sign);
+    document.body.append(css, this.card, this.sign, this.pad.scale);
     addEventListener('keydown', (e) => this.key(e), true);
     this.run.onLook = () => { this.picture = host.picture(); };
     // (the host went on while this player was still at the rating: it counts, if both answers were in)
@@ -264,7 +270,7 @@ export class ChallengePanel {
   }
 
   /** The world waits for an answer. */
-  get holds(): boolean { const who = this.host.who(); this.run.check(this.host.world, who); return who.players === 1 && this.now !== null; }
+  get holds(): boolean { const who = this.host.who(); this.run.check(this.host.world, who); return who.players === 1 && (this.now !== null || (this.pad.waits && this.run.watching && !this.run.ahead)); }
 
   get watching(): boolean { return this.run.watching; }
 
@@ -276,7 +282,9 @@ export class ChallengePanel {
 
   step(played: PlayerInput): void {
     const before = this.run.ask;
+    const ahead = this.run.ahead;
     this.run.step(this.host.world, played, this.host.who());
+    if (this.pad.on && this.run.watching && !ahead) this.pad.step(this.host.world.clock[0]);
     if (this.run.ask === 'rate' && before !== 'rate' && !this.taken) this.take();
   }
 
@@ -285,6 +293,7 @@ export class ChallengePanel {
     const { run, host } = this;
     const who = host.who();
     run.check(host.world, who);
+    if (this.pad.on && !run.watching) this.drawn();
     const lobby = inLobby(host.world), live = (lobby || host.world.mode.id === 'challenge') && !host.covered(), ask = live && (lobby || run.fight) ? this.now : null;
     if (!lobby) { this.book = this.settled = false; }
     else if (live) this.settle(who);
@@ -301,12 +310,13 @@ export class ChallengePanel {
       this.signRule.textContent = this.signTold.textContent = this.signHas.textContent = ''; this.signButton.hidden = !who.leads; this.replay.hidden = true;
     } else if (!this.sign.hidden) {
       const now = challengeNow(host.world), trial = rulesOn();
-      const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
-        : `${run.fight.name}${trial?.id ? ` (trial: ${trial.name})` : ''}`, act = run.watching ? 'Stop' : 'Leave';
+      const text = !run.fight ? 'Whoever hosts picks a fight' : this.pad.on ? run.fight.name : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
+        : `${run.fight.name}${trial?.id ? ` (trial: ${trial.name})` : ''}`, act = this.pad.on ? 'Done' : run.watching ? 'Stop' : 'Leave';
       // (over a card it would only lead away from the answers)
       this.signButton.hidden = ask !== null;
       this.replay.hidden = !run.watching;
-      this.sign.classList.toggle('replaying', run.watching);
+      this.sign.classList.toggle('replaying', run.watching); this.sign.classList.toggle('drawing', this.pad.on); this.sign.classList.toggle('waits', this.pad.waits);
+      this.pad.frame(run.at, run.length);
       if (run.watching) {
         const told = `${clockText(run.at)} / ${clockText(run.length)}`;
         if (this.time.textContent !== told) this.time.textContent = told;
@@ -316,7 +326,7 @@ export class ChallengePanel {
       const straw = now && !run.watching ? strawText(host.world) : null;
       const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : straw && now && now.secs > RULE_FOR ? straw.text : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
-      const told = straw?.warn ? straw.warn : now && !now.over ? (mineNow(host.world)?.next?.cracks ? '' : pieceSays(host.world, now.fight)?.text) || mineText(host.world) || (pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '')) : '';
+      const told = this.pad.on ? this.pad.says : straw?.warn ? straw.warn : now && !now.over ? (mineNow(host.world)?.next?.cracks ? '' : pieceSays(host.world, now.fight)?.text) || mineText(host.world) || (pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '')) : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
       const has = now && !now.over ? boonText(host.world, who.seat) : '';
       if (this.signHas.textContent !== has) this.signHas.textContent = has;
@@ -357,9 +367,12 @@ export class ChallengePanel {
   private leave(): void {
     // (a box still being written in says so as it loses the keys, also where a friend began the next fight)
     if (this.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    // (the drawing of a rating that is saved goes with it, however the replay is left)
+    if (this.told && this.pad.on) this.drawn();
     const told = this.told;
     this.told = this.taken = null;
     this.hard = this.fun = 0; this.felt.clear(); this.could = null;
+    this.line = null; this.pad.end();
     this.letGo();
     if (told) void told.report.then((r) => this.post.send(r, told.picture));
     if (told && (told.rating.met || told.rating.why)) this.host.rated(told.rating, told.fight);
@@ -374,6 +387,16 @@ export class ChallengePanel {
     this.begin(f);
   }
   private watch(): void { this.run.watch(); this.letGo(); this.begin(this.run.fight!); }
+  /** The last go is shown again, and they draw over it. */
+  private draws(): void { this.pad.begin(this.run.from, this.line); this.watch(); }
+  /** They have drawn: the line goes with the rating, also where that is saved already. */
+  private drawn(): void {
+    const line = this.pad.end();
+    if (!line) return;
+    this.line = line;
+    if (this.told) { this.told.rating.line = line; this.keep(this.told); }
+    this.shown = '';
+  }
   /** Offline the world is this fight's at once; online, once everybody's page has it. */
   private begin(f: Challenge): void { this.host.play(checkpointOf(f)); if (challengeNow(this.host.world)?.fight === f && this.host.world.clock[0] === 0) this.run.check(this.host.world, this.host.who(), true); }
   /** The keys held while the world stood still are let go of; with friends it never stood still. */
@@ -586,7 +609,7 @@ export class ChallengePanel {
       h('p', '', 'How hard was it?'), this.five(HARD, () => this.hard, (n) => { this.hard = n; mark(); }),
       h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
       h('p', '', 'What did it feel like? Any that fit, or none.'), this.feelings(),
-      ...(went.end === 'lost' ? this.lost() : []),
+      ...(went.end === 'lost' ? this.lost() : []), ...this.pressure(),
       words, row, h('p', 'dim', `Saving sends your answers with a recording of this fight, the game's version, and your browser and graphics card. No name.${who.players > 1 && isMade(f) ? ' If a game master is here, it reads them at once.' : ''}`),
     ];
   }
@@ -608,12 +631,29 @@ export class ChallengePanel {
     if (tuned) rating.tuned = tuned;
     if (trial) rating.trial = trial;
     if (this.could && rating.end === 'lost') rating.could = this.could;
+    if (this.line) rating.line = this.line;
     if (this.felt.size) rating.felt = FEELINGS.filter((q) => this.felt.has(q));
     saveRating({ ...rating, ...BUILT });
     this.words.delete(f.id);
     this.told = { fight: f, rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
     void this.told.report.then((r) => this.post.keep(r, picture));
     this.host.rated(rating, f);
+  }
+
+  /** More was said of a rating that is saved: its report says it too. */
+  private keep(told: NonNullable<ChallengePanel['told']>): void {
+    const { rating: r, fight: f } = told;
+    saveRating({ ...r, ...BUILT });
+    told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: { ...r } }));
+    void told.report.then((rep) => this.post.keep(rep, told.picture));
+  }
+
+  /** The pressure they felt, drawn over the replay: alone, as only then it is kept. */
+  private pressure(): Node[] {
+    if (this.host.who().players !== 1) return [];
+    const row = h('div', 'row');
+    row.append(this.button(this.line ? 'Draw it again' : 'Draw it while the fight plays again', () => this.draws()));
+    return [h('p', '', 'How much pressure were you under, from start to end?'), ...(this.line ? [linePicture(this.line, this.run.length)] : []), row, h('p')];
   }
 
   private guess(): Node[] {
@@ -625,11 +665,7 @@ export class ChallengePanel {
     line(['Fun', FUN[r.fun - 1], FUN[g.fun - 1]], 'td');
     const met = h('div', 'row'), why = h('textarea', 'why');
     let soon = 0;
-    const keep = (): void => {
-      saveRating({ ...r, ...BUILT });
-      told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: { ...r } }));
-      void told.report.then((rep) => this.post.keep(rep, told.picture));
-    };
+    const keep = (): void => this.keep(told);
     why.maxLength = WORDS_MAX; why.value = r.why ?? ''; why.placeholder = 'Why, or why not? What did you decide instead?';
     // (`change` comes as the box is left, so before any button beside it does its work)
     why.addEventListener('input', () => { if (why.value.trim()) r.why = why.value.trim(); else delete r.why; clearTimeout(soon); soon = window.setTimeout(() => { if (this.told === told) keep(); }, 400); });
@@ -657,7 +693,7 @@ export class ChallengePanel {
       // (the guess says where the edge of the whole kind should lie: told once it is found, or at once for a kind laid to rest, which nobody is asked to climb)
       ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
-      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), ...(making ? [h('p', 'dim', `The game master may be making your next fight. It comes to ${who.leads ? 'this card, and to ' : ''}the great door in the hall.`)] : ready && !who.leads ? [h('p', 'dim', `The game master has a fight for you: ${ready.name}. It waits behind the great door in the hall, where whoever hosts can take you.`)] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+      ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.pressure(), ...this.trials(), ...(making ? [h('p', 'dim', `The game master may be making your next fight. It comes to ${who.leads ? 'this card, and to ' : ''}the great door in the hall.`)] : ready && !who.leads ? [h('p', 'dim', `The game master has a fight for you: ${ready.name}. It waits behind the great door in the hall, where whoever hosts can take you.`)] : []), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }
 
@@ -706,6 +742,7 @@ export class ChallengePanel {
     // a number, here, never leads to another room
     if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask && !this.logOf) this.digit(Number(n)); return; }
     if (e.repeat) return;
+    if (this.pad.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); this.pad.press(); return; }
     if (ask === 'looks' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.looked(0); }
     // (with a comment begun, Enter alone is taken for a new line in it)
     else if (ask === 'rate' && e.key === 'Enter' && !this.words.get(this.run.fight!.id) && !this.card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); }

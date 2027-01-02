@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, createWorld, hashWorld, loadRoom, replaceWorld, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import { ChallengeRun, type Who, guessesOff, knows, madeFor, ratingText, setupOf, standing, type FightRating } from '../src/challenge-run';
+import { FeltDrawing, lineText } from '../src/felt-line';
 import { MatchLog, plainInput } from '../src/match-log';
 import { replayLeg } from '../src/match-replay';
 
@@ -66,6 +67,23 @@ describe('what is asked about a fight', () => {
     expect(play(w, r, 90)).toBe('rate');
     expect([w.clock[0], hashWorld(w)]).toEqual([at, h]);
     expect(r.went).toEqual(went);
+  });
+
+  it('keeps the pressure they draw over the replay by the time of the fight, and lets them draw a stretch over', () => {
+    const d = new FeltDrawing(60), from = 60;
+    expect(d.done()).toBeNull();
+    // (four times a second; the last of each quarter counts)
+    for (let t = from + 1; t <= from + 120; t++) d.put(t, t <= from + 60 ? 0.2 : 1.4);
+    const line = d.done()!;
+    expect(line).toMatchObject({ from: 1, every: 0.25 });
+    expect(line.v.slice(0, 8)).toEqual([20, 20, 20, 20, 100, 100, 100, 100]);
+    // a later stretch, with a gap before it, over the same replay; one over another replay begins anew
+    const again = new FeltDrawing(60, line), other = new FeltDrawing(120, line);
+    for (let t = from + 180; t < from + 240; t++) { again.put(t, 0.5); other.put(t, 0.5); }
+    expect(again.done()!.v).toEqual([...line.v, ...Array.from({ length: 12 - line.v.length }, () => null), 50, 50, 50, 50]);
+    expect(other.done()!.v).not.toContain(20);
+    expect(line.v).toHaveLength(9);
+    expect(lineText(line)).toBe('They drew the pressure they felt: at most 100 of 100, at 2 s, and 100 in the middle, over 2 s');
   });
 
   it('begins a replay a second before the first thing they did, goes on or back to where it is asked, and ends the same', () => {

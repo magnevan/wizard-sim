@@ -6,6 +6,7 @@
  * why: design/2026-12-28-fights-to-rate
  */
 import { ROUNDS, T, challengeNow, isMade, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { lineText, type FeltLine } from './felt-line';
 import { trialNamed } from './trial-rules';
 
 export const FUN = ['Dull', 'So-so', 'Fine', 'Fun', 'Great'] as const;
@@ -25,6 +26,8 @@ export interface FightRating {
   looks: number; hard: number; fun: number;
   /** What it felt like, as many of FEELINGS as fit; none where they passed over the question. */
   felt?: Feeling[];
+  /** The pressure they felt through the fight, drawn while it was shown again. */
+  line?: FeltLine;
   /** After a loss: could they have won it? */
   could?: Could;
   /** What they say of it in their own words, as many lines as they like. */
@@ -101,6 +104,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,
     ...(r.felt?.length ? [`It felt: ${r.felt.join(', ').toLowerCase()}`] : []),
+    ...(r.line ? [lineText(r.line)] : []),
     ...(r.could ? [`Could they have won it: ${COULD[r.could]}`] : []),
     ...(r.words ? [`In their words: ${r.words.replace(/\n/g, '\n  ')}`] : []),
     `The choice it was meant to force: ${g.choice} Met it: ${r.met ?? 'not said'}`,
@@ -152,7 +156,7 @@ export class ChallengeRun {
   watch(): void { if (this.ask === 'guess' || this.ask === 'rate') { this.back = this.ask; this.watching = true; this.to = this.from; } }
 
   /** The tick a replay begins at: just before the player first moved, cast or pressed anything. */
-  private get from(): number {
+  get from(): number {
     const first = this.tape.findIndex((i) => i.buttons || i.press0 || i.press1 || i.moveX || i.moveY);
     return Math.max(0, first - T(LEAD));
   }

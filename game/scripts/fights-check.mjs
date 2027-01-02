@@ -150,6 +150,22 @@ async function alone() {
   await p.keyboard.press('Escape'); await p.keyboard.press('Enter');
   if (await p.evaluate(() => document.activeElement?.tagName) === 'TEXTAREA' || !/How hard was it/.test(await text())) fail(`Esc or Enter did more than leave the box: ${await text()}`);
   if (await p.evaluate(() => location.hash) !== room) fail('a number led to another room');
+  // the pressure they felt: the fight waits for a click, then plays while the mouse's height draws
+  const told = () => p.evaluate(() => document.querySelector('.cf-sign .told')?.textContent ?? ''), says = (w) => p.waitForFunction((x) => document.querySelector('.cf-sign .told')?.textContent.includes(x), { timeout: 60000, polling: 50 }, w).catch(async () => fail(`the sign does not say "${w}": ${await told()}`));
+  await press('Draw it while'); await says('Click anywhere');
+  await new Promise((r) => setTimeout(r, 600)); const waits = await tick(); await new Promise((r) => setTimeout(r, 400));
+  if (await tick() !== waits) fail('the fight does not wait for the click');
+  await still('draw-waits');
+  await p.mouse.move(640, 700); await p.mouse.down(); await p.mouse.up();
+  const drawnTo = async (s, y) => { await p.mouse.move(640, y); await p.waitForFunction((t) => window.wizardSim.world.clock[0] >= t, { timeout: 120000, polling: 20 }, waits + s * 60); };
+  await drawnTo(1.5, 700); await drawnTo(3, 100); await still('draw');
+  // a click stops it, and only then it can be left or gone back in; what the mouse does there isn't drawn
+  if (await p.evaluate(() => [...document.querySelectorAll('.cf-sign button')].some((b) => b.offsetParent !== null))) fail('there are buttons to reach for while the line is drawn');
+  await p.mouse.down(); await p.mouse.up(); await says('go on'); await p.mouse.move(640, 700); const held2 = await tick(); await new Promise((r) => setTimeout(r, 400));
+  if (await tick() !== held2) fail('a click does not stop the drawing');
+  await still('draw-stopped'); await press('Done'); await until('How hard was it?');
+  if (!/Draw it again/.test(await text())) fail(`the card does not show the line: ${await text()}`);
+  await still('drawn');
   await p.keyboard.down('Control'); await p.keyboard.press('Enter'); await p.keyboard.up('Control');
   await until('Did you face that choice?');
   await press('Partly');
@@ -245,6 +261,9 @@ async function alone() {
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
   const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', why: 'I ran before I thought of it', knew: false, end: 'won', words: said };
   if (r.rated?.felt?.join() !== 'Powerful,Tested') fail(`the report says it felt ${r.rated?.felt}`);
+  // (low for a second and a half, then high)
+  const line = r.rated?.line?.v ?? [];
+  if (line.length < 11 || line[2] > 30 || line.at(-1) !== 100 || !/They drew the pressure/.test(r.note)) fail(`the report has their line as ${JSON.stringify(r.rated?.line)}`);
   for (const [k, v] of Object.entries(want)) if (r.rated?.[k] !== v) fail(`the report's ${k} is ${r.rated?.[k]}, not ${v}`);
   if (!posted.at(-1).text.includes('Why: I ran before I thought of it')) fail('the text sent lacks why');
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');

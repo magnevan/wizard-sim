@@ -44,6 +44,8 @@ Saving a rating sends an ordinary report ([reports inbox](../../../tools/reports
 - the same with `--save` to add them to `ratings.json`, and commit that,
 - `npm run report -- <file>` to play one again and see who did the harm.
 
+A rating may hold `line`: [the pressure the player felt](../../../docs/decisions/design/2027-01-02-draw-the-pressure-over-the-replay.md), drawn while the fight was shown again. `v` has a value from 0 (none) to 100 (too much) every quarter of a second, the first at `from` s of the fight, and null where nothing was drawn. A hand is late by up to about two seconds.
+
 ## A fight's log, and what is out of date
 
 `npm run fight-log -- [ids]` prints each fight's story in order: its guess, its ratings, the notes on it, and between them the changes to the game that touch it. Read it before you use an old rating.

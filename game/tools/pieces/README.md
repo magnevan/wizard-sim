@@ -5,6 +5,7 @@ The library of what a fight is made of: the ground, the enemies, the set pieces 
 - **`library.json`** holds the words. `sure` is `played` (rated by a player), `near` (something like it was), `measured` (scripts played it often) or `idea`. Raise it only on that evidence. Words in quotes are the player's own.
 - **`LAYOUTS`** (`packages/sim/src/challenges/layouts.ts`) holds the ground itself. A made fight takes `rocks` and `indoors` from there.
 - **`run.mjs`** plays the same eleven companies of enemies (`companies.ts`) on each layout, by the rules of New combat (`--trial`), so what the ground does is known apart from who stands on it. `table.mjs` prints its rows again.
+- **`vary.mjs`** tests a belief instead of a room: random rooms, enemies, levels and one or two wizards, each fight played again without its walls. [What it found](../../../docs/explorations/2027-01-02-random-rooms.md): the table's exact numbers don't carry over to other rooms.
 - **`measured.json`** is the whole table, played twice: for each ground and company two rows of tries, mean health bars lost, their spread, and wins. The page marks a cell as harder or easier than open ground only where both rounds agree and the gap is over 0.1 and over two standard errors.
 - **`films.json`** holds the replays, a typical try of each, packed by `films.mjs`.
 - **`pictures/`** comes out of the game itself, by `pictures.mjs`.

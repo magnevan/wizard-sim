@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2027-01-02
-topic: Look, 3D view, world
+topic: Visuals and deaths
 ---
 # Spells light the ground at night
 

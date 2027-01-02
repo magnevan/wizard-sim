@@ -1,4 +1,4 @@
-// The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
+// The fights to rate in headless Chrome, as a player meets them: the hall's book, its rules, the great door, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
 // Then the hall of doors (#lobby), alone and with a friend: the book turns the great door, everybody walks onto its step, the fight comes up, and there is a way back.
@@ -34,6 +34,27 @@ try {
 } catch (err) { fail(err.stack ?? err); }
 finally { await browser.close(); await stop?.(); }
 
+/** Walks up the screen until the page's wizard stands on the great door's step. */
+async function toStep(p) {
+  await p.mouse.move(450, 60); await p.mouse.down();
+  await p.waitForFunction(() => { const w = window.wizardSim.world, s = window.wizardSim.net?.seat ?? 0, d = w.def.markers.find((m) => m.id === 'door-0'); return w.bodies.y[s] < d.y + 5; }, { timeout: 40000, polling: 50 }).catch(() => { throw new Error('never came to the step'); });
+  await p.mouse.up();
+}
+async function inHall(p) {
+  await p.waitForFunction(() => window.wizardSim?.world.mode.id === 'lobby' && !!window.wizardSim.menu && !window.wizardSim.view.busy && !!document.querySelector('.cf')?.hidden, { timeout: 240000, polling: 100 }).catch(() => { throw new Error('never came to the hall'); });
+}
+/** Alone: opens the book. */
+async function read(p) {
+  await p.keyboard.press('x');
+  await p.waitForFunction(() => { const c = document.querySelector('.cf'); return !c.hidden && c.innerText.includes('The book of fights'); }, { timeout: 20000, polling: 50 }).catch(() => { throw new Error('the book does not open'); });
+}
+/** Alone: once the great door has turned, by the test's hand onto its step, and through. */
+async function goIn(p) {
+  await p.waitForFunction(() => window.wizardSim.world.enc.state[1] > 0, { timeout: 20000, polling: 50 });
+  await p.evaluate(() => { const w = window.wizardSim.world, d = w.def.markers.find((m) => m.id === 'door-0'); w.bodies.x[0] = d.x; w.bodies.y[0] = d.y + 3.6; });
+  await p.waitForFunction(() => window.wizardSim.world.mode.id === 'challenge' && !window.wizardSim.view.busy, { timeout: 120000, polling: 100 }).catch(() => { throw new Error('the great door did not open'); });
+}
+
 async function looks() {
   const p = await browser.newPage();
   p.on('pageerror', (e) => fail('page error: ' + e.message));
@@ -67,7 +88,8 @@ async function alone() {
   const open = async () => {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
-    await p.waitForFunction(() => !!window.wizardSim?.menu && !window.wizardSim.view.busy && !document.querySelector('.cf')?.hidden && !!document.querySelector('.cf h2'), { timeout: 240000, polling: 200 });
+    // (the old address of the list leads to the hall)
+    await p.waitForFunction(() => !!window.wizardSim?.menu && !window.wizardSim.view.busy && window.wizardSim.world.mode.id === 'lobby' && !!document.querySelector('.cf'), { timeout: 240000, polling: 200 });
   };
   const text = () => p.evaluate(() => { const c = document.querySelector('.cf'); return !c || c.hidden ? '' : c.innerText; });
   const tick = () => p.evaluate(() => window.wizardSim.world.clock[0]);
@@ -81,13 +103,20 @@ async function alone() {
   };
   const still = async (name) => { await new Promise((r) => setTimeout(r, draw ? 2500 : 50)); await p.screenshot({ path: join(out, `fights-${name}.png`) }); };
 
+  const rules = async (name) => { await press('Other rules'); await press(name); };
+  const book = () => read(p), enter = () => goIn(p);
+  const sign = () => p.evaluate(() => document.querySelector('.cf-sign span')?.textContent ?? ''), signed = (w) => p.waitForFunction((x) => document.querySelector('.cf-sign span')?.textContent.endsWith(x), { timeout: 60000, polling: 100 }, w).catch(async () => fail(`the sign does not end in "${w}": ${await sign()}`));
   await open();
-  await until('Fights to rate');
-  if (await tick() !== 0) fail('the world ran on under the list');
+  // the hall begins by the rules of the next sitting
+  await signed(': New combat');
+  await book(); await press("Today's");
+  const t0 = await tick();
+  await new Promise((q) => setTimeout(q, 400));
+  if (await tick() !== t0) fail('the world ran on under the book');
   await still('list');
   const label = { 'two-stones': 'Two stones on the field', 'quiet-camp': 'They have not seen you', 'the-lane': 'A lane between rocks' }[id];
   if (!label) throw new Error(`give --fight one of the names this script knows, not ${id}`);
-  await press(label);
+  await press(label); await enter();
   await until('How hard does this look?');
   const held = await tick();
   await new Promise((r) => setTimeout(r, 400));
@@ -100,7 +129,7 @@ async function alone() {
   await p.mouse.move(640, 200); await p.mouse.down(); await new Promise((r) => setTimeout(r, 1200)); await p.mouse.up();
   await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 420, { timeout: 240000, polling: 100 }, walked);
   await still('on');
-  await press('List');
+  await press('Leave');
   await until('Back to the fight');
   await press('Back to the fight');
   // the fight's end, by the test's hand: everybody of every group falls
@@ -157,36 +186,48 @@ async function alone() {
   await press('Stop');
   await until('Did you face that choice?');
   if (posted.length) fail('the rating went out before its card was left');
-  await press('List');
+  await press('To the hall of doors');
+  await inHall(p); await book();
   await until('1 of ');
+  if (!/hard 3 \(guessed/.test(await text())) fail('the book does not say how the fight was rated');
+  await p.keyboard.press('Escape');
+  const great = () => p.evaluate(() => window.wizardSim.world.enc.state[1]);
+  await p.waitForFunction(() => window.wizardSim.world.enc.state[1] > 0, { timeout: 10000, polling: 50 }).catch(() => fail('the great door was not left as it was'));
   await p.waitForFunction(() => document.querySelector('.report-notice')?.textContent.includes('not sent'), { timeout: 30000, polling: 100 });
   // what couldn't be sent goes on the next visit
   answer = { ok: true };
   await open();
   await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('the unsent rating was not sent on the next visit'));
-  await until('1 of ');
+  await book(); await until('1 of ');
   await still('list-after');
-  // the same fight again by a trial's rules: picked on the list, on from the next go, and said on the sign
-  const sign = () => p.evaluate(() => document.querySelector('.cf-sign span')?.textContent ?? '');
-  await press('Both');
+  // the same fight again by a trial's rules: on in the hall at once, and in the fight
+  await rules('Both');
   await still('trial');
-  await press(label);
-  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 }).catch(async () => fail(`the trial is not on: ${await sign()}`));
-  await press('List'); await until('Fights to rate');
+  await press(label); await signed(': Both'); await enter(); await signed('(trial: Both)');
+  // other rules picked in the middle of a go wait for the next
+  await press('Leave'); await until('Back to the fight');
   await press("Today's");
   await press('Back to the fight'); await new Promise((r) => setTimeout(r, 1000));
   if (!/trial: Both/.test(await sign())) fail('the go that was on changed its rules');
-  await press('List'); await until('Fights to rate');
-  await press(label);
-  await p.waitForFunction((n) => document.querySelector('.cf-sign span')?.textContent === n, { timeout: 60000, polling: 100 }, label).catch(async () => fail(`today's rules did not come back: ${await sign()}`));
-  await press('List'); await until('Fights to rate');
-  await press('Both');
-  await press(label);
-  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 });
-  await press('List'); await until('Fights to rate');
+  await press('Leave'); await until('Back to the fight');
+  await press('Begin it again'); await signed(label);
+  // a sword that the rules put in your hands is there in the hall, and goes with them; the great door stays as it was
+  const arm = () => p.evaluate(() => window.wizardSim.world.seats.weapon[0]);
+  await press('Leave'); await until('Back to the fight'); await press('To the hall of doors'); await inHall(p);
+  await signed(": Today's"); if (await arm()) fail("today's rules put a sword in their hands");
+  await p.waitForFunction(() => window.wizardSim.world.enc.state[1] > 0, { timeout: 10000, polling: 50 });
+  const turned = await great();
+  await book(); await rules('Runes built into the sword'); await until('The book of fights');
+  await p.waitForFunction(() => window.wizardSim.world.seats.weapon[0] > 0, { timeout: 20000, polling: 50 }).catch(() => fail('no sword in the hall by the rules that give one'));
+  await still('sword');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction((n) => window.wizardSim.world.enc.state[1] === n, { timeout: 10000, polling: 50 }, turned).catch(() => fail('the great door forgot its fight as the rules changed'));
+  await book(); await rules('Both'); await until('The book of fights');
+  await p.waitForFunction(() => !window.wizardSim.world.seats.weapon[0], { timeout: 20000, polling: 50 }).catch(() => fail('the sword stayed without its rules'));
   const after = posted.length;
-  // another scenario, picked in the Esc menu, takes the list off the screen
-  const showing = () => p.evaluate(() => getComputedStyle(document.querySelector('.cf')).display !== 'none');
+  // another scenario, picked in the Esc menu, takes the sign off the screen
+  const showing = () => p.evaluate(() => ['.cf', '.cf-sign'].some((q) => getComputedStyle(document.querySelector(q)).display !== 'none'));
+  await p.keyboard.press('Escape'); await p.waitForFunction(() => document.querySelector('.cf').hidden, { timeout: 10000, polling: 50 });
   await p.keyboard.press('Escape');
   const focused = () => p.evaluate(() => { const m = window.wizardSim.menu; return m.nav.focus === 'items' ? m.items[m.nav.item]?.label ?? '' : ''; });
   await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight');
@@ -195,7 +236,7 @@ async function alone() {
   await p.waitForFunction(() => window.wizardSim.world.def.id === 'practice' && !window.wizardSim.view.busy && !window.wizardSim.menu.open, { timeout: 120000, polling: 200 })
     .catch(async () => { throw new Error(`the practice ground never came up from the menu (on "${await focused()}")`); });
   await new Promise((r) => setTimeout(r, 4000));
-  if (await showing()) fail('the list of fights stayed up on the practice ground');
+  if (await showing()) fail('the book stayed up on the practice ground');
   await still('left');
   const kept = await p.evaluate(async () => (await window.wizardSim.log.file(false)).legs.at(-1).tunes.at(-1)?.map ?? {});
   if (Object.keys(kept).length) fail(`the trial went along out of the room: ${JSON.stringify(kept)}`);
@@ -236,13 +277,13 @@ async function steps() {
     await p.evaluate(() => clearInterval(window.__end));
   };
   await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
-  await until('Fights to rate', 240);
+  await inHall(p); await read(p); await press("Today's");
   if (/Next: A goblin crowd/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('a kind laid to rest is offered');
-  await press('3'); await end(true);
+  await press('3'); await goIn(p); await end(true);
   if (/Could you have won it/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('a won fight is asked about as a lost one');
   await p.keyboard.press('2'); await p.keyboard.press('3'); await p.keyboard.press('Enter');
   await until('won step 3');
-  await press('List'); await until('Fights to rate'); await press('5'); await end(false);
+  await press('To the hall of doors'); await inHall(p); await read(p); await press('5'); await goIn(p); await end(false);
   await until('Could you have won it?'); await press('Maybe, with practice');
   await p.keyboard.press('5'); await p.keyboard.press('2');
   await still('step-lost');
@@ -252,7 +293,7 @@ async function steps() {
   if (/Next: A goblin crowd/.test(card)) fail('a kind laid to rest is offered after a fight of it');
   if (!/The choice it was meant to force/.test(card)) fail('the guess of a kind laid to rest is kept back');
   await still('step-guess');
-  await press('List'); await until('Fights to rate');
+  await press('To the hall of doors'); await inHall(p); await read(p);
   await still('step-list');
   await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('a step was not sent'));
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
@@ -274,7 +315,7 @@ async function friends() {
       void req.fetchPostData().then((d) => { posted.push(JSON.parse(gunzipSync(Buffer.from(JSON.parse(d).log, 'base64')).toString('utf8'))); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' }); });
     });
   }
-  await Promise.all([a, b].map((p) => p.goto(`${ROOT}?timerloop=1&net=bc&kitart=0&norender=1#challenge`, { waitUntil: 'domcontentloaded', timeout: 180000 })));
+  await Promise.all([a, b].map((p) => p.goto(`${ROOT}?timerloop=1&net=bc&kitart=0&norender=1#lobby`, { waitUntil: 'domcontentloaded', timeout: 180000 })));
   await Promise.all([a, b].map((p) => wait(p, () => !!window.wizardSim?.net && !window.wizardSim.view.busy, 120)));
   const co = async (p, act) => { await wait(p, (x) => !!document.querySelector(`#netplay [data-act="${x}"]`), 20, act); await p.evaluate((x) => document.querySelector(`#netplay [data-act="${x}"]`).click(), act); };
   await co(a, 'toggle'); await co(b, 'toggle'); await co(a, 'host'); await co(b, 'join');
@@ -289,9 +330,10 @@ async function friends() {
     if (!await p.evaluate((l) => { const x = [...document.querySelectorAll('.cf button, .cf-sign button')].find((y) => y.offsetParent !== null && !y.disabled && y.innerText.trim().startsWith(l)); x?.click(); return !!x; }, label)) fail(`${p === a ? 'host' : 'guest'}: no button "${label}" on ${await card(p)}`);
   };
   const tick = (p) => p.evaluate(() => window.wizardSim.world.clock[0]);
-  await says(a, 'Fights to rate'); await says(b, 'Whoever hosts picks a fight');
+  await a.keyboard.press('x'); await says(a, 'The book of fights');
   await a.screenshot({ path: join(out, 'fights-friends-list.png') });
   await press(a, 'Both ends of a passage');
+  await Promise.all([a, b].map((p) => toStep(p)));
   await Promise.all([says(a, 'How hard does this look?'), says(b, 'How hard does this look?')]);
   const t0 = await tick(b);
   await b.screenshot({ path: join(out, 'fights-friends-looks.png') });
@@ -324,12 +366,7 @@ async function hall(n) {
   const click = async (p, label) => { if (!await p.evaluate((l) => { const x = [...document.querySelectorAll('.cf button')].find((y) => y.offsetParent !== null && !y.disabled && y.innerText.trim().startsWith(l)); x?.click(); return !!x; }, label)) fail(`no button "${label}" in the hall`); };
   const says = (p, what, secs = 30) => wait(p, `said "${what}"`, (x) => { const c = document.querySelector('.cf'); return !!c && !c.hidden && c.innerText.includes(x); }, secs, what);
   const shut = (p) => p.evaluate(() => !document.querySelector('.cf') || document.querySelector('.cf').hidden);
-  /** Walks up the screen until the page's wizard stands on a door's step. */
-  const walk = async (p) => {
-    await p.mouse.move(450, 60); await p.mouse.down();
-    await wait(p, 'came to the step', () => { const w = window.wizardSim.world, s = window.wizardSim.net?.seat ?? 0, d = w.def.markers.find((m) => m.id === 'door-0'); return w.bodies.y[s] < d.y + 5; }, 40);
-    await p.mouse.up();
-  };
+  const walk = toStep;
   for (const p of pages) { p.on('pageerror', (e) => fail('page error: ' + e.message)); await p.setViewport({ width: 900, height: 620 }); }
   await each((p) => p.goto(`${ROOT}?timerloop=1${n > 1 ? '&net=bc' : ''}&kitart=0&norender=1#lobby`, { waitUntil: 'domcontentloaded', timeout: 180000 }));
   await each((p) => wait(p, 'loaded', () => !!window.wizardSim?.menu && !window.wizardSim.view.busy && window.wizardSim.world.mode.id === 'lobby' && !!document.querySelector('.cf'), 120));
@@ -356,10 +393,9 @@ async function hall(n) {
   await each((p) => says(p, 'How hard does this look?', 60));
   const name = await a.evaluate(() => document.querySelector('.cf').innerText);
   if (!name.includes('Two stones on the field')) fail(`the door led to ${name.slice(0, 80)}`);
-  // the way back is on the list
-  await each((p) => p.keyboard.press('0')); await wait(a, 'showed the sign', () => [...document.querySelectorAll('.cf-sign button')].some((b) => b.offsetParent !== null && b.innerText.trim() === 'List'), 20);
-  await a.evaluate(() => [...document.querySelectorAll('.cf-sign button')].find((b) => b.innerText.trim() === 'List').click());
-  await says(a, 'Fights to rate'); await click(a, 'To the hall of doors');
+  await each((p) => p.keyboard.press('0')); await wait(a, 'showed the sign', () => [...document.querySelectorAll('.cf-sign button')].some((b) => b.offsetParent !== null && b.innerText.trim() === 'Leave'), 20);
+  await a.evaluate(() => [...document.querySelectorAll('.cf-sign button')].find((b) => b.innerText.trim() === 'Leave').click());
+  await says(a, 'Back to the fight'); await click(a, 'To the hall of doors');
   await each((p) => wait(p, 'came back to the hall', () => window.wizardSim.world.mode.id === 'lobby' && !window.wizardSim.view.busy, 60));
   if (n > 1) { const off = await each((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)); if (off.some(Boolean)) fail(`desyncs in the hall: ${off.join(', ')}`); }
   console.log(`the hall of doors, ${n === 1 ? 'alone' : 'with a friend'}: book, door, fight and back`);

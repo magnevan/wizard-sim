@@ -131,7 +131,7 @@ function setOut(w: World, n: number): void {
   }
   forgetFalls(w);
   bring(w, f.groups[0].who, false);
-  if (f.post) beginPost(w, f.post.doors, f.post.hatch, f.post.help, px, py);
+  if (f.post) beginPost(w, f.post.doors, f.post.hatch, f.post.help, px, py, true);
   if (f.outside) postOutside(w);
   if (f.push) beginPush(w, f.push.lights.map(([x, y, size]) => [px + x, py + y, size === 'great']), sx, sy, 25);
 }

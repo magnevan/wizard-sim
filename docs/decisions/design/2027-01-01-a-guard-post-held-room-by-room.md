@@ -7,11 +7,13 @@ fights-line: A new fight indoors, three rooms held until help comes, with doors 
 ---
 # A guard post held room by room
 
-**Decision.** The first place made for fighting indoors is a guard post: gate hall, guardroom and bell room in a row, with two inner doors that don't line up. It is a fight to rate (`guard-post` in `#challenge`) in plain blocks. You have 45 seconds to make ready, then hold out until help comes, 2 minutes 15 seconds later, while the waves grow. Each inner door can be barred, and a brute breaks it in some 15 seconds. A cellar hatch in the middle room lets goblins in from the first minute on, after rattling for four seconds. Rules: `packages/sim/src/post.ts`; the fight: `challenges/post-1.ts`.
+**Decision.** The first place made for fighting indoors is a guard post: gate hall, guardroom and bell room in a row, with two inner doors that don't line up. It is a fight to rate (`guard-post` in `#challenge`) in plain blocks. You have 45 seconds to make ready, then hold out until help comes, 2 minutes 15 seconds later, while the waves grow. A cellar hatch in the middle room lets goblins in from the first minute on, after rattling for four seconds. Rules: `packages/sim/src/post.ts`; the fight: `challenges/post-1.ts`.
 
 **Why.** The user picked it from three painted places (2027-01-01), wants "more indoor combats as well, which will limit movement a lot more", and gave this kind of thing as an example: choke points, places to retreat to, enemies who breach. Of the stone they said a fight of holding should start slowly, be longer and ramp up. The way back is the point: giving up a room is a plan, not a loss.
 
-**How a door is used.** Stand by the bar behind it for 0.9 s with nobody in the doorway. That needs no new key, and it has to be done from the inner side, so you must win a moment first. Small enemies do a door 15% of their harm. Your own spells do it none, and a shut door stops them as the walls do.
+**The doors changed a day later:** they now stand shut from the start and a wizard walks through them one way, see [the record](2027-01-02-a-door-you-walk-back-through.md). What follows about barring them, and the numbers in the table, are the first version's.
+
+**How a door was used.** Stand by the bar behind it for 0.9 s with nobody in the doorway. That needs no new key, and it has to be done from the inner side, so you must win a moment first. Small enemies do a door 15% of their harm. Your own spells do it none, and a shut door stops them as the walls do.
 
 **What the scripts showed.** They prepare nothing and hold a place badly, so these numbers compare plans, they don't say how hard it is.
 

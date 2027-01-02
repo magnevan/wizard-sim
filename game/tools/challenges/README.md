@@ -1,6 +1,6 @@
 # Fights to rate
 
-A place in the game (`#challenge`) where a player fights made fights and rates them, so whoever makes fights learns how far their sense of one is off. The goal is a real difficulty that equals the guessed one. [Why](../../../docs/decisions/design/2026-12-28-fights-to-rate.md).
+A place in the game (the hall of doors, `#lobby`, and the fights behind its doors) where a player fights made fights and rates them, so whoever makes fights learns how far their sense of one is off. The goal is a real difficulty that equals the guessed one. [Why](../../../docs/decisions/design/2026-12-28-fights-to-rate.md).
 
 ## Adding a round
 

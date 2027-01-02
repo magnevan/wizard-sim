@@ -66,6 +66,7 @@
     {"id": "book", "kind": "marker", "at": [18, 8.35]},
     {"id": "v-book", "kind": "vignette", "piece": "dress.name-book", "at": [18, 8.35], "front": "S", "name": "the book of fights"},
     {"id": "v-cloaks", "kind": "vignette", "piece": "dress.cloak-stand", "at": [5.9, 9.3], "front": "S", "name": "cloaks to try on, one day", "scale": 0.72},
+    {"id": "rack", "kind": "marker", "at": [8, 9.5]},
     {"id": "v-rack", "kind": "vignette", "piece": "dress.weapon-rack", "at": [8, 9.5], "front": "S", "name": "practice arms", "scale": 1.4},
     {"id": "v-chest", "kind": "vignette", "piece": "dress.coin-chest", "at": [4.5, 12], "front": "E", "name": "a chest for what you win"},
     {"id": "v-feast", "kind": "vignette", "piece": "dress.feast-table", "at": [8, 15.5], "front": "S", "name": "a table to sit round while friends read the book"},

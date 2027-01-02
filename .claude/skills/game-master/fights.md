@@ -1,6 +1,6 @@
 # Making the next fight while somebody plays
 
-For whoever is in the hall of doors (`#lobby`) or at the fights to rate (`#challenge`) on the dev server, alone or with friends. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it.
+For whoever is in the hall of doors (`#lobby`) or in one of its fights on the dev server, alone or with friends. You read how the last fight went and make the next one. Your fight waits behind the great door of the hall, and the card after a rating offers it.
 
 **While anybody plays, never edit under `game/packages/`, switch branch or pull**: the page reloads, and the fight they are in is gone. Drafts go in `game/gm-log/`, which git ignores.
 

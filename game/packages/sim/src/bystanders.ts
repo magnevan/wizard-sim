@@ -552,7 +552,7 @@ function script(w: World, g: number): readonly Saying[] {
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
-  ['Brenna', 'Sigrid', 'Hild', 'Marta'], ['Wendel', 'Otto', 'Bertil', 'Anselm'], ['Rosa', 'Dagny', 'Bettan', 'Lisbet'], ['Tove', 'Wren', 'Eira', 'Linnet'], ['Elder Aldo', 'Elder Ivar', 'Elder Ove', 'Elder Sten'], ['Nils', 'Tuva', 'Ebbe', 'Saga']] as const;
+  ['Brand', 'Hauk', 'Magnar', 'Torkel'], ['Wendel', 'Otto', 'Bertil', 'Anselm'], ['Rosa', 'Dagny', 'Bettan', 'Lisbet'], ['Tove', 'Wren', 'Eira', 'Linnet'], ['Elder Aldo', 'Elder Ivar', 'Elder Ove', 'Elder Sten'], ['Nils', 'Tuva', 'Ebbe', 'Saga']] as const;
 /** What a person is called: by who they are drawn as (client TRIP_FOLK), and the land. */
 const nameOf = (w: World, g: number, n: number): string => { const own = LIST[g].c.names?.[n]; if (own) return own; const all = NAMES[lookOf(w, g, n)]; return all[dealt(w.def.id, `${LIST[g].c.id}-names`) % all.length]; };
 /** What person n has to say in passing. */

@@ -14,5 +14,5 @@ supersedes: [design/2027-01-02-who-gets-harder-where]
 
 **Rejected.**
 - More rooms in the table, or more tries a cell: it would say more about those rooms and still nothing about the next.
-- One mark of certainty for a whole principle: of the four we tested two held, one was half true and one was wrong, and each has parts nobody tested, so the marks go on the parts.
+- One mark of certainty for a whole principle: of the four we tested two held, one of them for another reason than ours, one was half true and one was wrong, and each has parts nobody tested, so the marks go on the parts.
 - Keeping the table behind a link on the page: it reads as something to build on.

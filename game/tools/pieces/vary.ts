@@ -5,7 +5,7 @@ import { trialNamed } from '../../packages/client/src/trial-rules';
 import { plainInput } from '../../packages/client/src/match-log';
 import { Mind, SKILLS } from '../wizard/mind';
 
-const o = JSON.parse(process.argv[2]) as { from: number; to: number; shard: number; of: number; trial: string; ask: 'walls' | 'sides' | 'waves' | 'more' };
+const o = JSON.parse(process.argv[2]) as { from: number; to: number; shard: number; of: number; trial: string; ask: 'walls' | 'sides' | 'waves' | 'more'; kind: string };
 for (const [id, v] of Object.entries(trialNamed(o.trial)!.set)) findTunable(id)!.set(v);
 type Line = readonly [number, number, number, number];
 /** A number from 0 to 1 that depends on the try alone. */
@@ -33,7 +33,8 @@ function draw(n: number) {
   return { n, w, h, exits, pillars: pillars.length, kind, line, who, players, walls: walls.flatMap(cut), way: pick(['free', 'free', 'stays'] as const), level: pick(['player', 'player', 'good', 'fair'] as const) };
 }
 type Draw = ReturnType<typeof draw>;
-type Way = { walls?: Line[]; indoors?: boolean; groups: Group[] };
+/** `passes`: Blinks go through its rocks, as bursts do outdoors. */
+type Way = { walls?: Line[]; indoors?: boolean; passes?: boolean; groups: Group[] };
 /** `line` in rows around the wizard, `turn` of a full circle from straight ahead, 15.5 u off. */
 const rows = (line: readonly Foes[0][], turn: number): Foes[] => { const wide = Math.min(9, line.length), c = Math.cos(turn * 2 * Math.PI), s = Math.sin(turn * 2 * Math.PI); return line.map((q, k): Foes => { const x = ((k % wide) - (Math.min(wide, line.length) - 1) / 2) * 2, y = -15.5 - Math.floor(k / wide) * 2; return [q, x * c - y * s, 4 + x * s + y * c]; }); };
 /** A wider room with the wizard near its middle, for the asks that set enemies on more sides than one: walls in half of them, pillars clear of where anybody begins. */
@@ -45,7 +46,7 @@ function wider(d: Draw) {
 /** About as much trouble each. */
 const SHARE: [job: string, who: Foes[0], n: number][] = [['small', 'goblin', 8], ['small', 'skeleton', 6], ['far', 'archer', 4], ['big', 'brute', 2], ['big', 'dead knight', 1], ['big', 'cult bruiser', 2]];
 function ways(d: Draw): { said: object; ways: Record<string, Way> } {
-  if (o.ask === 'walls') return { said: {}, ways: { in: { walls: d.walls, indoors: true, groups: [{ who: d.who }] }, rocks: { walls: d.walls, groups: [{ who: d.who }] }, out: { groups: [{ who: d.who }] } } };
+  if (o.ask === 'walls') return { said: {}, ways: { in: { walls: d.walls, indoors: true, groups: [{ who: d.who }] }, rocks: { walls: d.walls, passes: true, groups: [{ who: d.who }] }, out: { groups: [{ who: d.who }] } } };
   const { r, walled, walls } = wider(d), place = { walls, indoors: walled }, more = d.players === 2 ? 1.5 : 1, many = (q: Foes[0], n: number) => Array.from({ length: Math.round(n * more) }, () => q);
   // (dealt out like cards, so that every side and every wave gets some of each)
   const deal = (line: readonly Foes[0][], n: number) => Array.from({ length: n }, (_, k) => line.filter((_, i) => i % n === k)).filter((q) => q.length);
@@ -53,9 +54,9 @@ function ways(d: Draw): { said: object; ways: Record<string, Way> } {
   if (o.ask === 'sides') return { said: { walled }, ways: { one: { ...place, groups: [{ who: rows(line, 0) }] }, two: { ...place, groups: [{ who: deal(line, 2).flatMap((q, k) => rows(q, k / 2)) }] }, round: { ...place, groups: [{ who: deal(line, 4).flatMap((q, k) => rows(q, k / 4)) }] } } };
   if (o.ask === 'waves') { const all = deal([...line, ...line].sort(), 3), come = (every: number): Way => ({ ...place, groups: all.map((q, k) => ({ who: rows(q, 0), ...(k && { at: every * k }) })) }); return { said: { walled }, ways: { once: { ...place, groups: [{ who: rows(all.flat(), 0) }] }, by8: come(8), by16: come(16), by24: come(24) } }; }
   const a = SHARE[Math.floor(r() * SHARE.length)], rest = SHARE.filter((q) => q[0] !== a[0]), b = rest[Math.floor(r() * rest.length)], A = many(a[1], a[2]), B = many(b[1], b[2]), side = (...l: Foes[0][][]): Way => ({ ...place, groups: [{ who: rows(l.flat(), 0) }] });
-  return { said: { walled, a: a[1], b: b[1] }, ways: { a: side(A), b: side(B), aa: side(A, A), ab: side(A, B), bb: side(B, B) } };
+  return { said: { walled, kindA: a[1], kindB: b[1] }, ways: { a: side(A), b: side(B), aa: side(A, A), ab: side(A, B), bb: side(B, B) } };
 }
-const mine = Array.from({ length: o.to - o.from }, (_, k) => o.from + k).filter((n) => n % o.of === o.shard).map(draw).map((d) => ({ d, ...ways(d) }));
+const mine = Array.from({ length: o.to - o.from }, (_, k) => o.from + k).filter((n) => n % o.of === o.shard).map(draw).filter((d) => !o.kind || d.kind === o.kind).map((d) => ({ d, ...ways(d) }));
 const idOf = (d: Draw, way: string) => `vary${d.n}${way}`;
 (CHALLENGES as Challenge[]).push(...mine.flatMap((m) => Object.entries(m.ways).map(([k, { walls, indoors, groups }]): Challenge => ({ id: idOf(m.d, k), name: '-', place: 'deep', dark: true, start: [0, 4], sudden: true, ...(walls?.length && { rocks: walls, ...(indoors && { indoors: true }) }), groups, guess: { looks: 3, hard: 3, fun: 3, choice: '-', why: '-' } }))));
 await loadRoom('challenge');
@@ -74,5 +75,7 @@ function fight(d: Draw, way: string) {
 }
 for (const { d, said, ways: all } of mine) {
   const { who, walls, line, ...drawn } = d; void who; void walls;
-  console.log(JSON.stringify({ ...drawn, line: line.join(' '), ...said, ...Object.fromEntries(Object.keys(all).map((k) => [k, fight(d, k)])) }));
+  const stops = findTunable('casting.blinkStops')!, was = stops.get();
+  const played = Object.entries(all).map(([k, way]) => { stops.set(way.passes ? 0 : was); return [k, fight(d, k)]; }); stops.set(was);
+  console.log(JSON.stringify({ ...drawn, line: line.join(' '), ...said, ...Object.fromEntries(played) }));
 }

@@ -26,10 +26,11 @@
         "Everybody in a ball"
       ],
       "ends": "You walk or Blink out from between, and they are in one ball again. So it needs a reason to stay, or something that holds you there.",
-      "tested": "Half true. In 200 rooms the same enemies cost only a little more from two sides or all round than from one. Nearly all of that fell on wizards told to stay in one place. Those free to move lost next to nothing extra, and archers were no worse from two sides.",
+      "tested": "In 200 rooms the same enemies cost a little more from two sides or all round than from one. Most of that seemed to fall on wizards told to stay in one place, which is a hint and no more. For archers we can't tell.",
       "plays": "A lane between rocks had seven enemies, at both ends, and got hard 4 and fun 4. A goblin crowd had 38 from one direction and got hard 2, fun 1. You wrote that if you can put them in a ball or a line, \"you're already half way to winning\".",
       "against": "A passage open at both ends got only hard 2. And in the lane you chose not to Blink out.",
-      "ask": "Can one burst hit everybody at the moment they reach you?"
+      "ask": "Can one burst hit everybody at the moment they reach you?",
+      "verdict": "half true"
     },
     {
       "id": "other",
@@ -42,15 +43,16 @@
         "The same again, three times over"
       ],
       "ends": "The second thing wants the same answer as the first, such as goblins in front of archers who all stand within one burst. Or there is so much at once that you can't read it.",
-      "tested": "It held, by a little. In 150 rooms two kinds together cost about a fifth more than twice as many of either one. Inside walls the difference was too small to see.",
+      "tested": "In 150 rooms two kinds together cost about a fifth more than the average of doubling the one or the other. The pairs that did it were archers with a brute, knight or bruiser. We looked at pairs afterwards, so that is a hint.",
       "plays": "Kegs and bones got hard 5, 5 and 4, and fun 4 every time: it was \"difficult to kill skeletons while reserving enough power for keg runners\". Of the fights in rising steps you wrote that more enemies \"just made it more tedious\".",
       "against": "The stone under fire had two rules and got hard 2, fun 3. The arrows hit or missed by luck, so they asked you for nothing.",
-      "ask": "What does the second kind stop you from doing about the first?"
+      "ask": "What does the second kind stop you from doing about the first?",
+      "verdict": "held, by a little"
     },
     {
       "id": "walls",
       "name": "Walls only hurt when somebody big is inside them with you",
-      "why": "Goblins die to the first burst wherever you meet them. Brutes and dead knights live through it, and then you need to get away from them.",
+      "why": "Goblins die to the first burst wherever you meet them. Brutes and dead knights live through it, and then you have to keep away from them.",
       "good": [
         "A brute, and nowhere to go round him"
       ],
@@ -58,22 +60,23 @@
         "Goblins in the same room"
       ],
       "ends": "The big one dies to your opener, or you can get out.",
-      "tested": "It held twice, in 400 rooms and then in 110 new ones: with big enemies walls cost a quarter to a third more, with small ones nothing. How large the room is made no difference. Nor is it that walls stop your spells and Blinks, because rocks that let both through cost as much. So it is about where you can walk.",
+      "tested": "In 369 rooms with big enemies, drawn in three rounds, walls cost about a quarter more than the same fight in the open. Dead knights did most of it, brutes some, cult bruisers nothing. Small ones showed no difference. It was less than we expected, and our reason was wrong: large rooms cost as much as small ones, so it isn't that you run out of room.",
       "plays": "You wrote that the brute \"isn't very challenging unless you get trapped/cornered/surrounded\", and of Two stones on the field that with \"less room to run away it would be a lot harder\".",
-      "guess": "Why, beyond that. Perhaps you get caught along a wall, where there is only one way to step aside. Nobody has looked.",
-      "ask": "Who in this room is still alive after your first burst?"
+      "guess": "Why. Perhaps you get caught along a wall, where there is only one way to step aside. The script hardly ever Blinks through rock, so it can't tell us what being stopped there costs you.",
+      "ask": "Who in this room is still alive after your first burst?",
+      "verdict": "held, but not our reason"
     },
     {
       "id": "leave",
       "name": "A place you can leave isn't a trap, and a way round has to be long",
-      "why": "One Blink takes you as far as three to four seconds of walking, and a full pool has two in it. Anything shorter than that is not a detour, a shortcut or a wall at your back.",
+      "why": "One Blink takes you as far as three to four seconds of walking. Anything shorter than that is not a detour, a shortcut or a wall at your back.",
       "good": [
         "The way round costs more than a Blink saves"
       ],
       "bad": [
         "A way round of two seconds"
       ],
-      "ends": "You have no Concentration left for a Blink, or a roof's walls or thorns stop it all the way round.",
+      "ends": "You have no Concentration left for a Blink, or something stops it: thorns, a building's walls, and by New combat rock and big enemies too.",
       "plays": "Of the lane: \"am I allowed to just teleport out? That feels too easy.\" Of Thorns at your back: \"I could just blink past them.\" Of this library's own gap with a way round, which was two seconds long: \"Nonsensical\".",
       "against": "You also wrote that you die when you \"didn't have enough concentration for a blink\". So the same place can be a trap late in a fight and no trap at the start.",
       "guess": "How much longer than a Blink a way round must be. We say at least twice as long, about eight seconds, until somebody has played one.",
@@ -90,9 +93,10 @@
         "One rock, and all of them blocked"
       ],
       "ends": "Something drives you out from behind the rock, such as a skeleton or a keg.",
-      "tested": "Only its edge. Archers did less harm in rooms than in the open, in 134 rooms, and the script lost no more to archers on two sides than on one. But the script never hides behind a rock, so the principle itself is untested.",
+      "tested": "Archers did a little less harm in rooms than in the open. But the script never hides behind a rock, so the principle itself is untested.",
       "plays": "Six bows among stones got hard 1, fun 1: \"I could more or less just hide behind one rock and it blocked all of them.\" Two stones on the field had archers who spread out, and got hard 4, fun 4. Without rocks you beat them by running in circles, which got harder with more of them but was \"very unfun\" as a way to grow a fight.",
-      "ask": "Is there one spot that is safe from all of them?"
+      "ask": "Is there one spot that is safe from all of them?",
+      "verdict": "not really"
     },
     {
       "id": "hold",
@@ -120,10 +124,11 @@
         "Three waves alike"
       ],
       "ends": "There is time to recover everything between them, or the last ones are slow and harmless, and the end drags.",
-      "tested": "We were wrong here. We expected waves to make the same enemies easier, and an earlier version of this page said so. In 110 rooms, three waves cost as much as everybody at once or a little more, and the fight lasted up to half as long again. In this test later waves could appear close to the wizard, which may be part of it.",
+      "tested": "We expected three waves to make the same enemies easier, and an earlier version of this page said so. In 110 rooms they cost as much as everybody at once or a little more, and the fight lasted up to half as long again. Whether waves keep the danger up, or need something new, wasn't tested.",
       "plays": "\"With waves of enemies, you can maintain a more interesting pressure curve for a longer more interesting battle.\" Powder runners \"stretched my resource regeneration a lot\" and got hard 2, fun 4. Four waves, step 3 was \"more interesting than the other fights\", but \"all waves were identical\", so \"there was nothing new to absorb\".",
       "guess": "That starting a fight drained makes a good fight. Empty hands was built to find out.",
-      "ask": "What have you not got back yet when the next ones come?"
+      "ask": "What have you not got back yet when the next ones come?",
+      "verdict": "only that waves aren't easier"
     },
     {
       "id": "unknown",
@@ -162,10 +167,10 @@
       ""
     ],
     [
-      "A full pool: two Blinks",
+      "All the Blinks in a full pool",
       [
         32,
-        46
+        36
       ],
       "blink"
     ],
@@ -175,7 +180,7 @@
       ""
     ]
   ],
-  "rulersays": "You walk 5.5 steps a second, so every distance is a time. Before a place is drawn, its ways are written down in seconds, and set beside a Blink.",
+  "rulersays": "You walk 5.5 steps a second, so every distance is a time. Before a place is drawn, its ways are written down in seconds, and set beside a Blink. A Blink is paid for by New combat's prices here, where a long one costs more.",
   "families": [
     {
       "name": "Stay, or go?",
@@ -458,7 +463,7 @@
   "piecesays": "Sorted by the question they put to you. One is enough for a good fight, and a second only helps if it pulls you the other way. The marks say who has played them.",
   "how": [
     "The first version of this page had a table of enemies against eleven fixed rooms. You doubted that it would hold anywhere else, and you were right: in one hall brutes cost two and a half times as much as in the open, and over hundreds of rooms drawn at random big enemies cost about a quarter more. The table is gone, and no number here is meant to be built on.",
-    "Now a belief gets a test of its own. We draw a room, enemies, a level and one or two wizards at random, play the fight, and play it again with one thing changed. What we expect is written down first. Of four beliefs tested so, two held, one was half true and one was wrong.",
+    "Now a belief gets a test of its own. We draw a room, enemies, a level and one or two wizards at random, play the fight, and play it again with one thing changed. What we expect is written down first. We have tested four: big enemies and walls held, though not for our reason, two kinds together held by a little, two sides was half true, and waves being easier was wrong.",
     "A script is not you. It aims well, never prepares, and Blinks less and shorter than you do. So a test can say that a belief is wrong, or that it holds for a script. Whether a fight is any good, only your plays can say.",
     "One step is the game's unit of length. Words in quotes and ratings from 1 to 5 are yours. Some are from before enemies learnt to surround you."
   ]

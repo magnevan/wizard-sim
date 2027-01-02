@@ -1,4 +1,4 @@
-// Whether what we believe holds in rooms nobody drew: node tools/pieces/vary.mjs [--ask walls|sides|waves|more] [--n 400] [--from 0] [--cores 4] [--trial new-combat-casters] [--out shots/tmp/vary.jsonl]
+// Whether what we believe holds in rooms nobody drew: node tools/pieces/vary.mjs [--ask walls|sides|waves|more] [--kind big|small|bows] [--n 400] [--from 0] [--cores 4] [--trial new-combat-casters] [--out shots/tmp/vary.jsonl]
 // Every try has a room, enemies, number of wizards and way of playing of its own, and is played again with one thing changed: its walls, the sides they come from, all at once or in three waves, or more of the same against another kind.
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const file = `shots/tmp/vary-${process.pid}.mjs`, b = await rolldown({ input: 't
 const of = Number(arg('cores', availableParallelism())), first = Number(arg('from', 0)), last = first + Number(arg('n', 400)), out = arg('out', 'shots/tmp/vary.jsonl'), at = Date.now(); let done = 0;
 writeFileSync(out, '');
 const share = (from, to, shard) => new Promise((ok, no) => {
-  const p = spawn('node', [file, JSON.stringify({ from, to, shard, of, trial: arg('trial', 'new-combat-casters'), ask: arg('ask', 'walls') })], { stdio: ['ignore', 'pipe', 'inherit'] }); let rest = '';
+  const p = spawn('node', [file, JSON.stringify({ from, to, shard, of, trial: arg('trial', 'new-combat-casters'), ask: arg('ask', 'walls'), kind: arg('kind', '') })], { stdio: ['ignore', 'pipe', 'inherit'] }); let rest = '';
   p.stdout.on('data', (d) => { const l = (rest + d).split('\n'); rest = l.pop(); for (const q of l) if (q.startsWith('{')) { done++; appendFileSync(out, q + '\n'); } });
   p.on('close', (c, sig) => (c || sig ? no(new Error(`exit ${c ?? sig}`)) : ok()));
 });

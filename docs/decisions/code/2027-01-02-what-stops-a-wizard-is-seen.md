@@ -21,6 +21,8 @@ topic: 3D view
 - On the mountain pass and the chalk hills that brush has boulders in place of flat slabs a hand high.
 - A wide land is thrown away when more than `MOST` of the ways by its roads and places end at nothing one sees (`stopFaults`). Live lands had 1.4 to 12 %; the ones laid since have under 0.4 %, so it is there for what comes later and costs no seeds now.
 
-**What it costs.** Two to three times as many pieces of brush on a land (about 1,000 before), each grown in code: about 1 s more to build a land and some 200,000 triangles over the whole of it, of which a view has a few hundred.
+**What came of it.** Ten live lands laid again from their seeds: ground that ends stops 3,932 ways (36,863 before), pines and oaks none (49,102), and 544 go into an old tree's roots (3,150).
+
+**What it costs.** Three to four times as many bushes on a land (700 to 1,000 before), each grown in code: about 1 s more of a fast machine's time to build a land and 200,000 to 300,000 triangles over the whole of it, of which a view has a few thousand.
 
 **Rejected.** Opening the closed ground instead: what lies behind it is bare. Giving the brush its own collision: the line bodies stop at would move. Asking for no such stop at all: a few ways in a thousand always graze a corner.

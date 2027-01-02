@@ -9,7 +9,7 @@
  * A pure function of the time since the blast and its seed, so a frozen moment and a rollback draw the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, ringReach, specOf, type World, inSeat } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, placeReach, ringReach, specOf, type World, inSeat } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { arcaneBeams } from './arcane';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -95,7 +95,7 @@ export class Might {
         if (sp.shape === 'nova' && !isZoneBlast(w, e)) add(e.x, e.y, e.amount ?? 4, sp.formN + (sp === cast ? 0 : came(blinkArea(w, e.who, cast))), sp.look || sp.form, 0, Math.PI, sp.heal);
       } else if (e.kind === 'move' && e.text === 'imbue' && cast.form !== EL.earth) {
         add(e.x, e.y, e.amount ?? 2.5, cast.power, cast.look || cast.form, Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), (e.half ?? 0.17) * Math.PI * 2, cast.heal);
-      } else if (e.kind === 'zap' && cast.shape === 'strike' && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) add(e.x2 ?? e.x, e.y2, 0.9 * Math.sqrt(cast.formN), cast.formN, cast.look, 0, Math.PI, cast.heal, 0.03);
+      } else if (e.kind === 'zap' && cast.shape === 'strike' && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) add(e.x2 ?? e.x, e.y2, placeReach(cast), cast.formN, cast.look, 0, Math.PI, cast.heal, 0.03);
     }
     for (const b of tick % CHIP_BEAT ? [] : arcaneBeams(w)) {
       if (b.n < 2 || !b.hit || b.age * 60 < CHIP_FROM || this.chipped.items.some((c) => c.tick === tick && c.slot === b.slot)) continue;

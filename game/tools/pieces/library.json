@@ -124,11 +124,11 @@
         "Three waves alike"
       ],
       "ends": "There is time to recover everything between them, or the last ones are slow and harmless, and the end drags.",
-      "tested": "We expected three waves to make the same enemies easier, and an earlier version of this page said so. In 110 rooms they cost as much as everybody at once or a little more, and the fight lasted up to half as long again. Whether waves keep the danger up, or need something new, wasn't tested.",
+      "tested": "We expected three waves to make the same enemies easier. In 240 rooms they didn't: about as many fights were lost as with everybody at once, and a little more health. An older test of ours disagrees. In three groups made by hand, waves 16 seconds apart halved the losses, and we don't know why. In our rooms most waves came before the last one was beaten, so that may be it. Whether waves keep the danger up, or need something new, wasn't tested.",
       "plays": "\"With waves of enemies, you can maintain a more interesting pressure curve for a longer more interesting battle.\" Powder runners \"stretched my resource regeneration a lot\" and got hard 2, fun 4. Four waves, step 3 was \"more interesting than the other fights\", but \"all waves were identical\", so \"there was nothing new to absorb\".",
       "guess": "That starting a fight drained makes a good fight. Empty hands was built to find out.",
       "ask": "What have you not got back yet when the next ones come?",
-      "verdict": "only that waves aren't easier"
+      "verdict": "waves aren't easier"
     },
     {
       "id": "unknown",
@@ -281,9 +281,9 @@
           "name": "A roof that comes down behind you",
           "does": "Your idea: a long passage with branches that collapses from left to right, so standing still isn't a plan.",
           "with": "A wall you have to bang down while they keep coming, so you choose between the wall and the pressure. A short side path with something worth having.",
-          "tradeoff": "You have to see how far behind you the fall is, or there is nothing to decide. A few goblins at a wall you can break are no threat.",
+          "tradeoff": "You have to see how far behind you the fall is, or there is nothing to decide: a number at the edge of the screen says how many seconds you have. A few goblins at a wall you can break are no threat.",
           "sure": "measured",
-          "fights": "The falling mine, the first try. It is being thought through again",
+          "fights": "Out of the mine",
           "said": "Of the first try, from its recording: \"a very bad attempt\". It should be dimly lit and shake, with things \"collapsing as you walk past them\"."
         },
         {
@@ -350,9 +350,9 @@
           "name": "A way you can open",
           "does": "Fallen rock to shoot through, a bar to lift or a tunnel to dig free. Seconds and runes now, for a shorter way, an exit or a flank.",
           "with": "Enemies who keep coming while you work at it.",
-          "tradeoff": "Only worth it if the seconds hurt. In the first try the script went round whenever it could.",
+          "tradeoff": "Only worth it if the seconds hurt and a crowd comes up right beside it, so every spell on the rock is one not on them. A script that shot only the rock never got out, in 32 tries.",
           "sure": "measured",
-          "fights": "The falling mine. A door that opens when you stand by a thing can be built today"
+          "fights": "Out of the mine. A door that opens when you stand by a thing can be built today"
         },
         {
           "id": "load",

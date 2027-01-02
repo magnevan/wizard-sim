@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, KIND, NO_INPUT, PHASE, SHAPES, STRUCT, createWorld, grown, heldSplash, placeReach, ringReach, specOf, splashRings, step, type PlayerInput, type World } from '../src';
+import { BTN, KIND, MAX_SEATS, NO_INPUT, PHASE, SHAPES, STRUCT, createWorld, grown, heldSplash, placeReach, ringReach, specOf, splashRings, step, type PlayerInput, type World } from '../src';
 import { compile, imbueHalf, imbueReach } from '../src/compile';
 import { fireSpell, placeRadius, ringRadius } from '../src/effects';
 import { putAura } from '../src/auras';
@@ -20,6 +20,28 @@ describe('more runes, more ground', () => {
       for (const e of ['fire', 'cold', 'water', 'arcane', 'life'] as const) expect(area(ringReach(compile(of(e, n), 'area'))) / area(ringReach(compile([e], 'area')))).toBeCloseTo(n);
       for (const e of ['fire', 'arcane', 'earth', 'lightning', 'life'] as const) expect(area(placeReach(compile(of(e, n), 'place'))) / area(placeReach(compile([e], 'place')))).toBeCloseTo(n);
     }
+  });
+
+  // design/2027-01-02-stronger-placed-spells
+  it('the trial widens what a wizard places to harm, and nothing else', () => {
+    const w = room(), all = (['fire', 'cold', 'water', 'arcane', 'earth', 'lightning', 'ice', 'steam', 'life'] as const).map((e) => compile(e === 'steam' ? ['water', 'fire'] : [e], 'place'));
+    all.push(compile(['life', 'lightning'], 'place'));
+    const at = (src: number): number[] => all.map((s) => placeRadius(w, src, s));
+    const before = at(0), foe = at(MAX_SEATS);
+    expect(foe).toEqual(before);
+    SHAPES.placeWide = 1.35;
+    try {
+      expect(at(0).map((r, i) => +(r / before[i]).toFixed(3))).toEqual([1.35, 1.35, 1.35, 1.35, 1.35, 1.35, 1, 1, 1, 1]);
+      expect(at(MAX_SEATS)).toEqual(before);
+    } finally { SHAPES.placeWide = 1; }
+  });
+
+  it('a Fire patch lands at patchHit, a Cold one at half whatever that is', () => {
+    const hit = (e: Element, src = 0): number => { const w = room(); put(w, MAX_SEATS, 6); if (src) { put(w, src, 0, 20); w.bodies.team[src] = 1; } fireSpell(w, src, compile([e], 'place'), 0, 6, 0); return 4000 - w.bodies.hp[MAX_SEATS]; };
+    const fire = hit('fire'), cold = hit('cold'), foes = hit('fire', MAX_SEATS + 1);
+    expect(foes).toBeGreaterThan(0);
+    SHAPES.patchHit = 1;
+    try { expect(hit('fire') / fire).toBeCloseTo(2, 1); expect(hit('cold')).toBe(cold); expect(hit('fire', MAX_SEATS + 1)).toBe(foes); } finally { SHAPES.patchHit = 0.5; }
   });
 
   it('a harmful cone aimed far stops at its cap and widens, never past the close one', () => {

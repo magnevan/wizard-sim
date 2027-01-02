@@ -33,7 +33,7 @@ import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
 import { MOODS, applyMood, nightK, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
-import { MineView } from '../view3d/mine';
+import { paintRoof } from '../view3d/roof-marker';
 import { TwistView } from '../view3d/twists';
 import { GangView, gangBodyFx } from '../view3d/gang';
 import { highwaymanBodyFx } from '../view3d/highwayman-moves';
@@ -100,7 +100,6 @@ export class Stage implements Watched {
   private gang: GangView | null = null;
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
-  private mine?: MineView;
   private places: PlaceView | null = null;
   /** The light of a fight's own place, while one is drawn, or the night's. */
   private own: Mood | null = null;
@@ -337,7 +336,6 @@ export class Stage implements Watched {
     if (!w.piece) this.piece?.hide();
     if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0, () => false, at); else this.post?.hide();
     if (w.piece) (this.piece ??= new SetPieceView(this.scene)).sync(w, now, at, ground, 0); else this.piece?.hide();
-    if (w.mine) (this.mine ??= new MineView(this.scene)).sync(w, now, ground, 0); else this.mine?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
     if (GangView.shows(w)) (this.gang ??= new GangView(this.scene)).sync(w, now, alpha, at, ground); else this.gang?.hide();
     this.risen?.sync(w, alpha, ground);
@@ -359,7 +357,7 @@ export class Stage implements Watched {
     // (by night a light goes with each wizard, as in the game)
     if (night) this.spells.lights.carried(Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && w.bodies.kind[s] === KIND.wizard).map((s) => { const [x, y] = at(s); return new THREE.Vector3(sceneX(x), 0, sceneZ(y)); }), 1);
     this.field.visible = !look; if (this.stones) this.stones.visible = !look;
-    if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at); else this.places?.hide();
+    if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at, [simX(this.camera.target.x), simY(this.camera.target.z)], (size) => this.camera.jolt(size)); else this.places?.hide();
   }
 
   private hud(w: World, now: number, at: (i: number) => [number, number], still: boolean, aim: PlayerInput): void {
@@ -380,6 +378,7 @@ export class Stage implements Watched {
     const o = this.hudCanvas.getContext('2d')!;
     o.clearRect(0, 0, this.w, this.h); o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, hudW * k, hudH * k);
+    paintRoof(o, w, me, x, this.w, this.h - this.foot, now, (px, py) => this.camera.project(sceneX(px), 0, sceneZ(py)));
     if (!still || seen) this.pointer(o, toHud(x + aim.aimX * AIM_UNIT, y + aim.aimY * AIM_UNIT, 0), k);
   }
 

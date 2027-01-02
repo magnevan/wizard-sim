@@ -19,7 +19,7 @@ import { sceneX, sceneZ } from './scene-map';
 /** Something that gives light: where (the fight's u), how high, its colour and how strong (a wall lamp some 40, a great fire 120), and how wide it is, u. */
 export interface PlaceLamp { readonly x: number; readonly y: number; readonly up: number; readonly color: number; readonly strength: number; readonly r?: number }
 /** What a place may read each frame. `now`: s of the world, `dt`: since the last frame (0 after a jump), `at`: where a body is drawn, in the world's u. */
-export interface PlaceFrame { readonly w: World; readonly now: number; readonly dt: number; readonly at: (i: number) => readonly [number, number]; /** Where its middle is in the world, and the height of its floor in the scene: for what is drawn with the effects. */ readonly from: readonly [x: number, y: number, up: number] }
+export interface PlaceFrame { readonly w: World; readonly now: number; readonly dt: number; readonly at: (i: number) => readonly [number, number]; /** Where its middle is in the world, and the height of its floor in the scene: for what is drawn with the effects. */ readonly from: readonly [x: number, y: number, up: number]; /** Shake the view once, so many u. */ readonly jolt?: (size: number) => void; /** What the picture is centred on, in the world's u. */ readonly view: readonly [x: number, y: number] }
 export interface Place {
   /** All that is drawn of it, in the fight's own u: x east, z south, y up from its floor. */
   readonly group: THREE.Object3D;
@@ -39,6 +39,7 @@ export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): 
 
 /** Every place there is: its light (world/mood.ts), and its file. */
 export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  mine: { mood: 'mine', load: () => import('./places/mine') },
   barn: { mood: 'barn', load: () => import('./places/barn') },
   post: { mood: 'post', load: () => import('./places/post') },
   cistern: { mood: 'sunken', load: () => import('./places/cistern') },
@@ -57,7 +58,7 @@ export class PlaceView {
   private floor: FloorLight | null = null;
   /** The corner of what the light lies on, the fight's u. */
   private corner: [number, number] = [0, 0];
-  private key = ''; private last = -1; private on = false;
+  private key = ''; private due = 0; private drawn = false; private last = -1; private on = false;
   private asked: { lamps: readonly PlaceLamp[]; shut: readonly (readonly [number, number, number, number])[] } = { lamps: [], shut: [] };
   private readonly home = tag(new THREE.Group(), 'buildings');
 
@@ -86,7 +87,7 @@ export class PlaceView {
   ground(x: number, y: number): number { const f = this.fight; return f && this.place?.ground ? this.place.ground(x - PLACES[f.place][0], y - PLACES[f.place][1]) : 0; }
 
   /** `base`: the height its floor lies at in the scene. */
-  sync(w: World, now: number, base: number, at: PlaceFrame['at']): void {
+  sync(w: World, now: number, base: number, at: PlaceFrame['at'], view: PlaceFrame['view'], jolt?: PlaceFrame['jolt']): void {
     void this.prepare(w);
     const p = this.place, f = this.fight;
     if (!p || !f) { this.on = false; return; }
@@ -94,7 +95,7 @@ export class PlaceView {
     this.last = now; this.on = true;
     this.home.position.set(sceneX(px), base, sceneZ(py));
     if (!this.home.parent) this.scene.add(this.home);
-    p.frame?.({ w, now, dt, at, from: [px, py, base] });
+    p.frame?.({ w, now, dt, at, from: [px, py, base], jolt, view });
     this.asked = { lamps: p.lamps(w), shut: p.shut?.(w) ?? [] };
   }
 
@@ -113,7 +114,7 @@ export class PlaceView {
   private layLight(rocks: readonly (readonly [number, number, number, number])[]): void {
     const xs = rocks.flatMap((r) => [r[0], r[2]]), ys = rocks.flatMap((r) => [r[1], r[3]]);
     const x0 = Math.min(-10, ...xs) - ROUND, y0 = Math.min(-10, ...ys) - ROUND, w = Math.max(10, ...xs) + ROUND - x0, h = Math.max(10, ...ys) + ROUND - y0;
-    this.corner = [x0, y0]; this.key = ''; this.floor?.dispose();
+    this.corner = [x0, y0]; this.key = ''; this.drawn = false; this.floor?.dispose();
     // (its edge is dark: past it the same would go on for ever)
     this.plan = { size: [w, h], solid: (x, y) => x < 0.4 || y < 0.4 || x > w - 0.8 || y > h - 0.8 || rocks.some((r) => nearLine(x + x0, y + y0, r) < HALF) };
     this.floor = new FloorLight(w, h, this.plan.solid);
@@ -126,9 +127,11 @@ export class PlaceView {
     if (key !== this.key) {
       this.key = key;
       const all = this.burning(), doors = this.closed();
-      // (the light that walls throw back is the last picture's, so it takes a few rounds)
-      for (let k = 0; k < 4; k++) f.render(r, all, doors);
+      // (the light that walls throw back is the last picture's, so it takes a few rounds: at once the first time, and then one a frame)
+      this.due = ROUNDS;
+      if (!this.drawn) for (this.drawn = true; this.due > 1; this.due--) f.render(r, all, doors);
     }
+    if (this.due > 0) { this.due--; f.render(r, this.burning(), this.closed()); }
     MOOD_U.mdLamp.value = f.map; f.box(this.home.position.x + x0, this.home.position.z + y0, MOOD_U.mdLampBox.value);
   };
 
@@ -141,6 +144,8 @@ export class PlaceView {
   dispose(): void { this.clear(); this.stage.before.delete(this.light); }
 }
 
+/** How many times over a place's light is worked out when a lamp changes. */
+const ROUNDS = 4;
 /** u from a point to a line. */
 function nearLine(x: number, y: number, [x1, y1, x2, y2]: readonly [number, number, number, number]): number {
   const dx = x2 - x1, dy = y2 - y1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
@@ -197,7 +202,7 @@ function disposeAll(root: THREE.Object3D): void {
   const go = (o: THREE.Object3D): void => {
     if (o.userData.kit) return;
     const m = o as THREE.Mesh;
-    if (m.isMesh) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); if (!o.userData.shared) for (const q of [m.material].flat()) { const t = (q as THREE.MeshStandardMaterial).map; if (t && !t.userData.kit) t.dispose(); q.dispose(); } }
+    if (m.isMesh || (o as THREE.Object3D as THREE.Points).isPoints) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); if (!o.userData.shared) for (const q of [m.material].flat()) { const t = (q as THREE.MeshStandardMaterial).map; if (t && !t.userData.kit) t.dispose(); q.dispose(); } }
     o.children.forEach(go);
   };
   go(root);

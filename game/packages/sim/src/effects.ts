@@ -40,15 +40,21 @@ const PLACED: Partial<Record<SpellSpec['shape'], number>> = { blast: 2.4, geyser
 /** The placed spells a fixture's extra runes widen. */
 const FIXED_GROWS: readonly SpellSpec['shape'][] = ['patch', 'blast', 'geyser', 'spring'];
 
-/** How wide a placed spell lands, u, by its shape and its lead's `n` runes. */
-export function placeReach(spec: SpellSpec, n = spec.formN): number {
+/** What SHAPES.placeWide widens: placed spells that harm, but for caltrops, which already beat a burst. */
+const widens = (spec: SpellSpec): boolean => !spec.heal && (spec.shape !== 'patch' || (!spec.scald && spec.form !== EL.ice));
+
+/** Does a player's wizard place it? Only theirs get SHAPES.placeWide, SHAPES.patchHit and STRUCT.glyphWake, not an enemy's, one in a seat included. */
+export const yours = (w: World, src: number): boolean => src >= 0 && src < MAX_SEATS && !isRival(w, src);
+
+/** How wide a placed spell lands, u, by its shape and its lead's `n` runes, as a player's wizard casts it (`wide`) or anybody else. */
+export function placeReach(spec: SpellSpec, n = spec.formN, wide = true): number {
   const one = spec.shape === 'patch' ? SHAPES.patchRadius : PLACED[spec.shape];
-  return one === undefined ? 1.4 : grown(one, n);
+  return (one === undefined ? 1.4 : grown(one, n)) * (wide && widens(spec) ? SHAPES.placeWide : 1);
 }
 
 /** The same as `src` lands it here: a fixture's grow its own way, and Survive's Lingering makes patches and springs wider. The client's Place marker draws this same size. */
 export function placeRadius(w: World, src: number, spec: SpellSpec): number {
-  const r = !possessed(w, src) ? placeReach(spec) : placeReach(spec, 1) + (FIXED_GROWS.includes(spec.shape) ? possession(w).perRune.place * (spec.formN - 1) : 0);
+  const r = !possessed(w, src) ? placeReach(spec, spec.formN, yours(w, src)) : placeReach(spec, 1, false) + (FIXED_GROWS.includes(spec.shape) ? possession(w).perRune.place * (spec.formN - 1) : 0);
   return r * (spec.shape === 'patch' || spec.shape === 'spring' ? lingerSize(w, src) : 1);
 }
 
@@ -358,7 +364,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * lasts, { floor: true });
       // Rain: Water Place keeps falling for a while.
       if (spec.form === EL.water && !spec.scald && !spec.freeze) spawnZone(w, ZONE.rain, src, p, tx, ty, r, Math.round(T(SHAPES.rainLife + SHAPES.rainPerRune * (n - 1)) * lasts), 0);
-      if (!spec.scald) disc(w, p, src, tx, ty, r, 0.5 * k, -1); // a steam cloud is cover: it harms nobody (why: design/2026-12-23-steam-cloud-harmless)
+      if (!spec.scald) disc(w, p, src, tx, ty, r, (spec.form === EL.fire && yours(w, src) ? SHAPES.patchHit : 0.5) * k, -1); // a steam cloud is cover: it harms nobody (why: design/2026-12-23-steam-cloud-harmless)
       else touchLights(w, spec.counts, 0, tx, ty, (px, py, pr) => len(px - tx, py - ty) <= r + pr);
       burstEvent(w, src, tx, ty, r, spec.look);
       break;

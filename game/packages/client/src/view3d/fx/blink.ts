@@ -134,6 +134,7 @@ export class Blink {
   /** `dark`: how dark the hour is (SpellLights.dark). */
   begin(dark = 0): void {
     for (const mesh of this.pool) mesh.visible = false;
+    this.group.visible = false; // (nothing of it is walked while nobody Blinks)
     this.trail.dark = dark;
     this.trail.begin();
   }
@@ -141,7 +142,7 @@ export class Blink {
   private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number, still = 0, mark = 0, pull = 0): void {
     const mesh = this.pool.find(m => !m.visible) ?? this.add(geo);
     mesh.geometry = geo;
-    mesh.visible = true;
+    this.group.visible = mesh.visible = true;
     mesh.material.uniforms.age.value = age; mesh.material.uniforms.still.value = still; mesh.material.uniforms.mark.value = mark; mesh.material.uniforms.pull.value = pull;
     mesh.material.depthWrite = mark > 0; // (one clean outline instead of every layer at once)
     mesh.position.set(x, h, z);
@@ -165,7 +166,7 @@ export class Blink {
   }
 
   draw(b: Batch, r: Rec, t: number): void {
-    if (r.run) { this.trail.draw(b, r, t); return; }
+    if (r.run) { this.group.visible = true; this.trail.draw(b, r, t); return; }
     const { x, y, x2, y2 } = r, g = b.glowBuf;
     if (t < .28) {
       this.body ??= silhouette();

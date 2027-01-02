@@ -11,7 +11,7 @@
  * from frame to frame and nothing reads them back. why: code/2026-12-26-shades-of-smoke
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MAX_BODIES, markerOf, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, isShade, markerOf, smoky, sunk, type World } from '@wizard-sim/sim';
 import type { Inst } from '../art/model-pose';
 import { SHADE_GONE, type Bodies3D } from './bodies';
 import { DEPTH, HASH, MARCH, NOISE_TEX } from './fx/glsl';
@@ -19,6 +19,7 @@ import { NOISE_U } from './fx/noise-tex';
 import { premulMaterial } from './fx/particles';
 import { FX_U } from './fx/stage';
 import { simX, simY } from './scene-map';
+import { ShadeGround } from './shade-ground';
 
 /** Shades drawn at once (those off the screen don't count), and march steps through one. */
 const MAX = 40, STEPS = 22;
@@ -26,8 +27,13 @@ const MAX = 40, STEPS = 22;
 const LAG = [0.12, 0.34, 0.75] as const;
 /** u the fog stands over the ground, how much taller than its goblin the figure is, and how much further it reaches. */
 const TALL = 2.7, GROWN = 1.25, REACH = 1.9;
+/** How much bigger than a shade the others are, all of them. */
+const SIZE: Readonly<Partial<Record<number, number>>> = { [ARCH.follower]: 1.08, [ARCH.tallShade]: 1.95 };
+/** How low one lies that goes as smoke, as a share of its height; s it takes to go down into it, and to stand up. */
+const LOW = 0.3, SINKS = 0.35, RISES = 0.3;
 /** s one takes to thicken out of nothing. */
 const COMES = 0.6;
+const KINDS = [ARCH.shade, ARCH.follower, ARCH.tallShade] as const;
 /** The bones the figure hangs on, as figure() has them in vB; the hips stand for the foot of its robe. */
 const BONES = ['Head', 'neck', 'Hips', 'LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand'] as const;
 
@@ -35,17 +41,18 @@ const BONES = ['Head', 'neck', 'Hips', 'LeftForeArm', 'LeftHand', 'RightForeArm'
 export const hasShades = (w: World): boolean => {
   if (w.trip && markerOf(w.def, 'shade-0')) return true;
   const b = w.bodies;
-  for (let i = 0; i < MAX_BODIES; i++) if (b.arch[i] === ARCH.shade && b.kind[i] === KIND.enemy) return true;
+  for (let i = 0; i < MAX_BODIES; i++) if (isShade(b.arch[i]) && b.kind[i] === KIND.enemy) return true;
   return false;
 };
 
 const VERT = /* glsl */ `
 in vec4 aAt, aQ1, aQ2, aQ3, aLo, aHi, aB0, aB1, aB2, aB3, aB4, aB5, aB6;
-out vec3 vWorld; flat out vec4 vAt, vQ1, vQ2, vQ3; flat out vec4 vLo, vHi; flat out vec3 vB[7];
+out vec3 vWorld; flat out vec4 vAt, vQ1, vQ2, vQ3; flat out vec4 vLo, vHi, vForm; flat out vec3 vB[7];
 void main() {
+  vForm = vec4(aB0.w, aB1.w, aB2.w, 0.0);   // (sixteen attributes are all there may be)
   vAt = aAt; vQ1 = aQ1; vQ2 = aQ2; vQ3 = aQ3; vLo = aLo; vHi = aHi; vB = vec3[7](aB0.xyz, aB1.xyz, aB2.xyz, aB3.xyz, aB4.xyz, aB5.xyz, aB6.xyz);
-  vWorld = mix(vLo.xyz, vHi.xyz, position * 0.5 + 0.5);
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+  vWorld = mix(vLo.xyz, vHi.xyz, position * 0.5 + 0.5);   // (in the shade's own size, about its feet)
+  gl_Position = projectionMatrix * viewMatrix * vec4(vAt.xyz + (vWorld - vAt.xyz) * vForm.x, 1.0);
 }`;
 const FRAG = /* glsl */ `
 #include <packing>
@@ -57,6 +64,7 @@ uniform float uClock, uGraded;
 in vec3 vWorld;
 // where it and its tail's points are; w: its seed, how much of it there is, how far it has come apart, how white a hit flashes it
 flat in vec4 vAt, vQ1, vQ2, vQ3;
+flat in vec4 vForm;      // its size; how far down into smoke it is; 1: it wears your hat
 flat in vec4 vLo, vHi;   // its box; w: how frozen, which way it looks (rad)
 flat in vec3 vB[7];
 out vec4 fxColor;
@@ -75,9 +83,9 @@ float fog(vec3 p) {
   s /= sum; ground /= sum;
   // (standing still the points lie on each other, and all of it is round the shade)
   float gone = vQ2.w; s *= clamp(length(vQ3.xz - vAt.xz) * 0.6, 0.0, 1.0);
-  float y = p.y - ground, high = TALL * mix(1.0, 0.72, s) * (1.0 + 0.25 * gone);
+  float y = p.y - ground, high = TALL * mix(1.0, 0.72, s) * (1.0 + 0.25 * gone) * mix(1.0, 0.42, vForm.y) * (1.0 - 0.38 * vForm.z);
   if (y < -0.1 || y > high) return 0.0;
-  float h = y / high, wide = mix(0.56, 0.72, s) * (1.0 + 0.9 * gone) + 0.42 * (1.0 - smoothstep(0.0, 0.28, h));   // spread out over the ground
+  float h = y / high, wide = mix(0.56, 0.72, s) * (1.0 + 0.9 * gone + 0.35 * vForm.y) + 0.42 * (1.0 - smoothstep(0.0, 0.28, h));   // spread out over the ground
   float side = 1.0 - smoothstep(wide * 0.35, wide * 1.15, off), body = side * mix(0.98, 0.42, h) * (1.0 - smoothstep(0.7, 1.0, h)) * (1.0 - 0.55 * s) - 0.40;
   if (side <= 0.0 || body < -0.36) return 0.0;
   // still in the world but for a slow rise and curl, and torn into strands: thin where the noise passes a half
@@ -96,7 +104,13 @@ float figure(vec3 p) {
   float d = limb(p, vB[1], vB[2], 0.34, 0.42);
   d = join(d, length((p - vB[0]) * vec3(1.0, 0.92, 1.0)) - 0.37, 0.26);
   vec3 back = normalize(vB[2] - vB[0]), peak = vB[0] + vec3(back.x * 0.35, 0.74, back.z * 0.35);
-  d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
+  float hat = 1e3;
+  if (vForm.z > 0.5) {   // a wizard's hat: a wide brim, and a point that leans back
+    vec3 rim = p - vB[0] - vec3(0.0, 0.2, 0.0), top = vB[0] + vec3(back.x * 0.5, 1.25, back.z * 0.5);
+    hat = max(length(rim.xz) - 0.88, abs(rim.y + 0.16 * length(rim.xz)) - 0.13);
+    hat = min(hat, limb(p, vB[0] + vec3(0.0, 0.2, 0.0), top, 0.46, 0.02));
+    d += 0.14 * smoothstep(-1.1, 0.1, p.y - vB[0].y);   // (narrower under it)
+  } else d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
   float arms = 1e3;
   for (int i = 0; i < 2; i++) {
     vec3 e = vB[3 + i * 2], h = vB[4 + i * 2], on = normalize(h - e + 1e-4), wide = vec3(-on.z, 0.0, on.x) * 0.16;
@@ -104,10 +118,11 @@ float figure(vec3 p) {
     arms = min(arms, min(limb(p, h, h + on * 0.38 + wide, 0.06, 0.012), limb(p, h, h + on * 0.38 - wide, 0.06, 0.012)));   // claws
   }
   float robe = d; d = join(d, arms, 0.14);
-  if (d > 0.8) return d - 0.4;   // (further off than the noise reaches: most of a ray's steps)
+  if (min(d, hat) > 0.8) return min(d, hat) - 0.4;   // (further off than the noise reaches: most of a ray's steps)
   // the lower, the more of it the noise eats: not of its arms, nor when ice holds it together
   float low = (1.0 - smoothstep(0.15, 1.5, p.y - vAt.y)) * smoothstep(-0.1, 0.15, arms - robe);
-  return d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.3, 0.7, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7;
+  // (the hat keeps its shape: it is what you know yourself by)
+  return min(hat * (hat < 0.0 ? 7.0 : 2.4) + vQ2.w * 0.7 + 0.14 * sin(p.x * 7.0 + p.y * 5.0 - uClock * 3.0), d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.3, 0.7, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7);
 }
 
 // the eyes' light where the ray passes them: rgb, and how much of it covers
@@ -119,26 +134,27 @@ vec4 eyes(vec3 ro, vec3 rd, float far) {
   float lit = smoothstep(-0.15, 0.25, dot(look, normalize(vec3(back.x, 0.0, back.z)))) * max(0.0, 1.0 - vQ2.w * 3.0) * smoothstep(0.5, 1.0, vQ1.w) * (1.0 - 0.6 * vLo.w) * step(t, far);
   if (lit <= 0.0) return vec4(0.0);
   vec3 p = ro + rd * t; float turn = dot(left, right) < 0.0 ? -1.0 : 1.0, blink = 1.0 - smoothstep(0.985, 0.995, sin(uClock * 1.3 + vAt.w * 9.0)), beat = 0.88 + 0.12 * sin(uClock * 7.0 + vAt.w * 5.0);
+  float big = smoothstep(1.3, 1.9, vForm.x);   // (a big one's eyes grow less than it does, or they are two lamps)
   vec4 c = vec4(0.0);
   for (int i = 0; i < 2; i++) {
-    float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * 0.17; vec2 q = vec2(dot(o, right), dot(o, up)) / 0.38;
+    float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * mix(0.17, 0.12, big); vec2 q = vec2(dot(o, right), dot(o, up)) / mix(0.38, 0.27, big);
     float halo = pow(max(0.0, 1.0 - length(q)), 2.6);
     q.x *= side * turn; q = mat2(0.82, 0.57, -0.57, 0.82) * q;   // slanted down toward the nose
     float eye = (1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, (q.x > 0.0 ? 0.15 : 0.19) * max(blink, 0.3))))) * smoothstep(0.0, 0.4, blink);
-    c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.55, 0.5, 0.42) * halo * beat, eye);
+    c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.55, 0.5, 0.42) * halo * beat * mix(1.0, 0.5, big), eye);
   }
   return c * lit;
 }
 
 void main() {
-  vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  float scene = sceneDist(rd), tIn = boxEntry(ro, rd, vLo.xyz, vHi.xyz), tOut = min(length(vWorld - ro), scene);
+  vec3 ro = vAt.xyz + (cameraPosition - vAt.xyz) / vForm.x, rd = normalize(vWorld - ro);
+  float scene = sceneDist(rd) / vForm.x, tIn = boxEntry(ro, rd, vLo.xyz, vHi.xyz), tOut = min(length(vWorld - ro), scene);
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0, t = tIn + dt * (0.2 + 0.6 * marchJitter()), acc = 0.0, ice = vLo.w; vec3 col = vec3(0.0);
   for (int i = 0; i < ${STEPS}; i++) {
     vec3 p = ro + rd * t;
     // the figure is only where the smoke is thickest: no surface, its outline as soft as the rest (ice draws it in)
-    float body = (1.0 - smoothstep(mix(-0.22, -0.06, ice), mix(0.32, 0.05, ice), figure(p))) * smoothstep(0.0, 0.7, vQ1.w), g = max(fog(p), body * mix(1.0, 2.5, ice));
+    float body = (1.0 - smoothstep(mix(-0.22, -0.06, ice), mix(0.32, 0.05, ice), figure(p))) * smoothstep(0.0, 0.7, vQ1.w), g = max(fog(p), body * mix(1.0, 2.5, ice)) * mix(1.0, 0.75, vForm.y);
     if (g > 0.0) {
       // black where it is thick; its thin edges a cold violet, or it is lost on dark ground
       float a = (1.0 - exp(-g * mix(5.5, 6.5, ice) * dt)) * smoothstep(0.0, 0.6, g);
@@ -155,24 +171,28 @@ void main() {
   fxColor = (uGraded > 0.5 ? vec4(0.0, 0.0, 0.0, 0.1 * smoothstep(0.75, 1.0, acc)) : vec4(col, acc)) * (1.0 - e.a) + e;
 }`;
 
-interface Tail { q: THREE.Vector3[]; t: number; amount: number }
-interface Seen { who: number; inst: Inst; face: number; gone: number; at: THREE.Vector3; tail: Tail; far: number }
+interface Tail { q: THREE.Vector3[]; t: number; amount: number; /** How far down into smoke it is, 0..1. */ low: number }
+interface Seen { who: number; arch: number; inst: Inst; face: number; gone: number; at: THREE.Vector3; tail: Tail; far: number }
 
 export class ShadesView {
   private readonly uClock = { value: 0 };
   private readonly geo: THREE.InstancedBufferGeometry;
   private readonly mesh: THREE.Mesh;
   private readonly tails = new Map<number, Tail>();
+  private readonly ground: ShadeGround;
   /** Those seen next have been there a while (startOver). */
   private there = false;
   private readonly bones = new WeakMap<Inst, (THREE.Object3D | undefined)[]>();
   private readonly bone = BONES.map(() => new THREE.Vector3());
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 6.5);
   private readonly frustum = new THREE.Frustum();
+  /** The tail's points in the shade's own size. */
+  private readonly near = LAG.map(() => new THREE.Vector3());
   private readonly m = new THREE.Matrix4();
   private readonly v = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D) {
+    this.ground = new ShadeGround(parent);
     this.geo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(2, 2, 2) as unknown as THREE.InstancedBufferGeometry);
     this.geo.deleteAttribute('normal'); this.geo.deleteAttribute('uv');
     for (const n of ['aAt', 'aQ1', 'aQ2', 'aQ3', 'aLo', 'aHi', ...BONES.map((_, k) => `aB${k}`)]) this.geo.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4).setUsage(THREE.DynamicDrawUsage));
@@ -184,28 +204,31 @@ export class ShadesView {
   }
 
   /** The world was put to another moment: whoever stands there is drawn whole, not as they come. */
-  startOver(): void { this.tails.clear(); this.there = true; }
+  startOver(): void { this.ground.startOver(); this.tails.clear(); this.there = true; }
 
   /** After Bodies3D.update(), at sim time t (s). */
-  sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Camera): void {
+  sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Camera, spot: (i: number) => readonly [number, number], height: (x: number, y: number) => number): void {
+    this.ground.sync(w, t, spot, height);
     if (!this.mesh.parent) this.parent.add(this.mesh);
     this.uClock.value = t;
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const seen: Seen[] = [];
     // the dead first: each takes its fog with it, so a new shade in its body's slot starts with none
-    for (const { who, inst, face, dead } of [...bodies.drawn(w, ARCH.shade)].sort((a, c) => c.dead - a.dead)) {
+    for (const { who, inst, face, dead, arch } of KINDS.flatMap((arch) => [...bodies.drawn(w, arch)].map((d) => ({ ...d, arch }))).sort((a, c) => c.dead - a.dead)) {
       const drawn = inst.root.parent!.position, at = new THREE.Vector3(simX(drawn.x), drawn.y, simY(drawn.z)), key = dead < 0 ? who : who + MAX_BODIES;
       let tail = this.tails.get(key);
       if (!tail && dead >= 0) { tail = this.tails.get(who); this.tails.delete(who); }
-      if (!tail) tail = { q: LAG.map(() => at.clone()), t, amount: dead < 0 && !this.there ? 0 : 1 };
+      const down = dead < 0 && (smoky(w, who) || sunk(w, who)) ? 1 : 0;
+      if (!tail) tail = { q: LAG.map(() => at.clone()), t, amount: dead < 0 && !this.there ? 0 : 1, low: down };
       this.tails.set(key, tail);
       const dt = t - tail.t, own = tail.q;
       tail.t = t;
       if (dt < 0 || dt > 0.5 || at.distanceToSquared(own[0]) > 25) for (const q of own) q.copy(at);   // (a jump: no tail across it)
       else own.forEach((q, k) => q.lerp(k ? own[k - 1] : at, 1 - Math.exp(-dt / (LAG[k] - (LAG[k - 1] ?? 0)))));
       tail.amount = Math.min(1, tail.amount + Math.max(0, dt) / COMES);
+      if (dead < 0) tail.low = down ? Math.min(1, tail.low + Math.max(0, dt) / SINKS) : Math.max(0, tail.low - Math.max(0, dt) / RISES);
       this.sphere.center.set(drawn.x, drawn.y + 1, drawn.z);
-      if (this.frustum.intersectsSphere(this.sphere)) seen.push({ who, inst, face, gone: dead < 0 ? 0 : Math.min(1, dead / SHADE_GONE), at, tail, far: this.sphere.center.distanceToSquared(cam.position) });
+      if (this.frustum.intersectsSphere(this.sphere)) if (dead >= 0 || !sunk(w, who) || tail.low < 1) seen.push({ who, arch, inst, face, gone: dead < 0 ? 0 : Math.min(1, dead / SHADE_GONE), at, tail, far: this.sphere.center.distanceToSquared(cam.position) });
     }
     for (const [k, tail] of this.tails) if (t - tail.t > 1 || tail.t > t || (k >= MAX_BODIES && tail.t !== t)) this.tails.delete(k);
     this.there = false;
@@ -217,31 +240,33 @@ export class ShadesView {
     if (n) for (const a of Object.values(this.geo.attributes)) if (a instanceof THREE.InstancedBufferAttribute) a.needsUpdate = true;
   }
 
-  private put(n: number, { who, inst, face, gone, at, tail }: Seen): void {
+  private put(n: number, { who, arch, inst, face, gone, at, tail }: Seen): void {
+    const size = SIZE[arch] ?? 1, low = tail.low * tail.low * (3 - 2 * tail.low), flat = 1 - (1 - LOW) * low;
     const set = (name: string, p: THREE.Vector3, w = 0): void => { (this.geo.getAttribute(name) as THREE.InstancedBufferAttribute).setXYZW(n, p.x, p.y, p.z, w); };
-    const { bone, v } = this, fx = Math.cos(face), fz = Math.sin(face), [q1, q2, q3] = tail.q;
+    const { bone, v } = this, fx = Math.cos(face), fz = Math.sin(face), [q1, q2, q3] = tail.q.map((q, k) => this.near[k].copy(q).sub(at).divideScalar(size).add(at));
     let nodes = this.bones.get(inst);
     if (!nodes) this.bones.set(inst, nodes = BONES.map((name) => inst.body.getObjectByName(name)));
-    nodes.forEach((o, k) => { const b = bone[k]; if (o) o.getWorldPosition(b); b.set(simX(b.x), at.y + (b.y - at.y) * GROWN, simY(b.z)); });
+    nodes.forEach((o, k) => { const b = bone[k]; if (o) o.getWorldPosition(b); b.set(simX(b.x), at.y + (b.y - at.y) * GROWN * flat, simY(b.z)); });
     for (const [elbow, hand, side] of [[3, 4, 1], [5, 6, -1]]) {   // out from under the hood, and further than a goblin reaches
       bone[elbow].add(v.set(fz * side * 0.16, 0, -fx * side * 0.16));
       bone[hand].lerpVectors(bone[elbow], bone[hand], REACH).add(v.set(fz * side * 0.22 + fx * 0.15, 0, -fx * side * 0.22 + fz * 0.15));
     }
     const foot = bone[2];
-    foot.set(foot.x * 0.6 + at.x * 0.4 - fx * 0.15, at.y + 0.35, foot.z * 0.6 + at.z * 0.4 - fz * 0.15);
+    foot.set(foot.x * 0.6 + at.x * 0.4 - fx * 0.15, at.y + 0.35 * flat, foot.z * 0.6 + at.z * 0.4 - fz * 0.15);
+    const form = [size, low, arch === ARCH.follower ? 1 : 0];
     set('aAt', at, (who * 7.31) % 19); set('aQ1', q1, tail.amount); set('aQ2', q2, gone); set('aQ3', q3, inst.flash.value);
-    bone.forEach((b, k) => set(`aB${k}`, b));
+    bone.forEach((b, k) => set(`aB${k}`, b, form[k] ?? 0));
     const wide = 1.3 * (1 + 0.6 * gone), lo = v.copy(at);
-    for (const q of tail.q) lo.min(q);
+    for (const q of this.near) lo.min(q);
     lo.x -= wide; lo.y -= 0.1; lo.z -= wide;
-    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.9); lo.z = Math.min(lo.z, b.z - 0.9); }
+    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 1.15); lo.z = Math.min(lo.z, b.z - 1.15); }
     set('aLo', lo, inst.frozen.value);
     const hi = v.copy(at);
-    for (const q of tail.q) hi.max(q);
+    for (const q of this.near) hi.max(q);
     hi.x += wide; hi.y += TALL * (1 + 0.25 * gone); hi.z += wide;
-    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.9); hi.y = Math.max(hi.y, b.y + 1.25); hi.z = Math.max(hi.z, b.z + 0.9); }
+    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 1.15); hi.y = Math.max(hi.y, b.y + 1.6); hi.z = Math.max(hi.z, b.z + 1.15); }
     set('aHi', hi, face);
   }
 
-  dispose(): void { this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
+  dispose(): void { this.ground.dispose(); this.mesh.removeFromParent(); this.geo.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }

@@ -47,6 +47,7 @@ import type { Hurls } from './hurl';
 import type { Post } from './post';
 import type { Piece } from './set-piece';
 import type { Trades } from './trades';
+import type { Shades } from './shades';
 import type { Gear } from './gear';
 import type { Twist } from './twists';
 import type { Wolves } from './wolves';
@@ -487,6 +488,8 @@ export const EV = {
   guardGone: 176, shotStopped: 177,
   /** Notes from the weather (weather.ts): seat `who` calls one (look: its first element, amount: its runes), or it ends; a bolt, or a rock, comes down at (x, y), `amount` u wide; fire jumps to `who` from (x2, y2). */
   weather: 178, weatherEnds: 179, skyBolt: 180, skyRock: 181, fireJumps: 182,
+  /** Notes from the shades (shades.ts), of `who` at (x, y): one stands up, a follower sinks into the ground, a tall one's arm begins its sweep. */
+  shadeRises: 183, shadeSinks: 184, shadeSweeps: 185,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -1147,6 +1150,8 @@ export interface World {
   magic: EnemyMagic | null;
   /** What those who cast have about by their trades (trades.ts): there wherever `magic` is. */
   trades: Trades | null;
+  /** The wizards' footsteps and who walks in them (shades.ts): the modes that have such shades. */
+  shades: Shades | null;
   /** What each wizard carries by choice (gear.ts): the fights room and its lobby only. */
   gear: Gear | null;
   /** The armillary's ring off its track (court-ring.ts): the opening's one world only. */
@@ -1428,7 +1433,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, made: null, post: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, shades: null, twist: null, made: null, post: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],

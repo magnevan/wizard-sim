@@ -51,6 +51,7 @@ import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, wal
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { shunsFire } from './trades';
+import { shadeWork, sweepArm, type ShadeHands } from './shades';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
@@ -241,8 +242,18 @@ export function lostInSteam(w: World, i: number): boolean {
   return false;
 }
 
+/** What the shades borrow (shades.ts). */
+const shadeHands = (w: World): ShadeHands => ({
+  go: (i, x, y, pace, seat) => { move(w, i, [x, y], seat, pace); },
+  turn: (i, face) => turnToward(w, i, face, WALK_TURN),
+  state: (i, ai) => setAi(w, i, ai),
+  strike: (i, t, damage, knock, dx, dy) => strike(w, i, t, damage, knock, dx, dy),
+  prey: (i, t) => isPrey(w, i, t),
+});
+
 export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
+  const hands = w.shades && shadeHands(w);
   veilWork(w);
   planFan(w);
   planDrums(w);
@@ -270,6 +281,7 @@ export function tickEnemies(w: World): void {
     if (ally) b.aiT[i] += hastens(w, i);
     if (driven && b.ai[i] === AI.cooldown && a.attack !== ATTACK.slam && w.clock[0] % JOBS.drumRest === 0) b.aiT[i]++; // (a shockwave's age is aiT)
     if (b.ai[i] === AI.cooldown && a.attack === ATTACK.slam) slamWave(w, i);
+    if (hands && b.ai[i] === AI.dash && b.arch[i] === ARCH.tallShade) { sweepArm(w, i, hands); continue; }
     if (b.ai[i] === AI.dash && a.charge?.thorns) { if (runBoar(w, i, strike)) setAi(w, i, AI.cooldown); continue; }
     if (b.ai[i] === AI.dash) { (a.charge ? runDown : dash)(w, i); continue; }
     if (b.ai[i] === AI.grab) { grab(w, i); continue; }
@@ -321,6 +333,7 @@ export function tickEnemies(w: World): void {
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
+    if (hands && !ally && shadeWork(w, i, t, live, b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * boon(w, i, 'pace'), hands)) continue;
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
     const planted = !!a.plants && (b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] < T(a.plants)));
     if (!planted) turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach || a.plants ? WALK_TURN : 0);

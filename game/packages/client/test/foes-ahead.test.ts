@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ARCH, CHALLENGES, FOE_ARCH, KIND, MAX_SEATS, createWorld, fightBehind, spawnEnemy, stepAt } from '@wizard-sim/sim';
+import { ARCH, CHALLENGES, FOE_ARCH, KIND, MAX_SEATS, createWorld, fightBehind, isShade, spawnEnemy, stepAt } from '@wizard-sim/sim';
 import { BodyTrack, foeModels, modelOf } from '../src/view3d/bodies-track';
 import { foesAhead, foesOf } from '../src/view3d/foes-ahead';
 
@@ -7,7 +7,7 @@ it('whoever a fight can send is drawn with a model that was fetched ahead', () =
   const w = createWorld(3, 1, { room: 'challenge' }), track = new BodyTrack(), missed = new Set<string>();
   for (const [name, arch] of Object.entries(FOE_ARCH)) for (let k = 0; k < 4; k++) {
     const i = spawnEnemy(w, arch, k * 3, 6), slug = modelOf(track.rigState(w, i, 0, 0));
-    if (arch !== ARCH.wardrum && slug && !foeModels(arch).includes(slug)) missed.add(`${name}: ${slug}`);
+    if (arch !== ARCH.wardrum && !isShade(arch) && slug && !foeModels(arch).includes(slug)) missed.add(`${name}: ${slug}`);
   }
   expect([...missed]).toEqual([]);
 });

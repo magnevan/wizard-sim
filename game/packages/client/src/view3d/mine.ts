@@ -10,15 +10,15 @@ import { GLOW } from './indoor-walls';
 import { plate } from './set-piece';
 
 type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
-/** u: how high a frame is and how thick its timber; how high the rubble lies; from how high the roof falls, and s it takes. */
-const HIGH = 2.7, BEAM = 0.3, HEAP = 1.5, ABOVE = 9, FALLS = 0.5;
+/** u: how high a frame is, how thick its timber, and how far its beam reaches from either wall; how high the rubble lies; from how high the roof falls, and s it takes. */
+const HIGH = 2.7, BEAM = 0.3, STUB = 0.9, HEAP = 1.5, ABOVE = 9, FALLS = 0.5;
 /** Grains of dust in the air at once, rocks to a square u of what has fallen, and s the dust hangs after a fall. */
 const DUST = 260, ROCKS = 0.95, HANGS = 2.2;
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-const AMBER = new THREE.Color('#ffb43c'), RED = new THREE.Color('#ff3a20'), GOLD = new THREE.Color('#ffd76a');
+const AMBER = new THREE.Color('#ffa200'), RED = new THREE.Color('#ff3a20'), GOLD = new THREE.Color('#ffd76a');
 
 interface Frame { x: number; group: THREE.Group }
-interface Stretch { x1: number; x2: number; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; rooms: [x1: number, y1: number, x2: number, y2: number][]; from: number; to: number }
+interface Stretch { x1: number; x2: number; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; rooms: [x1: number, y1: number, x2: number, y2: number][]; from: number; to: number; edge: THREE.MeshBasicMaterial }
 interface Heap { parts: { mesh: THREE.Mesh; at: THREE.Vector3; goes: number }[]; sign: THREE.Sprite }
 
 export class MineView {
@@ -37,7 +37,7 @@ export class MineView {
   private mesh(to: THREE.Object3D, g: THREE.BufferGeometry, mat: THREE.Material): THREE.Mesh { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; to.add(m); return m; }
 
   private build(w: World, ground: Ground): void {
-    const f = w.mine!.fight, way = f.mine!, rooms = f.rooms!, [px, py] = PLACES[f.place], wood = this.paint('#8a5a34'), old = this.paint('#6d4a2e');
+    const f = w.mine!.fight, way = f.mine!, rooms = f.rooms!, [px, py] = PLACES[f.place], wood = this.paint('#5d4d40'), old = this.paint('#4b3f36'), pile = this.paint('#c08f4e'), piled = this.paint('#a87a3e');
     const spans = (x: number): [number, number][] => { // (where the floor is along x, from north to south)
       const ys = [...new Set(rooms.flatMap((r) => [r.from[1], r.to[1]]))].sort((a, b) => a - b), out: [number, number][] = [];
       for (let k = 0; k + 1 < ys.length; k++) if (inRooms(rooms, x, (ys[k] + ys[k + 1]) / 2)) { const last = out[out.length - 1]; if (last && last[1] === ys[k]) last[1] = ys[k + 1]; else out.push([ys[k], ys[k + 1]]); }
@@ -47,10 +47,11 @@ export class MineView {
     let x1 = way.from;
     for (const [x2] of way.sections) {
       for (const x of [(x1 + x2) / 2, x2 - 0.2]) for (const [a, b] of spans(x)) {
+        if (![-0.8, 0.8].every((d) => spans(x + d).some((s) => s[0] === a && s[1] === b))) continue; // (none where a way turns off or a wall runs along it)
         if (way.blocks.some(({ at }) => x > at[0] - 0.5 && x < at[2] + 0.5 && at[1] < b && at[3] > a)) continue;
         const group = new THREE.Group(), g = ground(px + x, py + (a + b) / 2), long = b - a - 0.5; group.position.copy(g); this.group.add(group);
-        for (const s of [-1, 1]) this.mesh(group, new THREE.BoxGeometry(BEAM, HIGH, BEAM), wood).position.set(0, HIGH / 2, (s * long) / 2);
-        this.mesh(group, new THREE.BoxGeometry(BEAM, BEAM, long + 0.5), old).position.set(0, HIGH, 0);
+        // (the beam is cut off over the floor, where it would hide who fights under it)
+        for (const s of [-1, 1]) { this.mesh(group, new THREE.BoxGeometry(BEAM, HIGH, BEAM), wood).position.set(0, HIGH / 2, (s * long) / 2); this.mesh(group, new THREE.BoxGeometry(BEAM, BEAM, STUB), old).position.set(0, HIGH, s * (long / 2 + 0.25 - STUB / 2)); }
         this.frames.push({ x, group });
       }
       x1 = x2;
@@ -71,12 +72,14 @@ export class MineView {
       }
       const floor = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setIndex(index), new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0, depthWrite: false }));
       floor.renderOrder = 2; floor.raycast = () => {}; floor.visible = false; this.group.add(floor);
-      this.stretches.push({ x1, x2, floor, rooms: own, from, to: this.lie.length }); x1 = x2;
+      const edge = new THREE.MeshBasicMaterial({ color: AMBER, transparent: true, opacity: 0.85, depthWrite: false }); // (a bright line to where it will fall)
+      for (const [a, b] of spans(x2 - 0.2)) { const line = new THREE.Mesh(new THREE.PlaneGeometry(0.22, b - a).rotateX(-Math.PI / 2), edge), g = ground(px + x2 - 0.15, py + (a + b) / 2); line.position.set(g.x, g.y + 0.11, g.z); line.renderOrder = 3; line.raycast = () => {}; floor.add(line); }
+      this.stretches.push({ x1, x2, floor, rooms: own, from, to: this.lie.length, edge }); x1 = x2;
     }
-    const stone = this.paint('#ffffff'); stone.emissive.set('#6a645e');
+    const stone = this.paint('#ffffff'); stone.emissive.set('#23262c');
     this.rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.62), stone, this.lie.length);
     const c = new THREE.Color();
-    this.lie.forEach((_, k) => this.rocks!.setColorAt(k, c.set('#6f6862').multiplyScalar(0.72 + 0.5 * hash(k, 3))));
+    this.lie.forEach((_, k) => this.rocks!.setColorAt(k, c.set('#4a4e57').multiplyScalar(0.72 + 0.5 * hash(k, 3))));
     this.rocks.castShadow = this.rocks.receiveShadow = true; this.rocks.frustumCulled = false; this.rocks.raycast = () => {}; this.group.add(this.rocks);
     this.dust = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05), new THREE.MeshBasicMaterial({ color: '#9c8560', transparent: true, opacity: 0.6 }), DUST);
     this.dust.frustumCulled = false; this.dust.raycast = () => {}; this.dust.count = 0; this.group.add(this.dust);
@@ -93,9 +96,9 @@ export class MineView {
         }
       } else for (let i = 0; i < 13; i++) {
         const q = hash(i, a), long = (s - n) * (0.75 + 0.3 * q), x = a + 0.3 + ((b - a - 0.6) * ((i * 5) % 13)) / 12;
-        put(new THREE.BoxGeometry(0.3, 0.3, long), i % 2 ? wood : old, x, 0.35 + 1.5 * hash(i, 2), (n + s) / 2, hash(i, 8), [(q - 0.5) * 1.1, (hash(i, 4) - 0.5) * 1.5, 0]);
+        put(new THREE.BoxGeometry(0.3, 0.3, long), i % 2 ? pile : piled, x, 0.35 + 1.5 * hash(i, 2), (n + s) / 2, hash(i, 8), [(q - 0.5) * 1.1, (hash(i, 4) - 0.5) * 1.5, 0]);
       }
-      const sign = plate(kind === 'rocks' ? 'Break through' : 'Burn it: the roof falls sooner'), g = ground(px + (a + b) / 2, py + n); sign.position.set(g.x, g.y + 3.5, g.z); this.group.add(sign);
+      const sign = plate(kind === 'rocks' ? 'Break through' : 'Burns fast, but the roof falls sooner'), g = ground(px + (a + b) / 2, py + n); sign.position.set(g.x, g.y + 3.5, g.z); this.group.add(sign);
       this.heaps.push({ parts, sign });
     }
 
@@ -130,7 +133,7 @@ export class MineView {
     this.stretches.forEach((s, k) => {
       const next = k === q.fallen;
       s.floor.visible = next;
-      if (next) { const c = s.floor.material; c.color.copy(held ? GOLD : cracks ? RED : AMBER); c.opacity = held ? 0.16 : cracks ? 0.22 + 0.16 * Math.sin(now * 11) : 0.1; }
+      if (next) { const c = s.floor.material; c.color.copy(held ? GOLD : cracks ? RED : AMBER); c.opacity = held ? 0.3 : cracks ? 0.24 + 0.14 * Math.sin(now * 11) : 0.27 + 0.07 * Math.sin(now * 2.5); s.edge.color.copy(c.color); }
       if (k >= q.fallen || !(whole || (moves && k === q.fallen - 1))) return;
       const since = k === q.fallen - 1 ? q.since : 99;
       for (let i = s.from; i < s.to; i++) {
@@ -176,7 +179,7 @@ export class MineView {
     }
     if (last && q.since < HANGS) some(last, 110, (k, rx, ry) => {
       const r = last.rooms.find((v) => v[0] === rx && v[1] === ry)!, t = q.since / HANGS, g = ground(px + r[0] + (r[2] - r[0] + 3 * t) * hash(k, 11 + rx), py + r[1] + (r[3] - r[1]) * hash(k, 12 + ry), this.at);
-      o.position.set(g.x, g.y + 0.5 + 3 * Math.sqrt(t) * hash(k, 13), g.z); o.scale.setScalar((1 - t) * (2 + 4 * hash(k, 14))); o.updateMatrix(); dust.setMatrixAt(n, o.matrix);
+      o.position.set(g.x, g.y + 0.5 + 3 * Math.sqrt(t) * hash(k, 13), g.z); o.scale.setScalar((1 - t) * (1.2 + 2 * hash(k, 14))); o.updateMatrix(); dust.setMatrixAt(n, o.matrix);
     });
     dust.count = n; dust.instanceMatrix.needsUpdate = true;
   }

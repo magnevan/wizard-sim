@@ -13,13 +13,13 @@ export const MINE_1: Round = {
       rooms: [
         { from: [-60, -3.5], to: [-12, 3.5], floor: 'earth' }, { from: [-46, 0], to: [-42, 9.5], floor: 'earth' }, { from: [-46, 6], to: [-20, 9.5], floor: 'earth' }, { from: [-24, 0], to: [-20, 9.5], floor: 'earth' },
         { from: [-14, -9.5], to: [-9, 9.5], floor: 'earth' }, { from: [-14, -9.5], to: [9, -5.5], floor: 'earth' }, { from: [-14, 6], to: [9, 9.5], floor: 'earth' }, { from: [4, -9.5], to: [9, 9.5], floor: 'earth' },
-        { from: [8, -6], to: [24, 6], floor: 'stone' },
         { from: [22, -3.5], to: [58, 3.5], floor: 'earth' }, { from: [30, -11.5], to: [39, -5], floor: 'earth' }, { from: [33, -6], to: [36, -2], floor: 'earth' },
         { from: [57, -5], to: [70, 5], floor: 'stone' },
+        { from: [8, -6], to: [24, 6], floor: 'stone' },
       ],
       things: [
-        { id: 'light', label: 'Runes come back faster', at: [[37, -9.5]], moves: 'floats', parts: [{ shape: 'gem', size: [0.6, 0.9, 0.6], color: '#7fc4ff', glows: true }] },
-        { id: 'pillar', at: [[13, -2.6], [18, 2.6]], solid: 1.6, parts: [{ shape: 'box', size: [1.6, 2.2, 1.6], color: '#77716c' }, { shape: 'box', size: [2, 0.35, 2], at: [0, 2.1, 0], color: '#8a847d' }] },
+        { id: 'light', label: 'Runes come back faster', at: [[35, -9.3]], moves: 'floats', parts: [{ shape: 'gem', size: [0.6, 0.9, 0.6], color: '#7fc4ff', glows: true }] },
+        { id: 'pillar', at: [[13, -2.6], [18, 2.6]], solid: 1.6, parts: [{ shape: 'box', size: [1.6, 1.3, 1.6], color: '#77716c' }, { shape: 'box', size: [2, 0.35, 2], at: [0, 1.2, 0], color: '#8a847d' }] },
       ],
       acts: [{ when: { take: 'light' }, times: 1, does: [{ do: 'boon', to: 'wizards', kind: 'runes', by: 3, secs: 25 }, { do: 'say', text: 'Your runes come back three times as fast for a while.' }] }],
       mine: {
@@ -37,7 +37,7 @@ export const MINE_1: Round = {
         { past: 20, who: [['brute', 45, 0], ['goblin', 43.5, -2], ['goblin', 43.5, 2]] },
       ],
       aim: { feel: 'Stretched', most: 'room', beside: 'react' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'At each fork: spend runes on what blocks the short way, or health on the goblins in the long one.', why: 'A scripted wizard at the level of your ratings got out in 12 of 20 tries, in 80 to 121 seconds, with the roof about a screen behind. What beat it was the shields at the second fork or the brute at the last rockfall. It always took the long way round, so the short one is a guess.' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'At each fork: spend runes on what blocks the short way, or health on the goblins in the long one.', why: 'A scripted wizard at the level of your ratings got out in 12 of 20 tries, in 78 to 121 seconds, with the roof about a screen behind. What beat it was the shields at the second fork or the brute at the last rockfall. It always took the long way round, so the short one is a guess.' },
     },
   ],
 };

@@ -377,6 +377,7 @@ export class View3D implements GameView {
     if (s) s.current = (x, y) => currentAt(sceneX(x), sceneZ(y));
     if (s) s.fall = (x, y) => { const f = fallNear(sceneX(x), sceneZ(y)); return f && { x: simX(f.x), y: simY(f.z), which: f.which, drop: f.drop }; };
     if (s) s.country = (x, y) => (this.kit.ready && inOldWood(this.kit.data, sceneX(x), sceneZ(y)) ? 'old wood' : landName() === 'pass' ? 'pass' : undefined);
+    if (s) s.sings = () => this.wildlife?.sings() ?? null;
     if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.levelAt(X, Z)); };
   }
   isLocal: (seat: number) => boolean = () => true;

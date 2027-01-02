@@ -12,14 +12,17 @@ import { groundFields } from '../world/kit-ground';
 import { kitPiece, type KitData } from '../world/kit-render';
 import { landName } from '../world/land-look';
 import { beastModel } from './animals';
+import { BeastShade } from './beast-shade';
 import { Fireflies } from './fireflies';
 import { sprays } from './fx/from-sim';
 import { healingSprays } from './fx/life';
 import { Pelt } from './pelt';
-import { SQUARE, WARY, WILD, critter, dice, lives, lives1, outAt, wild, type Around, type Critter, type Land, type WildKind } from './wildlife-rules';
+import { SQUARE, WARY, WILD, critter, dice, lives, lives1, outAt, wild, type Around, type Critter, type Land, type Spot, type WildKind } from './wildlife-rules';
 
 /** u from what the camera looks at within which a square's animals are there, and past which they are put away. */
 const NEAR = 32, PUT_AWAY = 42;
+/** u from one that takes fright to the others of its group that go with it. */
+const BESIDE = 9;
 /** u off that a thing is heard: a spell cast, a burst past its own edge, lightning, a blow that lands, a weapon swung. s it goes on frightening, and s a place of healing goes on drawing after the last of it. */
 const HEARD = { cast: 11, burst: 10, zap: 16, hit: 11, swing: 6 } as const, RINGS = 0.5, DRAWS = 6;
 /** What an owl sits on. */
@@ -29,15 +32,18 @@ const BLEND = 0.16, HELD = new Set(['alert', 'curl']);
 /** How far outside the picture still counts as in it, in halves of its width and height. */
 const EDGE = 1.12;
 
-interface Body { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; step: Record<string, number>; scale: number; pelt: Pelt | null; on: THREE.AnimationAction | null; playing: string }
-interface Group { i: number; j: number; kind: WildKind; all: { c: Critter; body: Body | null }[]; perch: number; /** its model hadn't come yet */ late?: boolean }
+interface Body { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; step: Record<string, number>; scale: number; /** half its width and length, before its size */ half: [number, number]; pelt: Pelt | null; on: THREE.AnimationAction | null; playing: string }
+interface Group { i: number; j: number; kind: WildKind; all: { c: Critter; body: Body | null }[]; perch: number; band?: Critter[]; /** its model hadn't come yet */ late?: boolean }
 
 export class WildlifeView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly flies: Fireflies;
+  private readonly shade: BeastShade;
   private of: KitData | null = null;
   private groups = new Map<string, Group | null>();
   private perches = new Map<string, [number, number, number]>();
+  private stones: Spot[] = []; private stonesAt = '';
+  private song: { x: number; y: number; kind: WildKind } | null = null;
   private spare = new Map<WildKind, Body[]>();
   private scares: { x: number; y: number; r: number; t: number }[] = [];
   private lures: { x: number; y: number; t: number }[] = [];
@@ -46,7 +52,7 @@ export class WildlifeView {
   private looked = { x: NaN, z: NaN, hour: NaN };
   private v = new THREE.Vector3();
 
-  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'wildlife'; this.flies = new Fireflies(this.group); }
+  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'wildlife'; this.flies = new Fireflies(this.group); this.shade = new BeastShade(this.group); }
   hide(): void { if (!this.shown) return; this.shown = false; this.group.removeFromParent(); this.scares = []; this.lures = []; }
 
   /** After each sim step, shown or played again: what was heard, and where somebody healed. */
@@ -83,24 +89,27 @@ export class WildlifeView {
       const o = this.stood[s]; if (Math.hypot(b.x[s] - o.x, b.y[s] - o.y) > 0.25) { o.x = b.x[s]; o.y = b.y[s]; o.still = 0; } else o.still += dt;
       wizards.push(o);
     }
-    const ex = eye.x - hw, ey = eye.z - hh, foes: [number, number][] = [];
+    const ex = eye.x - hw, ey = eye.z - hh; if (this.stonesAt !== `${Math.floor(ex / 8)},${Math.floor(ey / 8)}`) { this.stonesAt = `${Math.floor(ex / 8)},${Math.floor(ey / 8)}`; this.stones = [...this.perches.values()].filter((p) => Math.hypot(p[0] - ex, p[1] - ey) < NEAR); }
+    const foes: [number, number][] = [];
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !standsBy(b.arch[i]) && !drillBody(b.arch[i]) && ARCHETYPES[b.arch[i]] && Math.abs(b.x[i] - ex) < 55 && Math.abs(b.y[i] - ey) < 55) foes.push([b.x[i], b.y[i]]);
     const free = (x: number, y: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && canStand(w, x, y, s)) return true; return false; };
     const seen = (x: number, y: number, h = 0): boolean => { const g = ground(x, y), p = this.v.set(g.x, g.y + h, g.z).project(cam); return Math.abs(p.x) < EDGE && Math.abs(p.y) < EDGE && p.z < 1; };
-    const around = { wizards, foes, scares: this.scares, lures: this.lures, free, seen, all: this.lures.length ? this.about() : undefined };
+    const around = { stones: this.stones, wizards, foes, scares: this.scares, lures: this.lures, free, wild: (x: number, y: number) => this.wildAt(x, y, hw, hh), seen, all: this.about() };
     if (!(Math.hypot(this.looked.x - eye.x, this.looked.z - eye.z) < 2 && Math.abs(this.looked.hour - hour) < 0.04)) { this.looked = { x: eye.x, z: eye.z, hour }; this.settle(ex, ey, hour, around, first, hw, hh); }
-    let n = 0, made = false;
+    let n = 0, made = false; this.shade.clear();
     for (const g of this.groups.values()) if (g) for (const a of g.all) {
       const m = beastModel(a.c.kind); if (!m) { g.late = true; continue; }
       if (g.late) { g.late = false; for (const o of g.all) if (seen(o.c.x, o.c.y)) { o.c.doing = 'gone'; o.c.away = 1 + 3 * Math.random(); } }
       // (made before it comes into the picture, so its shaders are ready by then; one a frame)
       if (!a.body && !made) { made = true; a.body = this.bodyOf(a.c.kind); if (a.body) a.body.root.visible = false; }
       n++;
-      const was = a.c.doing;
-      lives1(a.c, dt, { ...around, lengths: m.lengths });
-      // (one that takes fright takes the others with it)
-      if (was !== 'flees' && a.c.doing === 'flees' && a.c.tame <= 0) for (const o of g.all) if (o !== a && o.c.doing !== 'flees' && o.c.doing !== 'gone') this.scares.push({ x: a.c.from[0], y: a.c.from[1], r: Math.hypot(o.c.x - a.c.from[0], o.c.y - a.c.from[1]) + 0.1, t });
-      this.draw(a, g, dt, a.c.doing !== 'gone' && seen(a.c.x, a.c.y, a.c.h + g.perch), ground);
+      const was = a.c.doing, at = a.c.at, move = a.c.move;
+      lives1(a.c, dt, { ...around, seen: g.perch ? (x, y, h = 0) => seen(x, y, h + g.perch) : seen, lengths: m.lengths, band: (g.band ??= g.all.map((o) => o.c)) });
+      // (each time it opens its bill)
+      if (a.c.move === 'sing' && a.c.doing === 'calm' && (move !== 'sing' || Math.floor(at / m.lengths.sing) !== Math.floor(a.c.at / m.lengths.sing)) && seen(a.c.x, a.c.y, a.c.h)) this.song = { x: a.c.x, y: a.c.y, kind: a.c.kind };
+      // (one that takes fright takes those beside it with it)
+      if (was !== 'flees' && a.c.doing === 'flees' && a.c.tame <= 0) for (const o of g.all) if (o !== a && o.c.doing !== 'flees' && o.c.doing !== 'gone' && Math.hypot(o.c.x - a.c.x, o.c.y - a.c.y) < BESIDE) this.scares.push({ x: a.c.from[0], y: a.c.from[1], r: Math.hypot(o.c.x - a.c.from[0], o.c.y - a.c.from[1]) + 0.1, t });
+      this.draw(a, g, dt, a.c.doing !== 'gone' && (seen(a.c.x, a.c.y, a.c.h + g.perch) || (a.c.h > 0 && seen(a.c.x, a.c.y))), ground);
     }
     if (n) workAdd('wildlife', n);
     this.flies.sync(ex, ey, t / 60, hour, landName() !== 'pass', this.scares, free, ground);
@@ -127,11 +136,16 @@ export class WildlifeView {
       }
     }
   }
+  /** Wild ground: no road, yard, wall or water, and nobody's house near. */
+  private wildAt(x: number, y: number, hw: number, hh: number): boolean {
+    const F = groundFields(); if (!F) return true;
+    const a = Math.floor((x + hw - F.x0) / 0.5), b = Math.floor((y + hh - F.y0) / 0.5), q = b * F.nx + a; if (a < 4 || b < 4 || a >= F.nx - 4 || b >= F.ny - 4) return false;
+    return !!F.lawn[q] && !F.walled[q] && F.soft[q] !== 3 && F.soil[q] < 0.3 && F.dHard[q] > 1 && F.dWear[q] > 1 && !(F.dBuilt && F.dBuilt[q] < 9);
+  }
   private found(i: number, j: number, hour: number, hw: number, hh: number): Group | null {
     const F = groundFields(); if (!F) return null;
     const at = (x: number, y: number): number => { const a = Math.floor((x + hw - F.x0) / 0.5), b = Math.floor((y + hh - F.y0) / 0.5); return a < 4 || b < 4 || a >= F.nx - 4 || b >= F.ny - 4 ? -1 : b * F.nx + a; };
-    // wild ground: no road, yard, wall or water, and nobody's house near
-    const good = (x: number, y: number): boolean => { const q = at(x, y); return q >= 0 && !!F.lawn[q] && !F.walled[q] && F.soft[q] !== 3 && F.soil[q] < 0.3 && F.dHard[q] > 1 && F.dWear[q] > 1 && !(F.dBuilt && F.dBuilt[q] < 9); };
+    const good = (x: number, y: number): boolean => this.wildAt(x, y, hw, hh);
     const perch = this.perches.get(`${i},${j}`);
     for (let n = 0; n < 6; n++) {
       const x = (i + 0.15 + 0.7 * dice(i, j, 20 + n)) * SQUARE, y = (j + 0.15 + 0.7 * dice(i, j, 40 + n)) * SQUARE;
@@ -149,7 +163,7 @@ export class WildlifeView {
     return null;
   }
   private findPerches(w: World, data: KitData): void {
-    this.perches.clear();
+    this.perches.clear(); this.stonesAt = '';
     for (const it of data.instances) if (PERCH.test(it.p)) { const x = it.x - w.dims.w / 2, y = it.y - w.dims.h / 2; this.perches.set(`${Math.floor(x / SQUARE)},${Math.floor(y / SQUARE)}`, [x, y, ((kitPiece(it.p)?.height ?? 1) / 0.6) * (it.scale ?? 1) * 0.94]); }
   }
 
@@ -164,15 +178,18 @@ export class WildlifeView {
       o.on = next.play(); o.playing = c.move;
     }
     // (feet keep to the ground they cover; a hopping walk goes by its own clock)
-    const step = o.step[c.move]; o.on!.timeScale = step && c.pace > 0 && !(wild(c.kind).hops && c.move === 'walk') ? Math.max(0.5, Math.min(2.2, (c.pace * clip.duration) / (step * o.scale * c.size))) : 1;
+    const step = o.step[c.move]; o.on!.timeScale = step && c.pace > 0 && !(wild(c.kind).hops && (c.move === 'walk' || c.move === 'bound')) ? Math.max(0.5, Math.min(2.2, (c.pace * clip.duration) / (step * o.scale * c.size))) : 1;
     o.mixer.update(dt); o.pelt?.update(dt, c.doing === 'flees' ? 1 : c.to ? 0.15 : 0, 0);
     const p = ground(c.x, c.y); o.root.position.set(p.x, p.y + g.perch + c.h, p.z); o.root.rotation.y = Math.PI / 2 - c.face; o.root.scale.setScalar(o.scale * c.size);
+    // (none under one that sits on a stone: the stone is in the way)
+    if (g.perch ? c.h > 0.05 : !(c.floor && c.h <= c.floor)) this.shade.add(c.x, c.y, ground, g.perch + c.h, o.half[0] * c.size, o.half[1] * c.size, o.root.rotation.y);
   }
   private bodyOf(kind: WildKind): Body | null {
     const had = this.spare.get(kind)?.pop(); if (had) return had;
     const m = beastModel(kind); if (!m) return null;
     const root = SkeletonUtils.clone(m.scene); root.traverse((o) => { o.raycast = () => {}; }); this.group.add(root);
-    return { root, mixer: new THREE.AnimationMixer(root), clips: m.clips, step: m.step ?? {}, scale: m.scale, pelt: m.pelt ? new Pelt(root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt) : null, on: null, playing: '' };
+    const box = new THREE.Box3().setFromObject(m.scene), half: [number, number] = [((box.max.x - box.min.x) / 2) * m.scale, ((box.max.z - box.min.z) / 2) * m.scale];
+    return { root, half, mixer: new THREE.AnimationMixer(root), clips: m.clips, step: m.step ?? {}, scale: m.scale, pelt: m.pelt ? new Pelt(root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt) : null, on: null, playing: '' };
   }
   private drop(g: Group): void { for (const a of g.all) if (a.body) { a.body.root.visible = false; (this.spare.get(g.kind) ?? this.spare.set(g.kind, []).get(g.kind)!).push(a.body); a.body = null; } }
   private clear(): void {
@@ -180,6 +197,8 @@ export class WildlifeView {
     for (const all of this.spare.values()) for (const o of all) { o.pelt?.dispose(); o.root.traverse((m) => { (m as THREE.SkinnedMesh).skeleton?.dispose(); }); o.root.removeFromParent(); }
     this.groups.clear(); this.spare.clear(); this.scares = []; this.lures = []; this.looked = { x: NaN, z: NaN, hour: NaN };
   }
+  /** The bird in the picture that has begun to sing since this was last asked. */
+  sings(): { x: number; y: number; kind: WildKind } | null { const s = this.song; this.song = null; return s; }
   /** Where everybody is, for tests and pictures. */
   about(): Critter[] { return [...this.groups.values()].flatMap((g) => g?.all.map((a) => a.c) ?? []); }
 }

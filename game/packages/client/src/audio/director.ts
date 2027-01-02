@@ -641,6 +641,8 @@ export class SoundDirector {
   underfoot: ((x: number, y: number) => Underfoot) | null = null;
   /** Does (x, y) lie in a country with sounds of its own? From the view, like the ground. */
   country: ((x: number, y: number) => Country | undefined) | null = null;
+  /** The bird in the picture that has begun to sing since this was last asked. From the view. */
+  sings: (() => { x: number; y: number; kind: string } | null) | null = null;
   /** How fast the water at (x, y) is drawn running (1: a river's plain current). From the view too. */
   current: ((x: number, y: number) => number) | null = null;
   /** The waterfall nearest to (x, y). From the view too. */
@@ -698,7 +700,7 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece', aimed } of this.lakeside.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'lakeside', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
-    for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
+    for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country, this.sings)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back, true);
     this.falls.step(w, 1 / 60, this.mine.indexOf(1), this.fall);
     for (const { x, y, make } of this.stag.step(w)) this.ask('piece', x, y, make, 1, false, 'stag', TIER.near, true);

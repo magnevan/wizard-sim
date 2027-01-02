@@ -17,7 +17,7 @@
  */
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
-import {
+import { ROOMS,
   byBook, byRack, checkpointOf, inLightRoom, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Challenge, type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
@@ -136,7 +136,9 @@ async function boot(): Promise<void> {
   const fadeOpt = () => { view.fader.enabled = optOn('fade'); };
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
-  await view.load(sceneOf(room) ?? 'court');
+  // (where a start of another kind puts them isn't known yet)
+  const likely = () => { const def = opt('at') || journeyIn(room) ? undefined : ROOMS[room]; return (def?.starts ?? []).map(([x, y]) => ({ x: x + def!.w / 2, y: y + def!.h / 2 })); };
+  await view.load(sceneOf(room) ?? 'court', likely);
   await roomReady;
   loadTiming.enter('start');
   if (loading) await painted();

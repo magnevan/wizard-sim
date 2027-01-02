@@ -742,7 +742,7 @@ export class Fader {
   private warmed: THREE.Group | null = null;
 
   private warmers(): THREE.Group {
-    const group = new THREE.Group(), seen = new Set<string>(), k = { value: 0 };
+    const group = new THREE.Group(), seen = new Map<string, THREE.Object3D[]>(), k = { value: 0 };
     group.name = 'cut-warmers';
     for (const o of this.occluders) o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
@@ -755,13 +755,15 @@ export class Fader {
       // (its own, if it is being cut already)
       for (const mat of [cutting?.mats.get(m) ?? m.material].flat()) {
         const tri = (key: string, dress: () => THREE.Material, colours: boolean, shadow: boolean) => {
-          if (seen.has(key)) return;
-          seen.add(key);
+          const others = seen.get(key);
+          if (others) { others.push(m); return; }
           const geo = emptyTriangle(m.geometry), own = dress();
           const w = inst ? new THREE.InstancedMesh(geo, own, 1) : new THREE.Mesh(geo, own);
           if (inst?.instanceColor && colours) (w as THREE.InstancedMesh).setColorAt(0, new THREE.Color());
           w.frustumCulled = false; w.receiveShadow = m.receiveShadow; w.castShadow = shadow;
           if (shadow) w.customDepthMaterial = cutShadow(NO_VOLS);
+          // (whose it is: as far off as the nearest of them. far-shaders.ts)
+          seen.set(key, w.userData.standsFor = [m]);
           group.add(w);
         };
         if (!cutsByDepth(mat)) { tri(`${mat.uuid}|${sig}`, () => cutMaterial(mat, k, NO_VOLS), true, casts); continue; }

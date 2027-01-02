@@ -1,6 +1,7 @@
 /** What stands far from the start gets its shaders in play (view3d/far-shaders.ts). */
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Material } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type Material } from 'three';
 import { describe, expect, test } from 'vitest';
+import { batchKit } from '../src/view3d/kit-batch';
 import { FarShaders, NEAR, edgeFrom, type FarHost } from '../src/view3d/far-shaders';
 
 const box = new BoxGeometry(2, 2, 2);
@@ -41,7 +42,7 @@ describe('far shaders', () => {
     expect(made.at(-1)).toBe(ms[5]);
     expect(far.left).toBe(0);
     frames(9);
-    expect(met).toHaveLength(5);
+    expect(met).toHaveLength(6);
     expect(far.working).toBe(false);
   });
 
@@ -53,5 +54,28 @@ describe('far shaders', () => {
     expect(made).toHaveLength(4);
     frames(2, 40_000);
     expect(made).toHaveLength(5);
+  });
+
+  test('a tile of ground cut for the batches is as far as it lies, and is drawn once behind the screen in a plain material', () => {
+    const stone = new MeshStandardMaterial(), floor = new Mesh(new PlaneGeometry(10, 10), stone), kit = new Group(); floor.rotation.x = -Math.PI / 2; floor.position.x = 580; floor.userData.floor = { mat: 'stone' };
+    kit.add(floor); kit.updateMatrixWorld(true);
+    const batch = batchKit(kit); kit.add(batch.group);
+    const tile = batch.meshes.find((m) => m.material === stone) as Mesh;
+    expect(tile.frustumCulled).toBe(false);
+    const { far, made, frames } = rig(at(0));
+    expect(far.split(kit, [[0, 0]]).has(tile)).toBe(false);
+    expect((tile.material as Material).name).toBe('far');
+    frames();
+    expect(tile.material).toBe(stone);
+    expect(made.map((m) => m.material)).toEqual([stone]);
+    far.split(kit, [[570, 0]]);
+    expect(tile.material).toBe(stone);
+    far.split(kit, [[0, 0]]); far.clear();
+    expect(tile.material).toBe(stone);
+  });
+
+  test('a stand-in for cut pieces is as far as the nearest of them', () => {
+    const w = at(0); w.frustumCulled = false; w.userData.standsFor = [at(400), at(700)];
+    expect(Math.round(edgeFrom(w, 0, 0))).toBe(398);
   });
 });

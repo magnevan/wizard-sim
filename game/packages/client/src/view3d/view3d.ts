@@ -786,9 +786,10 @@ export class View3D implements GameView {
 
   /**
    * Load and build a room's scene (kit-scene.ts SCENES), in place of the one before. Later room changes load their own
-   * scene by themselves (draw); a room with no scene plays on the last one, as on a stand-in.
+   * scene by themselves (draw); a room with no scene plays on the last one, as on a stand-in. `guess`: where the wizards will likely stand
+   * (scene u), when there is no world yet; a wrong one costs time only, since what the screen waits for is chosen once there is.
    */
-  async load(scene: string): Promise<void> {
+  async load(scene: string, guess?: () => readonly { x: number; y: number }[]): Promise<void> {
     const enabled = this.fader.enabled;
     this.loading = scene;
     const own = this.wanted && sceneOf(this.wanted.def.id) === scene ? this.wanted : null;
@@ -797,7 +798,7 @@ export class View3D implements GameView {
     const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
     const pause = () => (this.spells.stage.hold ? painted() : nextTask());
-    this.spells.stage.stopWarm(); this.far.clear();   // (what is left of the old scene's would compile in the new one's light)
+    this.spells.stage.stopWarm(); this.far.clear(); this.spells.stage.later = new Set();   // (what is left of the old scene's would compile in the new one's light)
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
@@ -815,7 +816,7 @@ export class View3D implements GameView {
       };
       const floorsUp = (floors: THREE.Mesh[]) => {
         this.setLight(scene);
-        const starts = this.starts();
+        const starts = this.wanted ? this.starts() : optOn('farshaders') ? (guess?.() ?? []).map(({ x, y }) => [x, y] as const) : [];
         // (one that is far may never be seen: it is made in play with the rest of what is)
         stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors.filter((f) => { f.updateWorldMatrix(true, false); return !starts.length || starts.some(([x, z]) => edgeFrom(f, x, z) <= NEAR); }));
       };
@@ -1336,8 +1337,8 @@ export class View3D implements GameView {
     prof.end();
     if (stage.hold && !this.busy && this.far.working) {
       prof.begin('far shaders');
-      const lights = this.lightsNow();
-      this.far.frame(real, { compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, lights), busy: !!this.newcomers?.compiling });
+      let lights: THREE.Object3D[] | null = null;
+      this.far.frame(real, { compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= this.lightsNow())), busy: !!this.newcomers?.compiling });
       prof.end();
     }
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
@@ -1394,6 +1395,7 @@ export class View3D implements GameView {
     const w = this.wanted, scene = this.loading || this.kit.name, at: [number, number][] = [];
     if (!this.spells.stage.hold || !optOn('farshaders') || !w || sceneOf(w.def.id) !== scene) return at;
     for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard) at.push([w.bodies.x[s] + w.def.w / 2, w.bodies.y[s] + w.def.h / 2]);
+    if (at.length && this.waitAt) at.push([this.waitAt.x + w.def.w / 2, this.waitAt.y + w.def.h / 2]);   // (coming back to a match, they look on from there)
     return at;
   }
   /** For the spike log: how many new meshes' shaders the driver has, and who was shown before theirs were ready. */

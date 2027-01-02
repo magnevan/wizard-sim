@@ -23,11 +23,19 @@ export interface FarHost {
   busy: boolean;
 }
 
+/**
+ * Worn behind the loading screen by a far piece that is to be drawn once there wherever it is, so that its corners are on the graphics
+ * card (world/seen-once.ts): its own material would stop the page for its shader.
+ */
+const PLAIN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false });
+PLAIN.name = 'far';
+
 const ball = new THREE.Sphere();
-/** How far the edge of what `o` draws is from (x, z) on the ground (scene u; its world matrix must be up to date); 0 for what is drawn wherever it is. */
+/** How far the edge of what `o` draws is from (x, z) on the ground (scene u; its world matrix must be up to date); 0 for what is always drawn, wherever it is. */
 export function edgeFrom(o: THREE.Mesh, x: number, z: number): number {
-  const { geometry: g } = o, many = o as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
-  if (!o.frustumCulled || !g) return 0;
+  const { geometry: g, userData: { once, standsFor } } = o, many = o as THREE.Mesh & { boundingSphere?: THREE.Sphere | null; computeBoundingSphere?: () => void };
+  if (standsFor) return Math.min(...(standsFor as THREE.Mesh[]).map((m) => edgeFrom(m, x, z)));
+  if (!(o.frustumCulled || once) || !g) return 0;
   if (many.boundingSphere !== undefined) { if (!many.boundingSphere) many.computeBoundingSphere?.(); } else if (!g.boundingSphere) g.computeBoundingSphere();
   const own = many.boundingSphere ?? g.boundingSphere;
   if (!own || !(own.radius >= 0)) return 0;   // (nothing in it, or a shape that can't say)
@@ -45,20 +53,29 @@ export class FarShaders {
   /** Still to hand over, the next first. */
   private queue: THREE.Mesh[] = [];
   private out: { progs: readonly Prog[]; at: number }[] = [];
-  private unmet: Prog[] = [];
+  private unmet = new Set<Prog>();
+  /** What those in PLAIN wear otherwise. */
+  private own = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   /** Meshes whose programs are still to be made, or being made. */
   get left(): number { return this.queue.length + this.out.length; }
 
   /** Whether frame() still has something to do. */
-  get working(): boolean { return this.left > 0 || this.unmet.length > 0; }
+  get working(): boolean { return this.left > 0 || this.unmet.size > 0 || this.own.size > 0; }
 
-  clear(): void { this.queue = []; this.out = []; this.unmet = []; }
+  clear(): void { this.queue = []; this.out = []; this.unmet.clear(); this.dress(); }
+
+  /** Their own materials back on those in PLAIN: before the first frame anyone sees. */
+  dress(): void {
+    for (const [m, own] of this.own) if (m.material === PLAIN) m.material = own;
+    this.own.clear();
+  }
 
   /** Take on the meshes of `world` that are far from every one of `starts` (scene x, z), and give them back: the warm-up leaves them out. */
   split(world: THREE.Object3D, starts: readonly (readonly [number, number])[]): ReadonlySet<THREE.Object3D> {
     this.clear();
     const far = new Map<THREE.Object3D, number>();
     if (!starts.length) return new Set();
+    world.updateMatrixWorld();   // (what has just joined it; the frozen kit is passed over)
     world.traverse((o) => {
       const m = o as THREE.Mesh;
       if (!m.material) return;
@@ -73,25 +90,31 @@ export class FarShaders {
       for (const x of mats) { seen.add(x); shapes.add(x.uuid + shape); }
     }
     this.queue = [...firsts, ...rest];
+    for (const m of all) if (m.userData.once && !m.frustumCulled) { this.own.set(m, m.material); m.material = PLAIN; far.delete(m); }
     return new Set(far.keys());
   }
 
   /** Each frame of play: move the compiling on. */
   frame(now: number, host: FarHost, clock: () => number = () => performance.now()): void {
+    this.dress();
     if (this.out.length) this.out = this.out.filter((j) => {
-      if (now - j.at <= PATIENCE_MS && !j.progs.every((p) => p.isReady())) return true;
-      this.unmet.push(...j.progs);
+      const ready = j.progs.every((p) => p.isReady());
+      if (!ready && now - j.at <= PATIENCE_MS) return true;
+      if (!ready) for (const p of j.progs) this.unmet.delete(p);   // (asking would wait for it)
       return false;
     });
     if (host.busy) return;
     for (const until = clock() + BUDGET_MS; this.queue.length && this.out.reduce((n, j) => n + j.progs.length, 0) < AT_ONCE && clock() < until;) {
-      const progs = host.compile(this.queue.shift()!).filter((p) => !p.isReady());
+      const made = host.compile(this.queue.shift()!), progs = made.filter((p) => !p.isReady());
+      for (const p of made) this.unmet.add(p);
       if (progs.length) this.out.push({ progs, at: now });
     }
     // three asks a program for its inputs at its first draw, which waits for all the driver has in hand: asked here, one a frame, with nothing in
     // hand. why: code/2027-01-02-programs-met-while-loading
     if (this.left) return;
-    const p = this.unmet.pop() as (Prog & { program?: unknown; getUniforms?: () => unknown }) | undefined;
-    if (p?.program) try { p.getUniforms?.(); } catch { /* (three logs a program that fails) */ }
+    const [p] = this.unmet as Set<Prog & { program?: unknown; getUniforms?: () => unknown }>;
+    if (!p) return;
+    this.unmet.delete(p);
+    if (p.program) try { p.getUniforms?.(); } catch { /* (three logs a program that fails) */ }
   }
 }

@@ -18,7 +18,7 @@
  * why: code/2026-12-05-force-field
  */
 import * as THREE from 'three';
-import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, flameOn, glassFront, glassRunning, isEnemyGlass, siteOf, specOf, type World } from '@wizard-sim/sim';
+import { EL, EV, MAX_SEATS, MAX_WALLS, N_EL, PHASE, STRUCT, WALL, concMax, crackedOf, flameOn, glassFront, glassRunning, isEnemyGlass, siteOf, specOf, type World, inSeat } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { CoatHit, CoatLook, CoatSeg } from './coat-kit';
@@ -815,7 +815,7 @@ export class ForceFields {
         this.cross(w, segs, p.x, p.y, m.x[j], m.y[j], m.owner[j], tick, 2);
       }
       for (let i = 0; i < MAX_SEATS; i++) {
-        if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+        if (!inSeat(w, i) || s.phase[i] !== PHASE.channel) continue;
         const shape = specOf(w, i).shape;
         if (shape === 'beam' || shape === 'spray') this.cross(w, segs, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i], i, tick, 3);
       }

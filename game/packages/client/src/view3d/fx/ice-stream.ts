@@ -33,7 +33,7 @@ async function loadTex(name: 'shards' | 'glitter'): Promise<void> {
   } catch { /* drawn without it */ }
 }
 if (typeof document !== 'undefined') fxTexLoad(Promise.all([loadTex('shards'), loadTex('glitter')]));   // (awaited all together: tex-ready.ts)
-import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_MISSILES, MAX_SEATS, PF, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { iceHitWait, iceZapWait } from './ice-spikes';
 import { type StreamExtra, type StreamLand, type StreamShard, type StreamZap } from './stream-extra';
 import type { SpellLights } from './lights';
@@ -420,7 +420,7 @@ export class IceStreamFx {
     // there (effects.ts carryOnHit); the extra is the one whose shape change the sim compiled into the cast (specExtraOf)
     for (const e of w.events) {
       if (e.kind !== 'move' || e.text !== 'pop' || e.look !== EL.ice || e.tick !== tick - 1 || e.src === undefined) continue;
-      const [el, n] = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] ? specExtraOf(specOf(w, e.who)) : [0, 0];
+      const [el, n] = e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) ? specExtraOf(specOf(w, e.who)) : [0, 0];
       const list = el ? this.lands.get(el) : undefined;
       if (!list || list.some((r) => r.tick === tick && r.hit === e.src)) continue;
       const g = this.heightAt(e.x, e.y), wait = iceHitWait(w, e.who, e.x, e.y, tick - 1);

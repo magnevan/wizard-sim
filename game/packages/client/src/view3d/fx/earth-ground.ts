@@ -22,7 +22,7 @@
  * a frozen moment and a rollback draw the same; records seen after a rewind's tick are dropped and seen again.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, SHAPES, T, burstLineHalf, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, T, burstLineHalf, specOf, type World, inSeat } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { leanTo, rise, slopeRound } from './lean';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -317,7 +317,7 @@ export class EarthGround {
   afterStep(w: World): void {
     const tick = w.clock[0], t = tick / 60;
     for (const e of w.events) {
-      const seat = e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who];
+      const seat = e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who);
       const sp = e.kind === 'burst' && seat ? burstSpec(w, e, specOf(w, e.who)) : null;
       if (sp && isEarthQuake(sp)) {
         this.add({ kind: 'quake', key: `q${tick}:${e.who}`, t, x: e.x, z: e.y, r: e.amount ?? 3, n: Math.max(1, Math.min(5, sp.sizeN || sp.formN || 1)), seed: (tick * 13 + e.who * 7) % 9973, ux: 0, uz: 0, len: 0, go: 0, extra: sp.look !== EL.earth ? sp.look : 0 });

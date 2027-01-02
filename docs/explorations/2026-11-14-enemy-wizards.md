@@ -2,6 +2,8 @@
 
 The user asked for a spec of enemy wizard fights, like Magicka's. The hard part is getting both sides right: an AI that uses spells in a reasonably tactical way, but isn't so good that fighting it stops being fun. Follows `2026-11-14-enemies-and-ai.md`, whose rival wizard and hedge wizard this fills in. Rated on the [Enemy Wizards](https://claude.ai/artifact/CssUe9PniLQRJ4LkKRZo9J) page (`tools/enemy-wizards/`).
 
+**2027-01-02:** the first ones are in the game, three grades of a wizard who casts by your own rules: [decision](../decisions/design/2027-01-02-enemy-wizards-cast-as-you-do.md).
+
 ## What Magicka did
 
 Sources: Magickapedia (Grimnir, Goblin wizards, Druid, Necromancer, Dwarf priest pages) and carlsguides chapters 4, 6, 8, 10 and 12.

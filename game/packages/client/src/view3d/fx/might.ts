@@ -9,7 +9,7 @@
  * A pure function of the time since the blast and its seed, so a frozen moment and a rollback draw the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, ringReach, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, ringReach, specOf, type World, inSeat } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { arcaneBeams } from './arcane';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -85,7 +85,7 @@ export class Might {
     };
     for (const g of this.blasts.afterStep(w)) if (g.blast) add(g.x, g.y, g.r, g.n, EL.arcane);
     for (const e of w.events) {
-      if (e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
+      if (e.who < 0 || e.who >= MAX_SEATS || !inSeat(w, e.who)) continue;
       const cast = specOf(w, e.who);
       if (e.kind === 'cast') {   // (the Lightning ring tells only of the bodies it zaps)
         const at = blinkArea(w, e.who, cast), sp = at?.spec ?? cast;

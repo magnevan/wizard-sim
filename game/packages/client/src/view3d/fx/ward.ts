@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, holdsKing, wardsOn, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, holdsKing, wardsOn, type World, inSeat, isRival } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -75,11 +75,10 @@ export class WardFx {
 
   afterStep(w: World): void {
     const b = w.bodies,
-      s = w.seats,
       tick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) {
       // the glass wards from every caster are drawn as one (one of Life alone shows no glass)
-      const worn = b.kind[i] && (i >= MAX_SEATS || s.active[i]) && wardsOn(w, i).length ? skinOf(w, i) : undefined, glass = !!worn?.ks.length;
+      const worn = b.kind[i] && (i >= MAX_SEATS || inSeat(w, i)) && wardsOn(w, i).length ? skinOf(w, i) : undefined, glass = !!worn?.ks.length;
       if (glass || this.log.has(2 * i)) this.record(w, i, false, glass ? WARD.ward : 0, glass ? glassCoats(worn!.els, 0)[0] : 0, worn?.hp ?? 0, worn?.ks.length ?? 0);
       if (b.kind[i] && b.blessT[i]) {
         let best = 0;
@@ -240,7 +239,7 @@ export class WardFx {
       U.coat.value.set(0, faint ? 0.65 : 0, 0, 0);
       U.state.value.set(strength, age, faint);
       U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
-      U.busy.value = Number(i >= MAX_SEATS && !faint && !holdsKing(w, i)); // (Yrsa is big and pale, and has no face to hide)
+      U.busy.value = Number((i >= MAX_SEATS || isRival(w, i)) && !faint && !holdsKing(w, i)); // (Yrsa is big and pale, and has no face to hide)
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
       const colours = faint || b.downed[i] ? [] : arcOf(w, i);

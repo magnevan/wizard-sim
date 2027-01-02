@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { folkSay } from '../captions';
 import { nowSays } from '../art/face-look';
 import '../world/dark-lights';
-import { PLACES, challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, bonds, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type OwnPlace, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd } from '@wizard-sim/sim';
+import { PLACES, challengeNow, hasTwist, tickOf, chiefOf, inLamps, taleEnded, ARCH, BTN, bonds, gateNow, inBarrow, inLobby, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type OwnPlace, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, pace, workAdd, firstFoe } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -285,7 +285,7 @@ export class View3D implements GameView {
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private mine?: MineView;
-  private under = false;
+  private under: 'dark' | 'night' | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
@@ -556,7 +556,7 @@ export class View3D implements GameView {
   /** The enemies in view who are after somebody, as the fader takes them: the nearest to the view's middle, MAX_FOES at most. Those who lie in wait stay hidden, and the king on top of his barrow hides behind nothing. */
   private hiddenFoes(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): Shown[] {
     const out: { d: number; t: Shown }[] = [], c = this.camera.target;
-    for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
+    for (let i = firstFoe(w); i < w.bodies.kind.length; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0) continue;
       const at = this.drawnAt(w, i, alpha), d = Math.hypot(sceneX(at[0]) - c.x, sceneZ(at[1]) - c.z);
       if (d > this.camera.span() || !coming(w, i, () => true) || (w.bodies.arch[i] === ARCH.king && onTop(w, true))) continue;
@@ -708,19 +708,20 @@ export class View3D implements GameView {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
     const m = (this.mood = applyMood((this.look && !opt('mood') ? moodOf(this.look) : this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
-    this.hour = undefined; this.under = false;
+    this.hour = undefined; this.under = null;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
     this.ground?.seeLights(this.scene);
     return m;
   }
 
-  /** Lamplight while the rooms of a made fight are under ground, and the scene's own light after. */
+  /** Lamplight while the rooms of a made fight are under ground, night for a fight by night, and the scene's own light after. */
   private goUnder(w: World): void {
-    const on = !!challengeNow(w)?.fight.dark && !lookOf(w) && this.kit.name === sceneOf(w.def.id) && !opt('mood');
+    const f = lookOf(w) || this.kit.name !== sceneOf(w.def.id) || opt('mood') ? undefined : challengeNow(w)?.fight, on = f?.dark ? 'dark' : f?.night ? 'night' : null;
     if (on === this.under) return;
     this.under = on;
-    if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
+    const st = { renderer: this.renderer, scene: this.scene, sun: this.sun }, graded = opt('grade') === null;
+    if (on === 'night') this.mood = setHour(HOUR.late, st, graded); else if (on) this.mood = setUnder(st, graded); else this.setLight(this.kit.name);
   }
 
   /** To a fight's own place and back to the land (places.ts). */
@@ -1159,7 +1160,7 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
-      if (onKeepersStone(w, b.x[i], b.y[i]) || this.post?.floored(x, y) || this.piece?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
+      if (onKeepersStone(w, b.x[i], b.y[i]) || this.piece?.floored(x, y)) continue;   // (no grass on it for feet to stand in)
       tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }

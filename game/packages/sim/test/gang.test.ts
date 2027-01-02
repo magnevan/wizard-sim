@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AI, ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, challengeNow, createWorld, doorOf, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, restore, snapshot, step, type World } from '../src/index';
+import { AI, ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, challengeNow, createWorld, doorOf, findTunable, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, resetTuning, restore, snapshot, step, type World } from '../src/index';
 import { damageWall } from '../src/walls';
 import { LAND } from '../src/gang';
 import { NOW, SAID } from '../src/plans';
@@ -107,6 +107,18 @@ describe('the gang', () => {
     w.bodies.hp[a] -= 1; w.bodies.lastHit[a] = w.clock[0];
     step(w, still);
     expect(taut()).toEqual([]);
+  });
+
+  it('runs the rope at you slower by as much as everybody else (BODY.pace)', () => {
+    const run = (pace: number): number => {
+      const w = fight('rope-across-the-road'), b = w.bodies; let most = 0;
+      findTunable('body.pace')!.set(pace);
+      until(w, 40, () => false, () => { for (const i of all(w, ARCH.roper)) if (gangNow(w, i)?.does === GANGS.taut) most = Math.max(most, Math.hypot(b.vx[i], b.vy[i])); });
+      return most;
+    };
+    // (with what it goes to the side; and no jump as it begins)
+    const most = Math.hypot(GANG.rope.sweeps, GANG.rope.slides);
+    try { const [all1, half] = [run(1), run(0.5)]; expect([all1 > GANG.rope.sweeps - 0.01, all1 < most + 0.01, half > GANG.rope.sweeps / 2 - 0.01, half < most / 2 + 0.01], `${all1} ${half}`).toEqual([true, true, true, true]); } finally { resetTuning(); }
   });
 
   it('floors a runner on its rope and holds a walker, and lets a Blink past', () => {

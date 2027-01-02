@@ -120,6 +120,8 @@ export interface StandinFrame {
   wardMesh?: (i: number) => THREE.Mesh | null;
   /** Those warded who are no bodies of the sim's. */
   warded?: readonly Warded[];
+  /** Ticks late that seat `who`'s Blink of this tick began to be run (view3d/dash.ts). */
+  dashLate?: (who: number, tick: number) => number;
   staffTip?: (i: number) => THREE.Vector3 | null;
   castAt?: (i: number) => [number, number, number] | null;
   /** Where body i is drawn (sim u), if the host interpolates; else its sim spot. */
@@ -187,7 +189,7 @@ export class Standins {
     const B = this.batch;
     B.ground = this.ground;
     B.begin(f.cam);
-    this.blink.begin();
+    this.blink.begin(f.lights?.dark ?? 0);
     const at = (i: number): [number, number] => f.bodyAt?.(i) ?? [w.bodies.x[i], w.bodies.y[i]];
     prof.begin('surfaces'); this.surfaces(w, f); prof.end();
     prof.begin('structures');
@@ -808,7 +810,7 @@ export class Standins {
         case 'ghost': this.blink.ghost(B, r, age); break;
         case 'blink': {
           if (this.drawnElsewhere(r)) break;   // the Spark guard's Retreat (guards.ts sparkGround)
-          if (!this.standin.shield) { this.blink.draw(B, r, age); break; }
+          if (!this.standin.shield) { this.blink.draw(B, r, r.run ? age + (f.alpha - (f.dashLate?.(r.who, r.tick) ?? 0)) / 60 : age); break; }
           const Q = palOf(EL.shield);
           B.strip(B.tintBuf, r.x, r.y, r.x2, r.y2, 0.5, Q.mid, 0.1 * fade, Q.mid, 0.5 * fade);
           B.circle(B.tintBuf, r.x, r.y, 0.6, 0.1, Q.deep, fade); B.circle(B.tintBuf, r.x2, r.y2, 0.6 + 0.6 * k, 0.12, Q.deep, fade);

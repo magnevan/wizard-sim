@@ -23,8 +23,10 @@ const LINE_BLOWS = 2;
 const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.frost]: 'frost', [ZONE.hail]: 'frost' };
 /** u a narrow mark comes to its full strength over (a spray's, a line's), or it would hardly show. */
 const NARROW = 0.5;
-/** What a spray adds to the mark under it each time it is looked at: it takes a second and a half on one spot to burn it black. */
+/** What a spray adds to the mark under it each time it is looked at: a second and a half on one spot is enough to burn it black, which shows a second later (SpellMarks.ease). */
 const HELD = 0.06;
+/** u past its cells a patch of fire still burns what stands there: its flames lean out. */
+const LICKS = 0.5;
 /** The share of its reach over which a burst of Fire goes from its full heat to none (a flash singes the grass at its edge, and only what burns on chars it), and how strong it is. */
 const FLASH = { soft: 0.6, k: 0.82 };
 /** Ticks back on the clock that no netcode rewind reaches (ROLLBACK_FAR in net/netplay.ts), so it is a new start. */
@@ -119,13 +121,13 @@ export class MarksFromSim {
       return;
     }
     if (e.kind === 'burst' && (!e.ev || e.ev === EV.chargeBurst)) {
-      const r = e.amount ?? 1.5, spec = seat ? burstSpec(w, e, specOf(w, e.who)) : null, m = LEAVES[look], quake = spec?.shape === 'quake' || look === EL.earth, flash = m === 'burnt' && spec?.shape !== 'patch';
+      const r = e.amount ?? 1.5, spec = seat ? burstSpec(w, e, specOf(w, e.who)) : null, m = LEAVES[look], quake = spec?.shape === 'quake' || look === EL.earth, patch = m === 'burnt' && spec?.shape === 'patch', flash = m === 'burnt' && !patch;
       if (e.half !== undefined && seat) {   // (a palm: the event marks the middle of its cone)
         const bx = sceneX(w.bodies.x[e.who]), bz = sceneZ(w.bodies.y[e.who]), a = Math.atan2(z - bz, x - bx), half = e.half * Math.PI * 2;
         if (m) this.spread(w, id, m, flash ? FLASH.k : 0.95, (g) => cone(bx, bz, a, half, 2 * r * g), flash ? r * FLASH.soft : undefined);
         return;
       }
-      if (m) this.spread(w, id, m, flash ? FLASH.k : 0.95, (g) => disc(x, z, r * g), flash ? r * FLASH.soft : undefined);
+      if (m) this.spread(w, id, m, flash ? FLASH.k : 0.95, (g) => disc(x, z, r * g + (patch ? LICKS : 0)), flash ? r * FLASH.soft : patch ? LICKS * 2 : undefined);
       if (quake) this.spread(w, id, 'torn', 1, (g) => disc(x, z, r * TORN * g));
       const b = BLOWS[quake ? EL.earth : look];
       if (b && !(look === EL.water && e.who < 0))   // (not ice that breaks or a body that falls in: ice.ts splashAt)

@@ -357,7 +357,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         // card flutters on its own, more in a gust. aB.x: how much this card gives (0 at a plant's foot).
         vec3 fWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ${over ? '' : `// what spells have done to it (spell-marks.ts): singed, most of its leaves are gone and the rest curled; and a blow bends it away
-        vFm = marksAt(fWp); float fDie = fract(aB.y * 7.31), fOff = 0.42 + 0.4 * fract(aB.y * 3.17), fGone = smoothstep(fOff - 0.07, fOff + 0.07, vFm.r);   // (each leaf falls in its own time)
+        vFm = marksAt(fWp); float fDie = fract(aB.y * 7.31), fOff = 0.42 + 0.3 * fract(aB.y * 3.17), fGone = smoothstep(fOff - 0.07, fOff + 0.07, vFm.r);   // (each leaf falls in its own time)
         vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
         oK *= mix(1.0, vFm.a > 0.5 ? 1.0 : 0.0, fGone);
         float fUp = max(0.0, fWp.y - textureLod(mkLow, fWp.xz / ${MARKS.side.toFixed(1)}, 0.0).r);   // (u over the ground: the higher, the further over)

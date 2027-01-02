@@ -29,6 +29,7 @@ vec4 marksAt(vec3 p) {
   if (m.r + m.g + m.b < 0.01) return vec4(0.0);
   // (the longer a fire burns at its foot, the further up a tree the heat gets; frost climbs a little less)
   float up = p.y - textureLod(mkLow, p.xz / ${side}, 0.0).r, top = 2.6 + 6.5 * max(m.r, 0.7 * m.g);
+  m.g *= 1.0 - 0.45 * smoothstep(1.2, 3.0, up);   // (a crown white all over would be the brightest thing in the view)
   return m * (1.0 - smoothstep(0.45 * top, top, up));
 }
 // how a blow lays the plants at p: xy the way they lean (up to 1), z how flat
@@ -49,9 +50,9 @@ vec3 blowAt(vec2 p) {
 export const MARKED_GLSL = /* glsl */ `
 // what is burnt, once it's lit: a warm grey, k 0 to 1, or the sky's blue in a shadow would turn it navy
 vec3 ashen(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(1.12, 1.0, 0.72), k); }
-// what is white with frost, once it's lit: cold in any light, or an evening sun would turn it to sand
-vec3 frosty(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(0.74, 0.93, 1.12), k); }
-vec3 markedLit(vec3 lit, vec4 m) { return frosty(ashen(lit, 0.9 * smoothstep(0.5, 0.8, m.r)), 0.7 * smoothstep(0.1, 0.6, m.g)); }
+// what is white with frost, once it's lit: cold in any light, or an evening sun would turn it to sand; paler in a shadow, where the sky would make it royal blue
+vec3 frosty(vec3 lit, float k) { float l = dot(lit, vec3(0.3, 0.59, 0.11)); return mix(lit, l * mix(vec3(0.90, 0.99, 1.10), vec3(0.72, 0.94, 1.14), smoothstep(0.02, 0.3, l)), k); }
+vec3 markedLit(vec3 lit, vec4 m) { return frosty(ashen(lit, 0.35 * smoothstep(0.3, 0.5, m.r) + 0.57 * smoothstep(0.5, 0.75, m.r)), 0.92 * smoothstep(0.1, 0.5, m.g)); }
 vec3 marked(vec3 c, vec4 m) {
   float l = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, vec3(0.02, 0.012, 0.0) + l * vec3(1.45, 1.0, 0.42), 0.85 * smoothstep(0.05, 0.3, m.r));   // (dry, then brown, then burnt)

@@ -1,6 +1,8 @@
-import { checkpointOf, createTerrain, createWorld, EL, loadRoom, PLACES, readMade, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
-import { RepeatWrapping } from 'three';
+import { PHASE, step, checkpointOf, createTerrain, createWorld, EL, loadRoom, PLACES, readMade, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { MeshStandardMaterial, RepeatWrapping, ShaderLib } from 'three';
 import { expect, test } from 'vitest';
+import { demoInput, parseDemo } from '../src/demo';
+import { marksTake } from '../src/world/marked-model';
 import { cone, MarksFromSim } from '../src/view3d/spell-marks';
 import { sceneX, sceneZ } from '../src/view3d/scene-map';
 import { MARKS_U } from '../src/world/marks-glsl';
@@ -157,4 +159,28 @@ test('the floor of a made fight takes no mark, the land beyond its walls does', 
   const x = sceneX(px + 8), z = sceneZ(py), m = new MarksFromSim(marks(x, z));
   heard(w, m, { ...burst(EL.fire, 5), x: px + 8, y: py } as SimEvent);
   expect(m.marks.at(x - 2, z, 'burnt')).toBe(0); expect(m.marks.at(x + 2.5, z, 'burnt')).toBeGreaterThan(0.5);
+});
+
+/** A wizard in an empty room who holds a spray of Fire. */
+const spraying = (): World => {
+  const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), b = w.bodies, d = parseDemo(`fire,fire/force@${b.x[0] + 5},${b.y[0]}`);
+  for (let i = 0; i < 200 && !(w.seats.phase[0] === PHASE.channel && w.seats.chanTicks[0] > 20); i++) step(w, [demoInput(w, i, 0, d!)]);
+  expect(w.seats.phase[0]).toBe(PHASE.channel);
+  return w;
+};
+
+test('a step that netcode plays again adds nothing to what a held spray has burnt', () => {
+  const w = spraying(), px = sceneX(w.bodies.x[0]), pz = sceneZ(w.bodies.y[0]), once = new MarksFromSim(marks(px, pz)), again = new MarksFromSim(marks(px, pz));
+  const start = w.clock[0], along = (m: SpellMarks): number[] => Array.from({ length: 40 }, (_, k) => m.at(px + k * 0.25, pz, 'burnt'));
+  for (let i = 0; i < 60; i++) { w.clock[0] = start + i; w.events.length = 0; once.afterStep(w); again.afterStep(w); if (i % 10 === 9) for (let k = 6; k >= 0; k--) { w.clock[0] = start + i - k; again.afterStep(w); } }
+  whole(once.marks); whole(again.marks);
+  expect(Math.max(...along(once.marks))).toBeGreaterThan(0.3); expect(Math.max(...along(once.marks))).toBeLessThan(0.8);
+  expect(along(again.marks)).toEqual(along(once.marks));
+});
+
+test('a model takes the marks in every stage three gives it', () => {
+  const sh = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader };
+  marksTake(new MeshStandardMaterial()).onBeforeCompile(sh as never, null as never);
+  expect(sh.vertexShader).toContain('vMmM = marksAt('); expect(sh.fragmentShader).toContain('= marked('); expect(sh.fragmentShader).toContain('= markedLit(');
+  expect(sh.uniforms).toHaveProperty('mkTex');
 });

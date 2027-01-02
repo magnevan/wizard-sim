@@ -419,7 +419,7 @@ async function loadModels(): Promise<void> {
   // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
   for (const n of ['tree-old', 'tree-old-split', 'tree-tall']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = tallTrunk(marksTake((m.material as THREE.Material).clone(), true)); });
-  for (const n of PLANT_MODELS) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = marksTake((m.material as THREE.Material).clone()); });
+  for (const [n, stands] of Object.entries(PLANT_MODELS)) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = marksTake((m.material as THREE.Material).clone(), stands); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock(cliffLedges((m.material as THREE.MeshStandardMaterial).clone())); });
   for (const n of ['stone-sitter', 'chalk-boulder', 'chalk-boulder-low']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock((m.material as THREE.MeshStandardMaterial).clone(), false, false, true); });

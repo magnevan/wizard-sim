@@ -10,9 +10,9 @@ topic: Visuals and deaths
 **Decision.** On the generated lands:
 - **Grass burns in stages:** it dries to straw, browns, and only then chars, over about three seconds under a fire that stays.
 - **How long fire stays decides how far it gets.** A short spray leaves brown grass, one held on a spot blackens it. A burst chars its middle and only singes its edge.
-- **The flames' own black bed** comes in over the same time on grass; on paving it stays as quick as it was.
+- **The flames' own black bed** comes in over the same time on these lands, roads included; in rooms it stays as quick as it was.
 - **Frost and flowers** come up over one to two seconds and go as slowly. **Turf** still tears at once: it's a blow.
-- **More plants answer:** flower clumps, ferns, garden beds, reeds and apple trees singe, go white and bend; trees' crowns singe and frost from below, up to about 9 u for a hard fire; trunks and twigs take soot and rime.
+- **More plants answer:** flower clumps, ferns, garden beds, reeds and apple trees singe, go white and bend; trees' crowns singe and frost from below, up to about 9 u for a hard fire, the frost thinner the higher it is; what has wood in it stands as it burns; trunks and twigs take soot and rime.
 
 **Trade-off.** A fire's black no longer shows at once where it lies. The flames and their glow do, and they are what a fight reads.
 

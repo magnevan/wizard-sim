@@ -36,6 +36,9 @@ export const PLACES = {
 /** Who, and where they stand or come in: u from the place's middle, x to the right and y down the screen. A shaman without an element holds glass and looses bolts; a necromancer casts cold. */
 export type Foes = readonly [who: Foe, x: number, y: number, element?: 'fire' | 'cold' | 'life' | 'shield'];
 
+/** From one corner to the other, or a line's two ends, in the fight's own u. */
+export type Box = readonly [x1: number, y1: number, x2: number, y2: number];
+
 export interface Group {
   readonly who: readonly Foes[];
   /**
@@ -46,6 +49,8 @@ export interface Group {
   readonly at?: number;
   /** Or, in a push (Challenge.push), once a wizard is this far to the right of the place's middle, u, and not before. */
   readonly past?: number;
+  /** They come once nobody who sends more (Challenge.sends) stands, whoever else does, through the gate of the fight's water (Challenge.water). */
+  readonly next?: true;
   /** They come up the hatch of the fight's guard post (Challenge.post), wherever it says they stand, after it has rattled for a while. */
   readonly hatch?: true;
 }
@@ -128,6 +133,14 @@ export interface Challenge {
    * and a place on its inner side; `hatch` is where the groups marked so come up; `bell` is only something to see.
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
+  /**
+   * Chest-deep water in the whole of `in` but where a walkway is `dry`: waded, and frozen with Cold (cistern.ts). Who is sent (`sends`) rises from it, at those of `rises` near the wizards. Whoever sends them keeps to the first
+   * of `posts`, those of the `next` group to the second, and `gate` is shut until that group comes. With the last who sends, the rest fall, and the fight is won.
+   */
+  readonly water?: {
+    readonly in: Box; readonly dry: readonly Box[]; readonly rises: readonly (readonly [x: number, y: number])[];
+    readonly posts: readonly [readonly [x: number, y: number], readonly [x: number, y: number]]; readonly gate: Box;
+  };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
   readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /**

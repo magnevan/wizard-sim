@@ -109,6 +109,7 @@ export { PIECE, boonsOf, pieceDoor, hasPiece, inRooms, layRooms, pieceSays, piec
 export { DOOR, GUARD_POST, POST_DOORS, doorHp, fallsBack, postNow, roomAt, type PostDoor } from './post';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { challengeNow } from './challenge';
+export { CISTERN, gateSlot } from './cistern';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';
 export { MADE, checkpointOf, fightFlaws, isMade, madeFight, readMade } from './made';
 export { CHALLENGES, FEELINGS, NEXT_UP, PLACES, ROUNDS, type Challenge, type Feeling, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Pressure, type Round } from './challenges';

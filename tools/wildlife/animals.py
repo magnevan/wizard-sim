@@ -176,8 +176,8 @@ def bill_and_worm(x0, y0, x1, y1):
     """The lower half of the bill, which opens as it sings, and a worm hanging from the tip, which shows only when it has one."""
     def make(b, atlas):
         # (two plain colours in the corner of the last rows, by the eye)
-        c = ATLAS - 30; y = ATLAS - 12; atlas[y:y + 6, c:c + 6] = (70, 54, 52); atlas[y:y + 6, c + 7:c + 13] = (238, 120, 112); out = []
-        for bone, a, e, r0, r1, n, at, bend in (('Bill', (x0 - 4, y0 + 1), (x1 - 4, y1 + 3), 7., 1.5, 1, c + 3, 0), ('Worm', (x1, y1), (x1, y1 + 46), 7.5, 6., 4, c + 10, 7)):
+        c = ATLAS - 30; y = ATLAS - 12; atlas[y:y + 6, c:c + 6] = (70, 54, 52); atlas[y:y + 6, c + 7:c + 13] = (255, 132, 138); out = []
+        for bone, a, e, r0, r1, n, at, bend in (('Bill', (x0 - 4, y0 + 1), (x1 - 4, y1 + 3), 7., 1.5, 1, c + 3, 0), ('Worm', (x1, y1), (x1, y1 + 62), 10., 8., 4, c + 10, 11)):
             p, q = b.spot(a), b.spot(e); d = (q - p) / np.linalg.norm(q - p); s = np.array([1., 0, 0]); t = np.cross(d, s); v, nn, f = [], [], []
             for i in range(n + 1):
                 k = i / n; mid = p + (q - p) * k + t * bend * np.sin(k * 5)

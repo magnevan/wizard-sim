@@ -222,7 +222,7 @@ def bird(b, hop=70., beat=.2, big=False):
     def worm(u):
         # (it cocks its head and listens, stabs, leans back on its legs and tugs three times, and swallows)
         cock = bump(u, .03, .07, .2, .23); jab = ease((u - .23) / .05) * (1 - ease((u - .72) / .06)); held = bump(u, .27, .29, .8, .9); tug = sum(bump(u, a, a + .06, a + .08, a + .12) for a in (.32, .45, .58)) * .55 + bump(u, .68, .73, .75, .8) * .3
-        gulp = bump(u, .8, .84, .92, .97); long = held * (.5 + 1.1 * tug * (u < .68)) * (1 - ease((u - .8) / .1))
+        gulp = bump(u, .8, .84, .92, .97); long = held * (.6 + 1.2 * tug * (u < .68)) * (1 - ease((u - .8) / .1))
         return {**AWAY, 'Body': {'r': (46 * jab - 34 * tug - 10 * gulp, 0, 6 * cock), 't': (0, -5 * jab + 3 * tug, -6 * jab - 13 * tug)}, 'Head': (15 * jab - 8 * tug - 26 * gulp, 16 * cock, 26 * cock), 'Tail': (-14 * jab + 24 * tug, 0, 0), 'Worm': {'r': (-(46 * jab - 34 * tug + 15 * jab - 8 * tug - 36 * gulp) - 12 * tug, 0, 0), 's': np.array([1, max(.01, long), 1]) if long > .02 else .01}}
 
     def sing(u):

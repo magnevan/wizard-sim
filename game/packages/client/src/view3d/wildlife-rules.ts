@@ -329,6 +329,8 @@ function calm(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): vo
     if (a.left <= 0 || towards(a, K, dt, w, K.hops ? hop(a, w) * pace : pace, 0.3)) { a.to = null; a.left = 0; } else return;
   }
   a.plan -= dt;
+  // (a bird at a worm or a song turns its breast and bill to whoever looks, or from above there is only a back)
+  if (a.left > 0 && (a.move === 'worm' || a.move === 'sing')) { const off = turnOf((Math.cos(a.face) < 0 ? Math.PI - SHOWS : SHOWS) - a.face), turn = K.turns * 0.6 * dt; a.face += Math.max(-turn, Math.min(turn, off)); }
   if (a.left > 0) return;
   if ((K.goes || K.visits) && a.plan <= 0 && setsOut(a, K, w, rnd)) return;
   if (a.floor > 0) { pick(a, SITS, w, rnd); return; }
@@ -341,6 +343,8 @@ function calm(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): vo
   }
   pick(a, K.idles, w, rnd);
 }
+/** How far down the picture, off straight across it, a bird turns to be seen from the front. */
+const SHOWS = 0.65;
 /** What a small bird does on a stone. */
 const SITS: readonly Idle[] = [['sing', 3, 3, 7], ['stand', 2, 1, 3]];
 /** How much of its pace a hopping one goes at now: none while its feet are on the ground. */

@@ -23,9 +23,9 @@ const K = knobUniforms('3d.shield.dash', {
 /** Floor heights taken along the way, and s the smear's end takes after the runner's. */
 const HEIGHTS = 9, TRAILS = 0.14;
 /** u between two strides that hang, and s each does. */
-const STRIDE = 3.2, HANGS = 0.26, MOST = 6;
+const STRIDE = 4.2, HANGS = 0.26, MOST = 5;
 /** Share of its brightness that a full night takes from each part: the dust is lit by the hour, the smear and the strides are half magic. */
-const NIGHT = { dust: 0.85, smear: 0.4, strides: 0.3 };
+const NIGHT = { dust: 0.85, smear: 0.65, strides: 0.6 };
 /** s the dust lasts after the runner has gone by. */
 const DUST_S = 0.6;
 
@@ -60,7 +60,7 @@ const figure = (u: Record<string, THREE.IUniform>) => premulMaterial(new THREE.S
       gl_Position = projectionMatrix*eye;
     }`,
   fragmentShader: `
-    uniform float uFade, uDrawn, uKRobe; uniform vec3 uRobe;
+    uniform float uFade, uDrawn, uKRobe, uD, uHead, uTail; uniform vec3 uRobe;
     in vec3 vN, vEye; in float vBack;
     out vec4 fxColor;
     void main(){
@@ -71,7 +71,8 @@ const figure = (u: Record<string, THREE.IUniform>) => premulMaterial(new THREE.S
       vec3 glass = vec3(.05,.1,.2)*.5+light*vec3(1.3,1.1,.7);
       // the streaks are flat paint, the robe's colour with gold at their edges, thinning to nothing at the end; where the runner is nothing is drawn over them
       vec3 paint = mix(vec3(1.25,.62,.13),uRobe,uKRobe*(1.-.25*rim))+.12*shine;
-      float streak = smoothstep(.02,.16,vBack)*pow(1.-vBack,.8)*.85;
+      // (from a hand's breadth behind the body on, so the two join)
+      float streak = smoothstep(0.,.35,vBack*(uHead-uTail)*uD)*pow(1.-vBack,.8)*.85;
       vec3 c = mix(glass,paint,uDrawn);
       float a = mix(min(1.,.42+light),streak,uDrawn)*uFade;
       if (a < .004) discard;
@@ -165,7 +166,7 @@ export class DashTrail {
       const m = s.strides[i], u = s.us[i], k = 1 - age / HANGS;
       m.visible = true;
       u.uHead.value = u.uTail.value = p;
-      u.uFade.value = (1 - NIGHT.strides * this.dark) * K.k.uKStrides.v * (0.35 + 0.65 * (i + 1) / n) * k * k;
+      u.uFade.value = (1 - NIGHT.strides * this.dark) * K.k.uKStrides.v * (0.2 + 0.8 * (i + 1) / n) * k * k;
     }
     if (K.k.uKDust.v > 0 && t < secs + DUST_S) {
       const w = s.wake;

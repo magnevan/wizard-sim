@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { EL, EV, WALL, blinkOpen, createWorld, type SimEvent, type World } from '@wizard-sim/sim';
+import { Corrections } from '../src/view3d/corrections';
 import { Dashes } from '../src/view3d/dash';
+import { StandinNotes } from '../src/view3d/fx/standins-notes';
 import { dashAt, dashPast, dashSecs, dashes } from '../src/view3d/fx/dash-time';
 
 const world = (): World => createWorld(7, 2, { room: 'sanctum', dummies: false });
@@ -46,5 +48,36 @@ describe('a Blink that is run', () => {
     expect(run.late(0, e.tick)).toBe(6);
     w.bodies.x[0] = e.x;
     run.frame(w, w.clock[0], still(w)); expect(run.x[0]).toBe(0);
+  });
+
+  it('is on its way for as long, and from the same tick, as the trail it leaves', () => {
+    const w = world(), e = blinked(w, 5), run = new Dashes(), notes = new StandinNotes();
+    w.events = [e]; w.clock[0] = e.tick + 1; run.replayStep(w); notes.afterStep(w); w.clock[0] += 6; run.replayed(w);
+    const r = notes.recs.find((q) => q.kind === 'blink')!;
+    expect(r.run).toBe(true);
+    expect(run.late(0, r.tick)).toBe(6);
+  });
+
+  it('runs neither of two again when a replay goes over both', () => {
+    const w = world(), run = new Dashes(), a = blinked(w, 5), t = w.clock[0];
+    w.events = [a]; w.clock[0] = t + 1; run.afterStep(w);
+    const b = { ...a, tick: t + 10, x: a.x2!, x2: a.x2! + 4 };
+    w.bodies.x[0] = b.x2;
+    w.events = [b]; w.clock[0] = t + 11; run.afterStep(w);
+    for (const e of [a, b]) { w.events = [e]; w.clock[0] = e.tick + 1; run.replayStep(w); }
+    w.clock[0] = t + 40; run.replayed(w);
+    run.frame(w, t + 40, still(w)); expect(run.x[0]).toBe(0);
+  });
+
+  it('glides on from where it was drawn when the Blink is taken back in the replay', () => {
+    const w = world(), run = new Dashes(), e = blinked(w, 5), ease = new Corrections();
+    w.events = [e]; w.clock[0] = e.tick + 1; run.afterStep(w);
+    run.frame(w, e.tick + 3, ease);
+    const drawn = w.bodies.x[0] + run.x[0];
+    ease.before(w);
+    w.bodies.x[0] = e.x; w.events = []; run.replayStep(w);
+    ease.after(w, 0); run.replayed(w, ease);
+    run.frame(w, e.tick + 3, ease); expect(w.bodies.x[0] + run.x[0]).toBeCloseTo(drawn);
+    expect(run.bodyFx(w, 0, e.tick + 3, () => ({ y: 0 }))).toBeNull();
   });
 });

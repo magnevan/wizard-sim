@@ -810,7 +810,7 @@ export class Standins {
         case 'ghost': this.blink.ghost(B, r, age); break;
         case 'blink': {
           if (this.drawnElsewhere(r)) break;   // the Spark guard's Retreat (guards.ts sparkGround)
-          if (!this.standin.shield) { this.blink.draw(B, r, r.run ? age - (f.dashLate?.(r.who, r.tick) ?? 0) / 60 : age); break; }
+          if (!this.standin.shield) { this.blink.draw(B, r, r.run ? age + (f.alpha - (f.dashLate?.(r.who, r.tick) ?? 0)) / 60 : age); break; }
           const Q = palOf(EL.shield);
           B.strip(B.tintBuf, r.x, r.y, r.x2, r.y2, 0.5, Q.mid, 0.1 * fade, Q.mid, 0.5 * fade);
           B.circle(B.tintBuf, r.x, r.y, 0.6, 0.1, Q.deep, fade); B.circle(B.tintBuf, r.x2, r.y2, 0.6 + 0.6 * k, 0.12, Q.deep, fade);

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shades test field</title>
+<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger, tap to shoot, and fight the game's shades drawn as shapes: small ones who come as smoke and stand up beside you, followers who walk in your footsteps, and a tall one who sweeps the ground with an arm.">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+#top{display:flex;align-items:center;gap:12px;padding:8px 12px;font-weight:700;background:#20301a;color:#f4f7e6;font-variant-numeric:tabular-nums}
+#bar{flex:1;height:12px;border-radius:6px;background:#4b5a42;overflow:hidden}#bar i{display:block;height:100%;background:#8fd05a}
+main{flex:1;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#say{position:absolute;left:0;right:0;top:12px;text-align:center;pointer-events:none;padding:0 16px;font-weight:700}
+footer{background:#f4f7e6;padding:8px 10px 12px;display:grid;gap:8px}
+.row{display:flex;gap:6px}.row button{flex:1}
+#scene{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#scene button{padding:4px 0;font-size:14px}
+button{min-height:44px;border:0;border-radius:8px;background:#d3ddb6;color:#20301a;font:inherit;font-weight:600;padding:4px 6px}
+button[aria-pressed=true]{background:#20301a;color:#f4f7e6}button:focus-visible{outline:3px solid #c2461f}
+#act button{background:#2b5fd0;color:#fff}#act button:disabled{background:#a9b6cf;color:#20301a}#act #again{background:#d3ddb6;color:#20301a}
+#job{margin:0;font-size:15px;min-height:6.8em}#job b{font-weight:800}
+</style></head><body>
+<div id="top"><span id="hp"></span><div id="bar"><i></i></div><span id="time">0 s</span></div>
+<main><canvas id="c"></canvas><div id="say"></div></main>
+<footer>
+<div id="scene"></div>
+<p id="job"></p>
+<div class="row" id="act"><button id="burst">Burst</button><button id="blink">Blink</button><button id="again">Start over</button></div>
+</footer>
+<script type="module">
+import { GROUNDS, HANDS, SCENES, SHADE, begin, blink, bodies, burst, play, ready, shoot, steps } from './shades.js';
+const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
+const TEXT = {
+  shades: ['Shades', 'They come as smoke, faster than you, and your spells barely touch smoke. Two at a time stand up where you are heading and strike. <b>Your answer:</b> turn back as one rises, then hit it while it is black and solid.'],
+  followers: ['Followers', 'They walk in your footsteps, a little faster than you. Run a circle and you run into them. <b>Your answer:</b> don’t cross your own path, turn and shoot along it, and Blink: they need a second to come up where you landed.'],
+  tall: ['Tall ones', 'The arm starts on the side you are running to and sweeps across. Halfway out is the worst place. <b>Your answer:</b> step in close to its feet, or get behind a stone.'],
+  all: ['Together', 'Shades make you stop, followers make you leave, and the tall one decides where you can’t be.'],
+};
+const s = { scene: 'shades' }; let f, seed = 1, go = [0, 0], begun = false, flash = 0, boom = 0, bolt = null;
+$('scene').innerHTML = Object.keys(SCENES).map((k) => `<button data-v="${k}">${TEXT[k][0]}</button>`).join('');
+function over() {
+  f = begin(seed++, s.scene); begun = false; boom = flash = 0; bolt = null;
+  for (const b of $('scene').children) b.setAttribute('aria-pressed', s.scene === b.dataset.v);
+  $('job').innerHTML = TEXT[s.scene][1]; $('say').textContent = 'Drag to run, tap to shoot';
+}
+for (const b of $('scene').children) b.onclick = () => { s.scene = b.dataset.v; over(); };
+const bursts = () => { begun = true; if (burst(f)) boom = 14; }, blinks = () => { begun = true; const v = f.w.bodies, l = Math.hypot(...go) || Math.hypot(v.vx[0], v.vy[0]); if (l > 0.1) { const d = Math.hypot(...go) ? go : [v.vx[0] / l, v.vy[0] / l]; blink(f, ...d); } };
+$('burst').onclick = bursts; $('blink').onclick = blinks; $('again').onclick = over;
+const view = () => { const W = c.clientWidth, H = c.clientHeight; return [W, H, Math.max(11, Math.min(W, H) / 27)]; };
+const shot = (e) => { const q = c.getBoundingClientRect(), [W, H, z] = view(), b = f.w.bodies; begun = true; const at = shoot(f, b.x[0] + (e.clientX - q.left - W / 2) / z, b.y[0] + (e.clientY - q.top - H / 2) / z); if (at) bolt = { x: b.x[0], y: b.y[0], x2: at[0], y2: at[1], t: 9 }; };
+const held = new Map(); let run = -1;
+c.onpointerdown = (e) => { held.set(e.pointerId, { from: [e.clientX, e.clientY], at: [e.clientX, e.clientY], moved: false }); c.setPointerCapture(e.pointerId); };
+c.onpointermove = (e) => { const h = held.get(e.pointerId); if (!h) return; const x = e.clientX - h.from[0], y = e.clientY - h.from[1], l = Math.hypot(x, y); if (!h.moved && l < 10) return; h.moved = true; if (run < 0) run = e.pointerId; if (run !== e.pointerId) return; begun = true; if (l > 1) go = [x / l, y / l]; if (l > 60) h.from = [e.clientX - x / l * 60, e.clientY - y / l * 60]; };
+c.onpointerup = c.onpointercancel = (e) => { const h = held.get(e.pointerId); held.delete(e.pointerId); if (run === e.pointerId) { run = -1; go = [0, 0]; } else if (h && !h.moved && e.type === 'pointerup') shot(e); };
+const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+const steer = () => { const v = [...keys].reduce((p, k) => [p[0] + KEY[k][0], p[1] + KEY[k][1]], [0, 0]), l = Math.hypot(...v); go = l ? [v[0] / l, v[1] / l] : [0, 0]; };
+onkeydown = (e) => { if (e.code === 'Space' && e.target === document.body) { bursts(); e.preventDefault(); } if (e.code === 'ShiftLeft') blinks(); if (KEY[e.code]) { keys.add(e.code); begun = true; steer(); e.preventDefault(); } }; onkeyup = (e) => { if (keys.delete(e.code)) steer(); }; onblur = () => { keys.clear(); go = [0, 0]; };
+const path = (pts) => { g.beginPath(); pts.forEach((p, k) => (k ? g.lineTo(...p) : g.moveTo(...p))); }, dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+function draw() {
+  const r = Math.min(3, devicePixelRatio), [W, H, z] = view(); if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
+  const b = f.w.bodies, cx = b.x[0], cy = b.y[0], time = f.secs;
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z);
+  g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
+  g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40); g.lineCap = g.lineJoin = 'round';
+  const ground = SCENES[s.scene].ground, rock = GROUNDS[ground], line = ground === 'walls' ? 1 : 6; g.fillStyle = '#8d9581'; g.strokeStyle = line === 1 ? '#5d6653' : '#6d7562'; g.lineWidth = line === 1 ? 0.6 : 0.3;
+  for (let k = 0; k < rock.length; k += line) { path([[rock[k][0], rock[k][1]], ...rock.slice(k, k + line).map((q) => [q[2], q[3]])]); if (line > 1) g.fill(); g.stroke(); }
+  const who = bodies(f);
+  // your footsteps, dark where somebody walks in them
+  if (who.some((q) => q.what === 'follower')) steps(f).forEach((p, k) => { if (p) dot(p[0], p[1], 0.14, `rgba(32,24,48,${(0.5 - k / 130).toFixed(2)})`); });
+  for (const q of who) if (q.arm) {
+    const at = (t) => t * 2 * Math.PI, { arm } = q, l = SHADE.arm.long, n = SHADE.arm.inner, turns = arm.to < arm.at;
+    g.fillStyle = 'rgba(32,24,48,.13)'; g.beginPath(); g.arc(q.x, q.y, l, at(arm.at), at(arm.to), turns); g.arc(q.x, q.y, n, at(arm.to), at(arm.at), !turns); g.fill();
+    const grown = arm.u < 0 ? 1 + arm.u : 1, a = at(arm.at); path([[q.x, q.y], [q.x + Math.cos(a) * l * grown, q.y + Math.sin(a) * l * grown]]); g.strokeStyle = '#201830'; g.lineWidth = arm.u < 0 ? 0.35 : 0.7; g.stroke();
+  }
+  g.strokeStyle = '#2b6cff55'; g.lineWidth = 0.25; if (boom > 0) dot(cx, cy, HANDS.r, '#ffffffaa');
+  for (const q of who) {
+    if (q.sunk) { g.strokeStyle = '#20183055'; g.lineWidth = 0.12; g.beginPath(); g.arc(q.x, q.y, 0.4, 0, 7); g.stroke(); continue; }
+    if (q.smoke) { for (let k = 0; k < 4; k++) { const a = k * 1.7 + time * 3 + q.i; dot(q.x + Math.cos(a) * 0.35, q.y + Math.sin(a) * 0.25, 0.42, 'rgba(60,50,80,.22)'); } continue; }
+    const r2 = q.what === 'tall' ? 1 : q.what === 'follower' ? 0.55 : 0.5;
+    dot(q.x, q.y, r2, '#8d86a0'); g.fillStyle = '#201830'; g.beginPath(); g.moveTo(q.x, q.y); g.arc(q.x, q.y, r2, -1.5708, -1.5708 + 6.2832 * q.left); g.fill();
+    if (q.rises) { g.strokeStyle = '#201830'; g.lineWidth = 0.1; g.beginPath(); g.arc(q.x, q.y, r2 + 0.3, 0, 7); g.stroke(); }
+    const d = Math.hypot(cx - q.x, cy - q.y) || 1, ux = (cx - q.x) / d, uy = (cy - q.y) / d; for (const side of [-1, 1]) dot(q.x + ux * r2 * 0.4 - uy * side * r2 * 0.35, q.y + uy * r2 * 0.4 + ux * side * r2 * 0.35, r2 * 0.17, '#f4f0d8');
+  }
+  if (bolt?.t > 0) { path([[bolt.x, bolt.y], [bolt.x2, bolt.y2]]); g.strokeStyle = '#2b6cff'; g.lineWidth = bolt.t / 9 * 0.3; g.stroke(); bolt.t--; }
+  dot(cx, cy, 0.5, flash > 0 ? '#fff' : '#2b6cff'); g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.stroke();
+}
+let last = 0, due = 0;
+function frame(now) {
+  due += Math.min(100, now - last); last = now;
+  while (due >= 1000 / 60) { due -= 1000 / 60; if (!begun || f.over) continue; if (play(f, ...go) > 1) flash = 6; else flash--; boom--; }
+  const hp = Math.max(0, Math.round(f.hp / HANDS.health * 100)); $('hp').textContent = hp + ' health'; $('bar').firstElementChild.style.width = hp + '%'; $('time').textContent = Math.floor(f.secs) + ' s';
+  for (const [k, t, n] of [['burst', f.burstT, 'Burst'], ['blink', f.blinkT, 'Blink']]) { $(k).disabled = t > 0; $(k).textContent = t > 0 ? `${n} in ${Math.ceil(t / 60)}` : n; }
+  if (begun) $('say').textContent = f.over === 'won' ? 'Won.' : f.over ? 'You fell. Start over?' : '';
+  draw(); requestAnimationFrame(frame);
+}
+await ready; over(); window.field = { s, over, get f() { return f; }, start() { begun = true; }, steer(v) { go = v; } }; requestAnimationFrame((t) => { last = t; frame(t); });
+</script></body></html>

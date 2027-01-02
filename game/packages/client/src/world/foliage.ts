@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightCards } from './card-light';
+import { marksTake } from './marked-model';
 import { MARKED_GLSL, MARKS, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { WEATHER } from './weather';
 import { moodLit } from './mood';
@@ -356,7 +357,8 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         // card flutters on its own, more in a gust. aB.x: how much this card gives (0 at a plant's foot).
         vec3 fWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ${over ? '' : `// what spells have done to it (spell-marks.ts): singed, most of its leaves are gone and the rest curled; and a blow bends it away
-        vFm = marksAt(fWp); float fGone = smoothstep(0.12, 0.4, vFm.r), fDie = fract(aB.y * 7.31); vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
+        vFm = marksAt(fWp); float fDie = fract(aB.y * 7.31), fOff = 0.42 + 0.3 * fract(aB.y * 3.17), fGone = smoothstep(fOff - 0.07, fOff + 0.07, vFm.r);   // (each leaf falls in its own time)
+        vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
         oK *= mix(1.0, vFm.a > 0.5 ? 1.0 : 0.0, fGone);
         float fUp = max(0.0, fWp.y - textureLod(mkLow, fWp.xz / ${MARKS.side.toFixed(1)}, 0.0).r);   // (u over the ground: the higher, the further over)
         vec3 fBlow = blowAt(fWp.xz) * min(1.0, fUp * 0.85) * (1.0 - smoothstep(2.0, 7.0, fUp));
@@ -438,11 +440,11 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         gl_FragColor = c;
       }`;
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-h' : 'foliage-cards-9');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-h' : 'foliage-cards-10');
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
-const barkMat = new THREE.MeshStandardMaterial({ color: 0x6e4a34, roughness: 1 }), thornMat = new THREE.MeshStandardMaterial({ color: 0x57504a, roughness: 1 });
+const barkMat = marksTake(new THREE.MeshStandardMaterial({ color: 0x6e4a34, roughness: 1 }), true), thornMat = marksTake(new THREE.MeshStandardMaterial({ color: 0x57504a, roughness: 1 }), true);
 // a birch's bark (t-birch): chalk white, dark horizontal marks scattered up it and
 // thickening into a dark rough foot; painted once into a canvas wrapped round the stem (u round it, v up it)
 let birchTex: THREE.CanvasTexture | null = null;
@@ -461,7 +463,7 @@ function birchBark(): THREE.CanvasTexture {
   birchTex = new THREE.CanvasTexture(cv); birchTex.colorSpace = THREE.SRGBColorSpace; birchTex.wrapS = THREE.RepeatWrapping;
   return birchTex;
 }
-const birchMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+const birchMat = marksTake(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), true);
 // the bark of the woods' pine and oak: dark furrows running up the stem between lighter ridges, painted once like the birch's
 let furrowTex: THREE.CanvasTexture | null = null;
 function furrowedBark(): THREE.CanvasTexture {
@@ -480,8 +482,8 @@ function furrowedBark(): THREE.CanvasTexture {
   furrowTex = new THREE.CanvasTexture(cv); furrowTex.colorSpace = THREE.SRGBColorSpace; furrowTex.wrapS = furrowTex.wrapT = THREE.RepeatWrapping;
   return furrowTex;
 }
-const furrowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-const twigMat = new THREE.MeshStandardMaterial({ color: 0x6a5c52, roughness: 1 });
+const furrowMat = marksTake(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), true);
+const twigMat = marksTake(new THREE.MeshStandardMaterial({ color: 0x6a5c52, roughness: 1 }), true);
 /** The lobes that cast the plants' shadows: nothing of them shows, so a view may leave them out of its colour pass (view3d.ts). */
 export const proxyMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 /** The soft dark patch under a plant: cool, for the lawns; or earth, for a wood's floor, where the cool one turns into blue discs in golden light. */

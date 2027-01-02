@@ -26,7 +26,7 @@ describe('the villager carried off', () => {
     for (const i of of(w, 'carried')) w.bodies.hp[i] = 0;
     still(w, 400, () => { whole(w); for (const i of of(w, 'carried')) w.bodies.hp[i] = 0; });
     expect(stopPhase(w, 'carried')).toBe(STOP_PHASE.won);
-    expect(packHas(w, 'coin') - purse).toBe(FIGHT_COINS);
+    expect(packHas(w, 'coin') - purse).toBe(0); // (they got away with somebody: that is no fight won)
   });
 
   it('lies still when the goblin with the rope falls, until the next one has run up and taken it', () => {
@@ -66,8 +66,8 @@ describe('the villager carried off', () => {
 
   it('is free, not gone, when the last of them falls while every wizard is far off', () => {
     const w = taken(), fell = (but: number): void => { whole(w); for (const i of of(w, 'carried').slice(but)) w.bodies.hp[i] = 0; };
-    still(w, 60 * 10, () => fell(1)); // (those who come to help too)
-    expect([haulPhase(w), of(w, 'carried').length]).toEqual([HAUL_PHASE.off, 1]);
+    still(w, 60 * 10, () => fell(2)); // (those who come to help too; two are left, since a last one alone would give up)
+    expect([haulPhase(w), of(w, 'carried').length]).toEqual([HAUL_PHASE.off, 2]);
     for (const i of of(w, 'carried')) w.bodies.hp[i] = 0;
     stand(w, markerOf(w.def, 'carried')!.x - 60, markerOf(w.def, 'carried')!.y);
     still(w, 120, () => fell(0));

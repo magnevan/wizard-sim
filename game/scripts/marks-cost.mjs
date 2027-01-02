@@ -27,7 +27,7 @@ try {
     Object.assign(out, { full: [], blown: [], hidden: [] });
     for (let i = 0; i < 2; i++) {
       for (let r = 0; r < 60; r++) M.lay(names[r % 4], disc(t.x - 20 + (r % 10) * 4.4, t.z - 14 + Math.floor(r / 10) * 5, 3.2), 1);
-      out.squares = M.squares; for (let k = 0; k < 6; k++) draw();
+      M.ease?.(Infinity); out.squares = M.squares; for (let k = 0; k < 6; k++) draw();
       out.full.push(many('full')); for (let k = 0; k < 4; k++) M.blow(`b${i}${k}`, t.x + k * 3 - 5, t.z, 8, 1, now - 0.5); out.blown.push(many('blown'));
       M.mesh.visible = false; out.hidden.push(many('hidden')); M.mesh.visible = true; M.clear(); for (let k = 0; k < 6; k++) draw(); out.bare.push(many('bare'));
     }

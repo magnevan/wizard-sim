@@ -11,12 +11,13 @@ import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
 import { inFlight } from './from-sim';
 import type { SpellLights } from './lights';
+import { falling, fireComing } from './warnings';
 import { BEAT_WAVE, sinceBeat } from '../war-beat';
 import { hourK, type Batch, type RGB } from './standins-batch';
 
 const TAU = Math.PI * 2;
 const lin = (hex: string): RGB => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const HORN: RGB = lin('#ffae1a'), HORN_PALE: RGB = lin('#ffd58a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), HAM: RGB = lin('#3a2416'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
+const HORN: RGB = lin('#ffae1a'), HORN_DARK: RGB = lin('#5a2c04'), BOLT: RGB = lin('#ffe9c4'), SOUND: RGB = lin('#fff0cc');
 const FLAME: RGB = lin('#ffc04a'), EMBER: RGB = lin('#ff6a1a');
 /** s the ring runs out over the ground once a horn has been heard, and how far, u. */
 const HEARD = { secs: 1.1, reach: 14 };
@@ -32,9 +33,7 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
     const a = ARCHETYPES[b.arch[i]], [x, y] = at(i), age = (b.aiT[i] + f.alpha) / 60, k = Math.min(1, age / a.windup), up = b.ai[i] === AI.windup;
     if (b.arch[i] === ARCH.hornblower) {
       if (up) {
-        // a dial that fills as the call swells, and the call itself going out over the ground
-        B.circle(B.tintBuf, x, y, 1.05, 0.2, HORN_DARK, 0.3);
-        B.circle(B.tintBuf, x, y, 1.05, 0.14, HORN, 0.7 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
+        // the call itself going out over the ground, further as it swells
         for (let q = 0; q < 2; q++) {
           const p = (f.t * 0.8 + q / 2) % 1;
           B.wave(B.tintBuf, x, y, 1.2 + p * (2 + 2.6 * k), 0.7, SOUND, (1 - p) * (0.06 + 0.13 * k));
@@ -51,17 +50,15 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       const [tx, ty] = t >= 0 ? at(t) : [x, y], near = t >= 0 ? 1 - smooth((Math.hypot(tx - x, ty - y) - ROUND_YOU.at) / (ROUND_YOU.from - ROUND_YOU.at)) : 0;
       swarm(B, near > 0 ? mixed(from, { ...ROUND_YOU, x: tx, y: ty }, near) : from, ground, f.t, hive ? hiveSeed(hive.keeper, hive.nth) : i, BEES * Math.max(0.3, b.hp[i] / b.maxHp[i]));
     } else if (b.arch[i] === ARCH.beekeeper) swarm(B, aboutKeeper([x, y]), ground, f.t, hiveSeed(i, b.slamX[i] + 1), up ? HIVE.idle + (BEES - HIVE.idle) * k : HIVE.idle);
-    else if (b.arch[i] === ARCH.firepot && up) B.shade(B.tintBuf, b.lockX[i], b.lockY[i], a.lob!.radius, POT, 0.75 * k);
+    else if (b.arch[i] === ARCH.firepot && up) fireComing(B, b.lockX[i], b.lockY[i], a.lob!.radius, 0.35 * k, f.t);
     else if (b.arch[i] === ARCH.boltcart && up) {
-      // where it points: a thin line while it still turns, a broad one once it is fixed
+      // where it points: a hair of light along the string's line while it still turns, a little broader once it is fixed
       const [px, py] = bowAt(w, i), ox = x + px - b.x[i], oy = y + py - b.y[i], way = bowFace(w, i) * TAU, dx = Math.cos(way), dy = Math.sin(way), far = clipRay(w, px, py, dx, dy, JOBS.greatFlies)[0], set = k >= JOBS.greatTracks;
-      B.strip(B.tintBuf, ox + dx * 0.5, oy + dy * 0.5, ox + dx * far, oy + dy * far, set ? 0.5 : 0.25, BOLT, (set ? 0.42 : 0.1 + 0.16 * k) * hourK(0.4), BOLT, 0.04);
+      B.strip(B.tintBuf, ox + dx * 0.5, oy + dy * 0.5, ox + dx * far, oy + dy * far, set ? 0.16 : 0.07, BOLT, (set ? 0.5 : 0.12 + 0.16 * k) * hourK(0.4), BOLT, 0);
     } else if (b.arch[i] === ARCH.wardrum) {
-      // while it is beaten, a dial round it that fills up to the call, and a wave with each blow; a wide one once it has called
+      // while it is beaten, a wave with each blow, wider the nearer it is to calling; a wide one once it has called
       const k = drumCall(w, i);
       if (beater(w, i) >= 0) {
-        B.circle(B.tintBuf, x, y, 1.45, 0.1, HORN_DARK, 0.18);
-        B.circle(B.tintBuf, x, y, 1.45, 0.08, HORN_PALE, 0.5 * (0.4 + 0.6 * hourK()), -Math.PI / 2, -Math.PI / 2 + TAU * k);
         const p = (sinceBeat(w, i) + f.alpha / 60) / BEAT_WAVE;
         if (p < 1) B.wave(B.tintBuf, x, y, 1.3 + p * (3 + 4 * k), 0.4, SOUND, Math.min(1, p * 8) * (1 - p) ** 1.5 * (0.12 + 0.12 * k));
       }
@@ -77,13 +74,13 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
   }
   // a ham: the shade where it will come down, from when he reaches back for it
   const chair = chairNow(w);
-  if (chair && chair.aim >= 0) B.shade(B.tintBuf, chair.aimX, chair.aimY, CHAIR.wide, HAM, 0.5 * chair.aim);
-  for (let j = 0; j < MAX_MISSILES; j++) if (inFlight(w, j) && m.type[j] === MISSILE.ham) B.shade(B.tintBuf, m.tx[j], m.ty[j], CHAIR.wide, HAM, 0.5 + 0.4 * potGone(w, j, f.alpha));
+  if (chair && chair.aim >= 0) falling(B, chair.aimX, chair.aimY, CHAIR.wide, 0.4 * chair.aim);
+  for (let j = 0; j < MAX_MISSILES; j++) if (inFlight(w, j) && m.type[j] === MISSILE.ham) falling(B, m.tx[j], m.ty[j], CHAIR.wide, 0.4 + 0.6 * potGone(w, j, f.alpha));
   for (let j = 0; j < MAX_MISSILES; j++) {
     if (!inFlight(w, j) || m.type[j] !== MISSILE.pot) continue;
     const u = potGone(w, j, f.alpha), x = m.x[j] + (m.vx[j] * f.alpha) / 60, y = m.y[j] + (m.vy[j] * f.alpha) / 60;
     const h = ground(x, y) + potHigh(u), back = Math.max(0, u - 0.14), s = m.arcR[j] / 60;
-    B.shade(B.tintBuf, m.tx[j], m.ty[j], ARCHETYPES[ARCH.firepot].lob!.radius, POT, 0.6 + 0.4 * u);
+    fireComing(B, m.tx[j], m.ty[j], ARCHETYPES[ARCH.firepot].lob!.radius, 0.35 + 0.65 * u, f.t);
     B.ring(B.tintBuf, x, y, 0, 0.42, HORN_DARK, 0.55, HORN_DARK, 0);
     const bx = x - m.vx[j] * (u - back) * s, by = y - m.vy[j] * (u - back) * s;
     B.ribbon(B.glowBuf, [[x, h + 0.15, y], [(x + bx) / 2, ground(x, y) + potHigh((u + back) / 2) + 0.2, (y + by) / 2], [bx, ground(bx, by) + potHigh(back) + 0.25, by]], 0.3, EMBER, 0.95, EMBER, 0, 0.05);

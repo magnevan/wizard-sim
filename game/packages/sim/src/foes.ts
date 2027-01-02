@@ -138,6 +138,7 @@ export const FOES_MODE: Mode = withEnemyMagic({
   id: 'foes',
   shaping: true,
   hunts: true,
+  shades: true,
   navRoom: true,
   setup: (w) => startFoes(w, FOE_STAGE.row),
   director: tickFoes,

@@ -1,6 +1,7 @@
 /**
  * Weapon blows: a weapon's or the bare staff's melee cone, swung by a wizard or held by a structure.
  */
+import { touchLights } from './lights';
 import { bulldozes, openPrice } from './auras';
 import { ARMS, FRONT, DISRUPT, PERKS, SHAPES, STRUCT, T } from './config';
 import { EL, N_EL, blowKey } from './elements';
@@ -8,6 +9,7 @@ import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, mendGuard, shieldGives, taken } from './guards';
+import { solidShare } from './shades';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
@@ -72,7 +74,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   let met = 0, landed = false;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
-  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * (w.mode.share?.(w, i, src) ?? 1);
+  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * (w.mode.share?.(w, i, src) ?? 1) * solidShare(w, i);
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
   const panes = strikes && (w.magic || w.klass || w.mine) && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];
@@ -132,6 +134,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   }
   if (landed && src < MAX_SEATS && !o.arc && !o.quiet) shieldGives(w, src); // (once, however many it met; a Sweep, which comes slice by slice, gives nothing)
   // its elements reach the harbor's two sources too
+  if (o.p) touchLights(w, o.p.counts, o.p.at, x, y, (px, py, pr) => o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, pr) : inCone(x, y, face, o.half, o.reach, px, py, pr));
   if (o.p && w.ice) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
   // (a Sweep comes slice by slice, and heats a floe once, with the first)
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);

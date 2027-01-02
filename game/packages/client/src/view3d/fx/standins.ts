@@ -37,8 +37,7 @@ import { charging, slamRolling, windupOf,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
   isVidar,
-  pieceWall,
-} from '@wizard-sim/sim';
+  pieceWall, challengeNow } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
@@ -314,13 +313,14 @@ export class Standins {
 
   // ---- walls, waves, devices ----------------------------------------------------------------------------------------
   private walls(w: World, t: number, lights?: SpellLights | null): void {
-    const wl = w.walls, B = this.batch;
+    const wl = w.walls, B = this.batch, own = challengeNow(w)?.fight.look;
     for (let k = 0; k < MAX_WALLS; k++) {
       const ty = wl.type[k];
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       if (w.post && !w.piece && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
+      if (own && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a place of a fight's own draws what is in the way there: view3d/places.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       if (pieceWall(w, k)) continue; // (a made room's: view3d/set-piece.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)

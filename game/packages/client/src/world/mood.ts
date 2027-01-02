@@ -116,6 +116,9 @@ export const MOODS: Record<string, Mood> = {
   // the same dark but for its lamps, whose light lies on the floor plan (view3d/indoor-light.ts): a cool light from above, so that pale bodies stand out from a warm floor
   lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
+  // a barn at evening: the sun low behind it, in by the door and between the boards (places/barn.ts), and a warm dusk else
+  barn: { sun: 11, sunCol: 0xffbe6a, sunAt: [-13, 13, -40], sky: 0xc4b4d4, ground: 0x8a6a58, hemi: 1.45, env: 0, bg: 0x0a080c, exposure: 1.15,
+    clouds: 0, sheen: 0, shadow: 4096, lamps: 1, carry: 0, carryRange: 0 },
   // a hall people like to be in: the same roof, and far more lamps
   hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },

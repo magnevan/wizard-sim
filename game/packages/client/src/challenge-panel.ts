@@ -3,7 +3,7 @@
  * it is on, and what one can do then. The list of fights is the book of the lobby (sim lobby.ts): a pick there turns the great door to that fight.
  * The rules picked in the book hold in the hall too, so that they can be tried on its dummies. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights and the rules, which go to everybody's page (net/netplay.ts pickRules).
  */
-import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, fightBehind, findTunable, isMade, roomAt, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, fightBehind, findTunable, isMade, roomAt, pieceSays, postNow, strawNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BOON_LOOK } from './view3d/set-piece';
@@ -27,6 +27,16 @@ const FELT: Readonly<Record<Feeling, string>> = {
 /** s a replay goes back or on by with a key or the button. */
 const SKIP = 5;
 const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+/** s that a fight's rule is told in full before the harvest's count takes its place. */
+const RULE_FOR = 14;
+/** What is told of the harvest in a barn: how much of it is left, and a warning when losing what burns now would lose the fight. */
+function strawText(w: World): { text: string; warn: string } | null {
+  const s = strawNow(w);
+  if (!s) return null;
+  if (s.left < s.keep) return { text: '', warn: `The harvest is lost: ${s.left} of ${s.all} stacks left.` };
+  return { text: `Harvest: ${s.left} of ${s.all} stacks left${s.burning ? `, ${s.burning} of them burning` : ''}. Keep at least ${s.keep}.`, warn: s.left - s.burning < s.keep ? 'Put the straw out with Water or Cold, or the harvest is lost!' : '' };
+}
 
 /** What a guard post tells while it is held: how long until they come, or until help does, and the hatch. */
 function postText(w: World, ready: number): string {
@@ -295,9 +305,10 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
-      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : run.watching ? '' : run.fight?.rule ?? '';
+      const straw = now && strawText(host.world);
+      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : straw && now.secs > RULE_FOR ? straw.text : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
-      const told = now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '') : '';
+      const told = straw?.warn ? straw.warn : now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '') : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;
       const has = now && !now.over ? boonText(host.world, who.seat) : '';
       if (this.signHas.textContent !== has) this.signHas.textContent = has;

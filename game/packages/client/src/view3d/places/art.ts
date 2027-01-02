@@ -5,7 +5,9 @@
 import type { OwnPlace } from '@wizard-sim/sim';
 
 export interface PlaceArt { readonly models: readonly string[]; readonly textures: readonly string[] }
-export const PLACE_ART: Readonly<Partial<Record<OwnPlace, PlaceArt>>> = {};
+export const PLACE_ART: Readonly<Partial<Record<OwnPlace, PlaceArt>>> = {
+  barn: { models: ['barrel', 'yoke-buckets', 'stolen-sacks', 'baskets'], textures: ['finds'] },
+};
 
 /** Its files, by path under content/generated/; `has`: is that file there? */
 export const placeArtPaths = (has: (path: string) => boolean): string[] => Object.values(PLACE_ART).flatMap((a) => [

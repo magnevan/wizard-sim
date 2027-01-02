@@ -37,7 +37,9 @@ export interface Place {
 export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): Place }
 
 /** Every place there is: its light (world/mood.ts), and its file. */
-export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {};
+export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  barn: { mood: 'barn', load: () => import('./places/barn') },
+};
 /** The place this world's fight has of its own, if it is one that can be drawn. */
 export const lookOf = (w: World): OwnPlace | undefined => { const l = challengeNow(w)?.fight.look; return l && PLACES_OF[l] ? l : undefined; };
 export const moodOf = (l: OwnPlace): string => PLACES_OF[l]!.mood;

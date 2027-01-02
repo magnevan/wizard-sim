@@ -9,13 +9,14 @@
 import type { Tally } from './tally';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
-import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
+import { ARENA, ARMS, BODY, CASTING, CELL, FRONT, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { itemRegen, itemRunes, oiled } from './worn';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
-import { createTerrain, type Terrain } from './terrain';
+import { terrainOf, type Terrain } from './terrain';
 import { EAGER_DEFS, ROOM_META } from './rooms.gen';
+import type { Challenge } from './challenges';
 import type { Mode, WorldOpts } from './mode';
 import { tiredRegen } from './tired';
 import { liveCells, type LiveCells } from './surf-state';
@@ -43,6 +44,10 @@ import { withOpenGround } from './open-ground';
 import type { RoadDeer } from './road-deer';
 import type { Watch } from './watch-fires';
 import type { Hurls } from './hurl';
+import type { Post } from './post';
+import type { Piece } from './set-piece';
+import type { Trades } from './trades';
+import type { Gear } from './gear';
 import type { Twist } from './twists';
 import type { Wolves } from './wolves';
 
@@ -299,7 +304,7 @@ export const ALLY_WEARERS = 7;
 export const WEARERS = MAX_SEATS + ALLY_WEARERS;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
-export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6, ham: 7 } as const;
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6, ham: 7, shot: 8 } as const;
 
 export interface Missiles {
   alive: Uint8Array;
@@ -506,7 +511,7 @@ export interface SimEvent {
   dot?: 1;
   /** hit: only what an enemy's guard let through. */
   blunted?: 1;
-  /** Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
+  /** A blow of a weapon with runes of its own (Blow.lead): the lead one in it, 0 for none, and in `half` its cone. Deaths: the killing element, and the body's statuses then (STATUS_BIT). Direction of the blow in x2/y2. */
   el?: number;
   status?: number;
   /** Deaths: the killing hit's mix (1 scald, 2 freeze, 0 none). */
@@ -552,7 +557,7 @@ export interface Walls {
 }
 
 /** Shield + Force: a front that sweeps forward and hits each body once. */
-export const FRONT_KIND = { ordinary: 1, crescent: 2 } as const;
+export const FRONT_KIND = { ordinary: 1, crescent: 2, fissure: 3 } as const;
 export interface Waves {
   alive: Uint8Array;
   x: Float64Array; y: Float64Array; dx: Float64Array; dy: Float64Array;
@@ -1059,6 +1064,12 @@ export interface World {
   hurls: Hurls | null;
   /** What a rated fight with a rule of its own keeps (twists.ts). */
   twist: Twist | null;
+  /** The fight that is in no list (made.ts): the one that is on, or in the lobby the one the great door can be turned to. Fixed while it is on, so no part of a snapshot. */
+  made: Challenge | null;
+  /** A guard post's doors, hatch and time (post.ts): rated fights that have one only, else null. */
+  post: Post | null;
+  /** What a rated fight's own things, acts and rooms keep (set-piece.ts): fights that have some only, else null. */
+  piece: Piece | null;
   /** The toll gate as three fights (lengths.ts). Only that test room has it. */
   lengths: Lengths | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
@@ -1134,6 +1145,10 @@ export interface World {
   talk: Talk | null;
   /** Glass and portals that enemies hold (enemy-magic.ts): a mode wrapped in withEnemyMagic. */
   magic: EnemyMagic | null;
+  /** What those who cast have about by their trades (trades.ts): there wherever `magic` is. */
+  trades: Trades | null;
+  /** What each wizard carries by choice (gear.ts): the fights room and its lobby only. */
+  gear: Gear | null;
   /** The armillary's ring off its track (court-ring.ts): the opening's one world only. */
   ring: CourtRing | null;
   /** The last fight, at that court's portals (court-fight.ts). */
@@ -1389,7 +1404,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
   const [ww, wh, snap] = navWindow(dims), win = mode.navRoom ? [dims.gw, dims.gh, snap] : [ww, wh, snap], winCells = win[0] * win[1];
   const w: World = {
-    dims, def, terrain: createTerrain(def, mode.wades), mode, starts: def.starts,
+    dims, def, terrain: terrainOf(def, mode.wades), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells), wear: u16(mode.wades ? cells : 0) }, live: liveCells(cells),
@@ -1413,7 +1428,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, made: null, post: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],
@@ -1500,8 +1515,16 @@ export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND
 /** Is body slot i in use at all: what bodies bump into and a blade meets. */
 export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
 
-export const trialSword = (w: World, i: number): boolean =>
-  !!w.mode.swordTrial && w.seats.weapon[i] === EL.fire && w.seats.weaponUses[i] > 0;
+/** Is a weapon led by `el` one that takes runes through the blade: the Flame sword and the maul while FRONT.arms is on (and the spear, the bow and the whip with FRONT.gear 3), the sword alone with ?sword=1? */
+export const takesRunes = (w: World, el: number): boolean => (el === EL.fire && !!w.mode.swordTrial) || (!!FRONT.arms && (el === EL.fire || el === EL.earth || (FRONT.gear >= 3 && (el === EL.cold || el === EL.ice || el === EL.lightning))));
+/** FRONT.any while its weapons are on (FRONT.arms): do any runes go through them (1), and shape the blow (2)? */
+export const anyRunes = (): number => (FRONT.arms ? FRONT.any : 0);
+/** Does seat i hold one? */
+export const trialArm = (w: World, i: number): boolean => w.seats.weapon[i] > 0 && w.seats.weaponUses[i] > 0 && takesRunes(w, w.seats.weapon[i]);
+
+/** With FRONT.gear the sword and the Bulwark are things you carry, which hold no Binding and no spell wears away or sends off: is the weapon seat i holds one, and the guard? */
+export const carriedArm = (w: World, i: number): boolean => FRONT.gear > 0 && trialArm(w, i);
+export const carriedGuard = (w: World, i: number): boolean => FRONT.gear > 1 && (w.seats.guard[i] === GUARD.bulwark || (FRONT.gear >= 3 && w.seats.guard[i] === GUARD.prism));
 
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;

@@ -9,19 +9,31 @@ import { STALL_FX_MS, STALL_LIT_MS, programsReady, type Prog } from '../src/view
 function setup() {
   let t = 0;
   const stops: { name: string; at: number; ms: number }[] = [], notes: string[] = [], said: string[] = [];
+  // (three keeps the answer, so only the first ask is one)
+  const met = new Set<string>();
   const prog = (name: string, type: string, doneAt: number, reports = true): Prog & { name: string } => ({
     name, type, isReady: () => reports && t >= doneAt,
-    getUniforms: () => { const ms = Math.max(0, doneAt - t); stops.push({ name, at: t, ms }); t += ms; },
+    getUniforms: () => {
+      if (met.has(name)) return; met.add(name);
+      if (reports && t >= doneAt) return;
+      const ms = Math.max(0, doneAt - t); stops.push({ name, at: t, ms }); t += ms;
+    },
   });
   const run = (all: (Prog & { name: string })[], current = () => true) => programsReady(all, {
     told: { count: (_d, _n, _u, text) => { if (text) said.push(text); }, note: (_s, text) => { notes.push(text); } },
     names: new Map(all.map((p) => [p, p.name])), current,
   }, { shown: () => t, now: () => t, sleep: async (ms) => { t += ms; }, painted: async () => { t += 16; }, nextTask: async () => {} });
-  return { prog, run, stops, notes, said, time: () => t };
+  return { prog, run, met, stops, notes, said, time: () => t };
 }
 const LIT = 'MeshStandardMaterial', FX = 'ShaderMaterial';
 
 describe('waiting for shaders', () => {
+  it('asks every program for its inputs before it ends, so that no first draw in play has to', async () => {
+    const s = setup();
+    await s.run(Array.from({ length: 40 }, (_, i) => s.prog(`p ${i}`, i % 2 ? LIT : FX, i * 100)));
+    expect(s.met.size).toBe(40); expect(s.stops).toEqual([]);
+  });
+
   it('never stops the page while programs keep finishing, however slow the first eight are', async () => {
     const s = setup();
     const slow = Array.from({ length: 8 }, (_, i) => s.prog(`floor ${i}`, LIT, 30_000)), rest = Array.from({ length: 32 }, (_, i) => s.prog(`wall ${i}`, LIT, 800 * i));

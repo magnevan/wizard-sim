@@ -34,6 +34,17 @@ describe('map editor ops', () => {
     expect(r.shifts).toEqual([{ axis: 'y', at: 0, n: 2 }]);
   });
 
+  it('moves the box a dressing keeps to, and the one a scatter swaps its trees in', () => {
+    const from = base(); from.objects.push({ id: 'd1', kind: 'dressing', area: [1, 1, 3, 2] }, { id: 'w1', kind: 'scatter', swap_area: [0, 0, 2, 1] });
+    const { scene } = applyOps(from, [{ op: 'insert_rows', at: 1, n: 2 }, { op: 'insert_cols', at: 3, n: 1 }]);
+    expect(scene.objects.slice(-2)).toMatchObject([{ area: [1, 3, 4, 4] }, { swap_area: [0, 0, 2, 3] }]);
+    expect(from.objects.at(-1)).toMatchObject({ swap_area: [0, 0, 2, 1] });
+    const tall = applyOps(from, [{ op: 'insert_rows', at: 2, n: 8 }]).scene;
+    tall.objects.at(-2)!.area = [1, 4, 3, 6];
+    expect(applyOps(tall, [{ op: 'remove_rows', at: 5, n: 3 }]).scene.objects.at(-2)).toMatchObject({ area: [1, 4, 3, 5] });
+    expect(from.objects.at(-2)).toMatchObject({ area: [1, 1, 3, 2] });
+  });
+
   it('undoes an older group without losing later edits elsewhere', () => {
     const s0 = base();
     const s1 = applyOps(s0, [{ op: 'paint', terrace: 'U', at: [[0, 1]] }]).scene;          // group A

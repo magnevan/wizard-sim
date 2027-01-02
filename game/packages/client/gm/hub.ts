@@ -2,7 +2,7 @@
  * The game master's place on the dev server (dev only, never in a build): between the game's pages and Claude, who
  * reads and moves through scripts/gm.mjs. Only this machine may do that, and only its own pages are asked and
  * believed; a friend's page over the network shows the panel, and can write and judge. The pages talk over Vite's own WebSocket (src/gm/wire.ts), Claude over HTTP
- * at /__gm/. One page is asked: the lowest seat on a trip, the newest of those. Every message, move, its
+ * at /__gm/. One page is asked: the lowest seat on a trip or at the fights, the newest of those. Every message, move, its
  * reason and the players' verdict goes in a file a day under game/gm-log/, which git ignores: it holds what players said.
  * why: code/2026-12-25-live-game-master
  */
@@ -10,11 +10,12 @@ import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import type { Place } from '../src/gm/link';
 import { QUESTIONS, type FromPage, type GmBoard, type MoveRow, type Question, type TalkRow, type ToPage } from '../src/gm/wire';
 
 /** A page's way back: Vite's client, or a test's. */
 export interface PageLine { send(event: string, data: unknown): void; /** On this machine. */ local: boolean }
-interface Page { line: PageLine; trip: boolean; seat: number; order: number }
+interface Page { line: PageLine; at: Place; seat: number; order: number }
 
 const ANSWER_MS = 8000;
 /** A page that gets to a move later than this doesn't make it: in a match one can take 3 s to be made (link.ts), and it has to be answered for by ANSWER_MS. */
@@ -22,6 +23,9 @@ const MOVE_MS = 4000;
 /** Claude is away when nothing has been heard from it for so long. */
 const AWAY_MS = 4 * 60e3;
 const MAX_TEXT = 600, KEEP = 200, KEEP_ROWS = 60;
+/** The most a fight sent to a page may hold, characters (sim made.ts says what it takes of it). */
+const MAX_FIGHT = 16000;
+const PLACES: Readonly<Record<Place, string>> = { trip: 'the trip', fights: 'the fights', '': 'nowhere' };
 const SEATS = 4;
 const seatOf = (v: unknown): number => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < SEATS ? (v as number) : SEATS - 1);
 const onThisMachine = (address: string | undefined): boolean => address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
@@ -57,23 +61,28 @@ export class GmHub {
     if (this.news.length > KEEP) this.news.shift();
     if (wake) this.waiting?.();
   }
-  private get main(): Page | undefined { return [...this.pages.values()].filter((p) => p.trip && p.line.local).sort((a, b) => a.seat - b.seat || b.order - a.order)[0]; }
+  private get main(): Page | undefined { return [...this.pages.values()].filter((p) => p.at && p.line.local).sort((a, b) => a.seat - b.seat || b.order - a.order)[0]; }
 
   // ---- the pages' side
 
   gone(line: PageLine): void {
     const was = this.main;
     this.pages.delete(line);
-    if (was?.line === line && !this.main) this.tell('The game was closed, or left the trip.', false);
+    if (was?.line !== line) return;
+    // (a fight waits in its page alone, and is gone with it: the same one can be sent again)
+    const lost = was.at === 'fights' ? this.moves.filter((m) => !m.met) : [];
+    this.moves = this.moves.filter((m) => !lost.includes(m));
+    if (!this.main || lost.length) this.tell(`The game was closed, or left ${PLACES[was.at]}.${lost.length ? ' Your waiting fight went with it: make it again once they are back.' : ''}`, false);
   }
 
   from<K extends keyof FromPage>(line: PageLine, event: K, data: FromPage[K]): void {
     const on: { [E in keyof FromPage]: (d: FromPage[E]) => void } = {
       'gm:hello': (d) => {
-        const was = this.main;
-        this.pages.set(line, { line, trip: !!d.trip, seat: seatOf(d.seat), order: ++this.order });
+        const from = this.main?.at ?? '';
+        this.pages.set(line, { line, at: d.at === 'trip' || d.at === 'fights' ? d.at : '', seat: seatOf(d.seat), order: ++this.order });
         line.send('gm:board', this.board());
-        if (!was && this.main) { this.log({ kind: 'trip' }); this.tell('A trip is on.', true); } else if (was && !this.main) this.tell('The game left the trip.', false);
+        const now = this.main;
+        if (now && now.at !== from) { this.log({ kind: now.at }); this.tell(now.at === 'trip' ? 'A trip is on.' : 'Somebody is at the fights to rate.', true); } else if (from && !now) this.tell(`The game left ${PLACES[from]}.`, false);
       },
       'gm:fresh': () => {
         if (this.main?.line !== line) return;
@@ -106,7 +115,7 @@ export class GmHub {
   private id(): string { return `${this.now().toString(36)}-${++this.asked}`; }
   private ask(what: ToPage['gm:ask']['what'], words: string[] = [], why = '', id = ''): Promise<FromPage['gm:answer']> {
     const n = ++this.asked, to = this.main;
-    if (!to) return Promise.resolve({ n, ok: false, text: 'No game is on the trip. In the game: Esc, Scenarios, A trip through the wilds.' });
+    if (!to) return Promise.resolve({ n, ok: false, text: 'No game is on a trip or at the fights. In the game: Esc, Scenarios, A trip through the wilds or The hall of doors.' });
     return new Promise((done) => {
       const late = setTimeout(() => { this.asks.delete(n); done({ n, ok: false, text: 'The game did not answer: its tab may be hidden, or still loading.' }); }, ANSWER_MS);
       this.asks.set(n, { of: to.line, done: (a) => { clearTimeout(late); done(a); } });
@@ -161,6 +170,17 @@ export class GmHub {
     return { ok: a.ok, text: a.text };
   }
 
+  /** The next fight for whoever is at the fights, as JSON. */
+  async make(fight: string, why: string): Promise<{ ok: boolean; text: string }> {
+    this.heard = this.now();
+    if (!why.trim()) return { ok: false, text: 'Say why: --why "...". The player reads it once they have rated the fight, and later fights learn from it.' };
+    const id = this.id(), a = await this.ask('make', [fight], why, id);
+    if (a.ok) this.moves = [...this.moves.filter((m) => m.met || m.id !== a.drops), { id, says: a.says ?? 'Made a fight', why: why.trim(), met: false }].slice(-KEEP_ROWS);
+    this.log({ kind: a.ok ? 'made' : 'refused', id, why, fight, text: a.text });
+    this.show();
+    return { ok: a.ok, text: a.text };
+  }
+
   say(text: string): void {
     this.heard = this.now();
     this.talk = [...this.talk, { id: this.id(), who: 'Game master', text: text.trim().slice(0, MAX_TEXT) }].slice(-KEEP_ROWS);
@@ -180,14 +200,15 @@ export class GmHub {
       const s = Number(waits[1]);
       return end(200, await this.wait(1000 * Math.min(3600, Math.max(1, s || 540)), (stop) => res.on('close', stop)));
     }
-    if (req.method !== 'POST') return end(404, 'look, wait, fight, foes, players, knobs, move or say.\n');
+    if (req.method !== 'POST') return end(404, 'look, wait, fight, foes, players, knobs, ratings, move, make or say.\n');
     let body = '';
-    for await (const c of req) { body += c; if (body.length > 1e4) return end(413, 'Too long.\n'); }
-    let d: { words?: unknown; why?: unknown; text?: unknown };
+    for await (const c of req) { body += c; if (body.length > 2 * MAX_FIGHT) return end(413, 'Too long.\n'); }
+    let d: { fight?: unknown; words?: unknown; why?: unknown; text?: unknown };
     try { d = JSON.parse(body); } catch { return end(400, 'Not JSON.\n'); }
     if (url.pathname === '/move') { const a = await this.move(Array.isArray(d.words) ? d.words.map(String) : [], String(d.why ?? '')); return end(a.ok ? 200 : 409, `${a.text}\n`); }
+    if (url.pathname === '/make') { const f = String(d.fight ?? ''), a = f.length > MAX_FIGHT ? { ok: false, text: 'That fight is too long.' } : await this.make(f, String(d.why ?? '')); return end(a.ok ? 200 : 409, `${a.text}\n`); }
     if (url.pathname === '/say' && String(d.text ?? '').trim()) { this.say(String(d.text)); return end(200, 'Said.\n'); }
-    return end(404, 'look, wait, fight, foes, players, knobs, move or say.\n');
+    return end(404, 'look, wait, fight, foes, players, knobs, ratings, move, make or say.\n');
   }
 }
 

@@ -58,7 +58,7 @@ export function fromLocation(search: string, hash: string): { scenario: Scenario
     if (scenarioById(tok)) id = tok;
     if (tok === 'ally') ally = true;
   }
-  const s = scenarioById(id);
+  const s = scenarioById(id === 'challenge' && !q.get('at') ? 'lobby' : id);   // (a fight is picked in the hall)
   return { scenario: s && isPlayable(s) ? s : defaultScenario(), ally };
 }
 

@@ -19,7 +19,7 @@ function link(w: World, mine = true, online = false) {
   const sent: [string, Record<string, unknown>][] = [], told: string[] = [];
   let next: Record<string, number> | null = null, n = 0;
   const l = new GmLink({
-    world: w, seat: () => 0, playing: () => true, cheat: () => {}, note: () => {}, tell: (t) => told.push(t),
+    world: w, seat: () => 0, playing: () => true, fights: { watching: () => false, turn: () => {} }, cheat: () => {}, note: () => {}, tell: (t) => told.push(t),
     tuning: { now: () => next ?? overrides(), mine: () => mine, set: (m) => { if (online) next = m; else replaceTuning(m); } },
   }, (e, d) => sent.push([e, d as Record<string, unknown>]));
   const go = (ticks: number): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); l.step(); } };

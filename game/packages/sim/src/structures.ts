@@ -19,19 +19,20 @@
  *   Self   an aura around you (fire burns, cold chills, life regenerates, lightning arcs...). Alone: Haste.
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
-import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T, FRONT } from './config';
 import { jarOpen } from './worn';
 import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
+import { boon } from './set-piece';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
-import { heldBlow } from './blows';
+import { breakWindup, heldBlow } from './blows';
 import { coreWakes } from './ice';
 import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { friendShare } from './friendly';
+import { friendShare, sparedBy } from './friendly';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { indoorsClip, walledOff } from './indoors';
@@ -42,7 +43,9 @@ import { endSky } from './weather';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, trialSword, type World } from './world';
+import { chainEnds } from './hands';
+import { carries } from './gear';
+import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -294,10 +297,12 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'weapon': {
+      if (carries(w)) { if (!s.weapon[src]) break; s.weaponEls.set(restCounts(spec), src * N_EL); chainEnds(w, src); w.gear!.shots[src] = 0; break; }
       // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
       s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
-      if (trialSword(w, src)) s.weaponEls[src * N_EL + EL.fire - 1] = 1;
+      chainEnds(w, src);
+      if (trialArm(w, src) && !FRONT.infuse) s.weaponEls[src * N_EL + s.weapon[src] - 1] = 1;
       break;
     }
     case 'aura':
@@ -334,10 +339,10 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'glyph': case 'lineglyph': return true;
     case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
     case 'motes': return s.motes[seat] <= 0;
-    case 'weapon': return w.mode.swordTrial && spec.sub === EL.fire ? false : trialSword(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
+    case 'weapon': return takesRunes(w, spec.sub) ? false : trialArm(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && wardFrom(w, on, seat, WARD.stone) < 0; // stone armour
-    case 'guard': return !s.guard[seat]; // a new guard replaces the one held
+    case 'guard': return !s.guard[seat] || carriedGuard(w, seat); // a new guard replaces the one held, and the one you carry held none
     case 'aura': return true; // the same buff twice is two of them
     default: return false;
   }
@@ -348,7 +353,7 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
   const s = w.seats;
   if (!s.weapon[src] || s.weaponUses[src] <= 0) return false;
   heldBlow(w, src, face, 'strike');
-  if (!trialSword(w, src) && --s.weaponUses[src] <= 0) loseWeapon(w, src);
+  if (!trialArm(w, src) && --s.weaponUses[src] <= 0) loseWeapon(w, src);
   return true;
 }
 
@@ -373,8 +378,9 @@ function removeOne(w: World, seat: number, what: number, k: number): void {
   if (what === Q.device) w.devices.type[k] = DEVICE.none;
   else if (what === Q.friend) endAuras(w, k, seat);
   else {
-    const mine = s.wand[seat] || s.weapon[seat] || s.motes[seat] || ringOf(w, seat);
-    s.wand[seat] = 0; s.weapon[seat] = 0; s.motes[seat] = 0;
+    const kept = carriedArm(w, seat), mine = (!kept && (s.wand[seat] || s.weapon[seat])) || s.motes[seat] || ringOf(w, seat);
+    if (!kept) s.wand[seat] = s.weapon[seat] = 0;
+    s.motes[seat] = 0;
     // your own first; with nothing of yours there, what friends put on you
     if (!endAuras(w, seat, seat) && !mine) for (let by = 0; by < MAX_SEATS; by++) endAuras(w, seat, by);
   }
@@ -397,7 +403,7 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
     const d = nearWearer(w, j, x, y);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
-  const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
+  const onYou = (!carriedArm(w, seat) && (s.wand[seat] || s.weapon[seat])) || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
   if (onYou && len(x - b.x[seat], y - b.y[seat]) < bd) best = [Q.onYou, seat];
   return best;
 }
@@ -440,9 +446,10 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     const d = segDist(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
     if (d < bd) { bd = d; best = k; }
   }
-  if ((s.guard[seat] || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
-    if (!endFrom(w, seat, seat) && !s.guard[seat]) dropWard(w, seat);
-    s.guard[seat] = 0;
+  const guard = s.guard[seat] && !carriedGuard(w, seat);
+  if ((guard || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
+    if (!endFrom(w, seat, seat) && !guard) dropWard(w, seat);
+    if (guard) s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }
@@ -524,7 +531,7 @@ export function recallOldest(w: World, seat: number): boolean {
   let what = 0, idx = -1, born = Infinity;
   // a Clockwork turret holds no Binding, so recalling it would free none
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k) && dv.born[k] < born) { born = dv.born[k]; what = Q.device; idx = k; }
-  if ((s.wand[seat] || s.weapon[seat]) && !trialSword(w, seat) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
+  if ((s.wand[seat] || s.weapon[seat]) && !trialArm(w, seat) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
   if (!what) {
     const on = s.motes[seat] ? seat : [...Array.from({ length: MAX_SEATS }, (_, d) => (seat + d) % MAX_SEATS), ...wearers(w).slice(MAX_SEATS)].find((j) => aurasOn(w, j).some((k) => auraHolder(w, k) === seat));
     if (on === undefined) {   // (the weather last: what is lost with it is everybody's)
@@ -686,11 +693,12 @@ export function tickStructures(w: World): void {
       const along = rx * v.dx[k] + ry * v.dy[k], side = -rx * v.dy[k] + ry * v.dx[k];
       if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i] || walledOff(w, wx, wy, b.x[i], b.y[i])) continue;
       v.hit[k * MAX_BODIES + i] = 1;
-      const crescent = v.alive[k] === FRONT_KIND.crescent;
-      const p = crescent ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, EL.fire)
+      const paid = v.alive[k] !== FRONT_KIND.ordinary;
+      const p = paid ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, anyRunes() ? formOf(v.els, k) : v.alive[k] === FRONT_KIND.fissure ? EL.earth : EL.fire)
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
-      hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
+      const dealt = hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
+      if (v.alive[k] === FRONT_KIND.fissure && dealt > 0) breakWindup(w, i, true);
       if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], (onlyShield ? STRUCT.shove : 4) * friendShare(w, v.owner[k], i).push * (water ? tideMore(w, v.owner[k], i) : 1));
     }
     // The Shove wave sweeps shots away.
@@ -848,7 +856,7 @@ function shockAura(w: World, i: number, n: number, reach: number): void {
   const scale = STRUCT.shockAura * formCurve(EL.lightning, n, COMBAT.formScaling);
   const b = w.bodies;
   for (const friend of [false, true]) {
-    const best = jumpTarget(w, b.x[i], b.y[i], friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : reach, [i], b.team[i], undefined, friend ? 1 : -1);
+    const best = jumpTarget(w, b.x[i], b.y[i], friend ? STRUCT.auraRadius * STRUCT.auraFriendShare : reach, [i, ...sparedBy(w, i)], b.team[i], undefined, friend ? 1 : -1);
     if (best < 0) continue;
     const dx = b.x[best] - b.x[i], dy = b.y[best] - b.y[i], d = len(dx, dy);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: i, x: b.x[i], y: b.y[i], x2: b.x[best], y2: b.y[best], look: EL.lightning, text: 'aura' });
@@ -880,7 +888,7 @@ export const hasteOf = (w: World, i: number): number => {
   if (i < 0) return 1;
   const aura = hasted(w, i) ? STRUCT.hasteMult : 1;
   const q = stackOf(w, i, PU.quickstep);
-  return q ? aura * (1 + PERKS.quickstep * q) : aura;
+  return (q ? aura * (1 + PERKS.quickstep * q) : aura) * boon(w, i, 'pace');
 };
 
 /** A glyph's trigger radius: STRUCT.glyphRadius, wider with Lingering. */
@@ -925,10 +933,10 @@ export function bindingsHeld(w: World, seat: number): Held[] {
   }
   for (const j of wearers(w)) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
   if (s.motes[seat] > 0) out.push({ kind: BIND.motes, at: seat });
-  if (s.weapon[seat] && !trialSword(w, seat)) out.push({ kind: BIND.weapon, at: seat });
+  if (s.weapon[seat] && !trialArm(w, seat)) out.push({ kind: BIND.weapon, at: seat });
   else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
   for (const j of wearers(w)) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
-  if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
+  if (s.guard[seat] && !carriedGuard(w, seat)) out.push({ kind: BIND.guard, at: seat });
   for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
   for (let k = 0; k < MAX_SKIES; k++) if (w.weather.owner[k] === seat) out.push({ kind: BIND.weather, at: k });
   return out;

@@ -8,7 +8,7 @@
  *   Earth: LB + RB, or D-pad down.
  *   RT Force (hold to channel or charge). LT Place. RB Self. LB + RT Weapon. LB + LT, held, the weather. The ring (the burst aimed at yourself) has no
  *   pad gesture yet: the reticle never comes closer than AIM_MIN. Planned: the burst with the right stick centred.
- *   Pressing the left stick: Use. Pressing the right stick: make camp.
+ *   Pressing the left stick: Use. Pressing the right stick: make camp, or the other weapon where you carry two (sim gear.ts).
  *   Back clears the queue. Start (Options) opens the Esc menu (menu.ts).
  *   Any button but Start, freshly pressed on an unseated pad, joins the next free seat.
  */

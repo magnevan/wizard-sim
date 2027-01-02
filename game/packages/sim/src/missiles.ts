@@ -9,13 +9,13 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
 import { underWater } from './lake';
 import { HIT_KIND, addKnock, setHitKind } from './hit';
-import { friendShare } from './friendly';
+import { friendShare, sparedBy } from './friendly';
 import { hamLands } from './chair';
 import { burstPot } from './jobs';
 import { walledOff } from './indoors';
 import { TERRAIN_HIT, disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
-import { guardMissile } from './guards';
+import { guardMissile, throughFriend } from './guards';
 import { DT, EV, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, PF, alive, type World, hopSafe } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, stored } from './payload';
 import { burstEvent, disc, jumpTarget, quenchSplash, zap } from './effects';
@@ -25,6 +25,7 @@ import { castOnBay } from './ice';
 import { floorDisc } from './surfaces';
 import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
+import { shotLands, shotSteers } from './gear-blows';
 
 export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: number, type: number, scale: number, tx: number, ty: number, ox?: number, oy?: number): number {
   const m = w.missiles, b = w.bodies;
@@ -75,6 +76,10 @@ export function tickMissiles(w: World): void {
       if (--m.life[j] <= 0 || out) { m.alive[j] = 0; burstPot(w, m.owner[j], m.x[j], m.y[j], ARCHETYPES[ARCH.firepot].lob!.radius, m.scale[j]); }
       continue;
     }
+    if (m.type[j] === MISSILE.shot) { // a wizard's arrow, over everything, onto the one it was loosed at
+      if (--m.life[j] <= 0 || out) { m.alive[j] = 0; shotLands(w, j); } else shotSteers(w, j);
+      continue;
+    }
     let dead = out || --m.life[j] <= 0;
     // A Shard stream shard lands on its landing point (tx, ty) once it's heading for it (done floating and turning) and has
     // reached or passed it: it ends there on the ground instead of flying on through the others.
@@ -105,6 +110,7 @@ export function tickMissiles(w: World): void {
         if (b.kind[m.owner[j]] === KIND.enemy && b.team[i] === b.team[m.owner[j]]) continue;
         if (len(b.x[i] - m.x[j], b.y[i] - m.y[j]) > b.r[i] + m.r[j]) continue;
         if (hopSafe(w, i) || passesTear(w, i, m.els, j)) continue; // it flies past a wizard mid-hop, and through a portal with no Arcane in it
+        if (!(m.flags[j] & PF.heal) && throughFriend(w, m.owner[j], i, m.els, j, ux, uy)) continue;
         // A conjured guard held up blocks shots from the front; a parry sets off its own effect (guards.ts).
         if (i < MAX_SEATS) {
           const g = guardMissile(w, i, j, ux, uy);
@@ -121,7 +127,7 @@ export function tickMissiles(w: World): void {
         // The spear's javelin pins what it hits and frosts the ground there.
         if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin * friendShare(w, m.owner[j], i).control)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
         if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
-        if (p.mod === 'chain') { const n2 = jumpTarget(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
+        if (p.mod === 'chain') { const n2 = jumpTarget(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j], ...sparedBy(w, m.owner[j])], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j], m.owner[j]); }
         if (!m.pierce[j]) dead = true;
         else if (m.pierce[j] === PIERCE_ONE) { // a stream shard goes on through, past where it was to land, to one more body
           m.pierce[j] = 0; m.scale[j] *= SHAPES.icePierce; m.flags[j] &= ~(PF.arc | PF.land); m.life[j] = T(SHAPES.icePast / sp);

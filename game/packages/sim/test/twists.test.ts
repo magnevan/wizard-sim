@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, PLACES, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
-import { N, PIECES, keepsPost } from '../src/twists';
+import { FOE_ARCH } from '../src/challenge-sizes';
+import { applyHit } from '../src/hit';
+import { N, PIECES, keepsPost, mightShare } from '../src/twists';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -17,8 +19,8 @@ const won = (w: World): boolean => w.enc.state[3] > 0;
 describe('fights with a rule of their own', () => {
   beforeAll(async () => { await loadRoom('challenge'); });
 
-  it('tell their rule, and no other fight has one', () => {
-    for (const f of CHALLENGES) expect(!!f.twist, f.id).toBe(!!f.rule);
+  it('tell their rule, as those between walls and those where somebody sends for more do, and no other fight has one', () => {
+    for (const f of CHALLENGES) expect(!!f.twist || !!f.indoors || f.ready !== undefined || !!f.sends, f.id).toBe(!!f.rule);
     expect(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }).twist).toBeNull();
   });
 
@@ -53,6 +55,27 @@ describe('fights with a rule of their own', () => {
     expect(run(w, () => of(w, ARCH.skeleton).some((i) => b.down[i] > 0), 8)).toBe(true);
     for (const i of of(w, ARCH.necromancer)) b.hp[i] = 0;
     expect(run(w, () => !of(w, ARCH.skeleton).length, 1)).toBe(true);
+  });
+
+  it('a ring of might makes a wizard within it hit harder, and goes round its places', () => {
+    const w = begun('the-ring-moves-on'), b = w.bodies, q = w.twist!, [x, y] = q.mid, foe = of(w, ARCH.swarmer)[0];
+    b.x[0] = x; b.y[0] = y;
+    expect([mightShare(w, foe, 0), mightShare(w, 0, 0), mightShare(w, 0, foe)]).toEqual([TWIST.might.harm, 1, 1]);
+    b.x[0] = x + TWIST.might.near + 0.1;
+    expect(mightShare(w, foe, 0)).toBe(1);
+    // (through a shield too, where what leaks is hit for once more)
+    const through = (at: number, face = 0.25): number => {
+      const v = begun('the-ring-moves-on'), j = of(v, ARCH.shieldbearer)[0], els = new Uint8Array(N_EL); els[EL.earth - 1] = 1;
+      v.bodies.x[0] = at; v.bodies.y[0] = y; v.bodies.face[j] = face;
+      return applyHit(v, j, els, 0, { scale: 1, heal: false, scald: false, freeze: false, source: 0, dirX: 0, dirY: -1, push: 0, frontal: true });
+    };
+    expect(through(x + 9)).toBeLessThan(through(x + 9, 0.75));
+    expect(through(x) / through(x + 9)).toBeCloseTo(TWIST.might.harm);
+    b.x[0] = x + 9;
+    const been = [[x, y]];
+    for (let n = 0; n < T(40); n++) { step(w, idle); if (q.mid[0] !== been.at(-1)![0]) been.push([...q.mid]); }
+    expect(been.length).toBe(4);
+    expect(been[3]).toEqual([x, y]);
   });
 
   it('the stone is won by standing there, whoever is left', () => {
@@ -110,9 +133,11 @@ describe('fights with a rule of their own', () => {
       const w = begun(f.id), b = w.bodies, came = (): number[] => b.kind.reduce<number[]>((a, k, i) => (k === KIND.enemy ? [...a, i] : a), []);
       b.x[0] += ox; b.y[0] += oy; step(w, idle);
       const first = new Set(came());
-      w.enc.state[2] = T(f.groups[1].at!) - 1; step(w, idle);
+      const more = f.sends, lots = more ? Array.from({ length: f.groups[0].who.filter(([who]) => who === more.while).length }, (_, k) => more.groups[k % more.groups.length].length) : [f.groups[1].who.length];
+      if (more) for (const i of first) if (b.arch[i] !== FOE_ARCH[more.while]) b.hp[i] = 0; // (none come while many are about)
+      w.enc.state[2] = T(more ? more.every : f.groups[1].at!) - 1; step(w, idle);
       const late = came().filter((i) => !first.has(i));
-      expect(late.length, f.id).toBe(f.groups[1].who.length);
+      expect(late.length, f.id).toBe(lots.reduce((a, n) => a + n, 0));
       for (const i of late) { const dx = Math.abs(b.x[i] - b.x[0]), dy = b.y[i] - b.y[0]; expect(dx > 21 || dy < -19 || dy > 11, `${f.id} from ${ox}, ${oy}: ${dx}, ${dy}`).toBe(true); }
     }
   });

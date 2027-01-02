@@ -2,10 +2,23 @@
 import { FRIENDLY } from './config';
 import { TEAM, type World } from './world';
 
-const WHOLE: Readonly<typeof FRIENDLY> = { damage: 1, push: 1, control: 1 };
+type Shares = Readonly<Pick<typeof FRIENDLY, 'damage' | 'push' | 'control'>>;
+const WHOLE: Shares = { damage: 1, push: 1, control: 1 };
 
 /** The shares of a hit by body `src` that land on body `t`: FRIENDLY's between two of the party, all of it for anyone else, yourself too. */
-export function friendShare(w: World, src: number, t: number): Readonly<typeof FRIENDLY> {
+export function friendShare(w: World, src: number, t: number): Shares {
   const team = w.bodies.team;
   return src >= 0 && src !== t && team[src] === TEAM.players && team[t] === TEAM.players ? FRIENDLY : WHOLE;
+}
+
+/** Is body `t` somebody that harm by `src` which picks its own target passes over? One of the party, for another of it, while friendly fire is off: lightning goes on to an enemy instead of being spent on a friend it can't hurt. */
+export function spared(w: World, src: number, t: number): boolean {
+  return !(FRIENDLY.damage || FRIENDLY.push || FRIENDLY.control) && src !== t && friendShare(w, src, t) === FRIENDLY;
+}
+
+/** Every body `src`'s lightning passes over, for a jump's skip list; empty while friendly fire is on. */
+export function sparedBy(w: World, src: number): number[] {
+  const out: number[] = [], kind = w.bodies.kind;
+  for (let i = 0; i < kind.length; i++) if (spared(w, src, i)) out.push(i);
+  return out;
 }

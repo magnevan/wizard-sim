@@ -6,16 +6,22 @@
  * How it ends says what it met: on a body it breaks into splinters; off a guard, a wall or a barrier it is knocked back
  * and tumbles to the floor; at the end of its flight it dips and stands in the ground for a moment.
  *
+ * The arrow of a bow you carry (MISSILE.shot) goes up and over everybody and comes down on the one it is for, trailing the colour of the runes in it.
+ *
+ * An hourglass that runs (sim gear.ts) is drawn here as well, with the same beads: golden sand that rises round whoever stands still with it.
+ *
  * In flight it is drawn from the world as it is. The ends are remembered from the step they happened in; a rewind drops
  * those after its tick.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MAX_MISSILES, MISSILE, type World } from '@wizard-sim/sim';
+import { MAX_MISSILES, MAX_SEATS, MISSILE, N_EL, elementName, type World } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { EarthStreaks, type StreakRock } from './earth-streaks';
-import { inFlight, isArrow } from './from-sim';
+import { FILL_COLOR } from '../../hud-style';
+import { inFlight, isArrow, isShot } from './from-sim';
+import { potGone } from './fire-pots';
 import { stoneMaterial } from './rock-mesh';
 
 /** Flight height over the floor (u), the arrow's length, and the seconds before the end of its flight at which it starts to dip. */
@@ -25,7 +31,11 @@ const LASTS = { ground: 1.4, knocked: 0.9, body: 0.45 } as const, SHRINK = 0.25;
 /** How long its streaks are, x a rock's: about another arrow's length behind it, so it isn't lost over flowers. */
 const STREAK = 2.4;
 /** Arrows drawn at once, splinters an arrow breaks into, and splinters drawn at once. */
-const CAP = 64, SPLINTERS = 7, CHIPS = 84;
+const CAP = 64, BEADS = CAP * 6, SPLINTERS = 7, CHIPS = 84;
+/** A shot's top over its two ends (u): this much, and so much more for each u it goes. Beads of its trail, the share of the flight between two, and how far (u) each strays more than the one before. */
+const SHOT = { top: 0.5, rise: 0.14, beads: 14, gap: 0.02, wild: 0.03 };
+/** An hourglass's sand: grains, u out from the wizard at the floor and how high they go, turns on the way, seconds for it, and seconds to start. */
+const SAND = { grains: 84, out: 1.25, top: 2.4, turns: 0.8, secs: 1.3, start: 0.35, color: 0xffb020 };
 const WOOD = 0x9c5f2a, IRON = 0x868b97, VANE = 0xf4e6c4;
 
 type End = keyof typeof LASTS;
@@ -75,6 +85,8 @@ export class ArrowsFx {
   private readonly mat = stoneMaterial(0.25);
   private readonly arrows = new THREE.InstancedMesh(arrowGeometry(), this.mat, CAP);
   private readonly chips = new THREE.InstancedMesh(painted(new THREE.BoxGeometry(0.24, 0.04, 0.04), WOOD), this.mat, CHIPS);
+  private readonly beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), BEADS);
+  private readonly tint = new THREE.Color(); private readonly white = new THREE.Color(1, 1, 1);
   private readonly streaks = new EarthStreaks(STREAK);
   private readonly born: (Born | null)[] = new Array<Born | null>(MAX_MISSILES).fill(null);
   private ends: EndRec[] = [];
@@ -83,6 +95,7 @@ export class ArrowsFx {
 
   constructor(private heightAt: HeightAt, private air = new AirPaths(heightAt)) {
     for (const m of [this.arrows, this.chips]) { m.frustumCulled = false; m.castShadow = true; m.count = 0; m.visible = false; this.meshes.add(m); }
+    this.beads.frustumCulled = false; this.beads.count = 0; this.beads.visible = false; this.beads.setColorAt(0, this.white);
     this.group.add(this.streaks.group);
   }
 
@@ -121,11 +134,12 @@ export class ArrowsFx {
   /** Draw at effect time t (s; the sim's clock), `alpha` of the way to the next step. */
   update(w: World, t: number, alpha: number): void {
     const m = w.missiles, td = t + alpha / 60, flying: StreakRock[] = [];
-    let n = 0, c = 0;
+    let n = 0, c = 0, d = 0;
     for (let j = 0; j < MAX_MISSILES && n < CAP; j++) {
       if (!inFlight(w, j) || !isArrow(w, j)) continue;
       const sp = Math.hypot(m.vx[j], m.vy[j]) || 1, dx = m.vx[j] / sp, dz = m.vy[j] / sp;
       const x = m.x[j] + (m.vx[j] * alpha) / 60, z = m.y[j] + (m.vy[j] * alpha) / 60;
+      if (isShot(w, j)) { d = this.shot(w, j, n++, x, z, dx, dz, sp, alpha, td, d); continue; }
       // over the last of its flight it falls, nose down along the way it goes
       const u = Math.min(1, Math.max(0, m.life[j] - alpha) / 60 / DIP), k = 1 - (1 - u) ** 2, g = this.heightAt(x, z), air = this.air.slot(w, j, alpha / 60), y = g + (air - g + FLY_H) * k;
       const climb = (this.air.slot(w, j, alpha / 60 + 0.02) - air) / 0.02;
@@ -152,9 +166,44 @@ export class ArrowsFx {
         this.put(n++, x, this.heightAt(x, z) + 0.06 + (FLY_H + 1.4 * k) * (1 - k), z, left * r.was.big);
       }
     }
-    this.show(this.arrows, n); this.show(this.chips, c);
+    if (w.gear && !this.beads.parent) this.group.add(this.beads);   // (only where weapons are carried: every node in the scene is walked every frame)
+    if (w.gear) for (let i = 0; i < MAX_SEATS; i++) if (w.gear.still[i]) d = this.sand(w, i, td, alpha, d);
+    this.show(this.arrows, n); this.show(this.chips, c); this.show(this.beads, d); if (d && this.beads.instanceColor) this.beads.instanceColor.needsUpdate = true;
     this.streaks.update(td, flying, this.ends.filter((r) => r.how !== 'ground' && td - r.tick / 60 < 0.2)
       .map((r) => ({ x: r.x, y: this.heightAt(r.x, r.z) + FLY_H, z: r.z, t: r.tick / 60, r: 0.2, ux: -r.dx, uz: -r.dz })));
+  }
+
+  /** A shot, as arrow `n`, and the beads of its trail from `d` on; returns the next free one. */
+  private shot(w: World, j: number, n: number, x: number, z: number, dx: number, dz: number, sp: number, alpha: number, td: number, d: number): number {
+    const m = w.missiles, secs = m.arcR[j] / 60, far = sp * secs, top = SHOT.top + SHOT.rise * far, u = potGone(w, j, alpha), g = this.heightAt(x, z), to = m.lastHit[j] >= 0 ? 0.8 : 0;
+    const high = (q: number): number => FLY_H * (1 - q) + to * q + 4 * top * q * (1 - q), els = m.els.subarray(j * N_EL, (j + 1) * N_EL), lit: number[] = [];
+    els.forEach((c, k) => { if (c) lit.push(k + 1); });
+    this.aim(dx, dz, (FLY_H - to - 4 * top * (1 - 2 * u)) / Math.max(1, far), td * 9 + j);
+    this.put(n, x, g + high(u), z, 1);
+    for (let k = 0; lit.length && k < SHOT.beads && d < BEADS; k++) {
+      const q = u - 0.02 - k * SHOT.gap, back = (u - q) * far; if (q < 0) break;
+      this.m.compose(this.v.set(x - dx * back - dz * (hash(k, 1) - 0.5) * SHOT.wild * k, g + high(q) + (hash(k, Math.floor(td * 20)) - 0.4) * SHOT.wild * k, z - dz * back + dx * (hash(k, 1) - 0.5) * SHOT.wild * k), this.q, this.s.set(0.24, 0.12, 0.12).multiplyScalar(1.1 - (0.85 * k) / SHOT.beads));
+      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.glow(FILL_COLOR[elementName(lit[k % lit.length]) as string] ?? '#bfe9ff', k / SHOT.beads));
+    }
+    return d;
+  }
+
+  /** A bead's colour, pure as the effects scene shows it: hot at the head of a trail (`u` 0), deep at its end (1). */
+  private glow(hex: string | number, u: number): THREE.Color {
+    const c = this.tint.set(hex); c.setRGB(c.r ** 1.8, c.g ** 1.8, c.b ** 1.8);
+    const hot = Math.max(0, 1 - u * 3), deep = 1 - 0.55 * u;
+    return c.setRGB(Math.min(1, c.r + hot * 0.9) * deep, Math.min(1, c.g + hot * 0.55) * deep, Math.min(1, c.b + hot * 0.15) * deep);
+  }
+
+  /** The sand of seat i's running hourglass, as beads from `d` on: up round the wizard, closer in the higher it is. */
+  private sand(w: World, i: number, td: number, alpha: number, d: number): number {
+    const b = w.bodies, x = b.x[i], z = b.y[i], g = this.heightAt(x, z), on = Math.min(1, (w.gear!.still[i] + alpha) / 60 / SAND.start);
+    for (let k = 0; k < SAND.grains && d < BEADS; k++) {
+      const u = (td / SAND.secs + k * 0.618) % 1, a = (k % 3) * 2.1 + u * SAND.turns * Math.PI * 2 + td * 1.2 + 0.16 * hash(k, 9), out = SAND.out * (1 - 0.7 * u * u) + 0.07 * hash(k, 3), size = (0.032 + 0.03 * hash(k, 7)) * on * Math.min(1, u * 8, (1 - u) * 4);
+      this.m.compose(this.v.set(x + Math.cos(a) * out, g + 0.1 + SAND.top * u, z + Math.sin(a) * out), this.q.identity(), this.s.set(size, size * 1.6, size));
+      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.glow(SAND.color, 0.2 + 0.5 * hash(k, 5)));
+    }
+    return d;
   }
 
   /** What's left of an arrow that hit a body: bits of shaft flung back and aside, falling. Returns the next free chip. */
@@ -179,7 +228,7 @@ export class ArrowsFx {
   }
   private show(m: THREE.InstancedMesh, n: number): void { m.count = n; m.visible = n > 0; if (n) m.instanceMatrix.needsUpdate = true; }
 
-  dispose(): void { this.arrows.geometry.dispose(); this.chips.geometry.dispose(); this.arrows.dispose(); this.chips.dispose(); this.mat.dispose(); this.streaks.dispose(); }
+  dispose(): void { this.arrows.geometry.dispose(); this.chips.geometry.dispose(); this.arrows.dispose(); this.chips.dispose(); this.beads.geometry.dispose(); (this.beads.material as THREE.Material).dispose(); this.beads.dispose(); this.mat.dispose(); this.streaks.dispose(); }
 }
 
 /**

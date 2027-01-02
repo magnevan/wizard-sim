@@ -2,6 +2,7 @@
  * Spell shapes in the world: what each Shape does when it fires (fireSpell), and each tick of a channel (channelTick).
  * The cast state machine (cast.ts) decides when. Missiles, zones, surfaces and blows have their own files.
  */
+import { spared, sparedBy } from './friendly';
 import { walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
@@ -15,7 +16,7 @@ import { disruptDevices, dispel } from './held';
 import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
-import { grounded } from './guards';
+import { grounded, throughFriend } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { behindWheel, coverFor } from './jobs';
 import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
@@ -227,7 +228,7 @@ export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number)
   const x = b.x[i] + dx * (b.r[i] + 0.25), y = b.y[i] + dy * (b.r[i] + 0.25);   // where it leaves the hands (spawnMissile): past whoever stands at your shoulder
   let reach = SHAPES.rockRange, on = -1;
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0)) continue;
+    if (j === i || !alive(w, j) || passesTear(w, j, spec.counts, 0) || throughFriend(w, i, j, spec.counts, 0, dx, dy)) continue;
     const d = rayCircle(x, y, dx, dy, b.x[j], b.y[j], b.r[j] + r);
     if (d >= 0 && d < reach) { reach = d; on = j; }
   }
@@ -542,7 +543,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
   const team = spec.heal ? b.team[src] : 0; // Chain heal looks for hurt allies
   let first = -1, bd = SHAPES.arcRange;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === src || grounded(w, i) || passesTear(w, i, spec.counts, 0)) continue; // Grounded (Spark ring): chain lightning skips you
+    if (!alive(w, i) || i === src || grounded(w, i) || (!team && spared(w, src, i)) || passesTear(w, i, spec.counts, 0)) continue; // Grounded (Spark ring): chain lightning skips you
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     if (!inCone(x, y, face, team ? 0.25 : 0.12, SHAPES.arcRange, b.x[i], b.y[i], b.r[i])) continue;
     const d = len(b.x[i] - x, b.y[i] - y);
@@ -555,14 +556,14 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     return;
   }
   const jumps = SHAPES.arcJumps + Math.max(0, spec.counts[EL.lightning - 1] - 1) + (spec.mod === 'chain' ? 1 : 0);
-  const visited = [src, first];
+  const visited = [src, first, ...(team ? [] : sparedBy(w, src))];
   for (let g = 0; g < MAX_SEATS; g++) if (grounded(w, g)) visited.push(g);
   zap(w, src, first, p, scale);
   let cur = first;
   for (let j = 0; j < jumps; j++) {
     const next = jumpTarget(w, b.x[cur], b.y[cur], SHAPES.arcJump * (1 + 0.5 * soakOf(w, cur)), visited, team, b.team[src]); // further through the soaked
     if (next < 0) break;
-    zap(w, cur, next, p, scale * 0.8);
+    zap(w, cur, next, p, scale * 0.8, src);
     visited.push(next);
     cur = next;
   }
@@ -583,7 +584,7 @@ function boltsOnFloes(w: World, spec: SpellSpec, struck: readonly number[], shar
 function fork(w: World, src: number, spec: SpellSpec, face: number, reach: number, k: number, half = SHAPES.imbueHalf): void {
   const b = w.bodies, x = b.x[src], y = b.y[src], p = spellPayload(spec);
   const n = SHAPES.forkTargets + Math.max(0, spec.counts[EL.lightning - 1] - 1);
-  const hitList = [src];
+  const hitList = [src, ...(spec.heal ? [] : sparedBy(w, src))];
   for (let g = 0; g < MAX_SEATS; g++) if (grounded(w, g)) hitList.push(g);
   const firsts: number[] = [];
   for (let m = 0; m < n; m++) {
@@ -602,7 +603,7 @@ function fork(w: World, src: number, spec: SpellSpec, face: number, reach: numbe
     if (stopped.includes(t)) continue;
     const next = jumpTarget(w, b.x[t], b.y[t], SHAPES.arcJump * (1 + 0.5 * soakOf(w, t)), hitList, 0, b.team[src]);
     if (next < 0) continue;
-    zap(w, t, next, p, k * SHAPES.forkJump);
+    zap(w, t, next, p, k * SHAPES.forkJump, src);
     hitList.push(next);
   }
   boltsOnFloes(w, spec, hitList);
@@ -638,7 +639,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     const passesFoes = spec.heal && b.kind[src] === KIND.wizard;
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0)) continue;
+      if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0) || (!spec.heal && throughFriend(w, src, i, spec.counts, 0, dx, dy))) continue;
       const d = rayCircle(x, y, dx, dy, b.x[i], b.y[i], b.r[i] + SHAPES.beamWidth / 2);
       if (d >= 0 && d < reach) { reach = d; target = i; }
     }
@@ -657,7 +658,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       // why: design/2026-12-10-beam-lightning-chains
       if (t % Math.max(1, T(SHAPES.beamModEvery)) === 0) {
         if (spec.mod === 'burst') disc(w, p, src, b.x[target], b.y[target], SHAPES.burstRadius, SHAPES.beamModPower, src);
-        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, [target, src], 0, b.team[src]); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
+        else if (spec.mod === 'chain') { const n2 = jumpTarget(w, b.x[target], b.y[target], SHAPES.arcJump, spec.heal ? [target, src] : [target, src, ...sparedBy(w, src)], 0, b.team[src]); if (n2 >= 0) zap(w, target, n2, p, SHAPES.beamModPower, src); }
       }
     }
     return;
@@ -685,8 +686,10 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       if ((near || inDrop(x, y, dx, dy, range, rb, b.x[i], b.y[i], b.r[i])) && clearTo(w, x, y, i, b.team[src])) inside.push(i);
     }
     if (COMBAT.sprayFalloff < 1) inside.sort((a, c) => len(b.x[a] - x, b.y[a] - y) - len(b.x[c] - x, b.y[c] - y) || a - c);
-    inside.forEach((i, k) => {
-      const share = k === 0 || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
+    let first = true; // (a friend it goes through takes nothing from those behind)
+    inside.forEach((i) => {
+      const share = first || (spec.counts[EL.water - 1] > 0 && !spec.counts[EL.fire - 1] && b.kind[i] === KIND.enemy && ARCHETYPES[b.arch[i]].soaksThrough) ? 1 : COMBAT.sprayFalloff;
+      if (spec.heal || !throughFriend(w, src, i, spec.counts, 0, dx, dy)) first = false;
       const q = fk >= 0 && len(b.x[i] - x, b.y[i] - y) > fd ? pc : p;
       const dealt = hit(w, i, q, hitOpts(q, src, rate * share, dx, dy, COMBAT.channelStatus * DT, true), false);
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);

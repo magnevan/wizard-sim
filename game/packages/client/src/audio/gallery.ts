@@ -15,6 +15,7 @@ import {
   composeArrow, composeVineBreak, composeVineHit, composeFootstep, composeHeal, composeHorn, composeHit, composeImpact, composeInteraction, composeMove, composeQueue, composeRain, composeRockBreak, composeShape, composeSparkField, composeSpell,
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
+import { composeBlow, type BlowWeapon } from './blows';
 import { vary } from './vary';
 import { CENTRE, ENVS, Limiter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
 
@@ -31,6 +32,11 @@ function held(p: Plan, secs: number): Plan {
   return { ...p, layers: p.layers.map((l) => (l.loop ? { ...l, hold: secs, release: 0.25 } : l)) };
 }
 const once = (plan: Plan, at = 0): Step => ({ plan, at });
+/** A chain of three blows that all land, twice over, at the weapon's own pace; the sixth kills. */
+const chained = (weapon: BlowWeapon, el: ElementName | null, r: Rand): Step[] => [0, 1, 2, 0, 1, 2].flatMap((at, k) => {
+  const t = (weapon === 'maul' ? 0.85 : 0.45) * (k + (k % 3 === 2 ? 0.3 : 0));
+  return [once(composeBlow(weapon, at, el, 12, k === 5, r), t)];
+});
 
 /** A spell as the game makes it: the rules pick its shape, the recipes make its sound. */
 export function mix(queue: readonly ElementName[], cast: Cast, r: Rand = seeded(5)): { title: string; shape: string; steps: Step[] } {
@@ -151,6 +157,13 @@ export const ITEMS: readonly Item[] = [
   { id: 'arrow-wall', group: 'enemies', title: 'Arrow hits a wall', blurb: 'An arrow against stone or timber.', steps: (r) => [once(composeArrow('wall', r))] },
   { id: 'arrow-ground', group: 'enemies', title: 'Arrow in the ground', blurb: 'An arrow coming down in earth or turf.', steps: (r) => [once(composeArrow('ground', r))] },
   { id: 'swings', group: 'weapons', title: 'Ten swings', blurb: 'How a sound heard over and over keeps from repeating.', steps: (r) => Array.from({ length: 10 }, (_, k) => once(composeMove('strike', 'sigil', r), k * 0.55)) },
+  { id: 'chain-sword', group: 'weapons', title: 'Three blows of the sword', blurb: 'Cut, cut back, finisher, twice over, in plain steel.', steps: (r) => chained('sword', null, r) },
+  { id: 'chain-sword-fire', group: 'weapons', title: 'The same with Fire', blurb: 'The sword spends Fire on each hit.', steps: (r) => chained('sword', 'fire', r) },
+  { id: 'chain-sword-lightning', group: 'weapons', title: 'The same with Lightning', blurb: 'The sword spends Lightning on each hit.', steps: (r) => chained('sword', 'lightning', r) },
+  { id: 'chain-maul-earth', group: 'weapons', title: 'Three blows of the maul', blurb: 'Smash, swing across, bigger smash, with Earth, twice over; the last one kills.', steps: (r) => chained('maul', 'earth', r) },
+  { id: 'chain-spear', group: 'weapons', title: 'Three blows of the spear', blurb: 'Thrust, quick thrust, long lunge, twice over, in plain steel.', steps: (r) => chained('spear', null, r) },
+  { id: 'chain-whip', group: 'weapons', title: 'Three lashes of the whip', blurb: 'A crack, a lighter one from the side, the biggest, twice over, with no runes in it.', steps: (r) => chained('whip', null, r) },
+  { id: 'arm-swap', group: 'weapons', title: 'Changing weapons', blurb: 'One put up and the other to hand.', steps: (r) => [0, 0.6, 1.2].map((t) => once(composeMove('swap', null, r), t)) },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },

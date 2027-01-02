@@ -1,8 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
-import { ARMS, CASTING } from '../src/config';
+import { ARCH, ARCHETYPES, CHALLENGE, CHALLENGES, EL, GUARD, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, N_EL, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARMS, CASTING, FRONT } from '../src/config';
+import { disruptSeat } from '../src/held';
+import { clearWay } from '../src/nav';
+import { compile } from '../src/compile';
 import { thornsClip } from '../src/thorns';
-import { damageWall, landAlong, wallAt } from '../src/walls';
+import { BIND, bindingSlots, dismissAt, dismissShieldAt, needsBinding } from '../src/structures';
+import { damageWall, heldBindings, landAlong, wallAt } from '../src/walls';
 import { AI, WILD } from '../src/world';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -49,8 +53,15 @@ describe('the fights to rate', () => {
       if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
     }
     expect(hidden).toEqual([]);
-    const popUp = CHALLENGES.flatMap((f) => (f.outside || f.push ? [] : f.groups.slice(1)).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
-    expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen)
+    const popUp = CHALLENGES.flatMap((f) => (f.outside || f.push ? [] : f.groups.slice(1).filter((g) => !g.hatch)).flatMap((g) => g.who.filter(([, x, y]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23 && y - (f.start?.[1] ?? 0) > -20).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
+    expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen, or above it, as seen from the start)
+  });
+
+  it('let a Blink between walls go past a pillar, and never into it or through a wall', () => {
+    const w = fight('the-pillars'), [px, py] = PLACES.verge, end = (tx: number, ty: number): number => indoorsClip(w, px + 1, py + 1, px + tx, py + ty);
+    expect(end(8, 1)).toBe(1); // (past the one at 5, 1)
+    expect(1 + 4 * end(5, 1)).toBeLessThan(4.2 - 0.45);
+    expect(1 + 19 * end(20, 3)).toBeLessThan(11);
   });
 
   it('have everybody clear of what stands at their place, on the one level', () => {
@@ -78,6 +89,29 @@ describe('the fights to rate', () => {
     expect(foes(late)).toHaveLength(7);
     run(late, 0.4);
     expect(foes(late)).toHaveLength(9);
+  });
+
+  it('send more for each of those who stand, and nobody once they are beaten', () => {
+    const w = fight('bones-for-knights'), f = CHALLENGES.find((c) => c.id === 'bones-for-knights')!, { every, groups } = f.sends!;
+    const up = (who: number): number[] => foes(w).filter((i) => w.bodies.arch[i] === who && w.bodies.hp[i] > 0), few = (): void => { for (const i of foes(w)) if (w.bodies.arch[i] !== ARCH.deadKnight) w.bodies.hp[i] = 0; };
+    const on = (secs: number): void => { for (let t = 0; t < T(secs); t++) { w.bodies.hp[0] = w.bodies.maxHp[0] = 1e5; step(w, still); } };
+    few(); on(every - 0.5); expect(foes(w)).toHaveLength(2);
+    on(1); expect(foes(w)).toHaveLength(2 + groups[0].length + groups[1].length); // (one lot for each knight, from either side)
+    const xs = foes(w).filter((i) => w.bodies.arch[i] !== ARCH.deadKnight).map((i) => w.bodies.x[i] - w.bodies.x[0]);
+    expect([Math.min(...xs) < -18, Math.max(...xs) > 18, xs.some((x) => Math.abs(x) < 18)]).toEqual([true, true, false]);
+    few(); w.bodies.hp[up(ARCH.deadKnight)[0]] = 0; on(every); expect(foes(w)).toHaveLength(1 + groups[1].length);
+    w.bodies.hp[up(ARCH.deadKnight)[0]] = 0; on(every); expect(challengeNow(w)!.over).toBeUndefined(); expect(foes(w)).toHaveLength(groups[1].length);
+    few(); on(0.1); expect(challengeNow(w)!.over).toBe('won');
+  });
+
+  it('bring nobody in behind a fence they would never find the way round', () => {
+    // (the wizard has run far from the place, along the dark town's wall: a skeleton once stood behind it for the rest of the fight)
+    const w = fight('bones-for-knights'), b = w.bodies, { every } = CHALLENGES.find((c) => c.id === 'bones-for-knights')!.sends!;
+    for (const i of foes(w)) if (b.arch[i] !== ARCH.deadKnight) b.kind[i] = KIND.none;
+    w.enc.state[2] = T(every) - 1; b.x[0] = -148; b.y[0] = -47; step(w, still);
+    const came = foes(w).filter((i) => b.arch[i] !== ARCH.deadKnight);
+    expect(came.length).toBeGreaterThan(3);
+    expect(came.filter((i) => !clearWay(w, b.x[i], b.y[i], b.x[0], b.y[0]) || (Math.abs(b.x[i] - b.x[0]) < 22 && Math.abs(b.y[i] - b.y[0]) < 12))).toEqual([]);
   });
 
   it('leave a camp in peace until a wizard is near or hurts somebody', () => {
@@ -175,4 +209,27 @@ describe('the fights to rate', () => {
     run(w, 4); expect(s.conc[0]).toBeLessThan(CASTING.blinkCost); // (the first seconds have no Blink)
     run(w, 4); expect(s.conc[0]).toBeGreaterThan(CASTING.blinkCost); expect(at(EL.fire)).toBeGreaterThan(0);
   });
+});
+
+it('a fight begins with the sword and the shield in hand, as often as it is tried, and a trial of them off brings neither', () => {
+  const was = { ...FRONT };
+  try {
+    for (const [gear, guard] of [[0, 0], [1, 0], [2, GUARD.bulwark]]) {
+      Object.assign(FRONT, { arms: 1, infuse: 0.25, pays: 0.5, gear });
+      for (let go = 0; go < 2; go++) {
+        const w = fight('crowd-open'), s = w.seats, els = (a: Uint8Array): number[] => [...a.subarray(0, N_EL)].flatMap((n, e) => (n ? [e + 1] : []));
+        expect([s.weapon[0], s.guard[0]]).toEqual([gear ? EL.fire : 0, guard]);
+        if (gear) expect(els(s.weaponEls).sort()).toEqual([EL.fire, EL.lightning].sort());
+        run(w, 1); expect([heldBindings(w, 0), bindingSlots(w, 0).every(([kind]) => kind === BIND.free)]).toEqual([0, true]); // (what you carry takes no Binding)
+        disruptSeat(w, 0, 500);
+        const { x, y } = w.bodies;
+        expect([dismissAt(w, 0, x[0], y[0]), dismissShieldAt(w, 0, x[0], y[0])]).toEqual([false, false]); // (and Sigil or Shield twice on yourself leaves them)
+        expect([s.weapon[0], s.guard[0], w.bodies.hp[0]]).toEqual([gear ? EL.fire : 0, guard, w.bodies.maxHp[0]]);
+      }
+    }
+    { Object.assign(FRONT, { arms: 1, gear: 2 }); // (one of fire in its place takes a Binding, so it needs a free one)
+      const w = fight('crowd-open'), ember = compile(['shield', 'fire'], 'conjure')!; expect([ember.shape, needsBinding(w, 0, ember)]).toEqual(['guard', true]); }
+    Object.assign(FRONT, { arms: 0, gear: 2 });
+    expect(fight('crowd-open').seats.weapon[0]).toBe(0);
+  } finally { Object.assign(FRONT, was); }
 });

@@ -846,7 +846,8 @@ function showRegion(r: Region | null) {
   regionLine.geometry = new THREE.BufferGeometry().setFromPoints(ring.map(([x, y]) => at3(x, y, upperAt(x, y)).setY(yOf(upperAt(x, y)) + 0.3)));
   regionLine.computeLineDistances();
 }
-const objPoints = (o: Obj) => { const ps: Pt[] = []; eachPoint({ ...o }, (p) => { ps.push(p); return p; }); return ps; };
+/** Where a thing stands. A scatter stands nowhere: it fills its terrace, and the box it swaps trees in is no place of its own. */
+const objPoints = (o: Obj) => { const ps: Pt[] = []; eachPoint({ ...o, swap_area: undefined }, (p) => { ps.push(p); return p; }); return ps; };
 function copyRegion() {
   if (!sc || !region) { toast('Select cells first: Ctrl+drag with the Rectangle tool (R)', true); return; }
   const r = region, corners: Clip['corners'] = [];

@@ -7,14 +7,14 @@
  * disrupts less than pure Arcane. The effects are DISRUPT's. Nothing here is stored: `heldMagic` derives the registry from
  * what stands, as the Bindings do. why: code/2026-12-21-disruption
  */
-import { friendShare } from './friendly';
+import { friendShare, spared } from './friendly';
 import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
 import { auraHolder, aurasOn, opened, packAuras } from './auras';
 import { disruptEnemy, enemyHolds, riftHeldBy } from './enemy-magic';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
-import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, wearers, type World } from './world';
+import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, carriedArm, loseWeapon, runeMax, wearers, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). `portal`: an enemy's alone (enemy-magic.ts), its slot the rift. */
@@ -62,14 +62,14 @@ export function strippable(w: World, t: number): boolean {
 }
 
 /**
- * Who seat i's Siphon is drawing on: the nearest other wizard or enemy to the cursor, within SIPHON.range of you, holding something
+ * Who seat i's Siphon is drawing on: the nearest enemy to the cursor (another wizard too, while friendly fire is on), within SIPHON.range of you, holding something
  * to strip; -1 when the cursor is on nothing of the kind. why: code/2026-12-21-arcane-gear
  */
 export function siphonTarget(w: World, i: number): number {
   const b = w.bodies, s = w.seats, cx = b.x[i] + s.aimX[i], cy = b.y[i] + s.aimY[i];
   let best = -1, bd = Infinity;
   for (let j = 0; j < (w.magic ? b.kind.length : MAX_SEATS); j++) {
-    if (j === i || (b.kind[j] !== KIND.wizard && b.kind[j] !== KIND.enemy) || b.downed[j] || !strippable(w, j) || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > SIPHON.range + b.r[j]) continue;
+    if (j === i || (b.kind[j] !== KIND.wizard && b.kind[j] !== KIND.enemy) || b.downed[j] || spared(w, i, j) || !strippable(w, j) || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > SIPHON.range + b.r[j]) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + SIPHON.pick && d < bd) { bd = d; best = j; }
   }
@@ -138,7 +138,7 @@ export function disruptSeat(w: World, t: number, d: number, spent = 0): number {
   if (glass) disruptWards(w, t, Math.max(0, d - spent));
   for (const k of aurasOn(w, t)) s.aura[k] = Math.max(0, s.aura[k] - Math.round(T(DISRUPT.auraSecPerD) * d));
   packAuras(w, t);
-  if (s.weapon[t] && s.weaponUses[t] > 0) {
+  if (s.weapon[t] && s.weaponUses[t] > 0 && !carriedArm(w, t)) {
     // carried between hits, so a beam's trickle costs uses too
     s.useDebt[t] += d / DISRUPT.perUse;
     const n = Math.floor(s.useDebt[t]);

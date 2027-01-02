@@ -110,9 +110,10 @@ add('combat', {
 
 // ---- Friendly fire ----
 add('friendly', {
-  damage: { text: "Friendly fire damage, × what an enemy would take. Burning, wear on a friend's wards and guards, and Arcane's disruption follow it. 0 = none.", reach: 'spell weapon guard', works: 'friendly.push friendly.control' },
+  damage: { text: "Friendly fire damage, × what an enemy would take. Burning, wear on a friend's wards and guards, and Arcane's disruption follow it. 0, as the game is: none.", reach: 'spell weapon guard', works: 'friendly.push friendly.control' },
   push: { text: 'How far you shove friends, × what an enemy would be: Water, Earth, weapon blows, guard waves. 0 = they stay put.', reach: '+water +earth weapon guard:bulwark guard:tide', works: 'friendly.damage friendly.control shapes.push' },
   control: { text: 'Chill and soak build-up on friends, stun and knockdown chance, and how long a javelin pins them. A freeze that does land lasts as long as ever. 0 = none.', reach: '+cold +ice +water +lightning +earth weapon:cold guard:bulwark', works: 'friendly.damage friendly.push status.chillPerRune status.shockRate status.knockRate' },
+  through: { text: "1, as the game is: your shots, beams and the cold spear's dash go through a friend in the way, and a spray loses nothing to one, while the other three here are 0. They still stop at a friend they would thaw or put out, or who holds a guard up to them. 0 = a friend stops them.", reach: 'arcane/force earth/force ice/force weapon', works: 'friendly.damage friendly.push friendly.control' },
 });
 
 // ---- Statuses ----
@@ -139,8 +140,9 @@ add('status', {
   burnFloorRate: { text: 'Burn added per second in a fire floor, per Fire rune. Ignores Fire damage.', reach: 'fire/place guard:ember', works: 'status.burnFloorTouch status.burn surface.fire' },
   burnContact: { text: 'Burn on whoever melees an Ember targe carrier. Ignores Fire damage.', reach: 'guard:ember', works: 'status.burn' },
   chillPool: { text: 'Chill needed to fill a target, × √max HP. Higher = harder to slow and freeze.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPerRune status.chillDecay status.freezeMin' },
+  chillMax: { text: "How far an enemy's chill can fill, 1 = full. Past full it slows and freezes no more, it only lasts longer: 2 = twice as long. Wizards and allies stop at 1.", reach: '+cold +ice guard:spike guard:rime', works: 'status.chillDecay status.chillPool status.chillPerRune' },
   chillPerRune: { text: 'Chill per Cold rune, per hit or per second of spray.', reach: '+cold +ice guard:spike', works: 'status.chillPool status.chillDecay combat.channelRate combat.sprayFalloff shapes.ringPower' },
-  chillDecay: { text: 'Share of a full chill that thaws each second. Too high and weak Cold never fills tough enemies.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPool status.chillPerRune surface.iceChill' },
+  chillDecay: { text: 'Share of a full chill that thaws each second. Too high and weak Cold never fills tough enemies.', reach: '+cold +ice guard:spike guard:rime', works: 'status.chillPool status.chillPerRune status.chillMax surface.iceChill' },
   chillSlow: { text: 'Slow at full chill: 0.8 = 80% slower. The first chill slows most: a third of a full one gives two thirds of the slow. Enemies also attack slower; wizards only walk slower.', reach: '+cold +ice guard:spike guard:rime enemy', works: 'status.chillPool status.chillPerRune body.walkSpeed enemy.brute.speed' },
   thawPerRune: { text: 'Chill removed per Fire rune, per hit or per second. Only the Fire left over burns.', reach: '+fire', works: 'status.chillPool status.chillPerRune status.burnShareFire' },
   iceChill: { text: "Chill per Ice rune, as a share of a Cold rune's.", reach: '+ice guard:spike', works: 'status.chillPerRune status.chillPool status.freezeMin' },
@@ -175,7 +177,7 @@ add('status', {
 // ---- Spell shapes ----
 add('shapes', {
   beamRange: { text: 'Beam range (u). Past the screen edge by default.', reach: 'arcane/force life/force', works: 'shapes.beamWidth' },
-  beamWidth: { text: 'Beam width (u). It still stops at the first target; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
+  beamWidth: { text: 'Beam width (u). It still stops at the first enemy; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
   sprayRange: { text: 'Spray range (u) with one rune.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayPerRune shapes.sprayBulb' },
   sprayPerRune: { text: 'Spray range (u) per extra rune of the main element. In healing sprays, the one mixed with Life.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
   sprayBulb: { text: "Width of a spray's far end, as a share of its range.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
@@ -222,7 +224,7 @@ add('shapes', {
   splashCharge0: { text: 'Splash size multiplier with no charge. Charging adds Splash charge k; the total stays between 0.4 and 1.6.', reach: 'earth/force', works: 'shapes.splashChargeK charge.fullSec' },
   splashChargeK: { text: 'Splash size added by a full charge. A tap adds under half. Damage stays the same.', reach: 'earth/force', works: 'shapes.splashCharge0 charge.fullSec' },
   caltropLife: { text: 'Caltrops duration (s) with one Ice.', reach: 'ice/place', works: 'shapes.lingerPerRune shapes.caltropPerU perks.lingerLife' },
-  caltropPerU: { text: 'Caltrop damage per unit walked, × Ice damage. Standing still is safe. Hurts allies.', reach: 'ice/place guard:spike', works: 'damage.ice combat.formScaling shapes.caltropLife shapes.patchRadius' },
+  caltropPerU: { text: 'Caltrop damage per unit walked, × Ice damage. Standing still is safe. Friends by friendly.damage.', reach: 'ice/place guard:spike', works: 'damage.ice combat.formScaling shapes.caltropLife shapes.patchRadius' },
   iceFlight: { text: 'Shard speed, × Missile speed.', reach: 'ice/force', works: 'shapes.missileSpeed shapes.streamArcStart shapes.streamArcBoost' },
   streamRate: { text: 'Shards a second with one Ice. DPS and HPS stay the same: more shards, each weaker.', reach: 'ice/force life/force+ice', works: 'shapes.streamPower combat.formScaling shapes.streamJitter' },
   streamPower: { text: 'Shard stream DPS multiplier.', reach: 'ice/force', works: 'damage.ice combat.channelRate combat.formScaling shapes.streamRate rhythm.upkeep' },
@@ -328,7 +330,7 @@ add('structures', {
   iceLifePerRune: { text: 'Extra duration (s) per extra Ice.', reach: 'shield/place+ice shield/area+ice', works: 'structures.iceLife' },
   iceMeltAway: { text: "The last seconds of an ice wall's life, when its HP drains away. Included in Ice life.", reach: 'shield/place+ice shield/area+ice', works: 'structures.iceLife structures.iceHp' },
   iceStab: { text: 'HP an ice wall piece loses each time it stabs someone.', reach: 'shield/place+ice shield/area+ice', works: 'structures.iceHp structures.touchPower' },
-  touchPower: { text: "Damage every 0.5 s to anyone touching an ice wall or a coated rock wall, × a full hit. Hurts allies.", reach: 'shield/place+ice shield/area+ice', works: 'damage.ice combat.formScaling' },
+  touchPower: { text: "Damage every 0.5 s to anyone touching an ice wall or a coated rock wall, × a full hit. Friends by friendly.damage.", reach: 'shield/place+ice shield/area+ice', works: 'damage.ice combat.formScaling' },
   iceMelt: { text: 'Damage multiplier for Fire hits on ice walls.', reach: 'shield/place+ice shield/area+ice +fire', works: 'structures.iceHp structures.iceHpPerRune damage.fire' },
   wallThickness: { text: "Half the thickness (u) of every wall, the room's own included.", reach: 'shield/place shield/area enemy you', works: 'structures.barrierDetour' },
   barrierDetour: { text: 'How much enemies prefer walking round a barrier over breaking it. Higher = longer detours.', reach: 'shield/place shield/area enemy', works: 'structures.wallThickness' },
@@ -347,7 +349,7 @@ add('structures', {
   coat: { text: 'Coat on each barrier piece of a quick wall; a ring or a longer line spreads the same total thinner. Bites use it up; at zero it is a plain barrier.', reach: 'shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+steam shield/area+steam', works: 'structures.coatBite structures.arcSegs structures.ringSegs' },
   coatBite: { text: 'Coat used per bite. Higher = fewer bites.', reach: 'shield/place+fire shield/area+fire shield/place+water shield/area+water shield/place+cold shield/area+cold shield/place+lightning shield/area+lightning shield/place+steam shield/area+steam', works: 'structures.coat structures.fieldBite' },
   chargePerArcane: { text: 'Magic damage each piece of a charged stone wall can store, per Arcane rune. That is what it bursts for.', reach: 'shield/place+earth+arcane shield/area+earth+arcane', works: 'structures.chargeRadius damage.arcane' },
-  chargeRadius: { text: "AoE radius (u) of a charged wall's burst. Half damage at the edge; hurts allies.", reach: 'shield/place+earth+arcane shield/area+earth+arcane', works: 'structures.chargePerArcane' },
+  chargeRadius: { text: "AoE radius (u) of a charged wall's burst. Half damage at the edge; friends by friendly.damage.", reach: 'shield/place+earth+arcane shield/area+earth+arcane', works: 'structures.chargePerArcane' },
   hedgeRegen: { text: 'Living hedge regen (HP/s per piece) per Life rune.', reach: 'shield/place+earth+life shield/area+earth+life', works: 'structures.rockHp structures.hedgeBurn' },
   hedgeBurn: { text: 'Damage multiplier for Fire hits on a living hedge.', reach: 'shield/place+earth+life shield/area+earth+life +fire', works: 'structures.rockHp structures.hedgeRegen damage.fire' },
   slabRing: { text: 'Radius (u) where the slabs circle. Enemies stop there.', reach: 'shield/self+earth' },
@@ -375,7 +377,7 @@ add('structures', {
   auraTime: { text: 'Aura duration (s), Haste and Opening included.', reach: 'sigil/self', works: 'structures.shockAura structures.auraPower structures.regenAura' },
   auraRadius: { text: 'Aura radius (u) with one rune; grows with the square root of its runes. Also how close enemies must be to see through the steam veil, whatever its runes.', reach: 'sigil/self', works: 'structures.auraFriendShare' },
   auraPower: { text: 'Damage every 0.5 s of the Fire, Ice and Steam auras, × a full hit. Fire\'s is all burn.', reach: 'sigil/self+fire sigil/self+ice sigil/self+steam', works: 'damage.fire damage.ice damage.water status.burnShareFire status.scaldShare combat.formScaling structures.auraTime structures.auraRadius structures.auraFriendShare' },
-  auraFriendShare: { text: "Share of a one-rune aura's radius where it hurts allies too, whatever its runes. 0 = never.", reach: 'sigil/self+fire sigil/self+ice sigil/self+lightning', works: 'structures.auraRadius' },
+  auraFriendShare: { text: "Share of a one-rune aura's radius where friendly fire reaches allies, whatever its runes. 0 = never.", reach: 'sigil/self+fire sigil/self+ice sigil/self+lightning', works: 'structures.auraRadius' },
   regenAura: { text: 'Healing every 0.5 s per Life rune. Wearer only.', reach: 'sigil/self+life', works: 'structures.auraTime' },
   hasteMult: { text: "Haste's walk, cast and recovery speed multiplier.", reach: 'sigil/self', works: 'perks.quickstep body.walkSpeed rhythm.windup rhythm.recovery' },
   shockAura: { text: 'Lightning aura damage every 0.5 s, × a full hit. One target at a time.', reach: 'sigil/self+lightning', works: 'damage.lightning status.shockRate structures.auraTime structures.auraFriendShare' },
@@ -574,7 +576,7 @@ add('arms', {
   shoveStun: { text: 'Retreat stun (s).', reach: 'guard:bulwark', works: 'arms.shoveRange' },
   phaseTime: { text: 'Seconds you pass through bodies during a Retreat.', reach: 'guard:prism', works: 'arms.phase' },
   flameLine: { text: "Duration (s) of the Retreat's fire line. Its burn is Burn floor touch and rate.", reach: 'guard:ember', works: 'status.burnFloorRate status.burnFloorTouch arms.flameStep' },
-  spark: { text: 'Duration (s) of the spark a Retreat leaves. Zaps every 0.5 s, allies too.', reach: 'guard:spark', works: 'arms.sparkRadius damage.lightning' },
+  spark: { text: 'Duration (s) of the spark a Retreat leaves. Zaps every 0.5 s.', reach: 'guard:spark', works: 'arms.sparkRadius damage.lightning' },
   seedHeal: { text: 'Healing where a Retreat lands, for you and allies.', reach: 'guard:leaf', works: 'arms.leafRange' },
   regrowth: { text: 'Passive HP regen a second while carried.', reach: 'guard:leaf' },
   leafBlockHeal: { text: 'HPS to nearby allies while blocking. Not you.', reach: 'guard:leaf', works: 'arms.leafRange' },
@@ -604,7 +606,7 @@ add('arms', {
   dischargePower: { text: "Parry zap damage and stun chance, × a Lightning rune's hit.", reach: 'guard:spark', works: 'damage.lightning status.shockRate arms.dischargeJumps' },
   tideWaveRange: { text: 'Parry wave range (u).', reach: 'guard:tide', works: 'arms.tideWaveHalf arms.tideWaveKnock' },
   tideWaveHalf: { text: "Half the parry wave's arc, in turns (0.125 = a 90° arc).", reach: 'guard:tide', works: 'arms.tideWaveRange' },
-  tideWaveKnock: { text: 'Parry wave knockback (8 = about 1 u). Pushes allies too.', reach: 'guard:tide', works: 'arms.tideWaveRange' },
+  tideWaveKnock: { text: 'Parry wave knockback (8 = about 1 u).', reach: 'guard:tide', works: 'arms.tideWaveRange' },
   surgeReach: { text: 'Retreat wave range (u).', reach: 'guard:tide', works: 'arms.surgeHalf arms.surgeKnock' },
   surgeHalf: { text: "Half the Retreat wave's arc, in turns (0.125 = a 90° arc).", reach: 'guard:tide', works: 'arms.surgeReach' },
   surgeKnock: { text: 'Retreat wave knockback (8 = about 1 u).', reach: 'guard:tide', works: 'arms.surgeReach' },
@@ -695,6 +697,38 @@ add('fan', {
   edge: { text: 'Share of their walk speed for that edging round.', reach: 'enemy:swarmer', works: 'fan.settle' },
 });
 
+// ---- Fighting up close ----
+add('front', {
+  any: { text: 'What goes through the Flame sword and the maul. 0 = only their own element. 1 = any runes but Life, Shield and Sigil, in place of beams and bolts. 2 = and the strongest element shapes the tapped blow: Cold goes all round you, Lightning jumps on, Arcane is a long thin line, Water shoves wide, Earth knocks goblins down, Fire reaches further.', reach: 'weapon', works: 'front.arms' },
+  infuse: { text: 'The Flame sword and the maul keep every rune they were made with, and each blow that lands on an enemy spends this share of each and hits with it. What you can\'t pay for stays out of that blow. Queued runes are cast from the hand, so no waves or fissures. 0 = blows carry one rune, free.', reach: 'weapon', works: 'front.arms' },
+  arms: { text: '1 = the Flame sword and the maul take Fire and Earth through the blade: a tap is a long blow, a hold a wave or a fissure. Earth through the maul stops anybody who is about to strike, brutes too. They cost no Binding, don\'t slow you and don\'t run out.', reach: 'weapon', works: 'front.floors' },
+  floors: { text: 'How long (s) an enemy lies on the ground when Earth through the maul catches it about to strike.', reach: 'weapon', works: 'front.arms' },
+  swing: { text: '1 = a raised guard stays up while you strike or queue runes, and every guard stops blows from its front.', reach: 'guard', works: 'front.back front.mend' },
+  back: { text: 'How long (s) a guard that breaks is down before it comes back, half whole. 0 = it is gone, and has to be conjured again.', reach: 'guard', works: 'front.mend' },
+  step: { text: 'A blow of the Flame sword or the maul at an enemy out of reach by at most this (u) carries you up to it first, but never from behind a raised guard. 0 = you swing where you stand.', reach: 'weapon', works: 'front.arms' },
+  leapBack: { text: 'How far (u) the Bulwark\'s Retreat hops back. 0 = its own short step.', reach: 'guard', works: 'front.leapRest' },
+  leapRest: { text: 'How long (s) until the Bulwark can hop back again. A blow of yours that lands makes it ready at once.', reach: 'guard', works: 'front.leapBack' },
+  feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
+  chain: { text: '1 = swings of the Flame sword and the maul one after another (at Front gear 3, of every weapon you carry) make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
+  mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
+  pays: { text: 'The Bulwark costs Concentration in place of breaking: this much for each point it holds off. Nothing while carried. Raised, it covers your front and sides, you can swing but not cast, and Concentration doesn\'t come back by itself. 0 = off.', reach: 'guard', works: 'front.swing' },
+  gear: { text: 'What you have in hand as a fight in the fights room begins: 1 = a sword of Fire and Lightning, 2 = a Bulwark too, 3 = the two weapons and the off hand you chose (I), with no runes in them. 0 = nothing. You get them from the next go on. From 2 on a Bulwark holds no Binding.', reach: 'you', works: 'front.arms' },
+});
+add('shield', {
+  blows: { text: 'How much of a blow the raised Bulwark stops while it is paid with Concentration: 1 = all of it.', reach: 'guard', works: 'front.pays' },
+  shots: { text: 'The same for an arrow or a spell that is shot: 1 = all of it.', reach: 'guard', works: 'front.pays' },
+  walk: { text: 'How fast you walk behind the raised Bulwark, as a share of your speed.', reach: 'guard', works: 'front.pays body.walkSpeed' },
+  half: { text: 'How far to either side of where you face the raised Bulwark covers, in turns: 0.25 = your front half, 0.33 = your sides too, 0.5 = all round.', reach: 'guard', works: 'front.pays' },
+  gives: { text: 'Concentration that a swing gives back when it lands on an enemy from behind the raised Bulwark, however many it hits.', reach: 'guard', works: 'front.pays' },
+  falls: { text: 'The Bulwark falls when this is all the Concentration you have left.', reach: 'guard', works: 'shield.rises' },
+  rises: { text: 'The Concentration you need before a fallen Bulwark can be raised again.', reach: 'guard', works: 'shield.falls' },
+});
+
+// ---- Enemy casters ----
+add('casters', {
+  trades: { text: '1 = each caster has one job, priests too. Fire: a burning wall across your way. Cold: a cloud that comes after you. Life: mends the big ones. Shield: a wide glass that walks before the archers. Necromancers call up the dead you beat, and when one falls they drop. 0 = shamans cast as wizards do, and priests and necromancers only shoot.', reach: 'enemy:shaman', works: 'hunt.run.shaman hunt.run.cult-priest hunt.run.necromancer' },
+});
+
 // ---- Running from enemies ----
 add('hunt', {
   'run.swarmer': { text: 'Top speed (u/s) of goblins when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:swarmer', works: 'hunt.from hunt.full enemy.swarmer.speed body.walkSpeed' },
@@ -708,6 +742,9 @@ add('hunt', {
   'run.brute': { text: 'Top speed (u/s) of brutes when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:brute', works: 'hunt.from hunt.full enemy.brute.speed body.walkSpeed' },
   'run.dead-knight': { text: 'Top speed (u/s) of dead knights when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:dead-knight', works: 'hunt.from hunt.full enemy.dead-knight.speed body.walkSpeed' },
   'run.carrier': { text: 'Top speed (u/s) of brutes with a rider when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:carrier', works: 'hunt.from hunt.full enemy.carrier.speed body.walkSpeed' },
+  'run.shaman': { text: 'Top speed (u/s) of shamans when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:shaman', works: 'enemy.shaman.speed body.walkSpeed casters.trades' },
+  'run.cult-priest': { text: 'Top speed (u/s) of sun priests when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:cult-priest', works: 'enemy.cult-priest.speed body.walkSpeed casters.trades' },
+  'run.necromancer': { text: 'Top speed (u/s) of necromancers when you get away from them. Near you, and while they cast, they go at their walk speed or stand. At or under it = they never run.', reach: 'in:hunts enemy:necromancer', works: 'enemy.necromancer.speed body.walkSpeed casters.trades' },
   'run.caster': { text: 'Top speed (u/s) of archers when you get away from them. Near you, and to back off, they go at their walk speed. At or under it = they never run.', reach: 'in:hunts enemy:caster', works: 'enemy.caster.speed enemy.caster.reach enemy.caster.bolt.keepAway body.walkSpeed' },
   from: { text: 'How far off (u) enemies break into a run. If you walk away they run sooner.', reach: 'in:hunts enemy', works: 'hunt.full' },
   full: { text: 'How far off (u) they are at top speed.', reach: 'in:hunts enemy', works: 'hunt.from' },

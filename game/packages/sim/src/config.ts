@@ -271,13 +271,15 @@ export const COMBAT = {
 };
 
 /**
- * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy.
+ * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy. The game's
+ * own rule is none (why: design/2027-01-01-no-friendly-fire); the knobs are there to try some of it.
  * `damage`: health, burning, the wear on their wards and guards, and Arcane's disruption. `push`: every shove. `control`:
  * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
  * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
  * why: code/2026-12-28-friendly-fire-in-three
+ * `through` (1 = on): while those three are 0, your shots and beams go through a friend in their way. why: design/2027-01-01-shots-go-through-friends
  */
-export const FRIENDLY = { damage: 1, push: 1, control: 1 };
+export const FRIENDLY = { damage: 0, push: 0, control: 0, through: 1 };
 
 /**
  * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
@@ -349,7 +351,7 @@ export const STATUS = {
    */
   burnFloorTouch: 6, burnFloorRate: 4, burnContact: 30,
   /**
-   * Chill is how full a body's frost pool is, 0..1. The pool holds chillPool x sqrt(max HP) frost damage, so big
+   * Chill is how full a body's frost pool is, 0..1 (an enemy's up to chillMax). The pool holds chillPool x sqrt(max HP) frost damage, so big
    * bodies take more but never become unfreezable. It drains chillDecay of the whole pool a second, even under fire,
    * so a weak source plateaus or fails on a tough body. Full chill slows by chillSlow, and the first of it slows most
    * (hit.ts chillSlowOf). Fire takes thawPerRune off a rune, times the hit's scale, and burns with what is left of it. why: design/2026-12-23-chill-is-worth-the-damage
@@ -357,6 +359,8 @@ export const STATUS = {
    * in a hit adds chillPerRune frost, times the hit's scale (a channel's per-tick share, a shard's 0.75).
    */
   chillPool: 2.5, chillPerRune: 8, chillDecay: 0.1, chillSlow: 0.8, thawPerRune: 8,
+  /** How full an enemy's pool gets, 1 being full: what is over that slows and freezes no more, it only takes longer to drain. Wizards and allies stop at 1. why: design/2027-01-01-extra-cold-lasts-longer */
+  chillMax: 1,
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full, less up to freezeDry of it the drier it is. why: design/2026-12-24-a-one-rune-freeze-pays-off */
@@ -585,9 +589,12 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
-  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2 },
+  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2, shaman: 0, 'cult-priest': 0, necromancer: 0 },
   from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, big: 0, bend: 0, hold: 1, apart: 4, abreast: 5,
 };
+
+/** `trades` 1: each enemy who casts puts a pressure of his own on you (trades.ts). 0: shamans cast as in casters.ts, and priests and necromancers only loose bolts. */
+export const CASTERS = { trades: 0 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
@@ -840,7 +847,7 @@ export const STRUCT = {
    */
   auraPower: 0.2,
   /**
-   * Damaging auras (Fire, Spike, Lightning) hit friends too, within this share of auraRadius (1.25 u: a partner at your shoulder
+   * Damaging auras (Fire, Spike, Lightning) reach friends too where FRIENDLY lets them, within this share of auraRadius (1.25 u: a partner at your shoulder
    * is caught, one two steps off is clear). Chilling, soaking, shoving and healing auras are unchanged. A first pass.
    * why: code/2026-12-21-spell-pass-d
    */
@@ -1081,3 +1088,52 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
   const k = Math.max(1, n) - 1, range = base + SHAPES.sprayPerRune * k, rb = range * (SHAPES.sprayBulb + perRune * k), c = range - rb;
   return { range, rb, tanHalf: rb / Math.sqrt(Math.max(1e-6, c * c - rb * rb)) };
 }
+
+/**
+ * A trial of fighting up close, off while `arms`, `swing`, `back` and `mend` are 0. `arms`: the Flame sword and the maul take the runes of their own element through the blade
+ * (hands.ts armBlow), cost no Binding and no walking speed, and last. `floors`: s that whoever was about to strike lies on the ground when Earth through
+ * the maul breaks it off. `swing`: a raised guard stays up while you strike, and every guard stops
+ * the blows from its front. `back`: s until a beaten guard is whole by half again, instead of being lost. `mend`: what a raised
+ * or carried guard gets back for each enemy a blow of yours lands on. `any`: with `arms`, 1 = any runes but Life, Shield and Sigil go through these
+ * weapons, in place of the aimed cast they would be; 2 = and the lead element shapes the tapped blow (hands.ts SHAPED).
+ * `infuse`: with `arms`, such a weapon keeps every rune it was made with, and a blow that lands spends this share of each and carries it; an element
+ * you can't pay for stays out of that blow, and steel alone costs nothing (hands.ts infused). Queued runes are then cast from the hand as ever.
+ * `step`: with `arms`, a blow at an enemy out of reach by no more than this (u) carries you up to it first; with nobody there you stay where you
+ * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
+ * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
+ * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
+ * `pays`: the Bulwark is a shield of your own Concentration, this much of it for each point it holds off (0 = off; below are its other numbers, SHIELD).
+ * `gear`: with `arms`, each fight to rate begins with a sword of Fire and Lightning in hand (1), and a Bulwark too (2), as if found before it (guards.ts takeGear).
+ * 3 = two weapons and an off hand of your choice, all five weapons and each with its own trick, a Prism you hold up as the Bulwark, and no guards to conjure (gear.ts, gear-blows.ts; numbers in LOADOUT).
+ * why: design/2027-01-02-weapons-you-carry, design/2027-01-01-runes-through-the-weapon, design/2027-01-02-a-shield-for-who-stays, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
+ */
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0, pays: 0, gear: 0 };
+/**
+ * The Bulwark with FRONT.pays on: nothing while carried, and raised it stops `blows` of a blow and `shots` of a shot that come within `half` (turns to
+ * either side) of where you face, and you walk at `walk` of your speed. Your Concentration doesn't come back meanwhile, but each swing that lands
+ * gives `gives` of it. It falls when `falls` is all you have left (where a ward breaks too) and can be raised again once you have `rises`. Behind it
+ * you have your hands and no spells: queued runes wait.
+ */
+export const SHIELD = { blows: 1, shots: 1, half: 0.33, walk: 0.8, gives: 8, falls: 12.5, rises: 30 };
+/**
+ * The three Strikes of such a chain (FRONT.chain: a cut, the cut back, a finisher), as shares of the weapon's own: how long each winds up and how long
+ * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.
+ */
+export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 1, 1.6], knock: [1, 1, 1.8], gap: 0.6 } as const;
+/**
+ * What you carry by choice (FRONT.gear 3). `swap`: s before you can do anything with the other weapon.
+ * `power`: what a weapon's runes land at, as a share of the sword's. `burst`, `burstR`: the burst a chain's third swing ends in, as a share of that
+ * swing's runes, and how wide (u).
+ * Sword: `blinkHit` s after a Blink next to an enemy the next swing is the third one, and if it lands gives `blinkGives` of the Blink's Concentration back.
+ * Maul: its third throws down everyone within `slamR` u for `slamDown` s, a big one (or whose wind-up it breaks) at most every `slamAgain` s.
+ * Spear: its third pushes at `spearPush` u/s; its Sweep turns in `spearSpin` s (without the trial it throws a javelin). Whip: its third jumps on to `whipJumps` more within ARMS.lashJump.
+ * Bow: an arrow flies at `shotSpeed` u/s over everybody, `shotFar` u at most, and lands on the enemy within `shotPick` u of the cursor. Shots in a row at
+ * the same one without a step, each within `shotGap` s of the last, land at `shots` of the runes' harm and `shotSteel` of its own; the last goes on.
+ * Hourglass: `glassGives` times the regen for `glassCosts` Concentration a second, from `glassNeeds` on, only in a fight.
+ */
+export const LOADOUT = {
+  swap: 0.25, burst: 0.4, burstR: 1.5, blinkHit: 1.5, blinkGives: 0.7, slamR: 2.6, slamDown: 1.2, slamAgain: 4, spearPush: 15, spearSpin: 0.3, whipJumps: 3,
+  shotSpeed: 20, shotFar: 15, shotPick: 1.8, shotGap: 2.5, glassGives: 2, glassCosts: 12, glassNeeds: 10,
+  power: { fire: 1, earth: 1, cold: 0.85, lightning: 0.6, ice: 1 } as Partial<Record<string, number>>,
+  shots: [0.7, 1.1, 1.8], shotSteel: [3, 5, 8],
+};

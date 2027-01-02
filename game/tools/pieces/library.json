@@ -1,0 +1,60 @@
+{
+  "sure": {"played": ["Played", "you fought it and rated it"], "measured": ["Measured", "scripts played it many times over, nobody has rated it"], "idea": ["Idea", "nobody has tried it"]},
+  "found": [
+    "Walls make a fight harder only when something survives your first burst. Sixteen goblins or ten skeletons cost next to nothing in every layout, indoors too.",
+    "Against sturdier groups a room with one door costs about two thirds more health than open ground: 0.73 bars against 0.44, by the trial rules in which walls and big enemies stop a Blink.",
+    "A gap has to be narrow. At 3 u it costs 0.28 bars, at 8 u it is open ground with a wall in it.",
+    "Once enemies surround you, a narrow gap still helps against goblins with shields and bows (0.32 bars against 0.54), but not against dead knights.",
+    "A second door, or a way round the wall, cost the scripts nothing extra. Either it matters less than we think, or the scripts never settled at the door in the first place.",
+    "The scripted wizard is poor at holding a place and never prepares, so what a door is worth to somebody who defends it is still a question for you."
+  ],
+  "layouts": [
+    {"id": "open", "name": "Open ground", "does": "Nothing limits you, so circling wins nearly everything. More enemies only make it longer.", "helps": "You", "asks": "Aim, and when to burst", "broken": "Enemies who cut you off; bows that lead their shots", "sure": "played", "from": "A crowd in the open 1 for fun twice, six bows in the open 2"},
+    {"id": "gap3", "name": "A narrow gap", "does": "Only a few reach you at a time, and they arrive from one side you know. The wall also stops arrows, and it stops your own shots before they are through.", "helps": "You, as long as the gap is the only way", "asks": "Block it with your body, a wall or a shield, or stand back and let them bunch up", "broken": "A way round, leaping skeletons, bows lined up with the gap, a caster mending the front", "sure": "played", "from": "A crowd at a gap: hard 2, fun 3. \"The narrow gap helped make me feel more clever\", but you didn't need it"},
+    {"id": "gap8", "name": "A wide gap", "does": "At 8 u it plays as open ground does. At 5 u it starts to matter.", "helps": "Nobody much", "asks": "Little", "broken": "Anything", "sure": "measured"},
+    {"id": "flanked", "name": "A gap with a way round", "does": "Half of them come round the end of the wall some seconds later, so holding the gap should have a time limit. The scripts lost no more than at the plain gap.", "helps": "Them, once you have settled", "asks": "When to leave the gap, or who watches the side", "broken": "", "sure": "measured"},
+    {"id": "door", "name": "A room with one door", "does": "You know where they come from, and you can't leave. Blink stops at the walls, so getting away is over after one room's length.", "helps": "You until the door is lost, then them", "asks": "Win the door early, and save something for when it breaks", "broken": "A brute or a knight who walks in and stays", "sure": "measured"},
+    {"id": "doors", "name": "A room with two doors", "does": "The same room, and no single direction is safe to burst. The scripts lost no more here than with one door, so its worth rests on your fight in the lane.", "helps": "Them", "asks": "Shut one door and fight at the other, or hold the middle", "broken": "", "sure": "measured", "near": true, "from": "The lane, open at both ends: hard 4, fun 4. You held one end with a shield and boxed in the archers at the other"},
+    {"id": "shut", "name": "Shut in with them", "does": "No door to hold and no way out. They are round you within seconds.", "helps": "Them, if they are sturdy", "asks": "Room: whom you kill first decides where you can stand", "broken": "Small enemies die to one burst here as anywhere", "sure": "measured"},
+    {"id": "pillars", "name": "A hall with pillars", "does": "Pillars break up arrows and charges. They also hide who is coming, and catch you when you back away.", "helps": "You against bows, them against everything else", "asks": "Which pillar to keep between you and the worst of them", "broken": "", "sure": "measured"},
+    {"id": "refuge", "name": "Somewhere to fall back to", "does": "Open ground first, with a walled yard behind you. Going in is a trade: one side to watch, and no way out.", "helps": "You, if you go in on purpose", "asks": "When to give up the open ground", "broken": "Whatever you can't kill at the gate", "sure": "measured"},
+    {"id": "cover", "name": "Short walls to stand behind", "does": "Cover from bows that you can also walk round. Enemies lose time going round it, and so do your shots.", "helps": "You", "asks": "Where to stand against whom", "broken": "Melee in numbers, from both sides of the wall at once", "sure": "played", "from": "Six bows among stones: 1 for fun. Archers shot into the stones while you burst through them. Bursts going through walls is what made it dull"}
+  ],
+  "breach": [
+    ["Goblins", "crowd into it and die together"],
+    ["Shieldbearers", "walk in front and soak up what you meant for the crowd"],
+    ["Skeletons", "leap past whoever blocks it"],
+    ["Brutes and dead knights", "take a whole burst and still walk in, so the gap doesn't hold them"],
+    ["Archers", "shoot through the opening, so they hold you off its middle line"],
+    ["Necromancers, shamans, priests", "stay out of sight and keep the front standing, so waiting costs you"],
+    ["Powder runners", "blow up whoever stands in it, you or them"],
+    ["Grabbers", "pull the one who blocks it out of the way"]
+  ],
+  "pieces": [
+    {"name": "A stone to hold", "kind": "Ties you to a place", "does": "Win by standing at it. Takes away circling without walls, and every enemy knows where you will be.", "sure": "played", "from": "Hard 2, fun 4. \"Probably needs to be a lot longer\", starting slow and ramping up. Two longer versions are built and wait for you"},
+    {"name": "Powder runners", "kind": "Puts a clock on it", "does": "Something that must be dealt with now, whatever else you were doing. Stretches your runes when they keep coming.", "sure": "played", "from": "Hard 2, fun 4. They must come from off the screen or out of a door"},
+    {"name": "Callers of the dead", "kind": "Puts a clock on it", "does": "Pressure that grows until you reach the caller. Good under something urgent: kegs and callers together are your hardest fight that was also fun.", "sure": "played", "from": "Kegs and bones: hard 5, 5, 4, fun 4, 4, 4"},
+    {"name": "A hedge that closes in", "kind": "Takes room away", "does": "Shrinks where you can stand. You can cut a hole for now, end it for good at a price, or live with it.", "sure": "played", "from": "Hard 3, fun 3. You liked the three ways to answer it, but the singer died at once. A version with the singer outside the ring waits for you"},
+    {"name": "Arrow volleys on marked ground", "kind": "Takes room away", "does": "Says where you can't stand, for a moment.", "sure": "played", "from": "Hard 2, fun 3. 1.3 seconds of warning was too short to work around"},
+    {"name": "Lights that bring runes back", "kind": "Pays you to go somewhere", "does": "A safer way with little power, or a detour with more. Sets when you move and where.", "sure": "measured", "from": "Built from your idea as From light to light, and waits for you"},
+    {"name": "Runes on the ground", "kind": "Pays you to go somewhere", "does": "Was meant to pull you forward. Felt like a chore.", "sure": "played", "from": "\"Very annoying more than fun\". Dropped in this form"},
+    {"name": "The war drum", "kind": "Puts a clock on it", "does": "Calls more of them from behind their line for as long as it stands: go in for it, or stay back and face whoever it calls.", "sure": "played", "from": "The far drum: hard 2, fun 3"},
+    {"name": "A place that makes you stronger", "kind": "Ties you to a place", "does": "Stand in it for power, step out to live. The stone's choice, but one you can leave. At two and a half times the harm a script loses about as much health with it as without, and is done a third sooner. At twice, going after one that moves wasn't worth it.", "sure": "measured", "from": "Built as The bright ring and The ring moves on, and waits for you"},
+    {"name": "A way you can open", "kind": "Costs you to use", "does": "A barred gate or a blocked tunnel: time and runes now, for a flank, an exit or help later.", "sure": "idea"},
+    {"name": "A door you walk back through", "kind": "Buys you time", "does": "It stands shut. You walk through it one way, nobody can follow, and no spell goes through. A brute breaks it in a few blows, so it is worth a breath and not a win.", "sure": "measured", "from": "Built into The guard post. Hiding behind two of them was lost after 43 seconds"},
+    {"name": "A hatch behind you", "kind": "Puts a clock on it", "does": "They come up in the room you hold, after it has rattled for four seconds. Ends the safety of a door held too long.", "sure": "measured", "from": "Built into The guard post, and waits for you"},
+    {"name": "A room that changes", "kind": "Takes room away", "does": "Walls that fall, a floor that floods, a door that bursts. The same room asks two questions.", "sure": "idea"},
+    {"name": "Something you can set off", "kind": "Pays you to go somewhere", "does": "Powder kegs, a hanging load, a brazier. Rewards bringing them to it.", "sure": "idea"}
+  ],
+  "starts": [
+    {"name": "Walk up to it", "does": "They haven't noticed you, so you plan an opener. It is often strong enough to win: in nine fights you spent 13 to 181 seconds preparing.", "suits": "Pillars, a camp, short walls", "sure": "played"},
+    {"name": "Time to make ready", "does": "A count, then they come. Lets you build a defence, so it only makes sense where there is something to defend. Built into One door; the scripts don't prepare, so nothing is known yet.", "suits": "One door, a narrow gap, a stone", "sure": "idea"},
+    {"name": "Straight in", "does": "They are already coming. Tests what you do by reflex.", "suits": "Two doors, shut in, open ground", "sure": "played"},
+    {"name": "Low, from another fight", "does": "Spent runes and Concentration. Turns an easy fight into a question of what is left.", "suits": "Somewhere to fall back to", "sure": "measured"}
+  ],
+  "next": [
+    "Three indoor fights are built to be played: One door (20 seconds to make ready), Two doors (straight in) and Between the pillars (you walk up to it). A script at your level wins 12, 11 and 9 of 12 today, and 8, 10 and 5 of 12 by New combat. Your ratings decide whether the three cards above are right.",
+    "Two fights with a place that makes you stronger are built too: in one it lies open to bows before two walls, in the other it moves on every 12 seconds.",
+    "Then a way you can open at a cost, in the room with one door, so giving up the door is a plan and not a loss."
+  ]
+}

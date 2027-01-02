@@ -437,7 +437,7 @@ export function spellRows(queue: readonly Element[]): HelpRow[] {
 // ---- your hands ---------------------------------------------------------------------------
 
 interface WeaponInfo { name: string; strike: string; heavy: string; special: string; specialName: string; held?: boolean }
-const SWEEP = 'Swings all the way round you, and hits friends too.';
+const SWEEP = 'Swings all the way round you.';
 /** By the weapon's element (hands.ts); 'staff' when you hold none. */
 export const WEAPONS: Record<string, WeaponInfo> = {
   staff: { name: 'Bare staff', strike: 'A light shove with your staff.', heavy: 'A big shove. Hold it longer to shove harder.', specialName: 'Sweep', special: SWEEP },
@@ -449,7 +449,7 @@ export const WEAPONS: Record<string, WeaponInfo> = {
   sigil: { name: 'Plain blade', strike: 'A plain slash.', heavy: 'A much harder, longer slash.', specialName: 'Sweep', special: SWEEP },
   fire: { name: 'Flame sword', strike: 'A slash that sets the target alight.', heavy: 'Sends a wave of flame rolling forward.', specialName: 'Sweep', special: SWEEP },
   earth: { name: 'Stone maul', strike: 'A slow, heavy blow that often knocks down.', heavy: 'Splits the ground in a line and often knocks down whoever is on it.', specialName: 'Sweep', special: SWEEP },
-  ice: { name: 'Ice bow', strike: 'A very quick arrow of ice.', heavy: 'One big arrow that goes through everyone in line. Draw longer for a bigger one.', specialName: 'Hail', special: 'Rains ice at the cursor. It hits friends too.' },
+  ice: { name: 'Ice bow', strike: 'A very quick arrow of ice.', heavy: 'One big arrow that goes through everyone in line. Draw longer for a bigger one.', specialName: 'Hail', special: 'Rains ice at the cursor.' },
 };
 
 interface GuardInfo { name: string; el: Element; defend: string; retreatName: string; retreat: string; dist: number }

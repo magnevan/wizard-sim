@@ -6,6 +6,7 @@ import {
 } from '../src';
 import { applyHit, addKnock } from '../src/hit';
 import { drum, aimAt, conjure as drumConjure, inputs, put, run } from './drum-play';
+import { friendlyFire } from './friendly-fire';
 
 const HOP: Partial<PlayerInput> = { buttons: BTN.weapon, aimX: Math.round(3 / AIM_UNIT) };
 const HURT = new Uint8Array(11);
@@ -65,7 +66,7 @@ describe('the hop', () => {
     }
   });
 
-  it("a partner's blade goes past a hopping wizard, and cuts one who stands there", () => {
+  it("a partner's blade goes past a hopping wizard, and cuts one who stands there", () => { friendlyFire();
     const hurt = (hops: boolean): number => {
       const w = createWorld(1, 2, { room: 'sanctum', dummies: false });
       step(w, inputs({}));

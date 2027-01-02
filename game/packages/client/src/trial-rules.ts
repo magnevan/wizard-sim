@@ -1,11 +1,12 @@
 /**
  * Trials of other rules as one switch, for the fights room (challenge-panel.ts): the same fight by today's rules or by a trial's.
  * A trial is a set of knobs of the Tune panel and nothing else, so a recording and a report carry it as they do any other tuning.
- * It is on for the fights room alone: never saved with the player's own tuning, and put back on leaving the room or as a match starts.
+ * It is on for the fights room and its lobby alone: never saved with the player's own tuning, and put back on leaving them or as a match starts.
+ * In a match whoever leads picks one, and it goes to every page with the match's tuning (net/netplay.ts). why: code/2027-01-02-a-trial-goes-with-the-matchs-tuning
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
-import { findTunable } from '@wizard-sim/sim';
-import { NEW_COMBAT, SETS } from './tune/sets';
+import { findTunable, type Tunable } from '@wizard-sim/sim';
+import { NEW_COMBAT, NEW_COMBAT_1, SETS } from './tune/sets';
 
 export interface Trial {
   /** Kept in ratings: never give it to another trial, nor change what `set` does once somebody has rated with it. */
@@ -32,9 +33,22 @@ const SLOWER = {
 
 const JOIN = { 'hunt.block': 12, 'hunt.big': 2.5, 'hunt.bend': 25, 'enemy.dead-knight.charge.damage': 13, 'enemy.cult-bruiser.charge.damage': 7 };
 
+/** why: design/2027-01-01-runes-through-the-weapon */
+const FRONT_LINE = { 'front.arms': 1, 'front.swing': 1, 'front.back': 4, 'front.mend': 4 };
+/** Another way for the same arms: they spend the runes they are made with, and your spells stay in your hand. */
+const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25, 'front.step': 2.5, 'front.leapBack': 3, 'front.feel': 1, 'front.chain': 1, 'front.gear': 1 };
+
+/** The same, and the Bulwark is held up with Concentration. why: design/2027-01-02-a-shield-for-who-stays */
+const PAID = { ...BUILT, 'front.pays': 0.5, 'front.gear': 2 };
+
+/** Weapons and off hands you choose, each with a trick of its own. why: design/2027-01-02-weapons-you-carry */
+const CARRIED = { ...PAID, 'front.gear': 3 };
+type Tuning = Readonly<Record<string, number>>;
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
-  { id: 'new-combat', name: NEW_COMBAT.name, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT.set },
+  { id: 'new-combat-casters', name: NEW_COMBAT.name, says: 'Enemies surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them; where one lands its elements go off. Each caster has one job: a wall of fire across your way, a frost cloud that comes after you, mending the big ones, a wide glass before the archers, or calling up the dead you have beaten. Extra Cold makes enemies stay slowed for longer, up to 20 seconds.', set: NEW_COMBAT.set },
+  { id: 'new-combat', name: `${NEW_COMBAT.name}, casters as before`, says: 'Small ones, archers and big ones surround you, and the big ones\' charge turns after you for half the harm. Long Blinks cost more, and rock, walls and big enemies stop them. A Blink\'s elements go off where you land, harder the farther you came, and each enemy they hit gives 10 Concentration back and keeps you from the next Blink for a second, 4 at most, and slows your walk until then.', set: NEW_COMBAT_1 },
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
@@ -47,6 +61,14 @@ export const TRIALS: readonly Trial[] = [
   { id: 'small-surround', name: 'Small ones surround you', says: 'The twelve nearest of the small ones after you (goblins, skeletons, cultists, shades, wolves) run to get all the way round you, and close in together once you have no wide way out. The rest make a second ring further off. Rocks and walls count as closed.', set: { 'hunt.block': 12 } },
   { id: 'all-surround', name: 'Everyone surrounds you', says: 'Small ones surround you and Archers surround you, together.', set: { 'hunt.block': 12, 'hunt.round': 1, 'hunt.ring': 1 } },
   { id: 'big-surround', name: 'Big ones join in', says: 'As Small ones surround you. Dead knights and cult bruisers come at you from different sides. Their charge keeps them coming while they get ready, turns a little after you, and doesn\'t carry them on once they are past you, so it mostly strikes. It hurts half as much.', set: JOIN },
+  { id: 'front-line', name: 'Sword, maul and shield', says: 'The Flame sword and the maul take their own runes through the blade: tap for a long blow, hold for a wave. Earth through the maul stops a brute\'s slam. You can strike from behind a raised shield, and one that breaks comes back after 4 seconds, sooner whole if you strike.', set: FRONT_LINE },
+  { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name}, casters as before, and as Sword, maul and shield.`, set: { ...NEW_COMBAT_1, ...FRONT_LINE } },
+  { id: 'sword-in-hand', name: 'Runes built into the sword', says: 'You begin each go with a sword of Fire and Lightning in hand. Sigil and other runes on Weapon make one of those runes instead, or a maul with Earth and no Fire. Every hit that lands spends a quarter of each and carries them: Lightning jumps on, Cold goes all round you, Arcane is a long thin cut, Water shoves, Fire burns. Keep swinging and the swings chain: a cut, a cut back, then a slower finisher that hits harder and spends more. What you lack stays out of the hit, and a spin is bare steel. A swing at an enemy just out of reach carries you the last step to him. Your spells are cast as ever. You can strike from behind a raised shield, and one that breaks comes back. With it, Shift + RMB hops back, and again once a blow of yours has landed.', set: BUILT },
+  { id: 'sword-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name}, casters as before, and as Runes built into the sword.`, set: { ...NEW_COMBAT_1, ...BUILT } },
+  { id: 'shield-holds', name: 'A sword of your runes, and a shield you hold up', says: 'As Runes built into the sword, and you begin with a shield too, the Bulwark, which runs on your Concentration. Hold Space to raise it. It takes no Binding. It stops blows and arrows from the front and the sides, for half as much Concentration as a ward would take, and does nothing from behind or while lowered. While it is up you hold your ground, so a swing doesn\'t carry you up to anybody, you walk a little slower, and you can swing but not cast or Blink, and Concentration comes back only from swings that land, 8 each (not from a Sweep). It falls when you run out, and can be raised again once you have 30. It has no parry.', set: PAID },
+  { id: 'holds-new-combat', name: 'New combat, with a sword of your runes and a shield you hold up', says: `As ${NEW_COMBAT.name}, casters as before, and as A sword of your runes, and a shield you hold up.`, set: { ...NEW_COMBAT_1, ...PAID } },
+  { id: 'carried-new-combat', name: 'New combat, with weapons you choose', says: `As ${NEW_COMBAT.name}, casters as before, and you carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. No weapon or shield takes a Binding, and none is conjured.`, set: { ...NEW_COMBAT_1, ...CARRIED } },
+  { id: 'carried', name: 'Weapons you choose', says: 'You carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. Otherwise today\'s rules.', set: CARRIED },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];
@@ -57,9 +79,29 @@ export const trialNamed = (id: string): Trial | undefined => TRIALS.find((t) => 
 const BESIDE = [...new Set(SETS.flatMap((s) => Object.keys(s.set)))].filter((id) => !KNOBS.includes(id));
 
 /** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise or one of the panel's sets changes more. */
-export function rulesOn(): Trial | null {
-  if (BESIDE.some((id) => { const k = findTunable(id)!; return k.get() !== k.def; })) return null;
-  return [TODAY, ...TRIALS].find((t) => KNOBS.every((id) => { const k = findTunable(id)!; return k.get() === (t.set[id] ?? k.def); })) ?? null;
+export const rulesOn = (): Trial | null => among((k) => k.get());
+/** The same of a tuning that need not be on. */
+export const rulesIn = (map: Tuning): Trial | null => among((k) => map[k.id] ?? k.def);
+/** (asked in every frame, so the knobs are looked up once) */
+let knobs: { of: Tunable[]; beside: Tunable[] } | null = null;
+function among(at: (k: Tunable) => number): Trial | null {
+  knobs ??= { of: KNOBS.map((id) => findTunable(id)!), beside: BESIDE.map((id) => findTunable(id)!) };
+  if (knobs.beside.some((k) => at(k) !== k.def)) return null;
+  const now = knobs.of.map((k) => [k.id, k.def, at(k)] as const);
+  return [TODAY, ...TRIALS].find((t) => now.every(([id, def, v]) => v === (t.set[id] ?? def))) ?? null;
+}
+
+/** The tuning `own` under a trial's rules, as playBy would leave it. */
+export function ruledBy(own: Tuning, t: Trial): Record<string, number> {
+  const out = { ...own };
+  for (const id of [...KNOBS, ...BESIDE]) delete out[id];
+  return { ...out, ...t.set };
+}
+/** `own` was under a trial as `was`, and then the host turned it to `now`: what is their own of that. A knob that stands as the trial had it is as it was before, but for a tuning all emptied (the Tune panel's Reset all). */
+export function ownAfter(own: Tuning, was: Tuning, now: Tuning): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of new Set([...Object.keys(own), ...Object.keys(was), ...Object.keys(now)])) { const v = now[id] === was[id] ? own[id] : now[id]; if (v !== undefined) out[id] = v; }
+  return out;
 }
 
 /** The knobs the switch has turned: what each was before, and what it was turned to. */

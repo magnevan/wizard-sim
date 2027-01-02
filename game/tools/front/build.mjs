@@ -1,0 +1,14 @@
+// Sword and shield on a phone: writes index.html and the game's rules as one script (front.js) to a folder, ready to publish.
+// node tools/front/build.mjs [--out shots/front]
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { rolldown } from 'rolldown';
+
+process.chdir(join(dirname(fileURLToPath(import.meta.url)), '../..'));
+const at = process.argv.indexOf('--out'), out = at < 0 ? 'shots/front' : process.argv[at + 1]; mkdirSync(out, { recursive: true });
+/** Only the bare field's layout goes along; the others are some 30 MB. */
+const bare = { name: 'bare', load: (id) => (/rooms\/[^/]+\.gen\.ts$/.test(id) && !/(foes|loaders|sanctum|survive|rooms)\.gen\.ts$/.test(id) ? 'export const ROOM = null;' : null) };
+const b = await rolldown({ input: 'tools/front/front.ts', platform: 'browser', logLevel: 'silent', plugins: [bare] }), r = await b.write({ file: join(out, 'front.js'), format: 'esm', codeSplitting: false, minify: true });
+copyFileSync('tools/front/index.html', join(out, 'index.html'));
+console.log(`${out}: ${(r.output[0].code.length / 1e6).toFixed(1)} MB`);

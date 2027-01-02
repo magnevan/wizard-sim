@@ -37,6 +37,7 @@ import { charging, slamRolling, windupOf,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
   isVidar,
+  pieceWall,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -319,7 +320,9 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      if (w.post && !w.piece && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
+      if (pieceWall(w, k)) continue; // (a made room's: view3d/set-piece.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {
@@ -552,7 +555,7 @@ export class Standins {
       if (!frost && !b.burn[i] && !b.wet[i] && !b.stun[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
       if (frost && b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
-      else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * b.chill[i]);
+      else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * Math.min(1, b.chill[i]));
       if (flames(w, i)) {
         const P = palOf(EL.fire);
         for (let p = 0; p < 5; p++) { const ph = (t * 1.6 + hash(p, i)) % 1, a = hash(p, i, 1) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * r * 0.7, g + h * (0.3 + 0.7 * ph), y + Math.sin(a) * r * 0.7, 0.22 * (1 - ph) + 0.06, ph < 0.4 ? P.light : P.mid, 1 - ph); }
@@ -613,7 +616,7 @@ export class Standins {
 
   /**
    * Where a rock held charging would splash: its true size, on whoever or whatever it would strike. The part the hit reaches is
-   * marked in full, and past it a fainter edge round what only gets the status. Everyone sees it, since a splash hurts friends too.
+   * marked in full, and past it a fainter edge round what only gets the status. Everyone sees it, so that a friend knows what is about to be hit.
    */
   private splashMark(w: World, i: number, own: boolean): void {
     const spec = specOf(w, i), m = heldSplash(w, i, spec, Math.min(1, w.seats.chanTicks[i] / chargeTicks(spec)));

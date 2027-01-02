@@ -16,15 +16,15 @@ describe('the scenario registry', () => {
   });
 
   it('has only rooms with a kit scene, and the finished stories', () => {
-    expect(SCENARIOS.filter((s) => s.kind !== 'story').map((s) => s.id).sort()).toEqual(['barrow', 'bell', 'buildings', 'challenge', 'class', 'court', 'district', 'drum', 'flame', 'foes', 'furrow', 'ice', 'infirmary', 'lake', 'land', 'lengths', 'oath', 'opening', 'pit', 'portals', 'practice', 'sledge', 'stag', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wide', 'wilds']);
+    expect(SCENARIOS.filter((s) => s.kind !== 'story').map((s) => s.id).sort()).toEqual(['barrow', 'bell', 'buildings', 'challenge', 'class', 'court', 'district', 'drum', 'flame', 'foes', 'furrow', 'ice', 'infirmary', 'lake', 'land', 'lengths', 'lobby', 'oath', 'opening', 'pit', 'portals', 'practice', 'sledge', 'stag', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wide', 'wilds']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
   it('offers the game first and then the tests, and keeps outdated rooms reachable by URL only', () => {
-    expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
+    expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'challenge', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
     const stories = LAND_STORIES.map((s) => `story.${s.id}`);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', ...stories, 'challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'class', 'pit', 'oath', 'bell', 'portals', 'trip']);
-    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Stories', stories], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'class', 'pit', 'oath', 'bell', 'portals', 'trip']]]);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', ...stories, 'lobby', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'class', 'pit', 'oath', 'bell', 'portals', 'trip']);
+    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Stories', stories], ['Tests', ['lobby', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'class', 'pit', 'oath', 'bell', 'portals', 'trip']]]);
     expect(OFFERED.filter((s) => s.blurb.length > 80).map((s) => s.id)).toEqual([]); // one line each
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });
@@ -52,8 +52,11 @@ describe('the scenario registry', () => {
     expect(fromLocation('?ally=1', '#court').ally).toBe(true);
     expect(fromLocation('?room=nowhere', '').scenario.id).toBe('opening');
     expect(fromLocation('?room=sanctum', '').scenario.id).toBe('opening');
+    // the fights to rate begin in the hall, except by a link to one of them
+    expect(fromLocation('', '#challenge').scenario.id).toBe('lobby');
+    expect(fromLocation('?at=two-stones', '#challenge').scenario.id).toBe('challenge');
     // and back: the anchor a switch writes reads as the same place
-    for (const s of SCENARIOS) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
+    for (const s of SCENARIOS.filter((q) => q.id !== 'challenge')) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
   });
 
   it('turns a room name from the network into a safe room', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BARROW_DOORS, BARROW_ROOMS, BTN, EL, KIND, MAX_SEATS, NO_INPUT, T, barrowNow, compile, createWorld, doorShut, goodsTaken, nicheOpen, roomSeen, spawnEnemy, startBarrow, step, walledOff, type World,
+  ARCH, BARROW_DOORS, BARROW_ROOMS, BTN, EL, KIND, MAX_SEATS, NO_INPUT, T, barrowNow, compile, createWorld, doorShut, goodsTaken, inLightRoom, nicheOpen, roomEntered, roomSeen, shutLightRoom, spawnEnemy, startBarrow, step, walledOff, type World,
 } from '../src';
 import { fireSpell } from '../src/effects';
 
@@ -75,9 +75,44 @@ describe('the barrow', () => {
     put(w, -24, 9); run(w, 3);
     expect(w.bodies.hp[0]).toBeLessThan(w.bodies.maxHp[0]);
   });
-  it('has nobody in a room before you, and the dead climb out behind you in the gallery', () => {
+  it('shows a room, and who waits in it, before you step in, and not past a wall or a shut door', () => {
+    for (const [room, x, y, from] of [['gallery', -18, 10, -28], ['tomb', 15, 10, 3]] as const) {
+      const w = make(); empty(w); w.enc.state[1] |= 1 << 6; put(w, from, y); run(w, 0.1);
+      expect(roomSeen(w, room), room).toBe(false);
+      put(w, x, y); run(w, 0.1);
+      expect(roomSeen(w, room), room).toBe(true); expect(roomEntered(w, room), room).toBe(false);
+    }
+    const w = make(); startBarrow(w, 'hall'); put(w, 4, 7); run(w, 0.1);
+    expect(roomSeen(w, 'hall')).toBe(false);   // right behind its wall
+    put(w, 16, 7); run(w, 0.1);
+    expect(roomSeen(w, 'hall')).toBe(true);
+    const at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]); run(w, 3);
+    expect(at.length).toBe(6);   // (with the tomb's knight)
+    expect(foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]])).toEqual(at);
+    put(w, -5, -6); run(w, 0.1);
+    expect(roomSeen(w, 'last')).toBe(false);   // its door is shut
+  });
+  it('lets those in the gallery wait for you, and wakes them by a hit', () => {
+    const w = make(); empty(w); put(w, -16, 10); run(w, 0.1);
+    const at = foes(w).map((i) => w.bodies.x[i]); run(w, 2);
+    expect(at.length).toBe(2); expect(foes(w).map((i) => w.bodies.x[i])).toEqual(at);
+    w.bodies.hp[foes(w)[0]] -= 1; run(w, 2);
+    foes(w).forEach((i, k) => expect(w.bodies.x[i]).toBeLessThan(at[k] - 1));
+  });
+  it('wakes the rest of a room when one of them is killed at a blow from outside', () => {
+    const w = make(); empty(w); put(w, -16, 10); run(w, 0.1);
+    const [one, other] = foes(w), x = w.bodies.x[other];
+    w.bodies.hp[one] = 0; run(w, 2);
+    expect(w.bodies.x[other]).toBeLessThan(x - 1);
+  });
+  it('gets a friend up after a fight though the next room is seen already', () => {
+    const w = make(2); startBarrow(w, 'hall'); put(w, 16, 7); run(w, 0.1);
+    expect(foes(w).length).toBeGreaterThan(0);
+    w.bodies.hp[1] = 0; run(w, 0.1); w.wilds!.out[1] = 1; w.wilds!.lain[1] = 5; run(w, 0.1);
+    expect(w.bodies.downed[1]).toBe(0);
+  });
+  it('has the dead climb out behind you in the gallery', () => {
     const w = make(); empty(w);
-    expect(roomSeen(w, 'gallery')).toBe(false);
     put(w, -9, 10); run(w, 0.1);
     expect(foes(w).length).toBe(2);
     expect(nicheOpen(w, 0)).toBe(false);
@@ -103,7 +138,7 @@ describe('the barrow', () => {
     put(w, -20, -8); run(w, 0.1);
     expect(barrowNow(w)).toBe('out');
     put(w, -24, -8); run(w, 2);
-    expect(roomSeen(w, 'hall')).toBe(false);   // up the stairs it starts over
+    expect(roomEntered(w, 'hall')).toBe(false);   // up the stairs it starts over
   });
   it('lets those in the hall wait until it shuts, somebody comes near or one is hurt', () => {
     const w = make(2); startBarrow(w, 'hall'); put(w, 16, -2.5); put(w, 15.2, 5.5, 1); run(w, 0.1);
@@ -146,8 +181,8 @@ describe('the barrow', () => {
   it('starts the hall over, shut in with nobody, when everybody has fallen in it', () => {
     const w = make(); startBarrow(w, 'hall'); put(w, 10, -3); run(w, 0.2);
     expect(doorShut(w, 'south')).toBe(true);
-    for (let k = 0; k < T(20) && roomSeen(w, 'hall'); k++) { w.bodies.hp[0] = Math.min(w.bodies.hp[0], 0); step(w, none); }
-    expect(roomSeen(w, 'hall')).toBe(false); expect(doorShut(w, 'south')).toBe(false);
+    for (let k = 0; k < T(20) && roomEntered(w, 'hall'); k++) { w.bodies.hp[0] = Math.min(w.bodies.hp[0], 0); step(w, none); }
+    expect(roomEntered(w, 'hall')).toBe(false); expect(doorShut(w, 'south')).toBe(false);
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]); expect(w.bodies.y[0]).toBeGreaterThan(BARROW_DOORS.south[1]);
   });
   it('keeps its find behind the knight', () => {
@@ -161,5 +196,26 @@ describe('the barrow', () => {
   it('has every room inside its map', () => {
     const w = make();
     for (const [x0, y0, x1, y1] of Object.values(BARROW_ROOMS)) for (const [x, y] of [[x0 + 1.5, y0 + 1.5], [x1 - 1.5, y1 - 1.5], [(x0 + x1) / 2, (y0 + y1) / 2]]) expect(w.def.terrain[Math.floor((y + w.def.h / 2) / 0.5)][Math.floor((x + w.def.w / 2) / 0.5)]).toBe('.');
+  });
+});
+
+describe('the room to try the light in', () => {
+  it('is open all through, and nobody in it fights, whatever you do', () => {
+    const w = createWorld(5, 1, { room: 'barrow', checkpoint: 'light' }), at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
+    expect(at.length).toBe(5);
+    for (const r of Object.keys(BARROW_ROOMS) as (keyof typeof BARROW_ROOMS)[]) expect(roomSeen(w, r)).toBe(true);
+    expect(doorShut(w, 'south') || doorShut(w, 'west')).toBe(false);
+    const hp = w.bodies.hp[0], i = foes(w)[1];
+    put(w, w.bodies.x[i] + 1, w.bodies.y[i]); w.bodies.hp[i] -= 1; run(w, 8);
+    expect(w.bodies.hp[0]).toBe(hp);
+    for (let k = 0; k < 3; k++) { w.bodies.hp[0] = -5; run(w, 6); expect(w.bodies.hp[0], `fall ${k}`).toBeGreaterThan(0); }
+    put(w, -24, -8); run(w, 4);   // (on the stairs, where the barrow starts over)
+    expect(inLightRoom(w)).toBe(true);
+    shutLightRoom(w, true); run(w, 0.1);
+    expect(doorShut(w, 'south') && doorShut(w, 'west')).toBe(true);
+    kill(w); run(w, 20);
+    expect(foes(w).length).toBe(0); expect(doorShut(w, 'south')).toBe(true);
+    shutLightRoom(w, false); run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(false);
   });
 });

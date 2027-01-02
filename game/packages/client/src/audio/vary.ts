@@ -274,6 +274,22 @@ export const TAKES = {
   'pot-pulled': [0.92, 0.83, 1.41],
   'watchman-falls': [1.03, 0.97, 1.00],
   'troll-eats': [1.17, 0.85, 1.00, 1.42, 1.20, 0.70],
+  'blow-catch': [1, 1, 1, 1, 1],
+  'blow-chips': [1, 1, 1, 1, 1],
+  'blow-cleave': [1, 1, 1, 1, 1, 1],
+  'blow-cross': [1, 1, 1, 1, 1, 1],
+  'blow-crush': [1, 1, 1, 1, 1, 1],
+  'blow-cut': [1, 1, 1, 1, 1, 1],
+  'blow-return': [1, 1, 1, 1, 1, 1],
+  'blow-scatter': [1, 1, 1, 1],
+  'blow-smash': [1, 1, 1, 1, 1, 1],
+  'blow-thrust': [1, 1, 1, 1, 1],
+  'blow-jab': [1, 1, 1, 1, 1],
+  'blow-lunge': [1, 1, 1, 1, 1],
+  'blow-crack': [1, 1, 1, 1, 1],
+  'blow-snap': [1, 1, 1, 1, 1],
+  'blow-whipcrack': [1, 1, 1, 1, 1],
+  'arm-swap': [1, 1, 1, 1, 1],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

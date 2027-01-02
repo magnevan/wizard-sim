@@ -6,11 +6,15 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 | Flag | What it does |
 | --- | --- |
-| `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
+| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `sword` the same and swinging on, `arms` with the weapon alone (to compare or record weapons: the others land a few blows and win by their spells), `charge` in with a Blink that hits whoever it lands among |
+| `--secs 420` | When a fight is given up as unfinished (180 if left out). Raise it for slow wizards and long fights, or unfinished fights look like lost ones |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
+| `--made fight.json,...` | Fights in no list, as the game master writes them ([how](../../../.claude/skills/game-master/fights.md)), instead of `--fights`. Says what is wrong with one that can't be played |
+| `--players 2` | How many wizards fight together; a `--made` fight's own number if left out. Each plans as if the other stood still, and nobody gets the other up, so they do worse together than two people. `lost` is the mean of both, `falls` the sum; not with `--film` |
+| `--trial new-combat` | Plays by the rules of a trial (`packages/client/src/trial-rules.ts`) |
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |
-| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way |
+| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way, and `{"shield":"SE"}` holds a guard up before whoever is near |
 | `--rules '{"STRUCT.hasteMult":1.5}'` | Plays by other numbers for this run: any in a table of `packages/sim/src/config.ts` by its path, an enemy's as `ARCHETYPES.dead-knight.charge.damage`, `runes` for how many of each element the wizard has (Sigil and Shield stay), `tough` for times everybody's health. With `--tape` only numbers that Tune has: the recording keeps those and plays by them. |
 | `--film folder` | Writes a film of each fight ([storyboards](../fights/README.md)), and a page that plays the first try of each side by side: serve the folder and open it |
 | `--tape folder` | Writes a recording of each fight, which `npm run recording` makes into a page that draws it as the game does, and `replayLeg` (`packages/client/src/match-replay.ts`) plays again exactly on the same build |
@@ -19,7 +23,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 **It plays with a mouse:** there is one cursor, it takes time to get anywhere, and the wizard walks only towards it. So it can't walk sideways while it casts; to dodge, it lets go of the spell.
 
-**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. They share the plans of `player`, the only one measured from a person; how much quicker `good` and `expert` are, and how much slower `fair` and `new`, is a guess. All but `best` know only of enemies the screen shows, where they saw them a moment ago; with nobody in sight they walk towards where the nearest one really is. None knows that more are coming. `player` is fitted by hand to one player's pace and losses, not to which spells they like; `like.mjs` says how close it comes.
+**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. They share the plans of `player`, the only one measured from a person; how much quicker `good` and `expert` are, and how much slower `fair` and `new`, is a guess. `master` is there to find out whether a fight can be won at all and which ways of playing are strong: a person's hands and eyes, any mix of runes, no misjudging ([what it found](../../../docs/explorations/2027-01-01-a-very-strong-wizard.md)). All but `best` know only of enemies the screen shows, where they saw them a moment ago; with nobody in sight they walk towards where the nearest one really is. None knows that more are coming. `player` is fitted by hand to one player's pace and losses, not to which spells they like; `like.mjs` says how close it comes.
 
 **`people.json`** holds what the same watcher (`watch.ts`) counted in that player's replayed fights. Replays only fit the build they came from.
 

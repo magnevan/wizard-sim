@@ -7,6 +7,7 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import { rules, type Element } from '@wizard-sim/rules';
+import { storage } from './storage';
 
 /** The ten keys, in keyboard order: the top row, then the bottom row (its stagger is the HUD's). */
 export const KEY_ROWS: readonly (readonly string[])[] = [['Q', 'W', 'E', 'R', 'T'], ['A', 'S', 'D', 'F', 'G']];
@@ -82,4 +83,4 @@ export class RuneKeys {
 }
 
 /** The one the game uses, kept in the browser. */
-export const runeKeys = new RuneKeys(typeof localStorage === 'undefined' ? null : localStorage);
+export const runeKeys = new RuneKeys(storage());

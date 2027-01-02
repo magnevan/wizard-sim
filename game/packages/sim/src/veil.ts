@@ -55,16 +55,16 @@ export function hiddenFrom(w: World, i: number, t: number): boolean {
   if (dist > fogSight(w, t) + b.r[i]) return true;
   // the veil is a cloud round the wearer: an enemy close to them sees, however wide more runes make the cloud
   if (steamVeil(w, t) && dist > STRUCT.auraRadius + b.r[i]) return true;
-  const z = w.zones;
+  const z = w.zones, zones = z.type;
   for (let k = 0; k < MAX_ZONES; k++) {
-    if (z.type[k] !== ZONE.steam) continue;
+    if (zones[k] !== ZONE.steam) continue;
     if (len(b.x[t] - z.x[k], b.y[t] - z.y[k]) <= z.r[k] && len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k]) return true;
   }
   // a Steam-coated field of t's team between them
   if (dist > 1e-6) {
-    const wl = w.walls, dx = (b.x[t] - b.x[i]) / dist, dy = (b.y[t] - b.y[i]) / dist;
+    const wl = w.walls, type = wl.type, dx = (b.x[t] - b.x[i]) / dist, dy = (b.y[t] - b.y[i]) / dist;
     for (let k = 0; k < MAX_WALLS; k++) {
-      if (!steamField(w, k) || b.team[wl.owner[k]] !== b.team[t]) continue;
+      if (type[k] !== WALL.curtain || !steamField(w, k) || b.team[wl.owner[k]] !== b.team[t]) continue;
       const d = rayHitsSeg(b.x[i], b.y[i], dx, dy, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
       if (d >= 0 && d <= dist) return true;
     }

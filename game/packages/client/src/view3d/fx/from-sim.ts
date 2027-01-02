@@ -460,7 +460,9 @@ export const isLifeSpring = (w: World, k: number): boolean => w.zones.type[k] ==
 export const inFlight = (w: World, j: number): boolean => !!w.missiles.alive[j] && !w.missiles.wait[j];
 
 /** Missile slot j holds an archer's arrow or a great crossbow's bolt (in flight, or one that has just ended: a dead slot keeps what it held). */
-export const isArrow = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.arrow || w.missiles.type[j] === MISSILE.great;
+export const isArrow = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.arrow || w.missiles.type[j] === MISSILE.great || isShot(w, j);
+/** The arrow of a bow you carry (sim gear-blows.ts), which flies over everybody onto one of them. */
+export const isShot = (w: World, j: number): boolean => w.missiles.type[j] === MISSILE.shot;
 
 /** Zone slot k is a zone of type `type` with life left. */
 export const liveZone = (w: World, k: number, type: number): boolean => w.zones.type[k] === type && w.zones.life[k] > 0;

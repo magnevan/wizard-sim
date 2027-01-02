@@ -8,7 +8,12 @@ npm install
 npm run dev            # http://localhost:5187: the dev landing page (scenarios, lab links); http://localhost:5187/#practice or any ?query is the game in 3D (index.html). Hold LMB to walk, QWER ASDFG elements, RMB to Force cast, Esc to clear (empty queue: the menu); ?runes=1 gives runes in the court
 npm run dev:lan        # the same, reachable from other machines on the network (for a second player)
 npm run gm -- look      # the live game master (skill: game-master): the trip being played on the dev server as text; also wait, fight, foes, players, knobs [words] (the Tune panel's numbers), do <move> --why "...", say "..."
+npm run gm -- make f.json --why "..."  # at the fights to rate: the next fight for whoever plays, friends too; try f.json [n] [skills] [--rules <trial>] [--players 2] has scripted wizards fight it first; ratings: what they have said of fights
 npm run check          # typecheck all packages + every test (sim determinism, rules sync, purity)
+node scripts/test-times.mjs <report.json>  # writes test-times.json, by which GitHub's machines share the test files; a report: npx vitest run
+                       # --reporter=json --outputFile=shots/tmp/tests.json. Again when the three `tests` jobs drift minutes apart
+node scripts/carry-over.mjs [room ...]  # does what one match leaves behind in the page change the next, or one beside it? Run it after
+                       # adding anything the sim keeps outside a world's state; a minute and a half for every room
 npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
 npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one
@@ -20,7 +25,7 @@ npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens 
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter closes it and sends what it
                        # showed while play goes on (slow, refused, tried again) and the match log in it replays, the GitHub button opens the issue
-npm run check:fights   # build, then the fights to rate in headless Chrome: alone (list, questions, rating, watching back, a report that fails and goes on the
+npm run check:fights   # build, then the fights to rate in headless Chrome: alone (the book in the hall, its rules, questions, rating, watching back, a report that fails and goes on the
                        # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
 npm run fight-log -- [ids]         # each made fight's ratings and notes in order, with the changes to the game that touch it in between
@@ -91,9 +96,12 @@ npm run balance        # the balance harness: measures every common spell and bo
 node tools/fights/board.mjs <groups.json> <out.html> # filmed fights as storyboards on one page (tools/fights/README.md)
 node tools/fights/pressures.mjs <films> # what a filmed fight asked of the wizard: each pressure, best and worst moment, ending (tools/fights/README.md)
 node tools/wizard/run.mjs --skills player,expert --fights two-stones --n 4 # made fights played by a wizard that thinks ahead, at a level of skill (tools/wizard/README.md)
+node tools/pieces/run.mjs --layouts open,door --ways free --n 8 # the same enemies on each layout of the fight library (tools/pieces/README.md)
+node tools/pieces/page.mjs # the library of fight pieces as a page (the same README)
 node tools/wizard/like.mjs shots/tmp/now                              # does it fight, lose and find fights hard as the player did? (films from run.mjs --film; tools/wizard/README.md)
 node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)
 node tools/chase/build.mjs # a page with goblins as dots that chase you by the game's rules; try.mjs beside it measures a rule on a runner (tools/chase/README.md)
+node tools/casters/build.mjs # a page of small fights with a caster in each, as it is today and as proposed (tools/casters/README.md)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
 npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/
@@ -103,6 +111,7 @@ node scripts/load-paths.mjs --room landb1e2b1dc   # after a build: a room's firs
 node scripts/new-programs.mjs   # after a build: the shader programs still built after the loading screen on a walk (#opening, over the bridge by the
                        # battery; --room, --at "x,y x,y" in sim u, --gpu), who wears each, and the frame it cost; fails on a ground program or a cut-away piece's
 node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, the whole of it, or --ticks N): fails on any program built in it
+node scripts/life-freezes.mjs --dist packages/client/dist   # plays on after the infirmary's Life source is freed and names what each slow frame waited for (--soft without a graphics card)
 npm run heat-map -- landb10beb84 --at 4,-76   # the F8 heat map of a spot, on the real GPU: its four views and its numbers -> shots/heat/
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;

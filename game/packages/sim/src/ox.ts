@@ -173,14 +173,14 @@ function clearLine(w: World, x: number, y: number, x2: number, y2: number, spare
 }
 
 // The grid he looks over for his way: REACH cells of 1 u each way from him. Whether he fits on a cell follows from the room's rock
-// alone, so it is worked out once a cell and kept for the last few rooms, outside state (as nav.ts keeps its rock marks).
+// and the wall thickness alone, so it is worked out once a cell and kept for the last few rooms, outside state (as nav.ts keeps its rock marks).
 const REACH = 38, SIDE = REACH * 2 + 1, CELLS = SIDE * SIDE, ROOMS_KEPT = 4;
 const FIT = { unknown: 0, no: 1, tight: 2, free: 3 } as const;
-const fits: { terrain: Terrain; gw: number; cells: Uint8Array }[] = [];
+const fits: { terrain: Terrain; thick: number; gw: number; cells: Uint8Array }[] = [];
 function fitGrid(w: World): { gw: number; cells: Uint8Array } {
-  const seen = fits.find((f) => f.terrain === w.terrain);
+  const seen = fits.find((f) => f.terrain === w.terrain && f.thick === STRUCT.wallThickness);
   if (seen) return seen;
-  const gw = Math.ceil(w.dims.w), f = { terrain: w.terrain, gw, cells: new Uint8Array(gw * Math.ceil(w.dims.h)) };
+  const gw = Math.ceil(w.dims.w), f = { terrain: w.terrain, thick: STRUCT.wallThickness, gw, cells: new Uint8Array(gw * Math.ceil(w.dims.h)) };
   if (fits.length >= ROOMS_KEPT) fits.shift();
   fits.push(f);
   return f;

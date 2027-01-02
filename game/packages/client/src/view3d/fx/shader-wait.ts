@@ -19,6 +19,8 @@ const ASK_EVERY_MS = 50, ASK_AT_ONCE = 8;
 export const STALL_FX_MS = 2000, STALL_LIT_MS = 15_000;
 /** Waiting for a program took less than this (ms): it was done and hadn't said so. */
 const QUICK_MS = 100;
+/** How many programs are asked for their inputs before the page gets a turn. */
+const MEET_AT_ONCE = 16;
 
 /** The browser's part of the wait, replaced in tests: time the page was shown, real time, a pause, a painted frame, a task of its own. */
 interface Env { shown: () => number; now: () => number; sleep: (ms: number) => Promise<void>; painted: () => Promise<unknown>; nextTask: () => Promise<void> }
@@ -27,7 +29,7 @@ const browser = (): Env => ({ shown: shownClock(), now: () => performance.now(),
 /**
  * Resolves once every program is ready, or `current` says a later warm-up has taken over. Asking a program for its
  * uniforms, instead of whether it is ready, waits for its link and for whatever is queued before it, which held the
- * page for up to 40 s; that is left for programs that stop reporting. Each such wait takes one off the list, so this
+ * page for up to 40 s; before all are ready that is left for programs that stop reporting. Each such wait takes one off the list, so this
  * ends even on a lost context.
  */
 export async function programsReady(all: readonly Prog[], o: { told: Told; names: ReadonlyMap<unknown, string>; current: () => boolean }, env: Env = browser()): Promise<void> {
@@ -56,13 +58,20 @@ export async function programsReady(all: readonly Prog[], o: { told: Told; names
     await env.painted();
     if (!current()) return;
     const t0 = env.now();
-    try { p.getUniforms(); } catch { /* a program that fails says so at its first draw */ }
+    try { p.getUniforms(); } catch { /* (three logs a program that fails) */ }
     const took = env.now() - t0;
     waits++; longest = Math.max(longest, took);
     if (list === lit) litStall = took < QUICK_MS ? 0 : STALL_LIT_MS; else fxStall = took < QUICK_MS ? 0 : STALL_FX_MS;
     list.splice(list.indexOf(p), 1);
     progress = env.shown();
     await env.nextTask();
+  }
+  // three asks a program for its inputs when it is first drawn, and the answer waits for whatever the driver has in hand then: in play that is
+  // the compile of whoever just came into view. Asked here, nothing is in hand. why: code/2027-01-02-programs-met-while-loading
+  for (let i = 0; i < all.length && current(); i++) {
+    const p = all[i];
+    if (!('program' in p) || p.program) try { p.getUniforms(); } catch { /* (the same) */ }
+    if (i % MEET_AT_ONCE === MEET_AT_ONCE - 1) await env.nextTask();
   }
   if (current()) told.note('shaders', `${all.length} programs, ${waits} waited for${waits ? `, the longest ${Math.round(longest)} ms` : ''}`);
 }

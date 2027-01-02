@@ -14,7 +14,7 @@
  * - State-change sounds (enemy attack beats, missiles landing, walls breaking) compare against what
  *   the last shown step saw, so a change made inside a replay is heard at the next shown step.
  */
-import { aurasOn, auraRunes, wearersAbout,
+import { chainAt, FRONT, aurasOn, auraRunes, wearersAbout,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
@@ -36,6 +36,7 @@ import { RoadFights } from './road-fights';
 import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
 import { wornOf } from '../guard-hits';
+import { felled, harmedBy, hefty } from '../view3d/hitstop';
 import { OathLandSounds } from './oath-land-sounds';
 import { OathSounds, toldByDoors } from './oath-sounds';
 import { StagSounds } from './stag-sounds';
@@ -55,6 +56,7 @@ import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
 import { ambienceAt, offKey } from './ambience';
 import { ambienceMood, ambienceSet } from './ambience-trial';
+import { composeBlow, type BlowWeapon } from './blows';
 import { Weary, vary } from './vary';
 import { LoopTable, Limiter, crosses, envOfRoom, placeOf, type EnvName, type GroupRule, type Listener, type Place, type Rand } from './variation';
 import { FireEar } from './fires';
@@ -185,10 +187,12 @@ const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.h
  * missiles, it's a hit from nobody.
  */
 const byArrow = (w: World, e: SimEvent): boolean => {
-  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
+  // (the bow you carry, sim gear-blows.ts: its arrow comes down on the one it was loosed at)
+  if (e.kind === 'hit' && !e.ev && e.look === EL.ice && src >= 0 && src < MAX_SEATS) for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.shot && !m.alive[j] && m.life[j] <= 0 && m.owner[j] === src && m.lastHit[j] === e.who && Math.hypot(m.x[j] - e.x, m.y[j] - e.y) < 1.5) return true;
+  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   if (src < 0) return flameOn(w);
-  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
+  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great || m.type[j] === MISSILE.shot) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
   return false;
 };
@@ -204,6 +208,21 @@ const onWheel = (w: World, i: number): boolean => {
 
 /** Thorny growth, cut rather than killed: the road's thorns, a well's vine knots, a bramble. why: design/2026-12-23-vines-sound-like-vines */
 const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble, ARCH.rootwalker, ARCH.pod, ARCH.rootling]);
+
+/** A weapon's blow that is heard heavier (hitstop.ts hefty): its place in the chain, what it carries, and whether it killed anybody. */
+interface HeavyBlow { weapon: BlowWeapon; at: number; el: ElementName | null; kills: boolean }
+/** The weapon by the element that leads it (FRONT.gear: which one you carry). */
+const ARM_OF: Readonly<Record<number, BlowWeapon>> = { [EL.earth]: 'maul', [EL.cold]: 'spear', [EL.lightning]: 'whip' };
+/** `World.seats.blowK` of a Heavy. */
+const HEAVY_WOUND = 2;
+/** The blow that met somebody and that `e` belongs to, as its swing or as a hit of it. A Heavy (`wound`: what each seat was winding up a step ago) is as big as a chain's last. */
+const blowIn = (w: World, e: SimEvent, wound: Uint8Array): HeavyBlow | null => {
+  const who = e.kind === 'move' && e.text === 'strike' ? e.who : e.kind === 'hit' ? e.src ?? -1 : -1;
+  if (!hefty(w, who)) return null;
+  const swing = w.events.find((m) => m.kind === 'move' && m.who === who && m.text === 'strike' && m.met !== 0);
+  const harmed = swing ? harmedBy(w, who) : [];   // (`met` counts a friend it only nudged, whom nothing is heard from)
+  return swing && harmed.length ? { weapon: ARM_OF[swing.look ?? 0] ?? 'sword', at: wound[who] === HEAVY_WOUND ? 2 : chainAt(w, who), el: elOf(swing.el === undefined ? e.look : swing.el || EL.sigil), kills: harmed.some((j) => felled(w, j)) } : null;
+};
 
 /** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell; `held`, a beam's or spray's steady touch, is no blow; `zapped`, the zap is its sound. Asked in the step it happened. */
 type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | 'held' | 'zapped' | null;
@@ -234,10 +253,10 @@ const heardIn = (w: World, e: SimEvent): boolean => {
 
 /** The sim's move names, as the moves the ear knows. */
 const MOVES: Readonly<Record<string, WeaponMove>> = {
-  strike: 'strike', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
+  strike: 'strike', stepin: 'dash', staff: 'strike', lash: 'strike', javelin: 'strike', arrow: 'strike', volley: 'heavy', hail: 'heavy', chargedbolt: 'heavy', sweep: 'sweep', tideslash: 'heavy', firewave: 'heavy', fissure: 'heavy', lance: 'heavy', imbue: 'strike',
   block: 'block', glance: 'block', guardbreak: 'block', parry: 'parry',
   backstep: 'retreat', shovestep: 'retreat', iceslide: 'retreat', flamestep: 'retreat', seedstep: 'retreat', phase: 'retreat', surge: 'retreat', tidewave: 'retreat', flameburst: 'retreat', spark: 'retreat',
-  dash: 'dash',
+  dash: 'dash', swap: 'swap',
 };
 
 export function spellSoundOf(spec: SpellSpec): SpellSound {
@@ -264,7 +283,9 @@ export class SoundDirector {
   /** Recently heard events, for telling a replayed event from a late one: a ring of tick, kind, who. */
   private heard: { tick: number; key: string }[] = [];
   private heardAt = 0;
-  private late: { e: SimEvent; spell: SpellSound | null; struck: Struck }[] = [];
+  /** What each seat was winding up before this step: the sim has put it away by the time the blow is told. */
+  private wound = new Uint8Array(MAX_SEATS);
+  private late: { e: SimEvent; spell: SpellSound | null; struck: Struck; blow: HeavyBlow | null }[] = [];
   private lastTick = -1;
   private lastNowTick = -1;
   private stillSince = 0;
@@ -359,7 +380,8 @@ export class SoundDirector {
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
-    for (const e of w.events) { this.seen(e); if (!heardIn(w, e)) this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e)); }
+    for (const e of w.events) { this.seen(e); if (!heardIn(w, e)) this.onEvent(w, e, isLocal, e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struckBy(w, e), blowIn(w, e, this.wound)); }
+    this.wound.set(w.seats.blowK);
     this.watchMissiles(w);
     this.watchEnemies(w);
     this.watchWalls(w);
@@ -375,8 +397,9 @@ export class SoundDirector {
       if (e.who === localSeat || e.kind === 'queue' || e.kind === 'dry' || e.kind === 'cancel' || this.wasHeard(e)) continue;
       this.seen(e);
       if (heardIn(w, e)) continue;
-      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struck: struckBy(w, e) });
+      this.late.push({ e, spell: e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS ? spellSoundOf(specOf(w, e.who)) : null, struck: struckBy(w, e), blow: blowIn(w, e, this.wound) });
     }
+    this.wound.set(w.seats.blowK);
   }
 
   /** The replay is done: late events sound now. Their missiles and channels are already in the state. */
@@ -384,7 +407,7 @@ export class SoundDirector {
     const late = this.late, tick = w.clock[0];
     this.late = [];
     if (!this.ok()) return;
-    for (const { e, spell, struck } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell, struck);
+    for (const { e, spell, struck, blow } of late) if (tick - e.tick <= LATE_MAX_TICKS) this.onEvent(w, e, () => false, spell, struck, blow);
   }
 
   /** `sub` gives a kind of sound its own gap and ceiling within the group: a douse mustn't swallow a shatter. */
@@ -407,14 +430,16 @@ export class SoundDirector {
     return false;
   }
 
-  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
+  private onEvent(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck, blow: HeavyBlow | null): void {
     this.about = this.isMine(e.who) ? TIER.you : TIER.near;
-    this.tell(w, e, isLocal, spell, struck);
+    this.tell(w, e, isLocal, spell, struck, blow);
     this.about = TIER.near;
   }
 
-  private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
-    const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
+  private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck, blow: HeavyBlow | null): void {
+    // (a blow that spends its weapon's own runes sounds like what it carries, not like the weapon)
+    const own = e.kind === 'move' ? e : e.kind === 'hit' && (FRONT.infuse || FRONT.feel) ? w.events.find((m) => m.kind === 'move' && m.who === e.src && m.text === 'strike') : undefined;
+    const r = this.rand, el = elOf(own?.el === undefined ? e.look : own.el || EL.sigil), x = e.x, y = e.y;
     if (toldByDoors(w, e) || toldByWar(w, e) || toldBySun(w, e) || toldByClass(w, e)) return; // (oath-sounds.ts and the like have it)
     switch (e.kind) {
       case 'queue':
@@ -449,6 +474,7 @@ export class SoundDirector {
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
         if (amount > 0 && striker >= MAX_SEATS && w.bodies.arch[striker] === ARCH.bees) { this.ask('hit', x, y, () => composeSting(r)); return; }
+        if (amount > 0 && blow) { this.ask('hit', x, y, () => composeBlow(blow.weapon, blow.at, blow.el, amount, blow.kills, r), 1, false, '', this.isMine(e.src) ? TIER.you : this.about); return; }   // (your own blow landing matters to you as much as its swing: a crowd mustn't bury it)
         if (amount > 0) this.ask(`hit`, x, y, () => (struck === 'arrow' ? (e.src ?? -1) >= MAX_SEATS && w.bodies.arch[e.src!] === ARCH.boltcart ? composeHit(null, amount, r, true, false, 'boltcart') : composeArrow('body', r) : struck === 'chop' || struck === 'plant' ? composeVineHit(el, amount, struck === 'chop', r) : composeHit(el, amount, r, this.punches && struck !== 'held', struck === 'sword', by)), 1, false, '',
           // what hurts you, then what you or an enemy near you did; one friend's blows on something else can go under
           this.about === TIER.near && (e.src ?? -1) >= 0 && e.src! < MAX_SEATS && !this.isMine(e.src) ? TIER.back : this.about);
@@ -516,6 +542,7 @@ export class SoundDirector {
         return;
       case 'move': {
         const m = e.met === 0 ? 'miss' : MOVES[e.text ?? ''];
+        if (blow) return;   // (its hit is heard, and a swing under that would only hide it)
         if (m) this.ask('move', x, y, () => composeMove(m, el, r));
         return;
       }
@@ -561,7 +588,7 @@ export class SoundDirector {
       const ended = !m.alive[j] && this.mAlive[j];
       if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
       else if (ended && this.mType[j] === MISSILE.ham) this.ask('burst', this.mX[j], this.mY[j], () => composeHamLands(this.rand), 1, false, 'ham');
-      else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
+      else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great || this.mType[j] === MISSILE.shot)) {
         const x = this.mX[j], y = this.mY[j], spent = m.life[j] <= 0; // (flown out its range: down into the ground)
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', x, y, this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(spent && this.floorAt(w, x, y) !== 'stone' ? 'ground' : 'wall', this.rand)); // in a body, the hit is the sound
       } else if (ended) {

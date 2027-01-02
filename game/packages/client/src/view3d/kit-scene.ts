@@ -67,6 +67,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   portals: () => import('../world/kit-portals.json'),
   foes: () => import('../world/kit-foes.json'),
   barrow: () => import('../world/kit-barrow.json'),
+  lobby: () => import('../world/kit-lobby.json'),
   furrow: () => import('../world/kit-furrow.json'),
   stag: () => import('../world/kit-stag.json'),
   lake: () => import('../world/kit-lake.json'),
@@ -312,17 +313,22 @@ export class KitScene {
     for (const o of this.walkable) this.walkBoxes.push(new THREE.Box3().setFromObject(o));
   }
 
+  /** The floor of a fight's own place (places.ts), which then stands here instead of the land: its height at a scene point. */
+  over: ((x: number, z: number) => number) | null = null;
+
   /**
    * The ground's height (u) under scene point (x, z), rounded to 1/4 u: the highest floor or flight there; NaN off
    * everything. The floors come from the scene's bake; only the walkable pieces whose box covers the point are raycast
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
+    if (this.over) return this.over(x, z);
     const at = this.levelAt(x, z), h = at + this.lies(x, z, at), bank = bankAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
     return bank > h ? bank : h;
   }
   /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
   levelAt(x: number, z: number): number {
+    if (this.over) return this.over(x, z);
     const X = Math.round(x * 4) / 4, Z = Math.round(z * 4) / 4;
     const g = this.floorGrid, floor = g ? heightIn(g, X, Z) : NaN;
     let near: THREE.Object3D[] | null = null;
@@ -345,6 +351,12 @@ export class KitScene {
 
   /** Where a ray first meets the walkable ground, or null. */
   hitGround(ray: THREE.Ray): THREE.Vector3 | null {
+    if (this.over) {
+      // (as high as the floor is where it would meet one of that height, from a first guess: it is flat but for a step)
+      const at = new THREE.Vector3();
+      for (let k = 0, y = this.over(ray.origin.x, ray.origin.z); k < 3; k++) { if (!ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), at)) return null; y = this.over(at.x, at.z); }
+      return at;
+    }
     // only the pieces whose box the ray crosses, and in a big mesh only the triangles near it: a floor is one mesh over
     // the whole map, so testing all of it would cost more with every piece of ground added anywhere
     // why: code/2026-12-24-aim-ray-index

@@ -48,6 +48,8 @@ export function lightCards(sh: Shader, finish: string, albedo = 'vec3(1.0)'): vo
             reflectedLight.directDiffuse += saturate(dot(normal, directLight.direction)) * directLight.color * RECIPROCAL_PI;
           }
         #endif
+        #define CL_POINTS
+        vec3 clPoints = reflectedLight.directDiffuse;   // (apart from the sun's: world/dark-lights.ts)
         #if NUM_DIR_LIGHTS > 0
           #pragma unroll_loop_start
           for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {

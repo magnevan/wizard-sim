@@ -32,12 +32,15 @@ import { newestBlaze } from './blazes';
 import { spawnMissile } from './missiles';
 import { stored, type Payload } from './payload';
 import { angleDiff, len } from './geom';
+import { walledOff } from './indoors';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
 import { awaits, blockSpot, cutsOff } from './roles';
 import { cutSpot, huntPace, keepApart, leadOf, lungeOf, ringSpot, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
+import { doorAt } from './post';
+import { boon } from './set-piece';
 import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
@@ -47,7 +50,8 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
+import { shunsFire } from './trades';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
@@ -314,7 +318,7 @@ export function tickEnemies(w: World): void {
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
     const hurry = cutsOff(i, t) ? (runOf(w, i) / a.speed) * HUNT.sprint : huntPace(w, i, t, gap);
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
@@ -452,7 +456,7 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
 }
 
 /** A shockwave's start that is off any map: none was sent, or an old one's start would be taken for it. */
-const NOWHERE = 1e9;
+export const NOWHERE = 1e9;
 
 /** The mode has it wait at a spot (mode.ts restAt): it walks back there and stands, out of any attack. */
 function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, seat = -1]: Post, pace = 1): void {
@@ -461,7 +465,7 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
   b.target[i] = -1;
   if (len(sx - b.x[i], sy - b.y[i]) <= 0.4) return;
   turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * pace * (b.kind[i] === KIND.ally ? hasteOf(w, i) : 1));
+  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * pace * (b.kind[i] === KIND.ally ? hasteOf(w, i) : boon(w, i, 'pace')));
 }
 
 /** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */
@@ -542,7 +546,7 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
   const v = speed * (detour ? 0.8 : 1);
-  if (len(tx - b.x[i], ty - b.y[i]) < 0.3) return false;
+  if (len(tx - b.x[i], ty - b.y[i]) < 0.3 || shunsFire(w, i, ux, uy)) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
   return detour;
 }
@@ -608,7 +612,7 @@ function wallInReach(w: World, i: number, reach: number): number {
     if (d < bd) { bd = d; best = TERRAIN_HIT; wallSpot[0] = tr.x1[k] + (tr.x2[k] - tr.x1[k]) * t; wallSpot[1] = tr.y1[k] + (tr.y2[k] - tr.y1[k]) * t; }
   }
   for (let k = 0; k < wl.type.length; k++) {
-    if (!enemyWall(w, k)) continue; // a barrier in the way is battered like rock (its blows drain its caster's Shield pool)
+    if (!enemyWall(w, k) || (w.post && w.walls.owner[k] === TERRAIN && doorAt(w, k) < 0)) continue; // (beside a door it is the door they strike, not the wall) a barrier in the way is battered like rock (its blows drain its caster's Shield pool)
     const [d, t] = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
     if (d < bd) { bd = d; best = k; wallSpot[0] = wl.x1[k] + (wl.x2[k] - wl.x1[k]) * t; wallSpot[1] = wl.y1[k] + (wl.y2[k] - wl.y1[k]) * t; }
   }
@@ -687,7 +691,7 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] === b.team[i] || !alive(w, s) || b.downed[s]) continue;
-    if (sweptBy(w, s, i, at)) continue;
+    if (sweptBy(w, s, i, at) || ((w.post || w.piece) && walledOff(w, ox, oy, b.x[s], b.y[s]))) continue; // (who bars a door of a guard post is safe behind it)
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
     sweep(w, s, i, at);

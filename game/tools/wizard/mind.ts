@@ -8,7 +8,14 @@
 import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
+import { takesRunes } from '../../packages/sim/src/world';
+import { OFF_HAND, carries } from '../../packages/sim/src/gear';
+import { guardDown } from '../../packages/sim/src/guards';
+import { elementName } from '../../packages/sim/src/elements';
+import { rules } from '@wizard-sim/rules';
+import { pieceWants } from '../../packages/sim/src/set-piece';
 import { twistWants } from '../../packages/sim/src/twists';
+import { walledOff } from '../../packages/sim/src/indoors';
 import { clearWay } from '../../packages/sim/src/nav';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
 
@@ -45,16 +52,26 @@ export interface Skill {
   leap?: number; room?: number; big?: number;
   /** How much it minds having its back to a wall with enemies near: what every way out being shut within 6 u would cost it, same terms as `worth`. Its feet look about a second ahead, too short to see a corner coming. (What enemies can't walk through counts as shut, so its own barrier too.) */
   pinned?: number;
+  /** It wasn't told of a fight's own rule (twistWants), to see what heeding it is worth. */
+  deaf?: number;
   /** How much it minds each enemy round it beyond the first (all of it within 2 u, none from 7 u), and what a ward still up is worth: same terms as `worth`. */
   mob?: number; guard?: number;
   /** Share of the enemies' shots in the air it never notices, of every kind alike: most are arrows, which are small, and there is much else to look at. */
   overlook?: number;
+  /** Attacks with any mix of runes, not only with the ones written down in `ideas`: to find out which are strong. */
+  mix?: boolean;
+  /** Blinks into a group with elements (an act of its own, 'charge': a ban on 'blink' leaves it), which go off where it lands with CASTING.blinkCharge on and on the spot it left otherwise, and knows a shorter Blink than `leap` as well. */
+  charge?: boolean;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
   only?: readonly string[];
   /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
   ward?: string; aura?: string; weapon?: string; turret?: string;
+  /** Carries a guard of these runes ('SE') and holds it up towards whoever is near whenever its hands are free or swinging, unless it is walking away. */
+  shield?: string;
+  /** Ticks between two bouts of blows; left out: as long as between spells. */
+  swing?: number;
 }
 const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, leap: 18, room: 16, big: 0.2, pinned: 0.6, mob: 0.08, guard: 0.3, overlook: 0.9 } as const satisfies Skill;
 
@@ -62,6 +79,8 @@ const PLAYER = { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14,
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. (It waits between spells all the same: with its runes spent on small ones it loses more.) */
   best: { ...PLAYER, react: 0, press: 1, hand: 1, pause: 60, aim: 0, ideas: 99, ways: 13, feet: 15, doubt: 0, calm: 0.03, screen: false, overlook: 0 },
+  /** The strongest with a person's hands and eyes: it sees late, its mouse travels, its keys take time and it knows what the screen shows. It thinks of any mix of runes and misjudges nothing. */
+  master: { ...PLAYER, react: 12, press: 4, hand: 8, pause: 120, aim: 0.35, ideas: 99, ways: 13, feet: 20, doubt: 0, calm: 0.05, overlook: 0.3, mix: true, charge: true, big: 0, aura: 'G' },
   expert: { ...PLAYER, react: 12, press: 3, hand: 6, pause: 60, aim: 0.3, ideas: 24, ways: 10, feet: 20, doubt: 0.05, calm: 0.05, overlook: 0.3 },
   good: { ...PLAYER, react: 14, press: 4, hand: 9, pause: 120, aim: 0.6, ideas: 18, ways: 8, feet: 30, doubt: 0.1, calm: 0.08, overlook: 0.7 },
   /** Fitted to one player's replayed fights (played.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
@@ -71,6 +90,25 @@ export const SKILLS = {
   /** `player` with one attack, the biggest it knows, its plain ward, Haste, heal and Blink, and nothing else: where it wins as often as `player`, the choice of spell doesn't matter. why: design/2027-01-01-a-fight-one-spell-solves */
   one: { ...PLAYER, only: ['burst LAF', 'shoot FLA', 'heal', 'ward', 'blink', 'aura G', 'blows'] },
 } as const satisfies Record<string, Skill>;
+
+/** Ways to play, whoever plays: what it keeps to, by what it may cast and how near it is content to be. Written `master+front`. Nobody has tuned one against another. */
+export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
+  /** From afar: away again as soon as they come near. */
+  kite: { room: 20, mob: 0.2, ban: ['ring', 'spray', 'shoot C', 'blows', 'charge'] },
+  /** Among them, and stays: rings, blows, wards, walls and heals. */
+  front: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'] },
+  /** As `front`, and goes on swinging what it has in hand between its spells. */
+  sword: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'], swing: 10 },
+  /** With the weapon alone, infused, beside plain wards, heals and Blinks: what the weapon is worth, and how it looks. The others land few blows and win by their spells. (A two-handed maul or a bow holds no shield: `--set '{"shield":""}'`.) */
+  arms: { room: 2, mob: 0, pinned: 0, pause: 20, swing: 4, weapon: 'GFL', shield: 'S', only: ['blows', 'heal', 'ward', 'blink'] },
+  /** In with a Blink with elements, then as `front` until the next. They go off where it lands only with CASTING.blinkCharge on (`--trial new-combat`), otherwise on the spot it left. */
+  charge: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink'], charge: true },
+};
+/** The skill of `master`, or of `master+front`; undefined if there is none of that name. */
+export function skillOf(who: string): Skill | undefined {
+  const [level, style] = who.split('+'); if (!(level in SKILLS) || (style && !(style in STYLES))) return undefined;
+  return { ...SKILLS[level as keyof typeof SKILLS], ...(style ? STYLES[style] : {}) };
+}
 
 /** The screen about the wizard, u: to either side, up and down (tools/challenges/README.md). */
 const VIEW = { side: 21, up: 19, down: 10 };
@@ -86,7 +124,7 @@ export interface Ground { waits(): boolean; toward(): readonly [number, number] 
 /** An idea: runes, a button held for so long, at a body or at a spot (u from the wizard). */
 interface Act { name: string; els: readonly number[]; button: number; hold: number; at: number; ox: number; oy: number }
 /** What it is doing: part of the copy too, so a try can go on from here. */
-interface Doing { act: Act | null; keys: number[]; key: number; hold: number; rest: number; way: number; side: 1 | -1; /** Where the cursor is, u from the wizard, and how long the button has waited for it. */ cx: number; cy: number; late: number }
+interface Doing { act: Act | null; keys: number[]; key: number; hold: number; rest: number; way: number; side: 1 | -1; /** Where the cursor is, u from the wizard, and how long the button has waited for it. */ cx: number; cy: number; late: number; /** Its last act was a bout of blows. */ blows?: boolean }
 const WAYS: readonly Pilot[] = [{}, { gap: 9 }, { aim: 'back', gap: 2.5 }, { aim: 'back' }, { gap: 2.5 }].map((q) => ({ ...PILOTS.person, casts: false, ...q }) as Pilot);
 const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 
@@ -94,17 +132,23 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
 const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
-const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring']);
+/** Every mix of the runes that hurt, one of each at most, that loses none of them as it is pressed (Lightning cancels Earth). Water comes before Lightning, which spares it once it is Ice or Steam. */
+const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [fire, cold, water, lightning, arcane, earth].filter((_, i) => (n + 1) >> i & 1)).filter((q) => { let queue: ReturnType<typeof elementName>[] = []; return q.every((e) => { const a = rules.addElement(queue, elementName(e)); queue = a.queue; return a.kind === null || a.kind === 'combine'; }); });
+/** Those that are a short spray when sent off: Fire, Cold, Water or Steam alone (Ice flies). */
+const isSpray = (els: readonly number[]): boolean => els.every((e) => e === fire || e === cold || e === water) && !(els.includes(cold) && els.includes(water));
+/** What it carries into a group with a Blink. */
+const CHARGES: readonly (readonly number[])[] = [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [cold, arcane, water], [fire, earth], [lightning, fire], [arcane, fire], [cold, earth, water], [lightning], [earth]];
+const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring', 'charge']);
 const small: ReadonlySet<number> = new Set<number>([ARCH.swarmer, ARCH.skeleton]);
 
 export class Mind {
-  private top: number[] = []; private wasAt = [0, 0];
+  private top: number[] = []; private wasAt = [0, 0]; private held = 0;
   private copy: World; private r: number; private past: { at: number; snap: Snapshot }[] = []; private free: Snapshot[] = []; private did: PlayerInput[] = []; private base: Snapshot | null = null; private half: Snapshot[] = [];
   private s: Doing; private wx = 0; private wy = 0; private saw = new Map<number, [number, number]>(); private readied = 0; private aura: boolean; private seen: Map<number, [number, number, number, number]>[] = []; private stuck = 0;
   /** Ticks of the copy it has run, to see what a thought costs. */
   ticks = 0; used: Record<string, number> = {};
   /** `fresh` makes a world of the same layout, to think in. */
-  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }, private ground?: Ground) {
+  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: w.mode.reached?.(w) }), private learned: Learned = { who: seed, tried: new Map() }, private ground?: Ground) {
     for (let e = 0; e <= N_EL; e++) this.top[e] = e ? w.seats.runes[me * N_EL + e - 1] : 0;
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }
@@ -114,12 +158,12 @@ export class Mind {
   /** What it was told to keep up and hasn't got, if it can pay for it. */
   private due(): Act | null {
     const s = this.w.seats, me = this.me, n = me * N_EL;
-    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', s.weapon[me] || s.wand[me], this.k.weapon], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
+    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', carries(this.w) ? s.weaponEls.subarray(n, n + N_EL).some((c) => c > 0) : s.weapon[me] || s.wand[me], this.k.weapon], ['shield', s.guard[me], this.k.shield], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
-      // (stone armour holds a Binding too)
-      if ((name === 'ward' && !els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
+      // (stone armour holds a Binding too; the trial's sword and maul hold none)
+      if ((name === 'ward' && !els.includes(earth) || (name === 'weapon' && els.some((e) => takesRunes(this.w, e))) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
         const b = this.w.bodies, f = foesOf(this.w).sort((p, q) => Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) - Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]))[0], dx = f === undefined ? 0 : b.x[f] - b.x[me], dy = f === undefined ? 1 : b.y[f] - b.y[me], d = Math.hypot(dx, dy) || 1;
-        return { name, els, button: name === 'weapon' ? BTN.weapon : name === 'turret' ? BTN.force : BTN.self, hold: name === 'turret' ? 12 : 3, at: -1, ox: dx / d * 3, oy: dy / d * 3 };
+        return { name, els, button: name === 'weapon' || name === 'shield' ? BTN.weapon : name === 'turret' ? BTN.force : BTN.self, hold: name === 'turret' ? 12 : 3, at: -1, ox: dx / d * 3, oy: dy / d * 3 };
       }
     }
     return null;
@@ -142,14 +186,24 @@ export class Mind {
       if (a.at >= 0) { const p = saw?.get(a.at); ax = (p ? p[0] : b.x[a.at]) - b.x[me]; ay = (p ? p[1] : b.y[a.at]) - b.y[me]; } else { ax = a.ox; ay = a.oy; }
       if (turn || long) { const c = Math.cos(turn), d = Math.sin(turn), m = 1 + long; [ax, ay] = [(ax * c - ay * d) * m, (ax * d + ay * c) * m]; }
     } else if (walks) { ax = mx / go * 5; ay = my / go * 5; } else { ax = s.cx; ay = s.cy; }
+    // behind its shield: with nothing else to do it holds the shield up and turns to whoever is nearest, unless it is walking away
+    let front = -1;
+    if (k.shield && w.seats.guard[me] && !guardDown(w, me) && !w.seats.queueLen[me] && (!a || a.name === 'blows')) {
+      let d = 4; const at = (i: number): readonly number[] => saw?.get(i) ?? [b.x[i], b.y[i]];
+      for (const i of foes) { const p = at(i), q = Math.hypot(p[0] - b.x[me], p[1] - b.y[me]) - b.r[i]; if (q < d) { d = q; front = i; } }
+      if (front >= 0) { const p = at(front), x = p[0] - b.x[me], y = p[1] - b.y[me]; if (!a && walks && mx * x + my * y < 0) front = -1; else if (!a) { ax = x; ay = y; } }
+    }
     const glide = k.hand > 1 ? 1 - 0.1 ** (1 / k.hand) : 1; s.cx += (ax - s.cx) * glide; s.cy += (ay - s.cy) * glide;
     if (a) {
       if (s.keys.length) { if (s.key-- <= 0) { press0 = s.keys.shift()!; s.key = k.press - 1; } }
       // (the button waits for the cursor, but not for long)
       else if (points && !s.late && Math.hypot(ax - s.cx, ay - s.cy) > 0.8 + 0.1 * Math.hypot(ax, ay) && s.key > -30) s.key--;
-      else if (s.hold > 0) { s.late = 1; buttons = a.name === 'blows' && s.hold % 12 > 3 ? 0 : a.button; s.hold--; } else { s.act = null; s.late = 0; s.key = 0; s.rest = a.button === BTN.self || a.name === 'blink' ? k.pause >> 1 : k.pause; }
+      else if (s.hold > 0) { s.late = 1; buttons = a.name === 'blows' && s.hold % 12 > 3 ? 0 : a.button; s.hold--; } else { s.act = null; s.late = 0; s.key = 0; s.blows = a.name === 'blows'; s.rest = s.blows && k.swing !== undefined ? k.swing : a.button === BTN.self || a.name === 'blink' ? k.pause >> 1 : k.pause; }
     } else if (s.rest > 0) s.rest--;
-    const far = Math.hypot(s.cx, s.cy); if (points && walks) walks = (mx * s.cx + my * s.cy) > 0.7 * go * far; if (far < 0.3) walks = false;
+    if (front >= 0) buttons |= BTN.self;
+    // the hourglass: with nothing else to do and nobody close, it stands and lets its runes come back
+    if (!a && carries(w) && w.gear!.off[me] === OFF_HAND.hourglass && !w.seats.queueLen[me] && w.seats.conc[me] > 45 && this.runes(w) < 5 && foes.length && foes.every((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) > 4.5)) { buttons |= BTN.self; walks = false; }
+    const far = Math.hypot(s.cx, s.cy); if ((points || front >= 0) && walks) walks = (mx * s.cx + my * s.cy) > 0.7 * go * far; if (far < 0.3) walks = false;
     return quantize({ ...NO_INPUT, buttons, press0, moveX: walks ? s.cx / far * 127 : 0, moveY: walks ? s.cy / far * 127 : 0, aimX: s.cx * 32, aimY: s.cy * 32 });
   }
 
@@ -161,7 +215,7 @@ export class Mind {
     if (near < 99) v += k.guard && w.seats.ward[me] ? k.guard : 0;
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
-    const goal = twistWants(w, me); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
+    const goal = this.k.deaf ? null : twistWants(w, me) ?? (w.piece ? pieceWants(w, challengeNow(w)!.fight, me) : null); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }
@@ -171,6 +225,10 @@ export class Mind {
     const w = this.copy, b = w.bodies, me = this.me; let cost = 0;
     for (let t = 0; t < n; t++) {
       const foes = foesOf(w); if (!foes.length) return { cost, over: true };
+      if (!s.act && s.rest <= 0 && !m.mem && s.blows && this.k.swing !== undefined) { // (it takes it that it will go on swinging)
+        const i = foes.reduce((p, q) => (Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]) < Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) ? q : p), foes[0]);
+        if (Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < 4) s.act = { name: 'blows', els: [], button: BTN.force, hold: 60, at: i, ox: 0, oy: 0 };
+      }
       if (!s.act && s.rest <= 0 && !m.mem) m.mem = Object.assign(newMem(s.side, me), { rest: 0, warded: true });
       const i = m.mem ? mouse(pilot(w, PILOTS.person, foes, m.mem)) : this.act(w, s, foes), was = b.hp[me];
       step(w, SEATS.map((_, q) => (q === me ? i : NO_INPUT))); this.ticks++;
@@ -202,24 +260,26 @@ export class Mind {
     if (b.hp[me] < 0.85 * b.maxHp[me]) add('heal', [life], BTN.self, 3, -1);
     if (!s.ward[me]) add('ward', [shield], BTN.self, 3, -1);
     const back = near.filter((i) => !small.has(b.arch[i])), targets = [...new Set([near[0], back[0], back[1]].filter((i) => i !== undefined && off(i) < 20))];
-    for (const t of targets) for (const els of [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
-    if (near.length && off(near[0]) < 6) for (const els of [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
+    for (const t of targets) for (const els of this.k.mix ? MIXES.filter((q) => !isSpray(q)) : [[fire, lightning, arcane], [lightning, arcane, cold], [cold, arcane, water], [fire, arcane], [fire, earth], [earth], [arcane], [lightning, fire], [lightning], [cold, water], [cold]]) add('shoot', els, BTN.force, (els as readonly number[]).includes(earth) ? 40 : this.k.beam, t);
+    if (near.length && off(near[0]) < 6) for (const els of this.k.mix ? MIXES.filter(isSpray) : [[fire], [water], [water, cold]]) add('spray', els, BTN.force, this.k.beam * 0.7, near[0]);
     // the spots with most of them round it, half a second on
     const at = f.map((i) => [b.x[i] + b.vx[i] * 0.5 - x, b.y[i] + b.vy[i] * 0.5 - y]).filter((c) => Math.hypot(c[0], c[1]) < 18), spots = at.map((c) => [at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 2.4).length, c[0], c[1]]).sort((p, q) => q[0] - p[0]);
     for (const c of spots.length ? [spots[0], spots.find((q) => Math.hypot(q[1] - spots[0][1], q[2] - spots[0][2]) > 4)] : []) if (c) {
-      for (const els of [[lightning, arcane, fire], [fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
-      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
+      for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
+      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [arcane, fire, earth], [lightning, arcane, cold], [arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
+      if (this.k.charge && Math.hypot(c[1], c[2]) > 4) for (const els of CHARGES) add('charge', [...els, shield], BTN.force, 3, -1, c[1], c[2]);
       for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning]]) add('glyph', els, BTN.area, 3, -1, c[1], c[2]);
     }
-    if (near.length && off(near[0]) < 5) for (const els of [[lightning, arcane, fire], [arcane, fire, earth], [cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
+    if (near.length && off(near[0]) < 5) for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [arcane, fire, earth], [cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
     // its hands: the staff's blows, or those of what it has conjured
-    const arm = s.weapon[me] || s.wand[me], reach = arm === arcane || arm === EL.ice || arm === cold ? 14 : 4;
-    if (near.length && off(near[0]) < reach) add('blows', [], BTN.force, 60, near[0]);
+    const arm = s.weapon[me] || s.wand[me], mine = carries(w), reach = arm === arcane || arm === EL.ice || (arm === cold && !mine) ? 14 : mine && (arm === cold || arm === lightning) ? 5.5 : 4;
+    // (the bow you carry is for one of them, near or far)
+    if (near.length && off(near[0]) < reach) for (const t of mine && arm === EL.ice ? targets : [near[0]]) add('blows', [], BTN.force, mine && arm === EL.ice ? 180 : 60, t);
     if (!arm) for (const els of [[sigil], [sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, water], [sigil, water, cold]]) add('weapon', els, BTN.weapon, 3, -1, 0, 3);
     if (near.length && off(near[0]) < 14 && !this.turrets(w)) { const d = off(near[0]) || 1; for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, water]]) add('turret', els, BTN.force, 12, -1, (b.x[near[0]] - x) / d * 3, (b.y[near[0]] - y) / d * 3); }
     if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
     if (!this.k.leap && near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
-    if (this.k.leap && near.length && off(near[0]) < 9) for (let q = 0; q < 8; q++) add('blink', [shield], BTN.force, 3, -1, this.k.leap * Math.cos(q * Math.PI / 4), this.k.leap * Math.sin(q * Math.PI / 4));
+    if (this.k.leap && near.length && off(near[0]) < 9) for (const far of this.k.charge ? [this.k.leap, 11] : [this.k.leap]) for (let q = 0; q < 8; q++) add('blink', [shield], BTN.force, 3, -1, far * Math.cos(q * Math.PI / 4), far * Math.sin(q * Math.PI / 4));
     if (near.length) { const d = off(near[0]) || 1; for (const els of [[earth, shield], [shield]]) add('wall', els, BTN.area, 3, -1, (b.x[near[0]] - x) / d * 2.2, (b.y[near[0]] - y) / d * 2.2); }
     return o;
   }
@@ -258,6 +318,15 @@ export class Mind {
     if (k.react) { this.seen.push(new Map(foes.map((i) => [i, [b.x[i], b.y[i], b.vx[i], b.vy[i]]]))); if (this.seen.length > k.react + 1) this.seen.shift(); }
     if (k.react) { while (this.past.length > 1 && this.past[1].at <= t - k.react) this.free.push(this.past.shift()!.snap); if (t % 4 === 0) this.past.push({ at: t, snap: snapshotInto(w, this.free.pop() ?? null) }); }
     let input: PlayerInput = NO_INPUT;
+    // (a fight with things to do or rooms to find the way through: with nobody near, straight there)
+    const way = w.piece && !k.deaf && !b.downed[me] && !this.s.act && !s.queueLen[me] && s.phase[me] === PHASE.idle && !foes.some((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < 12 && !walledOff(w, b.x[i], b.y[i], b.x[me], b.y[me])) ? pieceWants(w, challengeNow(w)!.fight, me) : null;
+    if (way) {
+      const dx = way.x - b.x[me], dy = way.y - b.y[me], d = Math.hypot(dx, dy);
+      if (t % 30 === 0) { this.held = d > way.near && Math.hypot(b.x[me] - this.wasAt[0], b.y[me] - this.wasAt[1]) < 0.5 ? (this.rnd() - 0.5) * Math.PI : 0; this.wasAt = [b.x[me], b.y[me]]; }
+      const a = Math.atan2(dy, dx) + this.held;
+      input = quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32, ...(d > way.near ? { moveX: Math.cos(a) * 127, moveY: Math.sin(a) * 127 } : {}) });
+      this.done(input); return input;
+    }
     if (foes.length && !b.downed[me]) {
       const wait = this.ground ? this.ground.waits() : challengeNow(w)?.secs === 0, idle = !this.s.act && this.s.rest <= 0 && s.phase[me] === PHASE.idle && !s.queueLen[me];
       if (!this.s.act && s.queueLen[me] && s.phase[me] === PHASE.idle && ++this.stuck > 45) { this.stuck = 0; input = quantize({ ...NO_INPUT, buttons: BTN.clear }); this.done(input); return input; }

@@ -9,7 +9,7 @@
  *            Bring the holders down and it stays open, with nobody coming. Any Arcane hit, on the portal, on a holder or
  *            on a holder's glass, undoes the lot: the portal shuts, the glass bursts, the holders reel.
  *            (Not while a mode keeps it `firm`: then the hit only bites.)
- *   SPELLS   a shaman with an element of his own and no portal to hold casts (casters.ts).
+ *   SPELLS   a shaman with an element of his own and no portal to hold casts (casters.ts), and with CASTERS.trades priests and necromancers too (trades.ts).
  *
  * What spells meet of a portal is a row of bodies across it (ARCH.tear, Archetype.onlyArcane), so whatever form Arcane takes finds it;
  * everything else goes through as if it weren't there. What picks its own target (a turret, lightning's jumps) picks the holders. A mode has all this by `withEnemyMagic`, and lays its portals with `layRift`.
@@ -18,6 +18,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
 import { castStand, castsMagic, tickCaster, undoCaster } from './casters';
+import { callsNow, forgetTrade, newTrades, plies, raises, tickTrades } from './trades';
 import { T } from './config';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
@@ -149,7 +150,7 @@ export function shutRift(w: World, k: number): void {
 }
 
 /** Does body i, an enemy, hold magic Arcane can reach (glass, a portal, or an element to cast), or is it a portal itself? */
-export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0 || !!w.magic?.tear[i] || castsMagic(w, i));
+export const enemyHolds = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (paneOf(w, i) >= 0 || riftHeldBy(w, i) >= 0 || !!w.magic?.tear[i] || castsMagic(w, i) || raises(w, i));
 
 /** Enemy body i has been hit with disruption `d`: a portal it holds shuts and all it held goes, or it is undone (casters.ts undoCaster). Returns the D that met something, as held.ts disruptSeat does. */
 export function disruptEnemy(w: World, i: number, d: number): number {
@@ -248,7 +249,8 @@ export function tickMagic(w: World): void {
     } else m.t[k]++;
   }
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (!isShaman(w, i) && !(b.kind[i] === KIND.enemy && b.hp[i] > 0 && m.el[i] && w.mode.enemies?.casts?.(w, i))) continue;
+    if (raises(w, i) && m.undone[i] > 0) m.undone[i]--;
+    if (!isShaman(w, i) && !(b.kind[i] === KIND.enemy && b.hp[i] > 0 && m.el[i] && (w.mode.enemies?.casts?.(w, i) || plies(w, i)))) continue;
     const holds = riftOf(w, i);
     if (holds < 0 && m.el[i]) { if (m.glassT[i] > 0) m.glassT[i]--; tickCaster(w, i, (of, f) => raiseGlass(w, i, f, of)); continue; }
     if (m.undone[i] > 0) m.undone[i]--;
@@ -266,6 +268,9 @@ export function tickMagic(w: World): void {
     if (t >= 0 && d <= (holds < 0 ? HEX.raise : HEX.guards) && (holds < 0 || riftHeldBy(w, i) >= 0)) raiseGlass(w, i, holds < 0 ? atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]) : m.face[holds]);
   }
 }
+
+/** Does enemy i cast an element of his own, and nothing else? (A necromancer by his trade calls up the dead, and looses bolts like one without.) */
+const castsOnly = (w: World, i: number): boolean => castsMagic(w, i) && !raises(w, i);
 
 /** Is body i too far from its pane k to be behind it? */
 function strayed(w: World, i: number, k: number): boolean {
@@ -361,19 +366,21 @@ export function withEnemyMagic(mode: Mode): Mode {
     restAt: (w, i) => {
       const n = isShaman(w, i) ? w.magic!.by.indexOf(i) : -1;
       if (n >= 0) return holderSpot(w, n >> 1, n & 1);
+      const at = callsNow(w, i);
+      if (at) return [w.bodies.x[i], w.bodies.y[i], 1, atan2Turns(at[1] - w.bodies.y[i], at[0] - w.bodies.x[i])];
       return castsMagic(w, i) && w.magic!.cast[i] ? [w.bodies.x[i], w.bodies.y[i]] : own?.restAt?.(w, i);
     },
     // one with an element looses no bolts
-    shotRange: (w, i) => (castsMagic(w, i) && (!w.trip || w.magic!.cast[i]) ? 0 : own?.shotRange?.(w, i)),
+    shotRange: (w, i) => (castsOnly(w, i) && (!w.trip || w.magic!.cast[i] || plies(w, i)) ? 0 : own?.shotRange?.(w, i)),
     // behind his glass he stays where he is; a caster moves on a few steps between two spells
-    standoff: (w, i, t) => own?.staysAt?.(w, i) ?? (castsMagic(w, i) ? castStand(w, i, t) : isShaman(w, i) && paneOf(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : own?.standoff?.(w, i, t)),
+    standoff: (w, i, t) => own?.staysAt?.(w, i) ?? (castsOnly(w, i) ? castStand(w, i, t) : isShaman(w, i) && paneOf(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : own?.standoff?.(w, i, t)),
   };
   return {
     ...mode, enemies,
-    state: (w, opts) => { mode.state?.(w, opts); w.magic = newMagic(); },
-    pools: (w) => [...(mode.pools?.(w) ?? []), w.magic!],
-    onSpawn: (w, i) => { mode.onSpawn?.(w, i); if (w.magic) forget(w, i); },
-    director: (w) => { mode.director(w); tickMagic(w); },
+    state: (w, opts) => { mode.state?.(w, opts); w.magic = newMagic(); w.trades = newTrades(); },
+    pools: (w) => [...(mode.pools?.(w) ?? []), w.magic!, w.trades!],
+    onSpawn: (w, i) => { mode.onSpawn?.(w, i); if (w.magic) { forget(w, i); forgetTrade(w, i); } },
+    director: (w) => { mode.director(w); tickMagic(w); tickTrades(w); },
   };
 }
 

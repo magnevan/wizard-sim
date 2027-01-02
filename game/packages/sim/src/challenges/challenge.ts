@@ -1,4 +1,6 @@
 import type { Element } from '@wizard-sim/rules';
+import type { PostDoor } from '../post';
+import type { Act, Door, Hall, Thing } from './set-piece';
 import type { TwistKind } from '../twists';
 
 /**
@@ -6,6 +8,9 @@ import type { TwistKind } from '../twists';
  * needs no other code. How to make one, and what a guess is for: tools/challenges/README.md.
  * why: design/2026-12-28-fights-to-rate
  */
+
+/** The places a fight can have of its own, each drawn by a file of that name in the client's view3d/places/. */
+export type OwnPlace = 'post' | 'cistern' | 'barn';
 
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
@@ -44,6 +49,8 @@ export interface Group {
   readonly at?: number;
   /** Or, in a push (Challenge.push), once a wizard is this far to the right of the place's middle, u, and not before. */
   readonly past?: number;
+  /** They come up the hatch of the fight's guard post (Challenge.post), wherever it says they stand, after it has rattled for a while. */
+  readonly hatch?: true;
 }
 
 /** How a fight looks, plays and why, on the scales the player answers on (1 to 5). */
@@ -69,17 +76,23 @@ export interface Challenge {
   readonly id: string;
   /** What the player reads before the fight, so it gives nothing of the guess away. */
   readonly name: string;
+  /** The day it was made, of a fight that is in no round (made.ts). */
+  readonly made?: string;
   readonly place: keyof typeof PLACES;
   /** Where the wizards begin (default: the place's middle). */
   readonly start?: readonly [x: number, y: number];
   /** Rock walls, each a line from one point to the other: they stop feet and shots, and nothing breaks them. A Blink goes past them. */
   readonly rocks?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
+  /** Its rocks are a building's walls: nothing anybody casts goes through them, a Blink neither. One shorter than 2 u is a pillar's side, which a Blink goes past. */
+  readonly indoors?: true;
   /** Hedges of thorns, drawn the same way: they stop feet, shots and a Blink, and can be burnt or cut through as a ring of thorns can (thorns.ts), but what is gone stays gone. */
   readonly thorns?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
   /** Those of the first group keep their places until a wizard is this near one of them, u, or hurts one (default CHALLENGE.near, as on the roads). */
   readonly sees?: number;
   /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
   readonly sudden?: true;
+  /** Or you have this many s to make ready, and then they come, or sooner if a wizard goes near them or hurts one. */
+  readonly ready?: number;
   /** You come from another fight: what is left of your Concentration, and the elements whose runes are spent (they come back as usual). */
   readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */
@@ -91,6 +104,11 @@ export interface Challenge {
   readonly roams?: true;
   /** Once all the groups have come, these come every so many s for as long as a necromancer stands, one of them for each who does; from the other side each time. */
   readonly again?: { readonly every: number; readonly who: readonly Foes[] };
+  /**
+   * As long as one of `while` stands, more come every so many s from the beginning on: one of `groups` for each who does, in turn, from either side in turn, and none while `most` are about. Who sends them is so
+   * the way to end it, and beating the small ones isn't. Needs a `rule` that says so. why: design/2027-01-02-more-come-while-they-stand
+   */
+  readonly sends?: { readonly while: Foe; readonly every: number; readonly most: number; readonly groups: readonly (readonly Foes[])[] };
   /**
    * The shaman of its hedge sings from outside the ring, with more health than others: whoever of the first group stands out there keeps their place until a wizard is near them or hurts one. Who comes later
    * crawls out of the thorns, across the ring from the wizards, and nobody more does once the shaman is down. With everybody inside beaten the thorns wither too.
@@ -108,6 +126,24 @@ export interface Challenge {
   };
   /** What is this fight's own about its stone (TWIST.stone has the usual): s of standing there that charge it, and × your regen there. Its last three groups come again and again. */
   readonly stone?: { readonly needs: number; readonly runes: number };
+  /**
+   * A guard post whose doors wizards walk through and nobody else (post.ts): the fight is won when `help` comes, so many s after it began, or when everybody who comes is beaten. Each of `doors` is the line across its doorway
+   * and a place on its inner side; `hatch` is where the groups marked so come up; `bell` is only something to see.
+   */
+  readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
+  /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
+  readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
+  /**
+   * Rooms to fight in, with doors between them (set-piece.ts): their walls stop every spell and Blink, as `indoors`. `dark`: nothing but the rooms is to be seen, as under ground, so everybody has to be in them.
+   * Things on the ground, made of plain shapes, and what happens and when: what is taken, what goes off at a time or when somebody falls, and what that does.
+   */
+  readonly rooms?: readonly Hall[];
+  readonly doors?: readonly Door[];
+  readonly dark?: true;
+  /** A place of its own, drawn instead of the land it is at (the client's view3d/places.ts). Only how it looks: what is in the way there are its `rocks`. */
+  readonly look?: OwnPlace;
+  readonly things?: readonly Thing[];
+  readonly acts?: readonly Act[];
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];
@@ -115,6 +151,8 @@ export interface Challenge {
   readonly aim?: { readonly feel: Feeling; readonly most: Pressure; readonly beside?: Pressure };
   /** One of several fights of one kind, each harder than the last: which kind, which step (from 1), and whether to begin there. `rest`: the kind is no longer offered as the next one, only picked. */
   readonly step?: { readonly of: string; readonly n: number; readonly first?: true; readonly rest?: true };
+  /** How many wizards a made fight (made.ts) is made and guessed for, where it isn't one. A listed fight's round says it. */
+  readonly players?: 2;
   readonly guess: Guess;
 }
 

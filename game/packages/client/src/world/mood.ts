@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import './dark-lights';
-import { DRIFT_MARGIN } from './drift-shade';
+import { DRIFT_MARGIN, noiseTable } from './drift-shade';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
 import { programKey } from './program-key';
@@ -113,6 +113,12 @@ export const MOODS: Record<string, Mood> = {
   // under a roof: an even light from above so that every fight reads, no weather, and the light the wizards carry on the walls round them
   indoors: { sun: 1.5, sunCol: 0xffd9ae, sunAt: [-14, 40, 20], sky: 0x9aa4c8, ground: 0x4a3c30, hemi: 0.55, env: 0, bg: 0x141218, exposure: 1.05,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 3, carryRange: 7 },
+  // the same dark but for its lamps, whose light lies on the floor plan (view3d/indoor-light.ts): a cool light from above, so that pale bodies stand out from a warm floor
+  lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
+  // a hall people like to be in: the same roof, and far more lamps
+  hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },
 };
 /** A scene's own mood when ?mood= names none (others: day). */
 // (?sunfrom, ?sunup: try the day's sun from somewhere else)
@@ -121,7 +127,7 @@ export const MOODS: Record<string, Mood> = {
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', lobby: 'hall', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -170,11 +176,11 @@ export const MOOD_U = {
   mdDapPave: { value: new THREE.Vector3(1, 0, 0) },
   /** How much sky upright faces in shade lose (Mood.uprightShade). */
   mdUpright: { value: 0 },
-  /** The scene's heights seen from above (lamp-bake.ts bakeHeights) and their box: x0, z0, 1 / width, 1 / depth (u). */
-  mdHeight: { value: null as THREE.Texture | null },
+  /** The scene's heights seen from above (lamp-bake.ts bakeContact; without a bake, the noise's table alone) and their box: x0, z0, 1 / width, 1 / depth (u). */
+  mdHeight: { value: noiseTable() as THREE.Texture },
   mdHBox: { value: new THREE.Vector4(0, 0, 1, 1) },
-  /** How far down its picture the contact map reaches (the drift shade has the rest), and half a row (lamp-bake.ts useContact). */
-  mdHtK: { value: new THREE.Vector2(1, 0) },
+  /** How far down its picture the contact map reaches (0 to 1), half a row, how far down the drift shade reaches, and the row where the noise's table begins (lamp-bake.ts useContact). */
+  mdHtK: { value: new THREE.Vector4(1, 0, 1, 0) },
   /** The sun's soft far-cast shadow (kit-ground.ts clShadow): x the widest edge's radius in the shadow map's uv (0: the
    * stock filter), y the map's depth per u. */
   mdSoft: { value: new THREE.Vector2(0, 0) },
@@ -270,7 +276,7 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 export const HEIGHT_PARS = `
 #ifndef CL_HEIGHT
 #define CL_HEIGHT
-uniform sampler2D clHt; uniform vec2 clHtK; uniform vec4 clHBox;
+uniform sampler2D clHt; uniform vec4 clHtK; uniform vec4 clHBox;
 #endif
 `;
 export const LAMP_COLOR = 0xffb060;
@@ -303,7 +309,7 @@ vec3 lampLight(vec3 wp, vec3 nW) {
   if (mdGlows > 0.0) fire += glowLight(wp, nW);
   if (mdLampOn <= 0.0) return fire;
   vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
-  vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;
+  vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, clHtK.z, t.y), clHtK.x + clHtK.y, clHtK.z - clHtK.y)), 0.0).gba;
   float k = l.x * mdStreet + l.y * smoothstep(-0.5, 0.5, mdWayLit - l.z / max(l.y, 1e-4) - 0.5);
   k *= mix(0.4, 1.5, min(k, 1.0));   // (a pool under each lamp rather than a warm wash between them)
   return fire + k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)}) * mdLampOn;
@@ -311,6 +317,8 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 `;
 
 const patched = new WeakSet<THREE.Material>();
+/** The shader changes made here: a shared material that was let go of keeps its own, and isn't changed twice when it is used again. */
+const litBy = new WeakSet<THREE.Material['onBeforeCompile']>();
 /** The same materials, to go through: held weakly, since the shader change of a building's material keeps the whole scene it stood in. */
 let patchedRefs: WeakRef<THREE.Material>[] = [];
 const patch = (m: THREE.Material): void => { patched.add(m); patchedRefs.push(new WeakRef(m)); m.addEventListener('dispose', () => patched.delete(m)); };
@@ -337,6 +345,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
   patch(m);
+  if (litBy.has(m.onBeforeCompile)) { m.needsUpdate = true; return; }
   const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
@@ -344,12 +353,14 @@ export function moodLit(m: THREE.Material, own = false): void {
     if (!MOOD.local && !MOOD.hours) return;
     if (!MOOD.local) Object.assign(sh.uniforms, HEIGHT_U);
     const pars = MOOD.local ? LOCAL_PARS : HOURS_PARS;
+    if ((own ? sh.vertexShader : sh.fragmentShader).includes(pars)) return;   // (changed here before, and by another over that)
     if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${pars}`); return; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${pars}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
         reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
   };
+  litBy.add(m.onBeforeCompile);
   m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : MOOD.hours ? 2 : 0}`;
   m.needsUpdate = true;
 }
@@ -363,6 +374,14 @@ export function moodLitAll(root: THREE.Object3D): void {
       if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial || (m as THREE.MeshLambertMaterial).isMeshLambertMaterial || (m as THREE.MeshPhongMaterial).isMeshPhongMaterial) moodLit(m);
     }
   });
+}
+
+/** The light (sun and sky, what reaches the eye of each) from which spells begin to light the dark more than by day, and under which they do so in full. */
+const NIGHT = { from: 0.6, full: 0.46 };
+/** How dark a mood is for spells to light it: 0 by day, at dusk and under a roof, 1 at night. */
+export function nightK(m: Mood): number {
+  const light = lum(new THREE.Color(m.sunCol)) * m.sun * 0.35 + lum(new THREE.Color(m.sky)) * m.hemi, u = Math.max(0, Math.min(1, (NIGHT.from - light) / (NIGHT.from - NIGHT.full)));
+  return u * u * (3 - 2 * u);
 }
 
 /** What applyMood moves: the stage's lights (kit-render.ts setupStage). */

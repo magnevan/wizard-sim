@@ -6,10 +6,12 @@
  */
 import { stageFurrowLand, stageOx, type FurrowLandMoment } from './shots-ox';
 import { stageLake, type LakeMoment } from './shots-lake';
+import { FRONT_MOMENTS, stageFront, type FrontMoment } from './shots-front';
 import { stageStag, type StagMoment } from './shots-stag';
 import { stageNecromancer, type NecromancerMoment } from './shots-necromancer';
 import { stageWar, type WarMoment } from './shots-sledge';
 import { stageClass, type ClassMoment } from './shots-class';
+import { TRADES, endTrades, stageTrade, type TradeShot } from './shots-trade';
 import { stageSun, type SunMoment } from './shots-sun';
 import { BELL_PARTS, stageBellLand, type BellPart } from './shots-bell-land';
 import { OATH_PARTS, stageOathLand, type OathPart } from './shots-oath-land';
@@ -42,12 +44,15 @@ import type { View3D } from './view3d/view3d';
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
 export interface Shot {
+  /** Fighting up close by the trial's rules (shots-front.ts). */ front?: FrontMoment;
   /** The necromancer at the stones, once he casts that (shots-necromancer.ts). */ necromancer?: NecromancerMoment;
   /** A place or moment on the land of the oath (shots-oath-land.ts). */
   oathLand?: OathPart;
   /** A place or moment on the land of the supper bell (shots-bell-land.ts). */
   bellLand?: BellPart;
-  /** The lake, once it has come to that (shots-lake.ts). */ lake?: LakeMoment; /** Seat 0 loads these runes (with `+`) and casts nothing, its cursor at `at`. */ queue?: string; /** With `stand`: at that tick every enemy but the first falls dead (what they leave, and how they fall). */ fells?: number; /** The fight for the yoke, `ticks` into that part of it (shots-yoke.ts; with &at=yoke, yoke-2 or yoke-3). */ yoke?: string; /** A moment on a land of the long furrow (shots-ox.ts stageFurrowLand), whose id is in the address as `land`. */ furrowLand?: FurrowLandMoment; /** The stag at the old stones, once it has come to that (shots-stag.ts). */ stag?: StagMoment; /** The warlord's wagon, once it has come to that (shots-sledge.ts; with &at=wagon or foot). */ war?: WarMoment; /** Vidar and his class, once it has come to that (shots-class.ts). */ klass?: ClassMoment; /** The high priest in his light (shots-sun.ts), played until it comes to this. */ sun?: SunMoment; /** The oath, `ticks` into that part of it (shots-oath.ts; with &at=king or king-5, but for `row`). */ oath?: string; /** The supper bell, `ticks` into that part of it (shots-bell.ts; with &at=yard, larder or larder-fed). */ bell?: string; /** The ox led by his bell until seat 0 has come to that marker (shots-ox.ts). */ ox?: string; /** The shadow town: a wizard by one of its dark lamps with shades about (stageShades). */ shades?: boolean; /** A night camp, at one of its moments (stageNight). */ night?: NightMoment; /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'haul' | 'up' | 'stair' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice' | 'melts'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left' | 'fire' | 'cold' | 'life' | 'shield' | 'undone'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; /** With `hud`: wards and buffs worn, one of them a friend's, and every Binding holding something (buffShot). */ buffs?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won' | 'breath'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+  /** The lobby's great door is turned to a fight (sim lobby.ts). */
+  book?: boolean;
+  /** The lake, once it has come to that (shots-lake.ts). */ lake?: LakeMoment; /** Seat 0 loads these runes (with `+`) and casts nothing, its cursor at `at`. */ queue?: string; /** With `stand`: at that tick every enemy but the first falls dead (what they leave, and how they fall). */ fells?: number; /** The fight for the yoke, `ticks` into that part of it (shots-yoke.ts; with &at=yoke, yoke-2 or yoke-3). */ yoke?: string; /** A moment on a land of the long furrow (shots-ox.ts stageFurrowLand), whose id is in the address as `land`. */ furrowLand?: FurrowLandMoment; /** The stag at the old stones, once it has come to that (shots-stag.ts). */ stag?: StagMoment; /** The warlord's wagon, once it has come to that (shots-sledge.ts; with &at=wagon or foot). */ war?: WarMoment; /** Vidar and his class, once it has come to that (shots-class.ts). */ klass?: ClassMoment; /** The high priest in his light (shots-sun.ts), played until it comes to this. */ sun?: SunMoment; /** The oath, `ticks` into that part of it (shots-oath.ts; with &at=king or king-5, but for `row`). */ oath?: string; /** The supper bell, `ticks` into that part of it (shots-bell.ts; with &at=yard, larder or larder-fed). */ bell?: string; /** The ox led by his bell until seat 0 has come to that marker (shots-ox.ts). */ ox?: string; /** The shadow town: a wizard by one of its dark lamps with shades about (stageShades). */ shades?: boolean; /** A night camp, at one of its moments (stageNight). */ night?: NightMoment; /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'haul' | 'up' | 'stair' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice' | 'melts'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** A caster at his trade (shots-trade.ts). */ trade?: TradeShot; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left' | 'fire' | 'cold' | 'life' | 'shield' | 'undone'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; /** With `hud`: wards and buffs worn, one of them a friend's, and every Binding holding something (buffShot). */ buffs?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won' | 'breath'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -124,6 +129,8 @@ const SHOTS: Record<string, Shot> = {
   // the same pack on its way in, and with a brute shoving through it (fan.ts, body-ticks.ts; --only pack-come,pack-brute)
   // a fight to rate, by &at=<its id>, with nobody doing anything (put the wizards near enough to be noticed: &stand=)
   rated: { room: 'challenge', wiz: [], gob: [], stand: true, ticks: 0 },
+  // a shaman (or -priest) at his trade, and the necromancer with the fallen: &shotTicks= for how far into it
+  ...Object.fromEntries(TRADES.flatMap((t): TradeShot[] => (t === 'bones' ? [t] : [t, `${t}-priest`])).map((trade) => [`trade-${trade}`, { room: 'challenge', wiz: [], gob: [], trade, ticks: 45 }])),
   'pack-come': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), face: 0.75, stand: true, ticks: 130 },
   'pack-brute': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), brutes: [[143, 124.5]], face: 0.75, stand: true, ticks: 390 },
   // six on one wizard, two of them skulking (fan.ts; --only pack-skulk)
@@ -347,6 +354,8 @@ const SHOTS: Record<string, Shot> = {
   'sun-supper': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'supper', ticks: 0 },
   'sun-hill': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'hill', ticks: 0 },
   'sun-sunrise': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'sunrise', ticks: 0 },
+  // the sword, the maul and the guard by the trial's rules (shots-front.ts; --also "a=shot=front-swing&shotTicks=14&cam=10&local=0")
+  ...Object.fromEntries(FRONT_MOMENTS.map((front): [string, Shot] => [`front-${front}`, { room: 'foes', wiz: [[31, 20.5], [20, 20.5]], gob: [], front, ticks: 14 }])),
   // the necromancer at the stones as he casts (shots-necromancer.ts), `ticks` on; only on a land that has him
   ...Object.fromEntries((['mends', 'fire', 'cold'] as const).map((necromancer): [string, Shot] => [`necromancer-${necromancer}`, { room: 'trip2', wiz: [[0, 0], [2, 0]], gob: [], necromancer, ticks: 80 }])),
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
@@ -475,7 +484,24 @@ const SHOTS: Record<string, Shot> = {
   'oath-four': { room: 'oath', wiz: [[42, 44], [46, 44], [40, 46], [48, 46]], gob: [], oath: 'walks', ticks: 30 },
   'furrow-yard': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], ox: 'way-4', ticks: 60 },
   barrow: { room: 'barrow', wiz: [[12, 34], [14, 34.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
+  // the hall of doors (sim lobby.ts): where everybody begins, on a door's step, at the great one turned by the book, among the dummies and by the table
+  lobby: { room: 'lobby', wiz: [[33.8, 19.2]], gob: [], face: 0.75, stand: true, ticks: 20 },
+  'lobby-door': { room: 'lobby', wiz: [[26, 10]], gob: [], face: 0.75, stand: true, ticks: 60 },
+  'lobby-great': { room: 'lobby', wiz: [[35, 10.6], [37, 11]], gob: [], face: 0.75, stand: true, book: true, ticks: 60 },
+  'lobby-dummies': { room: 'lobby', wiz: [[47, 26], [46, 32]], gob: [], face: 0, stand: true, ticks: 20 },
+  'lobby-cast': { room: 'lobby', wiz: [[47, 26]], gob: [], face: 0, spell: 'fire+fire+fire/force', at: [57, 26], ticks: 50 },
+  'lobby-blast': { room: 'lobby', wiz: [[57.5, 31]], gob: [], face: 0.75, spell: 'cold+cold+arcane/area', at: [57, 26], ticks: 30 },
+  'lobby-table': { room: 'lobby', wiz: [[16, 26], [14, 21]], gob: [], face: 0.5, stand: true, ticks: 20 },
   'barrow-gallery': { room: 'barrow', wiz: [[45, 32], [43, 33.5]], gob: [], face: 0.6, stand: true, ticks: 20 },
+  'barrow-fire': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [43, 10] }, { spell: 'x/wait', at: [43, 10] }], ticks: 50 },
+  'barrow-bolt': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/area', at: [43, 10] }, { spell: 'arcane+arcane/force', at: [38, 10] }], ticks: 50 },
+  // spells by night in the wilds: with &local=0&hour=7&kitnear=222,56,322,146&groundbake=0
+  'dark-none': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'x/wait', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
+  'dark-fire': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
+  'dark-bolt': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 60 },
+  // on the way into the gallery, and into the hall: what is seen of them from outside
+  'barrow-into': { room: 'barrow', wiz: [[19, 31], [17.5, 32]], gob: [], face: 0, stand: true, ticks: 50 },
+  'barrow-into-hall': { room: 'barrow', wiz: [[52, 27.5], [50, 28.5]], gob: [], face: 0.75, stand: true, ticks: 50 },
   'barrow-tomb': { room: 'barrow', wiz: [[59.5, 31], [59.5, 33]], gob: [], face: 0, stand: true, ticks: 20 },
   'barrow-hall': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, stand: true, ticks: 20 },
   lengths: { room: 'lengths', wiz: [[465.5, 286]], gob: [], face: 0.25, stand: true, ticks: 20 },
@@ -1479,14 +1505,18 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.sun) shotStep = stageSun(world, view, shot.sun, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.war) shotStep = stageWar(world, view, shot.war, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.necromancer) shotStep = stageNecromancer(world, view, shot.necromancer, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.front) shotStep = stageFront(world, view, shot.front, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.stag) shotStep = stageStag(world, view, shot.stag, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.furrowLand) shotStep = stageFurrowLand(world, view, shot.furrowLand, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yoke) shotStep = stageYoke(world, view, shot.yoke, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.bell) shotStep = stageBell(world, view, shot.bell, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.oath) shotStep = stageOath(world, view, shot.oath, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.book) world.enc.state[1] = 1;
   if (shot.ox) shotStep = stageOx(world, view, shot.ox, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.ring) shotStep = stageRing(world, view, shot.ring, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.home) shotStep = stageHome(world, view, shot.home, optNum('shotTicks', shot.ticks ?? 0));
+  endTrades();
+  if (shot.trade) shotStep = stageTrade(world, view, shot.trade, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.magic) shotStep = stageMagic(world, view, shot.magic, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.ice) shotStep = stageIce(world, view, shot.ice, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.basin) shotStep = stageBasin(world, view, optNum('shotTicks', shot.ticks ?? 0));

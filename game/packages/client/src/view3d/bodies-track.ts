@@ -9,10 +9,11 @@
 import { wornOf } from '../guard-hits';
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
-  heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
+  chainAt, trialArm, FRONT, heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes, isBellPlace,
+  guardDown,
 } from '@wizard-sim/sim';
 import { CHIEF_MODEL } from './chair';
 import { LANDLORD_MODEL } from './lord-moves';
@@ -26,7 +27,7 @@ import { attackK, hitT } from '../art/enemy-attacks';
 import { HURT_S, riseLead, riseTail } from '../art/live-pose';
 import { packInlay } from '../art/inlay';
 import { extrasOf } from '../art/accent';
-import { HitStops } from './hitstop';
+import { HitStops, hefty } from './hitstop';
 import { beamsArriving } from './fx/arcane';
 import { flames } from './burning';
 import { isRootFoe } from './furrow-foes';
@@ -68,6 +69,8 @@ const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash'
 
 /** A warband body that died this step: its fall plays where it died (bodies.ts), from its last rig state. No plan for one killed in a knockdown: it is falling already. */
 export interface Fallen { who: number; arch: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
+/** Ticks a shown death is remembered: longer than any rollback goes back. */
+const REMEMBER = 1200;
 /** How far a killing blow throws each kind of body against a goblin. */
 const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 
@@ -75,7 +78,7 @@ const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 const blankRig = (): RigState => ({
   kind: 'goblin', pal: 0, variant: 0, seed: 0, face: 0, spd: 0, ph: 0, idle: 0, vx: 0, vy: 0, prep: 0, cast: 0, sq: 0, dead: 0,
   fell: NaN, toUp: 0, fallFace: 0, revived: 0,
-  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, aimed: 0, weapon: 0, guard: 0, weaponInlay: 0, guardInlay: 0, block: 0,
+  burn: 0, burnF: 0, wet: 0, wetF: 0, frozen: 0, thaw: 0, chill: 0, shock: 0, flash: 0, punch: -1, smash: -1, draw: 0, atk: -1, hold: 0, hitT: NaN, hurtT: NaN, swing: 0, faceT: 0, dist: 0, turnPh: 0, shot: 0, shotT: 0, blow: 0, charge: 0, tb: 0, tbSince: 0, tbTo: NaN, stage: 0, spinFace: NaN, spin: 0, combo: 0, chain: 0, aimed: 0, weapon: 0, guard: 0, weaponInlay: 0, guardInlay: 0, block: 0,
   bare: 0, size: 1,
 });
 
@@ -123,6 +126,12 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.bellTroll]: BELL_BODY.troll.model, [ARCH.bellCook]: BELL_BODY.cook.model, [ARCH.bellLid]: BELL_BODY.lid.model,
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+};
+/** The models whoever is of that kind can be drawn with (modelOf), to fetch them before the first one comes: till then they stand there as grey shapes. */
+export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);
+const WARBAND: Readonly<Partial<Record<number, readonly string[]>>> = {
+  [ARCH.swarmer]: ['raider-hooded', 'raider-goggles'], [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
+  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);
@@ -234,7 +243,7 @@ export class BodyTrack {
   /** Sim seconds at the world's tick plus alpha of the next. */
   simTime(w: World, alpha = 0): number {
     const tick = w.clock[0];
-    if (tick < this.lastTick) this.epoch += this.lastTick / 60 + 60;
+    if (tick < this.lastTick) { this.epoch += this.lastTick / 60 + 60; this.shownFalls = []; }
     this.lastTick = tick;
     return this.epoch + (tick + alpha) / 60;
   }
@@ -272,7 +281,18 @@ export class BodyTrack {
     const a = t - this.recT[i] - this.stops.victimLag(i, t);
     if (!(a >= 0 && a < 0.5)) return null;
     const env = a < 0.06 ? Math.sin((a / 0.06) * Math.PI / 2) : Math.exp(-(a - 0.06) * 7) * Math.cos((a - 0.06) * 9);
-    return { lean: 0.2 * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
+    const by = this.stops.byVictim[i], heavy = by && Math.abs(by.at - this.recT[i]) < 1e-3 && hefty(w, by.who); // (this recoil is that blow's, no later one)
+    return { lean: (heavy ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
+  }
+
+  /** A step played again after a friend's late input: only its deaths are taken, so that whoever dies by that input falls too. */
+  replayStep(w: World): void {
+    const t = this.epoch + w.clock[0] / 60; // (not simTime, which takes a tick going back for a new match)
+    for (const e of w.events) {
+      if (e.blunted || (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0 && !e.dot)) this.struckAt[e.who] = e.tick;
+      if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
+    }
+    this.sendFalls(w);
   }
 
   shieldBurst(i: number): boolean { return this.burst[i] > 0; }
@@ -346,7 +366,7 @@ export class BodyTrack {
       else if (on && !this.timedOn[i]) {
         this.pressAt[i] = t - Math.max(0, s.handT[i] - 1) / 60;
         const rec = (ARMS.strikeRecovery as Record<string, number>)[blowKey(s.weapon[i])] ?? ARMS.strikeRecovery.staff;
-        this.combo[i] = comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
+        this.combo[i] = FRONT.chain && trialArm(w, i) ? chainAt(w, i) : comboNext(this.combo[i], t - this.strikeAt[i], rec); this.strikeAt[i] = t;
       }
       this.timedOn[i] = on ? 1 : 0;
       // a Sweep's contact is its spin's start; its spin is the end of blowT
@@ -429,6 +449,8 @@ export class BodyTrack {
   private struckAt = new Int32Array(MAX_BODIES).fill(-99);
   /** The bodies that died in the step being read, waiting for sendFalls. */
   private fallen: { f: Fallen; e: SimEvent }[] = [];
+  /** The deaths of the last REMEMBER ticks that had their fall. A rollback can go back past one long after its body has sunk away. */
+  private shownFalls: { who: number; arch: number; tick: number }[] = [];
   /** A warband body died: its last rig state is kept for sendFalls. */
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
@@ -438,6 +460,11 @@ export class BodyTrack {
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
+    // a tick played again, or a corrected one, must not show the same death twice
+    if (this.shownFalls.some((d) => d.who === i && d.arch === a && Math.abs(d.tick - e.tick) < 90)) return;
+    this.shownFalls = this.shownFalls.filter((d) => e.tick - d.tick < REMEMBER);
+    this.shownFalls.push({ who: i, arch: a, tick: e.tick });
+    if (s.fell < 0) s.fell = NaN; // knocked down only in the ticks that were taken back
     this.fallen.push({ f: { who: i, arch: a, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
   }
 
@@ -480,14 +507,14 @@ export class BodyTrack {
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
     s.slug = arch === ARCH.runaway ? underHood(w, i) ?? undefined : w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : chiefOf(w) === i ? CHIEF_MODEL : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
-    s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
+    s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0; s.chain = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;
     s.weaponInlay = s.weapon ? packInlay(s.weapon, extrasOf(w.seats.weaponEls, i, s.weapon)) : 0;
-    s.guard = kind === 'wizard' && seat ? w.seats.guard[i] : 0;
+    s.guard = kind === 'wizard' && seat && !guardDown(w, i) ? w.seats.guard[i] : 0; // a beaten one is gone from the arm until it's back
     const led = s.guard ? formOf(w.seats.guardEls, i) : 0;
     s.guardInlay = led ? packInlay(led, extrasOf(w.seats.guardEls, i, led)) : 0;
-    s.block = kind === 'wizard' && seat && w.seats.guard[i] ? w.seats.guardT[i] : 0;
+    s.block = s.guard ? w.seats.guardT[i] : 0;
     if (kind === 'wizard') s.pal = i % 4;
     else if (arch === ARCH.sergeant) s.variant = 1;
     else if (arch === ARCH.soldier) s.variant = 1; // an ally soldier wears the academy guard's model (the yard's sparring soldiers have none yet)
@@ -504,7 +531,7 @@ export class BodyTrack {
     s.face = kind === 'dummy' || kind === 'bramble' || kind === 'sack' ? Math.PI / 2 : b.face[i] * TAU;
     s.faceT = b.face[i] * TAU; s.dist = this.dist[i]; s.turnPh = s.spd ? 0 : this.turnPh[i];
     // a seat's swing runs on its drawn clock, held through a hit-stop (hitstop.ts)
-    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i] - this.stops.seatLag(i, t); s.blow = this.blowK[i]; s.combo = this.combo[i]; }
+    if (seat) { s.cast = Math.round(this.castS[i] * 2) / 2; s.shot = this.shot[i]; s.shotT = t - this.shotAt[i] - this.stops.seatLag(i, t); s.blow = this.blowK[i]; s.combo = this.combo[i]; s.chain = FRONT.chain && trialArm(w, i) ? 1 : 0; }
     s.charge = kind === 'wizard' && seat && w.seats.handT[i] > TAP ? Math.max(0.01, heavyCharge(w.seats.handT[i])) : 0;
     s.tb = 0; s.tbSince = 0; s.tbTo = NaN; s.stage = 0;
     s.spinFace = seat ? this.spinFace[i] : NaN; s.spin = seat ? this.spinLen[i] : 0;

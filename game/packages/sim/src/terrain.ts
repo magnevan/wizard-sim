@@ -77,6 +77,29 @@ function churns(rows: readonly string[], height: RoomDef['height']): Uint8Array 
   return out;
 }
 
+/** Per floor cell, 1 where the room's rows have water. */
+function wetCells(rows: readonly string[]): Uint8Array {
+  const out = new Uint8Array(rows.reduce((n, r) => n + r.length, 0)), wet = '~'.charCodeAt(0);
+  let c = 0;
+  for (const r of rows) for (let x = 0; x < r.length; x++, c++) if (r.charCodeAt(x) === wet) out[c] = 1;
+  return out;
+}
+
+// The last few rooms' terrain, oldest out first: a new match in a room that was just played (starting over, the next
+// try at a fight) needn't work out its rock and water again, which takes a tenth of a second and more on a big land.
+// Worlds may share one, since nothing of it is state. why: code/2027-01-02-quicker-steps
+const KEPT = 4;
+const kept: { def: Ground; wades: boolean; deep: number; foot: number; terrain: Terrain }[] = [];
+/** A room's terrain, kept from the last time it was asked for. */
+export function terrainOf(def: Ground, wades = false): Terrain {
+  const had = kept.find((k) => k.def === def && k.wades === wades && k.deep === WADE.deep && k.foot === WADE.foot);
+  if (had) return had.terrain;
+  const terrain = createTerrain(def, wades);
+  if (kept.length >= KEPT) kept.shift();
+  kept.push({ def, wades, deep: WADE.deep, foot: WADE.foot, terrain });
+  return terrain;
+}
+
 export function createTerrain(def: Ground, wades = false): Terrain {
   const n = def.rock.length + def.propRock.length;
   const x1 = new Float64Array(n), y1 = new Float64Array(n), x2 = new Float64Array(n), y2 = new Float64Array(n);
@@ -89,7 +112,7 @@ export function createTerrain(def: Ground, wades = false): Terrain {
   }
   const low = new Uint8Array(n);
   for (const k of def.low ?? []) low[k] = 1;
-  const water = def.low?.length ? Uint8Array.from((def.terrain ?? []).join(''), (ch) => (ch === '~' ? 1 : 0)) : new Uint8Array(0);
+  const water = def.low?.length ? wetCells(def.terrain ?? []) : new Uint8Array(0);
   const wet = wades && water.some((v) => v), bank = new Uint8Array(n), cliff = wet ? firstCliff(def as RoomDef) : 0;
   // (the low cliffs and the low placed things come after the banks, and stay walls)
   // (nor is a pit's rim one: 'o' on either side of it)

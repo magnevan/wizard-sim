@@ -7,7 +7,7 @@
  * colours, the status tint and the white hit flash are material settings (model-pose.ts litLook). A warband body that
  * dies plays a fall where it died (art/death-falls.ts picks it), its weapon dropped beside it, lies still, then sinks into the ground. A shade leaves none (shades.ts).
  *
- * Bodies with no model (the imp, the straw goblin, dummies, brambles, sacks, the yard's soldiers and students) and
+ * Bodies with no model (the imp, the straw goblin, brambles, sacks, the yard's soldiers and students) and
  * bodies whose model is still loading stand as a neutral grey capsule of about their size.
  *
  * Use: `new Bodies3D(parent)`, then each frame `update(world, alpha, now, toScene)`. A loop that steps the sim calls
@@ -33,6 +33,7 @@ import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
 import { isDoor } from './oath';
+import { dropStraw, strawDummy } from './straw-dummy';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -197,6 +198,8 @@ export class Bodies3D {
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
+  /** Call after each step played again by a rollback: a death it brings that wasn't shown gets its fall. */
+  replayStep(real: World): void { this.track.replayStep(real); }
 
   /**
    * Poses and places every body for this frame. `alpha` is how far toward the next step, `now` real time (ms),
@@ -541,7 +544,7 @@ export class Bodies3D {
     }
     if (sh.stand) {
       const mat = sh.stand.material as THREE.MeshStandardMaterial;
-      mat.dispose(); this.standMats.delete(mat);
+      mat.dispose(); this.standMats.delete(mat); dropStraw(sh.stand);
     }
   }
 
@@ -585,10 +588,13 @@ export class Bodies3D {
     if (inst.bow) stringOf(inst, m, p, sh.holder);
   }
 
+  /** How much lighter than their model the practice dummies are, where the floor is dark. */
+  dummyLight = 1;
   private poseStand(sh: Shown, s: RigState, status: number, tint: number): void {
     const mat = sh.stand!.material as THREE.MeshStandardMaterial;
     mat.color.setHex(0x9a968e).multiply(new THREE.Color(status)).multiply(new THREE.Color(tint));
     mat.emissive.setScalar(flashLevel(s.flash));
+    if (sh.stand!.userData.standIn === 'dummy') strawDummy(sh.stand!, new THREE.Color(status).multiply(new THREE.Color(tint)), flashLevel(s.flash), this.dummyLight);
     sh.stand!.rotation.z = s.dead ? Math.PI / 2 * Math.min(1, s.dead) : 0;
     sh.stand!.position.y = s.dead ? sh.stand!.scale.x / 2 : sh.stand!.scale.y;
   }
@@ -597,8 +603,6 @@ export class Bodies3D {
   private onFall(f: Fallen): void {
     const slug = modelOf(f.s);
     if (!slug || !model(slug)) return;
-    // rollback: a tick shown twice (or a corrected one) must not play the same death again
-    if (this.falls.some((d) => d.who === f.who && Math.abs(d.tick - f.tick) < 90)) return;
     const inst = this.copyOf(slug);
     if (!inst) return;
     if (inst.talker) inst.talker.body = -1;

@@ -144,7 +144,7 @@ export class HudMarks {
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || b.downed[i]) continue;
       if (i === this.own || !barred(w, i)) continue;
-      const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
+      const chill = Math.min(1, b.chill[i]), burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
       if (Number.isNaN(p.x)) continue;
       // (up on his barrow he can be over the view's top, while it is his health they fight for)

@@ -24,7 +24,7 @@ import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
 import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { HEIGHT_PARS, HEIGHT_U, MOOD, MOOD_U, moodLit, moodLitAs } from './mood';
-import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
+import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL, TABLE_NOISE_GLSL, TABLE_TEXEL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
 import { CLIFF_FOOT, cliffFootSpots, cliffFront, cliffStretches } from './kit-cliff';
 import { turfOver } from './kit-rocks';
@@ -2202,21 +2202,21 @@ const CLOUD_GLSL = `
 uniform float clOn, clT, clCover, clDark, clSize;
 // what a cloud leaves of the sun and the sky at darkness 1, as powers of 2 (0.34, 0.41, 0.36 and 0.8, 0.86, 0.76)
 const vec3 CL_SUN = vec3(-1.556393, -1.286304, -1.473931), CL_SKY = vec3(-0.321928, -0.217591, -0.395929);
-${NOISE_GLSL}// 0 in sun to 1 under a cloud, at a world point (u)
+${HEIGHT_PARS}${NOISE_GLSL}${TABLE_TEXEL}${TABLE_NOISE_GLSL}// 0 in sun to 1 under a cloud, at a world point (u)
 float cloudShade(vec3 wp) {
   vec2 p = wp.xz / (19.0 * clSize) - vec2(0.93, 0.37) * clT * 0.08 / clSize;
-  float n = clN(p) * 0.55 + clN(p * 2.07 + 3.7) * 0.3 + clN(p * 4.3 + 9.1) * 0.15;
+  float n = clNt(p) * 0.55 + clNt(p * 2.07 + 3.7) * 0.3 + clNt(p * 4.3 + 9.1) * 0.15;
   float o = (0.5 - clCover) * 0.7;   // cover 0.5: the tuned band; 0 clear, 1 overcast
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
 uniform vec4 clSunD, clShadeK, clDap; uniform vec3 clSunL; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright, clSunK;
-uniform float clWind, clBent;${HEIGHT_PARS}
-// the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, and the drift shade in the rest
-// (clHtK.y half a row, so neither reads the other): at a world point, and at a point on y = 0 along the sun
+uniform float clWind, clBent;
+// the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, the drift shade from there to clHtK.z and
+// the noise's table in the rest (clHtK.y half a row, so none reads another): at a world point, and at a point on y = 0 along the sun
 vec4 clHtTex(vec2 xz) { vec2 t = (xz - clHBox.xy) * clHBox.zw; return textureLod(clHt, vec2(t.x, clamp(t.y * clHtK.x, clHtK.y, clHtK.x - clHtK.y)), 0.0); }
 float clDriftAt(vec2 q) {
   vec2 t = (q - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + 2.0 * ${DRIFT_MARGIN.toFixed(1)});
-  return textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).r;
+  return textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, clHtK.z, t.y), clHtK.x + clHtK.y, clHtK.z - clHtK.y)), 0.0).r;
 }
 const float PAVE_DRIFT = 0.45;   // how much of the trees-out-of-view shade a court or plaza takes, against open lawn's 1
 float clSh = 0.0;   // how shaded the sun's shadow left this point (clShadow sets it), for the cool fill on shaded ground
@@ -2252,7 +2252,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // leaf clusters of mixed size (about 0.5 to 2 u at size 1), drawn out a little along the sun (clDap.x) and clDap.w
   // across. The scale is the same everywhere: a scale that varies over the ground shears the pattern into rings
   vec2 l = (vec2(dot(q, a) * sy * 1.1 / clDap.x, dot(q, b)) + sway) / (0.9 * sz * clDap.w);
-  float lv = clN(l * 0.5 + 2.9) * 0.4 + clN(l) * 0.3 + clN(l * 2.1 + 7.1) * 0.2 + clN(l * 4.7 + 3.3) * 0.1;
+  float lv = clNt(l * 0.5 + 2.9) * 0.4 + clNt(l) * 0.3 + clNt(l * 2.1 + 7.1) * 0.2 + clNt(l * 4.7 + 3.3) * 0.1;
   // a tree's pool: dense at its core, breaking up to scattered clusters at its rim (clDap.z: more leaf everywhere)
   float th = mix(0.72, 0.3, cb) - clDap.z, e = mix(0.13, 0.085, cb) + 0.04 * soft;   // softer where the pool thins out
   float lfIn = smoothstep(th - e, th + e, lv), pl = cb > 0.0 ? lfIn * smoothstep(0.0, 0.2, cb) : 0.0;
@@ -2261,7 +2261,7 @@ vec2 leafShade(vec3 wp, float soft, float lawn) {
   // a finer leaf layer (about a third the clusters' size) breaks the mass into dapple, not a soft blot: its edge bitten
   // finer and small sun flecks scattered through it. Every edge here is wide, as the light round a leaf far above is: hard
   // patches of two greens read as two surfaces fighting (why: code/2026-12-23-one-leaf-pattern-everywhere)
-  float lv2 = clN(l * 2.6 + 5.3) * 0.6 + clN(l * 5.3 + 1.7) * 0.4;
+  float lv2 = clNt(l * 2.6 + 5.3) * 0.6 + clNt(l * 5.3 + 1.7) * 0.4;
   float dl = smoothstep(0.22, 0.68 + 0.06 * soft, dm + 0.8 * (lv - 0.5) + 0.3 * (lv2 - 0.6)), fl = max(smoothstep(0.54, 0.8, lv), 0.7 * smoothstep(0.48, 0.78, lv2)) * smoothstep(0.45, 0.9, dm);
   dl *= (1.0 - 0.75 * fl) * mix(0.78, 1.0, smoothstep(0.32, 0.5, lv));   // (and thinner leaf between the clusters)
   return vec2(max(pl, 0.9 * dl) * clShadeK.x, max(cb * (1.0 - lfIn), 0.7 * fl));   // holes in the crowns let flecks of sun through
@@ -2357,7 +2357,11 @@ float clShadow(sampler2DShadow sm, vec2 size, float inten, float bias, float rad
 #endif
 `;
 /** The shade cloudify puts on a lit surface's `reflectedLight`: clouds, leaf shade, contact shade, upright faces (it reads `normal`, `diffuseColor`, `vViewPosition` and clShadow's clSh). */
-const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
+const CLOUD_LIGHT = `{ // (the sun's light and the lamp map's: what the point lights give, as spells do, is put back at the end)
+  #ifdef CL_POINTS
+  reflectedLight.directDiffuse -= clPoints;
+  #endif
+  // a cloud takes most of the sun and some of the sky, and leaves what remains cooler
   vec3 clW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz); float clS = cloudShade(clW);
   reflectedLight.directDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SUN), clS); reflectedLight.directSpecular *= 1.0 - min(1.0, 0.8 * clDark) * clS;
   reflectedLight.indirectDiffuse *= mix(vec3(1.0), exp2(clDark * CL_SKY), clS);
@@ -2413,6 +2417,9 @@ const CLOUD_LIGHT = `{ // a cloud takes most of the sun and some of the sky, and
   float clDk = 1.0 - smoothstep(0.05, 0.16, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));   // dark (linear) albedo: the setts, not the flags
   reflectedLight.indirectDiffuse *= 1.0 + clSh * (1.0 - clLf) * smoothstep(0.5, 0.9, inverseTransformDirection(normal, viewMatrix).y) * mix(vec3(-0.3), clFill * vec3(0.92, 0.92, 1.0), clDk);
   #endif
+  #endif
+  #ifdef CL_POINTS
+  reflectedLight.directDiffuse += clPoints;
   #endif
 }`;
 const cloudy = new WeakSet<THREE.Material>();

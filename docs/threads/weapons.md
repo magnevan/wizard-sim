@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2026-12-27 (Flame sword playtest)
+Status: active · Last touched: 2027-01-02 (weapons you choose and carry)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -9,6 +9,8 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
+- [ ] The user tries [the weapons you choose and carry](../decisions/design/2027-01-02-weapons-you-carry.md): five weapons, three off hands, and the choosing screen (trial "New combat, with weapons you choose").
+- [ ] The user tries [runes through the weapon](../decisions/design/2027-01-01-runes-through-the-weapon.md): sword, maul and a shield you can strike from behind, the trial "Sword, maul and shield" in the fights room. Also on the phone page: any rune through the sword, as the same hit or shaped by its element (`FRONT.any`). And runes built into the sword, a quarter of each spent per blow that lands (the trial "Runes built into the sword"), which also has [a swing that steps in, a hop back and heavier hits](../decisions/design/2027-01-01-step-in-and-heavier-hits.md), and [swings that chain](../decisions/design/2027-01-01-a-chain-of-three-swings.md), [each with its own sound](../decisions/design/2027-01-01-three-blows-three-sounds.md). And [a shield paid with Concentration](../decisions/design/2027-01-02-a-shield-for-who-stays.md) (the trial "A sword of your runes, and a shield you hold up"). Then: a raised shield three steps wide (cover for a friend, holding a choke), found shields in place of conjured ones, the spear, and talismans in the shield's slot.
 - [ ] [Try the Flame sword with full rune pools](../explorations/2026-12-27-flame-sword.md). Record when swinging beats repositioning and when the sword blocks a spell you wanted.
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
 - [x] The user's verdict on round `arms-3`: spear kept; whip, trident, bow and the maul's charge to tune; wand and hands redone from concepts.

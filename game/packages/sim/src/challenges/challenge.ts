@@ -9,6 +9,9 @@ import type { TwistKind } from '../twists';
  * why: design/2026-12-28-fights-to-rate
  */
 
+/** The places a fight can have of its own, each drawn by a file of that name in the client's view3d/places/. */
+export type OwnPlace = 'post' | 'cistern' | 'barn';
+
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
   | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
@@ -155,6 +158,8 @@ export interface Challenge {
   readonly rooms?: readonly Hall[];
   readonly doors?: readonly Door[];
   readonly dark?: true;
+  /** A place of its own, drawn instead of the land it is at (the client's view3d/places.ts). Only how it looks: what is in the way there are its `rocks`. */
+  readonly look?: OwnPlace;
   readonly things?: readonly Thing[];
   readonly acts?: readonly Act[];
   /**

@@ -23,13 +23,14 @@ import { fxTexReady } from '../view3d/fx/tex-ready';
 import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
 import { MomentView, momentBodyFx, momentShows } from '../view3d/moment-view';
-import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
+import { sceneX, sceneZ, setSceneOrigin, simX, simY } from '../view3d/scene-map';
 import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
+import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
-import { skyOf } from '../world/mood';
+import { MOODS, applyMood, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
 import { MineView } from '../view3d/mine';
 import { TwistView } from '../view3d/twists';
@@ -94,6 +95,9 @@ export class Stage implements Watched {
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private mine?: MineView;
+  private places: PlaceView | null = null;
+  /** The light of a fight's own place, while one is drawn. */
+  private own: Mood | null = null;
   /** Is it dimmed for a fight under ground, and the sun and sky as they are without. */
   private under = false; private was: [number, number] | null = null;
   private risen: DeadRise | null = null;
@@ -136,7 +140,7 @@ export class Stage implements Watched {
     setSceneOrigin({ w: 0, h: 0 });
     this.field = this.layField();
     this.bodies = new Bodies3D(this.scene);
-    this.spells = new Spells3D(this.scene, () => 0);
+    this.spells = new Spells3D(this.scene, (x, z) => this.places?.ground(simX(x), simY(z)) ?? 0);
     this.friends = new FriendRunes(host);
     this.self = new SelfMarks(host);
     this.paint = new PaintedHud(host); this.paint.watched = true;
@@ -189,6 +193,8 @@ export class Stage implements Watched {
     const see = (w: World): void => {
       // (the shadow town's lamps are the one thing of the scene that decides how a fight goes: no shade comes into their light)
       if (townLamp(w, 0) && !asked.has(LAMP)) asked.set(LAMP, import('../view3d/kit-assets').then(({ KIT_URLS }) => { useKitArt({ urls: KIT_URLS, models: [LAMP], textures: [] }); return loadKitArt(); }));
+      const look = lookOf(w);
+      if (look && !asked.has(look)) asked.set(look, (this.places ??= new PlaceView(this.scene, this.spells.stage)).prepare(w));
       if (!this.chair && chiefOf(w) >= 0) { this.chair = new ChairView(this.scene); asked.set('the chair', this.chair.ready); }
       for (let i = 0; i < MAX_BODIES; i++) {
         const slug = w.bodies.kind[i] ? modelOf(track.rigState(w, i, 0, 0)) : null;
@@ -278,7 +284,7 @@ export class Stage implements Watched {
   draw(w: World, alpha: number, dt: number, aim: PlayerInput): void {
     // (in a moment the world's clocks stand where its last step left them: view3d.ts)
     const more = alpha; alpha = moment(w) ? 1 : between(w, alpha);
-    const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
+    const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), this.places?.ground(x, y) ?? 0, sceneZ(y));
     this.last = now;
     setLiveClock(() => now);
     const at = (i: number): [number, number] => [this.prevX[i] + (w.bodies.x[i] - this.prevX[i]) * alpha, this.prevY[i] + (w.bodies.y[i] - this.prevY[i]) * alpha];
@@ -294,9 +300,10 @@ export class Stage implements Watched {
     this.camera.follow([{ x: mx + (near.x - mx) * near.over, y: my + (near.y - my) * near.over }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);
     cam.far = dist * 4; cam.updateProjectionMatrix();
-    const under = !!(w.piece && challengeNow(w)?.fight.dark);
+    const under = !!(w.piece && challengeNow(w)?.fight.dark && !lookOf(w));
     if (under !== this.under) { this.under = under; const sky = skyOf(this.scene)!; this.was ??= [this.sun.intensity, sky.intensity]; this.sun.intensity = this.was[0] * (under ? 0.6 : 1); sky.intensity = this.was[1] * (under ? 0.7 : 1); }
-    this.sun.position.copy(target).add(new THREE.Vector3(-30, 40, 22)); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
+    this.goPlace(w, now, at);
+    sunAt(this.own ?? MOODS.day, target, this.sun.position); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
@@ -304,7 +311,7 @@ export class Stage implements Watched {
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
-      alpha, localSeat: this.seat, cam, groundY: 0, bodyAt: at,
+      alpha, localSeat: this.seat, cam, groundY: ground(w.bodies.x[this.seat] || 0, w.bodies.y[this.seat] || 0).y, bodyAt: at,
       bearersOf: (i) => this.bodies.bearersOf(i), weaponAt: (i) => this.bodies.weaponAt(i), weaponBase: (i) => this.bodies.weaponBase(i),
       guardAt: (i) => this.bodies.guardAt(i), staffTip: (i) => this.bodies.staffTip(i), wardMesh: (i) => this.bodies.wardMesh(i),
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
@@ -324,6 +331,14 @@ export class Stage implements Watched {
     this.renderer.info.reset();
     this.spells.render(this.renderer, this.scene, cam);
     this.hud(drawn, now, (i) => (this.spells.weather.hides(w, i) ? [NaN, NaN] : at(i)), still, aim);
+  }
+
+  /** To a fight's own place and back to the field. */
+  private goPlace(w: World, now: number, at: (i: number) => readonly [number, number]): void {
+    const look = lookOf(w), to = look ? MOODS[moodOf(look)] : null;
+    if (to !== this.own) { applyMood(look ? moodOf(look) : 'day', { renderer: this.renderer, scene: this.scene, sun: this.sun }); this.own = to; this.under = false; this.was = null; }
+    this.field.visible = !look; if (this.stones) this.stones.visible = !look;
+    if (look) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, now, 0, at); else this.places?.hide();
   }
 
   private hud(w: World, now: number, at: (i: number) => [number, number], still: boolean, aim: PlayerInput): void {

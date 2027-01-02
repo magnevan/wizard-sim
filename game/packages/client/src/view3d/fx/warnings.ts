@@ -18,15 +18,22 @@ export const shadeNow = (): RGB => mix(SHADE, PALE, 0.24 * (1 - hourK(0)));
 /** Grit as it is lit at this hour. */
 const gritNow = (): RGB => mix([0, 0, 0], GRIT, hourK(0.25));
 
+/** A pool's points round it, and its steps outward: how far, and how strong. POINTS is filled anew for each pool: [j * ROUND + k]. */
+const ROUND = 26, STEPS = [[0, 1], [0.5, 0.86], [0.85, 0.5], [1.15, 0]] as const;
+const POINTS = Array.from({ length: ROUND * STEPS.length }, (): [number, number, number] => [0, 0, 0]);
+
 /** A soft pool on the floor out to about r, strongest in its middle, its edge uneven and gone without a line. */
 export function pool(B: Batch, x: number, y: number, r: number, c: RGB, a: number): void {
   if (a < 0.005) return;
-  const n = 26, steps = [[0, 1], [0.5, 0.86], [0.85, 0.5], [1.15, 0]] as const, seed = Math.round(x * 3) + Math.round(y * 3) * 57;
-  const at = (k: number, j: number): [number, number, number] => {
-    const t = ((k % n) / n) * TAU, wob = 1 + 0.07 * Math.sin(t * 3 + seed) + 0.05 * Math.sin(t * 5 + seed * 1.7), q = r * steps[j][0] * wob, px = x + Math.cos(t) * q, py = y + Math.sin(t) * q;
-    return [px, B.gy(px, py), py];
-  };
-  for (let k = 0; k < n; k++) for (let j = 0; j + 1 < steps.length; j++) B.quad(B.tintBuf, at(k, j), at(k + 1, j), at(k + 1, j + 1), at(k, j + 1), c, a * steps[j][1], c, a * steps[j + 1][1]);
+  const seed = Math.round(x * 3) + Math.round(y * 3) * 57, mid = B.gy(x, y);
+  for (let k = 0; k < ROUND; k++) {
+    const t = (k / ROUND) * TAU, q = r * (1 + 0.07 * Math.sin(t * 3 + seed) + 0.05 * Math.sin(t * 5 + seed * 1.7)), dx = Math.cos(t) * q, dy = Math.sin(t) * q;
+    for (let j = 0; j < STEPS.length; j++) { const p = POINTS[j * ROUND + k], u = STEPS[j][0]; p[0] = x + dx * u; p[2] = y + dy * u; p[1] = j ? B.gy(p[0], p[2]) : mid; }
+  }
+  for (let j = 0; j + 1 < STEPS.length; j++) for (let k = 0; k < ROUND; k++) {
+    const n = (k + 1) % ROUND, i = j * ROUND, o = i + ROUND;
+    B.quad(B.tintBuf, POINTS[i + k], POINTS[i + n], POINTS[o + n], POINTS[o + k], c, a * STEPS[j][1], c, a * STEPS[j + 1][1]);
+  }
 }
 
 /** A great blow will land within r of (x, y): `k`, how near it is, 0 to 1; `gone`, how far its wave is past, 0 to 1. */
@@ -64,3 +71,6 @@ export function runningAt(B: Batch, ax: number, ay: number, bx: number, by: numb
     if (e % 2 === 0) B.blob(B.tintBuf, px, B.gy(px, py) + 0.15 + 0.05 * Math.sin(t * 3 + e), py, 0.3 + 0.3 * lit, DUST, 0.2 * lit * lit0);
   }
 }
+
+/** What is left of a run that has begun, from who runs to where it ends: the dust that lay there before it. */
+export function stillToRun(B: Batch, ax: number, ay: number, bx: number, by: number, w: number): void { B.scuff(B.tintBuf, ax, ay, bx, by, w, DUST, 0.3 * hourK(0.15)); }

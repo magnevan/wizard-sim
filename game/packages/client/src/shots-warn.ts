@@ -5,12 +5,12 @@
 import { ARCH, KIND, MAX_SEATS, NO_INPUT, devSpawnEnemy, newTwist, step, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
 
-export const WARN_KINDS = ['keg', 'brute', 'pot', 'knight', 'cart', 'horn', 'grab', 'volley'] as const;
+export const WARN_KINDS = ['keg', 'brute', 'pot', 'knight', 'cart', 'horn', 'grab', 'fork', 'volley'] as const;
 export type WarnKind = (typeof WARN_KINDS)[number];
 /** Who comes, and from where: u from seat 0. */
 const WHO: Record<WarnKind, readonly (readonly [arch: number, x: number, y: number])[]> = {
   keg: [[ARCH.swarmer, 9, -2.5], [ARCH.swarmer, -10.5, -3.5]], brute: [[ARCH.brute, 3.4, -2.2]], pot: [[ARCH.firepot, 6.5, -2.5], [ARCH.firepot, -5.5, -4]], knight: [[ARCH.deadKnight, -7, -1.5]],
-  cart: [[ARCH.boltcart, 8, -3]], horn: [[ARCH.hornblower, 5, -3.5]], grab: [[ARCH.grabber, 5, -2]], volley: [[ARCH.caster, 9, -6], [ARCH.caster, 11, -5], [ARCH.caster, 7, -7]],
+  fork: [[ARCH.oathSpear, 5.5, -2]], cart: [[ARCH.boltcart, 8, -3]], horn: [[ARCH.hornblower, 5, -3.5]], grab: [[ARCH.grabber, 5, -2]], volley: [[ARCH.caster, 9, -6], [ARCH.caster, 11, -5], [ARCH.caster, 7, -7]],
 };
 
 export function stageWarn(w: World, view: View3D, what: WarnKind, ticks: number): () => void {

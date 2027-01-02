@@ -94,7 +94,7 @@ export class TwistView {
   private readonly kegs: THREE.InstancedMesh; private readonly cords: THREE.InstancedMesh; private readonly smoke: THREE.InstancedMesh; private readonly embers: THREE.InstancedMesh; private readonly sparks: THREE.InstancedMesh; private readonly motes: THREE.InstancedMesh; private readonly arrows: THREE.InstancedMesh; private readonly bones: THREE.InstancedMesh; private readonly skulls: THREE.InstancedMesh; private readonly calls: THREE.InstancedMesh;
   private readonly beams: THREE.InstancedMesh; private readonly ways: THREE.InstancedMesh;
   private readonly stone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly o = new THREE.Object3D(); private readonly c = new THREE.Color();
+  private readonly o = new THREE.Object3D(); private readonly c = new THREE.Color(); private readonly from = new THREE.Vector3(); private readonly end = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'twists';
@@ -110,6 +110,8 @@ export class TwistView {
     this.cords = make(new THREE.CylinderGeometry(0.5, 0.5, 1, 5).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 16 * CORD);
     this.smoke = make(new THREE.PlaneGeometry(2, 2), softMaterial(false, 0.5), 16 * PUFFS);
     this.embers = make(new THREE.PlaneGeometry(2, 2), softMaterial(true, 1), 16 * (SPITS + 2));
+    // (coloured from the start: their shaders read instanceColor, and a hidden one is compiled too)
+    for (const m of [this.cords, this.smoke, this.embers]) m.setColorAt(0, ROPE);
     this.motes = make(new THREE.OctahedronGeometry(1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, flatShading: true }), SPOTS);
     this.arrows = make(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 5), new THREE.MeshStandardMaterial({ color: '#d9c39a', roughness: 0.9 }), SPOTS * ARROWS, true);
     this.bones = make(boneShape(), new THREE.MeshStandardMaterial({ color: '#dccfb2', roughness: 0.9 }), SPOTS * 5, true);
@@ -140,13 +142,14 @@ export class TwistView {
         this.put(this.kegs, kegs++, p.x, up, p.z, 1.4 * (1 + 0.1 * k * k * (0.5 + 0.5 * Math.sin(now * 40))), [0, -f, 0.1 * Math.sin(now * 11 + i)]);
         // the cord trails behind him and burns from its end; once he is near, it is soon burnt down into the keg
         const bx = -Math.cos(f), bz = -Math.sin(f), left = Math.max(0.04, 1 - k), sway = (u: number): number => 0.16 * u * Math.sin(now * 9 - u * 3 + i);
-        const cord = (u: number): THREE.Vector3 => new THREE.Vector3(p.x + (bx * u - bz * sway(u)) * FUSE.long * 0.85, up + 0.44 + FUSE.long * (0.75 * u - 0.5 * u * u), p.z + (bz * u + bx * sway(u)) * FUSE.long * 0.85);
-        for (let e = 0; e < CORD; e++) {
-          const c0 = cord((left * e) / CORD), c1 = cord((left * (e + 1)) / CORD), o = this.o;
-          if (cords >= this.cords.instanceMatrix.count) break;
+        const cord = (u: number, to: THREE.Vector3): THREE.Vector3 => to.set(p.x + (bx * u - bz * sway(u)) * FUSE.long * 0.85, up + 0.44 + FUSE.long * (0.75 * u - 0.5 * u * u), p.z + (bz * u + bx * sway(u)) * FUSE.long * 0.85);
+        const c0 = cord(0, this.from), end = this.end;
+        for (let e = 0; e < CORD; e++, c0.copy(end)) {
+          const c1 = cord((left * (e + 1)) / CORD, end), o = this.o;
+          if (cords >= this.cords.instanceMatrix.count) continue;
           o.position.copy(c0).lerp(c1, 0.5); o.lookAt(c1); o.scale.set(FUSE.thick, FUSE.thick, c0.distanceTo(c1) * 1.1); o.updateMatrix(); this.cords.setMatrixAt(cords, o.matrix); this.cords.setColorAt(cords++, ROPE);
         }
-        const end = cord(left), beat = 0.8 + 0.2 * Math.sin(now * 37 + i * 2);
+        const beat = 0.8 + 0.2 * Math.sin(now * 37 + i * 2);
         this.put(this.embers, embers++, end.x, end.y, end.z, (0.3 + 0.12 * k) * beat, undefined, HOT);
         this.put(this.embers, embers++, end.x, end.y, end.z, (0.75 + 0.45 * k) * beat, undefined, FIRE);
         for (let e = 0; e < SPITS; e++) {
@@ -155,7 +158,7 @@ export class TwistView {
         }
         for (let e = 0; e < PUFFS; e++) { const s = (now * 1.1 + e / PUFFS) % 1; this.put(this.smoke, smoke++, end.x + bx * s * 1.5, end.y + 0.1 + 0.6 * s, end.z + bz * s * 1.5, (0.12 + 0.3 * s) * Math.min(1, (1 - s) * 2.5), undefined, this.c.copy(SMOKE).multiplyScalar(hourK(0.15))); }
         // what the spark lights of the ground, out to where the keg will reach once it is short
-        if (k > 0) this.rings.soft(p, TWIST.keg.reach, LIT, (0.1 + 0.2 * k * k) * beat);
+        if (k > 0) this.rings.soft(p, TWIST.keg.reach, LIT, (0.1 + 0.2 * k * k) * beat, i);
       }
       const call = callsBones(w, i);
       if (call) {
@@ -187,10 +190,10 @@ export class TwistView {
       }
       if (q.kind[k] === SPOT.mark) {
         const v = TWIST.volleys, u = Math.min(1, s / v.falls);
-        if (u < 1) this.rings.soft(p, v.wide * 1.1, this.c.setRGB(...shadeNow()), (0.32 + 0.4 * u) * (0.55 + 0.45 * hourK(0))); // (the arrows' own shade, thicker as they fall)
+        if (u < 1) this.rings.soft(p, v.wide * 1.1, this.c.setRGB(...shadeNow()), (0.32 + 0.4 * u) * (0.55 + 0.45 * hourK(0)), k * 1.7); // (the arrows' own shade, thicker as they fall)
         if (s > v.falls - FALLS) for (let e = 0; e < ARROWS; e++) {
           const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, v.falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - v.falls - 0.7);
-          this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.26, 0, 0.13 + 0.05 * Math.sin(a)]);
+          this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.2, 0, 0.1 + 0.05 * Math.sin(a)]);
         }
       }
     }

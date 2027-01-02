@@ -47,8 +47,8 @@ export class GroundRings {
     const o = this.o; o.position.set(at.x, at.y + LIFT, at.z); o.scale.set(r, 1, r); o.updateMatrix();
     this.mesh.setMatrixAt(this.n, o.matrix); this.col.setXYZW(this.n, col.r, col.g, col.b, a); this.look.setXYZW(this.n++, fill, strong, round, rim);
   }
-  /** A soft pool out to r, strongest in its middle: light that falls on the ground, or a shade. */
-  soft(at: THREE.Vector3, r: number, col: THREE.Color, a: number): void { this.add(at, r, col, a, at.x, 0, 0, -1); }
+  /** A soft pool out to r, strongest in its middle: light that falls on the ground, or a shade. `seed`: whose it is, so that its edge stays the same as it moves. */
+  soft(at: THREE.Vector3, r: number, col: THREE.Color, a: number, seed: number): void { this.add(at, r, col, a, seed, 0, 0, -1); }
   /** After the last of a frame. */
   end(): void { this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = this.col.needsUpdate = this.look.needsUpdate = true; }
 }

@@ -124,11 +124,11 @@
         "Three waves alike"
       ],
       "ends": "There is time to recover everything between them, or the last ones are slow and harmless, and the end drags.",
-      "tested": "We expected three waves to make the same enemies easier, and an earlier version of this page said so. In 110 rooms they cost as much as everybody at once or a little more, and the fight lasted up to half as long again. Whether waves keep the danger up, or need something new, wasn't tested.",
+      "tested": "We expected three waves to make the same enemies easier. In 240 rooms they didn't: about as many fights were lost as with everybody at once, and a little more health. An older test of ours disagrees. In three groups made by hand, waves 16 seconds apart halved the losses, and we don't know why. In our rooms most waves came before the last one was beaten, so that may be it. Whether waves keep the danger up, or need something new, wasn't tested.",
       "plays": "\"With waves of enemies, you can maintain a more interesting pressure curve for a longer more interesting battle.\" Powder runners \"stretched my resource regeneration a lot\" and got hard 2, fun 4. Four waves, step 3 was \"more interesting than the other fights\", but \"all waves were identical\", so \"there was nothing new to absorb\".",
       "guess": "That starting a fight drained makes a good fight. Empty hands was built to find out.",
       "ask": "What have you not got back yet when the next ones come?",
-      "verdict": "only that waves aren't easier"
+      "verdict": "waves aren't easier"
     },
     {
       "id": "unknown",

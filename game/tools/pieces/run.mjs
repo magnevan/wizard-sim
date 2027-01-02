@@ -1,5 +1,5 @@
 // What one layout does to one company of enemies: README.md beside this file.
-// node tools/pieces/run.mjs [--layouts open,gap5] [--companies goblins,mixed] [--ways free,holds] [--skill player] [--n 8] [--rules '{"CASTING.blinkStops":2}'] [--out shots/tmp/pieces.jsonl] [--film folder]
+// node tools/pieces/run.mjs [--layouts open,gap5] [--companies goblins,mixed] [--ways free,holds] [--skill player] [--n 8] [--trial <id of trial-rules.ts, or ''>] [--rules '{"CASTING.blinkStops":2}'] [--out shots/tmp/pieces.jsonl] [--film folder]
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -13,7 +13,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ?
 const file = `shots/tmp/pieces-${process.pid}.mjs`, b = await rolldown({ input: 'tools/pieces/play.ts', platform: 'node', logLevel: 'silent' }); await b.write({ file, format: 'esm', codeSplitting: false });
 const of = Number(arg('cores', availableParallelism())), out = arg('out', 'shots/tmp/pieces.jsonl'), film = arg('film'), rows = [], at = Date.now();
 if (film) mkdirSync(film, { recursive: true });
-const job = { layouts: list('layouts', 'open,gap8,gap5,gap3,flanked,door,doors,shut,pillars,refuge,cover'), companies: list('companies', 'goblins,skeletons,archers,brutes,knights,mixed,cult'), ways: list('ways', 'free,holds'), skill: arg('skill', 'player'), n: Number(arg('n', 8)), rules: JSON.parse(arg('rules', '{"CASTING.blinkStops":2,"CASTING.blinkPerU":2.5}')), film, of };
+const job = { layouts: list('layouts', 'open,gap8,gap5,gap3,flanked,door,doors,shut,pillars,refuge,cover'), companies: list('companies', 'goblins,skeletons,archers,brutes,knights,mixed,cult'), ways: list('ways', 'free,holds'), skill: arg('skill', 'player'), n: Number(arg('n', 8)), trial: arg('trial', 'new-combat-casters') || undefined, rules: JSON.parse(arg('rules', '{}')), film, of };
 writeFileSync(out, '');
 try {
   await Promise.all(Array.from({ length: of }, (_, shard) => new Promise((ok, no) => {

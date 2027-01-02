@@ -1,9 +1,10 @@
 /** One process's share of the bench (run.mjs starts them): a line of JSON for each fight. */
-import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, findTunable, loadRoom, step } from '../../packages/sim/src';
 import { MADE } from '../../packages/sim/src/made';
 import { CHALLENGES, PLACES, type Challenge } from '../../packages/sim/src/challenges';
 import * as config from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
+import { trialNamed } from '../../packages/client/src/trial-rules';
 import { plainInput } from '../../packages/client/src/match-log';
 import { writeFileSync } from 'node:fs';
 import { Camera, rockOf } from '../fights/film';
@@ -12,8 +13,9 @@ import { Mind, SKILLS } from '../wizard/mind';
 import { LAYOUTS } from '../../packages/sim/src/challenges/layouts';
 import { fightsOf } from './companies';
 
-const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; rules: Record<string, number>; shard: number; of: number; film?: string };
+const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; rules: Record<string, number>; trial?: string; shard: number; of: number; film?: string };
 for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (typeof t?.[last] !== 'number') throw new Error(`no number ${path} in config.ts`); t[last] = v; }
+if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial} in trial-rules.ts`); for (const [id, v] of Object.entries(t.set)) findTunable(id)!.set(v); }
 const first = CHALLENGES.length, fights = fightsOf(o.layouts, o.companies);
 (CHALLENGES as Challenge[]).push(...fights);
 if (CHALLENGES.length > MADE) throw new Error(`${CHALLENGES.length - first} fights are too many at once: play fewer layouts or companies`);

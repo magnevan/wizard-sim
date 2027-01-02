@@ -103,7 +103,7 @@ export * from './court-ring';
 export * from './court-fight';
 export * from './day';
 export * from './homecoming';
-export { glassBetween, isEnemyGlass, paneOf } from './walls';
+export { glassBetween, isCoachDoor, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
 export { SPOT, SPOTS, TWIST, newTwist, callsBones, type Bones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
@@ -111,6 +111,8 @@ export { PIECE, boonsOf, pieceDoor, hasPiece, inRooms, layRooms, pieceSays, piec
 export { MINE, mineBlock, mineNow, mineWall } from './mine';
 export { DOOR, GUARD_POST, POST_DOORS, doorHp, fallsBack, postNow, roomAt, type PostDoor } from './post';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
+export { GANG, GANGS, PLAN, allComing, doorOf, flees, gangLine, gangNow, ofGang, planOf } from './gang';
+export { NOW, SAID } from './plans';
 export { challengeNow } from './challenge';
 export { CISTERN, gateSlot } from './cistern';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';

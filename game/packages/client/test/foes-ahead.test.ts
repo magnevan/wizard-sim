@@ -8,6 +8,7 @@ it('whoever a fight can send is drawn with a model that was fetched ahead', () =
   for (const [name, arch] of Object.entries(FOE_ARCH)) for (let k = 0; k < 4; k++) {
     const i = spawnEnemy(w, arch, k * 3, 6), slug = modelOf(track.rigState(w, i, 0, 0));
     if (arch !== ARCH.wardrum && slug && !foeModels(arch).includes(slug)) missed.add(`${name}: ${slug}`);
+    w.bodies.kind[i] = KIND.none; // (room for the next: there are more kinds than places)
   }
   expect([...missed]).toEqual([]);
 });

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Highwaymen plan test field</title>
+<meta name="claude:search" content="A test field where you steer a wizard, a blue dot, by dragging a finger while a gang of highwaymen fights by one shared plan at a time: a rope across your way, a coach door with crossbows behind it, a volley, a whistle. See who calls the plan, who has heard it, and break it by shooting the one who shouts.">
+<style>
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
+#top{padding:8px 12px 10px;background:#2b1526;color:#f7ecd8;height:86px}
+#top div{display:flex;justify-content:space-between;gap:12px}#top span{white-space:nowrap}#top #what{white-space:normal}#plan{font-weight:700;font-size:18px}#time{font-variant-numeric:tabular-nums}#what{font-size:15px}
+main{flex:1;position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#say{position:absolute;left:0;right:0;bottom:10px;text-align:center;pointer-events:none;padding:0 16px;font-weight:600}
+footer{background:#f4f7e6;padding:8px 10px 12px;display:grid;gap:8px}
+.row{display:flex;gap:6px}.row button{flex:1}
+#key{font-size:13px;text-align:center;display:flex;flex-wrap:wrap;justify-content:center;gap:0 10px}#key span{white-space:nowrap}#key b{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:4px}
+button{min-height:44px;border:0;border-radius:8px;background:#d3ddb6;color:#20301a;font:inherit;font-weight:600;padding:4px 6px}
+button[aria-pressed=true]{background:#2b1526;color:#f7ecd8}button:focus-visible{outline:3px solid #c2461f}
+</style></head><body>
+<div id="top"><div><span id="plan"></span><span id="time"></span></div><span id="what"></span></div>
+<main><canvas id="c"></canvas><div id="say">Drag to run. Tap one of them to shoot.</div></main>
+<footer>
+<div id="key"></div>
+<div class="row" id="who"><button data-v="all">Whole gang</button><button data-v="rope">Rope</button><button data-v="door">Door</button><button data-v="two">Two ropes</button></div>
+<div class="row" id="ground"><button data-v="rocks">Rocks</button><button data-v="houses">Houses</button><button data-v="open">Open field</button></div>
+<div class="row"><button id="auto" aria-pressed="false">Runner runs</button><button id="fast" aria-pressed="false">Haste</button><button id="burst">Burst</button><button id="again">Start over</button></div>
+</footer>
+<script type="module">
+import { BURST, GANG, GROUND, GANGS, PLAN, burst, doors, field, flee, gangLine, held, look, plan, ready, shoot, shots, site, tick } from './gang.js';
+const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
+const COL = { captain: '#b8860b', crossbow: '#c2461f', roper: '#2f7d4f', door: '#7a3fa0', fencer: '#1f6f8f' }, NAME = { captain: 'captain', crossbow: 'crossbow', roper: 'roper', door: 'door', fencer: 'fencer' };
+const TELLS = {
+  [PLAN.rope]: ['Onto the rope', 'The others come from one side and push you to the two ropers.'],
+  [PLAN.door]: ['Behind the door', 'The crossbows hide behind the door and walk up to you with it.'],
+  [PLAN.aim]: ['All together', 'The crossbows hold their shots, then shoot at once.'],
+  [PLAN.whistle]: ['The whistle', 'Everybody comes at you for a few seconds.'],
+  [PLAN.pin]: ['Shut them in', 'Rock is at your back, so they stand across the way out. Get out before the ring is closed.'],
+  [PLAN.cover]: ['Get to cover', 'You hurt them a lot at once, so they go where you can not see them.'],
+  [PLAN.guard]: ['Round the captain', 'You are close to him, so the fencers and the door come between you.'],
+  [PLAN.back]: ['Draw off', 'Half of them are down. They fall back to ground that suits them, with the rope behind them for whoever follows.'],
+  [PLAN.escape]: ['The captain runs', 'He is badly hurt and makes for the edge, and the others hold you up. Reach him first.'],
+  [PLAN.rush]: ['Get in there', 'You are down or held, so whoever is near goes for you.'],
+};
+$('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${COL[k]}"></b>${NAME[k]}</span>`).join('');
+const s = { who: 'all', ground: 'rocks', auto: false, fast: false };
+let w, seed = 1, ticks, lost, trips, wasHeld, go = [0, 0], touch = null, used = false, ready6, readyS, boom = 0, bolt = null, line = null, lineT = 0, lead = [0, 0], failed = 0, was = { plan: 0, out: false }, lastLine = '';
+const over = () => { w = field(seed++, s.who, s.ground); ticks = lost = trips = ready6 = readyS = failed = 0; line = null; was = { plan: 0, out: false }; lastLine = ''; show(); };
+function show() { for (const b of $('ground').children) b.setAttribute('aria-pressed', s.ground === b.dataset.v); for (const b of $('who').children) b.setAttribute('aria-pressed', s.who === b.dataset.v); $('auto').setAttribute('aria-pressed', s.auto); $('fast').setAttribute('aria-pressed', s.fast); $('say').hidden = used || s.auto; }
+for (const b of $('who').children) b.onclick = () => { s.who = b.dataset.v; over(); };
+for (const b of $('ground').children) b.onclick = () => { s.ground = b.dataset.v; over(); };
+$('auto').onclick = () => { s.auto = !s.auto; show(); }; $('fast').onclick = () => { s.fast = !s.fast; show(); }; $('again').onclick = over;
+const bursts = () => { if (ticks < ready6) return; burst(w); ready6 = ticks + 360; boom = 14; }; $('burst').onclick = bursts;
+const zoom = () => Math.max(12, Math.min(c.clientWidth, c.clientHeight) / 24);
+c.onpointerdown = (e) => { touch = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false }; c.setPointerCapture(e.pointerId); };
+c.onpointermove = (e) => { if (!touch) return; const x = e.clientX - touch.x, y = e.clientY - touch.y, l = Math.hypot(x, y); if (Math.hypot(e.clientX - touch.x0, e.clientY - touch.y0) > 10) { touch.far = true; if (!used) { used = true; show(); } } go = l < 8 ? [0, 0] : [x / l, y / l]; if (l > 60) { touch.x = e.clientX - x / l * 60; touch.y = e.clientY - y / l * 60; } };
+c.onpointerup = (e) => { if (touch && !touch.far && performance.now() - touch.at < 350 && ticks >= readyS) { const r = c.getBoundingClientRect(), z = zoom(), at = shoot(w, w.bodies.x[0] + (e.clientX - r.left - r.width / 2) / z, w.bodies.y[0] + (e.clientY - r.top - r.height / 2) / z); if (at) { bolt = { at, n: 12 }; readyS = ticks + 50; used = true; show(); } } touch = null; go = [0, 0]; };
+c.onpointercancel = () => { touch = null; go = [0, 0]; };
+const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+onkeydown = (e) => { if (e.code === 'Space' && e.target === document.body) { bursts(); e.preventDefault(); } if (KEY[e.code]) { keys.add(e.code); used = true; show(); e.preventDefault(); } }; onkeyup = (e) => keys.delete(e.code); onblur = () => keys.clear();
+
+function bubble(text, x, y, W, H) {
+  g.font = '700 15px "Nunito Sans",system-ui,sans-serif'; const tw = g.measureText(text).width + 18, bx = Math.max(6, Math.min(W - tw - 6, x - tw / 2)), by = Math.max(6, Math.min(H - 34, y - 56));
+  g.fillStyle = '#fffdf4'; g.strokeStyle = '#2b1526'; g.lineWidth = 2; g.beginPath(); g.roundRect(bx, by, tw, 28, 8); g.fill(); g.stroke(); g.fillStyle = '#2b1526'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(text, bx + 9, by + 15);
+  const px = Math.max(10, Math.min(W - 10, x)), py = Math.max(10, Math.min(H - 10, y - 20)); g.beginPath(); g.moveTo(Math.max(bx + 8, Math.min(bx + tw - 8, px)), py < by ? by : by + 28); g.lineTo(px, py); g.stroke();
+}
+function draw() {
+  const r = Math.min(3, devicePixelRatio), W = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(W * r) || c.height !== Math.round(H * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
+  const z = zoom(), b = w.bodies, cx = b.x[0], cy = b.y[0], all = look(w), by = new Map(all.map((d) => [d.i, d])), p = plan(w);
+  g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z); g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
+  g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40);
+  g.fillStyle = '#a3a795'; if (s.ground === 'rocks') for (let k = 0; k < GROUND.rocks.length; k += 6) { g.beginPath(); for (let q = 0; q < 6; q++) g.lineTo(GROUND.rocks[k + q][0], GROUND.rocks[k + q][1]); g.fill(); }
+  g.strokeStyle = '#6b6f62'; g.lineWidth = s.ground === 'rocks' ? 0.2 : 0.5; g.beginPath(); for (const [x1, y1, x2, y2] of GROUND[s.ground]) { g.moveTo(x1, y1); g.lineTo(x2, y2); } g.stroke();
+  const lies = site(w); if (lies) { g.strokeStyle = '#8a4b1299'; g.lineWidth = 0.1; g.setLineDash([0.15, 0.35]); g.beginPath(); g.moveTo(lies[0], lies[1]); g.lineTo(lies[2], lies[3]); g.stroke(); g.setLineDash([]); }
+  if (boom > 0) { g.fillStyle = '#ffffffaa'; g.beginPath(); g.arc(cx, cy, BURST, 0, 7); g.fill(); }
+  // the rope: loose while they run with it, thick once it is taut
+  for (const d of all) { const o = by.get(d.with); if (d.role !== 'roper' || !o || o.i < d.i) continue; const t = d.does === GANGS.taut, pulls = d.does === GANGS.pulls; g.strokeStyle = t ? '#8a4b12' : pulls ? '#c9852f' : '#8a4b1244'; g.lineWidth = t ? 0.3 : pulls ? 0.18 : 0.08; g.setLineDash(t || pulls ? [] : [0.3, 0.4]); g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(o.x, o.y); g.stroke(); g.setLineDash([]); }
+  // who calls, and how far the call has come
+  const caller = by.get(p.by); if (caller && p.plan && !p.out) { const k = Math.min(1, caller.s / GANG.plans.calls); g.strokeStyle = '#b8860b'; g.lineWidth = 0.14; g.beginPath(); g.arc(caller.x, caller.y, 1.1, -Math.PI / 2, -Math.PI / 2 + k * 2 * Math.PI); g.stroke(); g.setLineDash([0.25, 0.3]); g.lineWidth = 0.1; g.beginPath(); g.moveTo(caller.x, caller.y); const a = Math.atan2(cy - caller.y, cx - caller.x); g.lineTo(caller.x + Math.cos(a) * 3, caller.y + Math.sin(a) * 3); g.stroke(); g.setLineDash([]); }
+  for (const d of all) {
+    if (d.plan) { g.strokeStyle = '#b8860b'; g.lineWidth = 0.16; g.beginPath(); g.arc(d.x, d.y, 0.72, 0, 7); g.stroke(); }
+    g.globalAlpha = d.does === GANGS.flees ? 0.45 : 1; g.fillStyle = d.down ? '#9a9a8a' : COL[d.role] ?? '#888'; g.beginPath(); g.arc(d.x, d.y, d.role === 'captain' ? 0.56 : 0.46, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 0.12; g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(d.x + Math.cos(d.face) * 0.42, d.y + Math.sin(d.face) * 0.42); g.stroke(); g.globalAlpha = 1;
+    if (d.left < 1) { g.fillStyle = '#20301a55'; g.fillRect(d.x - 0.5, d.y + 0.65, 1, 0.14); g.fillStyle = '#20301a'; g.fillRect(d.x - 0.5, d.y + 0.65, Math.max(0, d.left), 0.14); }
+  }
+  for (const q of doors(w)) { g.lineCap = 'butt'; g.strokeStyle = '#4b2366'; g.lineWidth = 0.34; g.beginPath(); g.moveTo(q.x1, q.y1); g.lineTo(q.x2, q.y2); g.stroke(); g.lineCap = 'round'; }
+  g.fillStyle = '#5a1a08'; for (const [x, y] of shots(w)) { g.beginPath(); g.arc(x, y, 0.17, 0, 7); g.fill(); }
+  if (bolt && bolt.n > 0) { g.strokeStyle = '#2b6cff'; g.globalAlpha = bolt.n / 12; g.lineWidth = 0.2; g.beginPath(); g.moveTo(cx, cy); g.lineTo(...bolt.at); g.stroke(); g.globalAlpha = 1; }
+  g.fillStyle = held(w) ? '#fff' : '#2b6cff'; g.strokeStyle = '#1b3f99'; g.lineWidth = 0.14; g.beginPath(); g.arc(cx, cy, 0.5, 0, 7); g.fill(); g.stroke();
+  g.setTransform(r, 0, 0, r, 0, 0);
+  const at = (x, y) => [(x - cx) * z + W / 2, (y - cy) * z + H / 2];
+  for (const d of all) if (d.does === GANGS.looks) { const [x, y] = at(d.x, d.y); g.font = '800 18px system-ui'; g.fillStyle = '#2b1526'; g.textAlign = 'center'; g.fillText('?', x, y - 16); }
+  if (line && by.has(line.body)) { const d = by.get(line.body); bubble(line.text, ...at(d.x, d.y), W, H); }
+}
+function tells() {
+  const p = plan(w), L = gangLine(w); line = L ?? null;
+  if (L && L.key !== lastLine) { lastLine = L.key; }
+  if (was.plan && p.plan !== was.plan && (!was.out || (L && look(w).some((d) => d.does === GANGS.looks)))) { failed = ticks; $('plan').dataset.fail = was.out ? 'It failed' : 'Nobody heard it'; }
+  was = p;
+  const left = look(w), runs = left.length && left.every((d) => d.does === GANGS.flees), t = TELLS[p.plan];
+  const [a, b] = !left.length ? ['They are beaten', 'Start over to go again.'] : runs ? ['They run', 'The captain is down, or too few are left.'] : t && !p.out ? [`${t[0]}...`, 'One of them calls it. Shoot whoever shouts before the ring closes, and nothing comes of it.'] : t ? t : failed && ticks - failed < 90 ? [$('plan').dataset.fail, 'For a moment they do not know what to do.'] : ['No plan just now', 'Each fights alone until somebody calls the next one.'];
+  if ($('plan').textContent !== a) $('plan').textContent = a; if ($('what').textContent !== b) $('what').textContent = b;
+}
+let last = 0, due = 0;
+function frame(now) {
+  due += Math.min(100, now - last); last = now;
+  while (due >= 1000 / 60) {
+    due -= 1000 / 60; if (!used && !s.auto) continue;
+    if (s.auto) { if (ticks % 9 === 0) lead = flee(w); } else if (keys.size) { const v = [...keys].reduce((q, k) => [q[0] + KEY[k][0], q[1] + KEY[k][1]], [0, 0]), l = Math.hypot(...v) || 1; lead = [v[0] / l, v[1] / l]; } else lead = go;
+    lost += tick(w, ...lead, s.fast ? 2 : 1); boom--; if (bolt) bolt.n--; ticks++; if (held(w) && !wasHeld) trips++; wasHeld = held(w); tells();
+  }
+  $('time').textContent = `${Math.round(lost)} lost, ${trips}× caught, ${Math.floor(ticks / 60)} s`; $('burst').textContent = ticks < ready6 ? 'Burst in ' + Math.ceil((ready6 - ticks) / 60) : 'Burst';
+  draw(); requestAnimationFrame(frame);
+}
+await ready; over(); tells(); window.gang = { s, over, show, get w() { return w; }, plan: () => plan(w) }; requestAnimationFrame((t) => { last = t; frame(t); });
+</script></body></html>

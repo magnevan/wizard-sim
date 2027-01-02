@@ -1,7 +1,7 @@
 /** Floating lights (src/lights.ts): Sigil alone on Force. */
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, CASTING, EL, KIND, LIGHTS, MAX_LIGHTS, MAX_SEATS, N_EL, NO_INPUT, createWorld, elementId, freeBindings, quantize, step, touchLights, waitLeft, type PlayerInput, type World } from '../src';
+import { BTN, CASTING, EL, KIND, LIGHTS, MAX_LIGHTS, MAX_SEATS, N_EL, NO_INPUT, createWorld, elementId, freeBindings, quantize, step, touchLights, type PlayerInput, type World } from '../src';
 
 const tick = (w: World, at: readonly [number, number], over: Partial<PlayerInput> = {}, n = 1): void => {
   for (let k = 0; k < n; k++) step(w, [quantize({ ...NO_INPUT, aimX: (at[0] - w.bodies.x[0]) * 32, aimY: (at[1] - w.bodies.y[0]) * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -65,16 +65,15 @@ describe('the floating light', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('goes at once with every Binding in use, when a Sigil is queued at all, and uses no mote and no other', () => {
+  it('needs a free Binding to be queued, as every Sigil does, and takes none and no mote', () => {
     const w = arena();
-    for (let n = 0; n < CASTING.bindings; n++) cast(w, ['fire', 'sigil'], [2 + n, 4], BTN.force);
+    w.seats.motes[0] = 9; // (a thing that holds a Binding)
+    cast(w, ['sigil'], [5, 0], BTN.force);
+    expect([up(w), w.seats.motes[0], freeBindings(w, 0)]).toEqual([1, 9, CASTING.bindings - 1]);
+    for (let n = 1; n < CASTING.bindings; n++) cast(w, ['fire', 'sigil'], [2 + n, 4], BTN.force);
     expect(freeBindings(w, 0)).toBe(0);
-    w.seats.weapon[0] = EL.fire; w.seats.motes[0] = 2; // (a weapon in hand lets a Sigil be queued)
     tick(w, [5, 0], { press0: elementId('sigil') });
-    expect(w.seats.queueLen[0]).toBe(1);
-    expect(waitLeft(w, 0)?.cast ?? 0).toBe(0);
-    tick(w, [5, 0], { buttons: BTN.force }); tick(w, [5, 0], {}, 60);
-    expect(up(w)).toBe(1); expect(w.seats.motes[0]).toBe(2);
+    expect(w.seats.queueLen[0]).toBe(0);
   });
 
   it('a burning sword\'s swing colours it too', () => {

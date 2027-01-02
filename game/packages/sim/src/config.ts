@@ -1103,9 +1103,10 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
  * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
  * `pays`: the Bulwark is a shield of your own Concentration, this much of it for each point it holds off (0 = off; below are its other numbers, SHIELD).
+ * `gear`: with `arms`, each fight to rate begins with a sword of Fire and Lightning in hand (1), and a Bulwark too (2), as if found before it (guards.ts takeGear).
  * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-02-a-shield-for-who-stays, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0, pays: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0, pays: 0, gear: 0 };
 /**
  * The Bulwark with FRONT.pays on: nothing while carried, and raised it stops `blows` of a blow and `shots` of a shot that come within `half` (turns to
  * either side) of where you face, and you walk at `walk` of your speed. Your Concentration doesn't come back meanwhile, but each swing that lands

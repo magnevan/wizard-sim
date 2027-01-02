@@ -26,7 +26,7 @@ try {
   const p = await browser.newPage();
   p.on('pageerror', (e) => { console.log('page error:', e.message); process.exitCode = 1; });
   await p.setViewport({ width, height });
-  await p.goto(`${ROOT}?timerloop=1${gpu ? '' : '&shadows=low&msaa=0'}${arg('query') ? `&${arg('query')}` : ''}#${arg('room', 'opening')}`);
+  await p.goto(`${ROOT}?timerloop=1&farshaders=0${gpu ? '' : '&shadows=low&msaa=0'}${arg('query') ? `&${arg('query')}` : ''}#${arg('room', 'opening')}`);
   await p.waitForFunction(() => !!window.wizardSim?.spikes && !window.wizardSim.view.busy, { timeout: 900000, polling: 200 });
   const r = await p.evaluate((route, speed, step) => new Promise((done) => {
     const g = window.wizardSim, draw = g.view.draw.bind(g.view), t0 = performance.now(), walls = [];

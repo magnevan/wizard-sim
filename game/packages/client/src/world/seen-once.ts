@@ -8,7 +8,7 @@ import * as THREE from 'three';
 
 /** Leave `mesh` out of any view that doesn't see its bounds, once the game's camera (not a bake's) has drawn it one time. */
 export function cullOnceDrawn(mesh: THREE.Mesh): void {
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = false; mesh.userData.once = true;
   mesh.onAfterRender = (_r, _s, camera) => {
     if (!(camera as THREE.PerspectiveCamera).isPerspectiveCamera) return;
     mesh.frustumCulled = true;

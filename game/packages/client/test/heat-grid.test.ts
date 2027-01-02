@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blame, blurred, enough, fairShare, gridOf, holds, intricate, pixels, redFrom, scattered, tint, took, triangleSize, worst } from '../src/heat-grid';
+import { blame, blurred, enough, fairShare, gridOf, holds, intricate, level, low, pixels, redFrom, scattered, tint, took, triangleSize, worst } from '../src/heat-grid';
 
 describe('heat map: the squares', () => {
   it('cover every pixel once, whatever the picture\'s size', () => {
@@ -30,9 +30,19 @@ describe('heat map: whether the times hold', () => {
   });
   it('forgives a lost square and a very cheap picture, and says what is wrong', () => {
     const good = tries([[0.15, 0.16, 0.14, 0.15, 0.15]]); good[7] = [];
-    expect(holds(good, 21.6)).toMatchObject({ ok: true, why: null }); expect(holds(good, 21.6).sum).toBeCloseTo(21.6);
+    expect(holds(good, 21.6)).toMatchObject({ ok: true, why: null }); expect(holds(good, 21.6).sum).toBeCloseTo(21.3, 1);
     expect(holds(tries([[0.007, 0.017, -0.003, 0.007, 0.012]]), 1).ok).toBe(true);
     expect(holds(tries([[], [0.1, 0.1, 0.1]]), 14).why).toBe('lost'); expect(holds(tries([[-1.2, -1.1, -1.3]]), 22.5).why).toBe('sum'); expect(holds(tries([[-2, 2.3, 0.15, -1, 1.4]]), 22).why).toBe('noise');
+  });
+  it('reads a square low among its tries and takes off what disturbed them all alike', () => {
+    expect(low([0.5, 0.1, 0.12, 0.3, 0.11, 0.9])).toBeCloseTo(0.11); expect(low([])).toBeNaN();
+    const ms = level([0.05, 0.15, 0.35, NaN], 0.4);
+    expect(ms[0] + ms[1] + ms[2]).toBeCloseTo(0.4); expect(ms[2] - ms[1]).toBeCloseTo(0.2); expect(ms[3]).toBeNaN();
+    expect(level([0, 0.1, 0.5], 0.3).map((x) => +x.toFixed(4))).toEqual([0, 0, 0.3]);
+    // (the laptop, 2 January: squares that came to 18 ms where the picture took 12)
+    const h = holds(tries([[0.05, 0.06, 0.05, 0.3, 0.05], [0.2, 0.21, 0.2, 0.2, 0.9]]), 12);
+    expect(h.ok).toBe(true); expect(h.ms.reduce((a, b) => a + b)).toBeCloseTo(12); expect(h.sum).toBeGreaterThan(17);
+    expect(holds(tries([[0.5, 0.5, 0.5, 0.5]]), 12).why).toBe('sum');
   });
   it('finds how much useless work takes a wanted time, within a bound', () => {
     expect(enough(4, 1, 12, 400)).toBe(48); expect(enough(4, 0, 12, 400)).toBe(400); expect(enough(4, 0.01, 12, 400)).toBe(400); expect(enough(4, 100, 12, 400)).toBe(1);

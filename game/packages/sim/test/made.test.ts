@@ -50,6 +50,8 @@ describe('a made fight', () => {
       [{ groups: [{ who: [['goblin', NaN, -8]] }] }, /x should be/], [{ rocks: [[0, 0, 4, 0]] }, /leave out rocks/], [{ rule: undefined }, /rule is missing/], [{ sudden: true }, /only one of them/], [{ push: {} }, /only a fight in the list/], [{ twist: 'hedge' }, /twist is "hedge"/],
       [{ twist: 'stone', groups: SKETCH.groups.slice(0, 1) }, /second group/], [{ twist: 'bones', again: { every: 9, who: [['goblin', 24, 0]] } }, /necromancer/], [{ guess: { ...SKETCH.guess, hard: 6 } }, /guess.hard should be a whole number from 1 to 5/], [{ guess: undefined }, /guess should be an object/],
       [{ sends: { while: 'grabber', every: 9, most: 9, groups: [[['goblin', 24, 0]]] } }, /there is none/], [{ sends: { while: 'archer', every: 9, most: 9, groups: [[['archer', 24, 0]]] } }, /never end/],
+      [{ groups: [{ who: [['goblin', 0, -11], ['war drum', 3, -11]] }], sends: { while: 'war drum', every: 9, most: 9, groups: [[['goblin', 24, 0]]] } }, /have to be beaten/],
+      [{ groups: [{ who: [['goblin', 0, -11], ['powder goblin', 3, -11]] }], sends: { while: 'powder goblin', every: 9, most: 9, groups: [[['archer', 24, 0]]] } }, /one kind/],
       [{ tough: 50 }, /tough should be/], [{ __proto__: null, constructor: 1 }, /unknown field/],
     ];
     expect(cases.filter(([more, says]) => { const w = wrong(more); return typeof w !== 'string' || !says.test(w); }).map(([more, says]) => `${says} but ${JSON.stringify(wrong(more))}`)).toEqual([]);

@@ -2,18 +2,18 @@
 status: proposed
 date: 2027-01-02
 topic: Enemies
-fights: [bones-for-knights, bruisers-and-mender, four-kinds-of-trouble]
+fights: [bones-for-knights, bruisers-and-mender, four-kinds-of-trouble, runes-on-the-ground, volleys, kegs-while-they-call, the-long-stone, the-bare-stone, light-to-light]
 fights-line: Three new fights in waves; whoever comes in later from beside the screen no longer stands behind a fence
 ---
 # More come for as long as the strong ones stand
 
 **Decision.** Three fights for one wizard, to play by the rules New combat:
 
-- **Two knights and their dead.** Bones all round, and for each knight who stands 2 or 3 more skeletons come every 13 s, one lot from each side while both do. Beat a knight and half as many come; beat both and nobody does.
-- **The masked procession.** The same rule with two cult bruisers and their cultists, every 14 s. One priest mends the bruisers, the other burns the ground ahead of you.
-- **Between two stones.** Four waves, the next after 11 or 12 s or once two are left, and each asks something else: archers behind goblins; a beekeeper and fire pots; grabbers and skeletons; then sixteen goblins from both sides at once.
+- **Two knights and their dead.** Bones all round, and for each knight who stands 2 or 3 more skeletons come every 13 s, one lot from each side while both do. Beat a knight and half as many come; beat both and nobody does. None come while 12 are about, so leaving the small ones alive holds the rest off, at the price of having them all on you.
+- **The masked procession.** The same rule with two cult bruisers and their cultists, every 14 s and none while 14 are about. One priest mends the bruisers, the other burns the ground ahead of you.
+- **Between two stones.** Four waves, 11, 23 and 34 s after the start, or sooner once two are left, and each asks something else: archers behind goblins; a beekeeper and fire pots; grabbers and skeletons; then sixteen goblins from both sides at once.
 
-The rule is a field of a fight, `sends`, so the game master can use it too. Newcomers begin beside the screen of where you are by then. Nobody of theirs stands behind a fence or a wall any more, in this or any other fight that brings them in that way (`roams`).
+The rule is a field of a fight, `sends`, so the game master can use it too. Newcomers begin beside the screen of where you are by then. Where the usual place has no straight way to a wizard, they take the nearest one round the screen that has, in this and every other fight that brings them in that way (`roams`).
 
 **The next play session** is now: A goblin crowd, step 3 (to feel the mended surrounding), Two knights and their dead, Between two stones, Kegs while they call, The masked procession, Two knights and their bows. Ratings from before the mending don't count as done for it.
 
@@ -33,7 +33,7 @@ The rule is a field of a fight, `sends`, so the game master can use it too. Newc
 
 **How a fight in waves ends.** The user's commonest complaint is a slow clean-up. In the first drafts one archer, drummer or brute left over kept the script busy for up to 100 s. So those who keep away come early or not at all, and the last to come are those who run at you. Now the last danger is 1 to 14 s before the end.
 
-**Found on the way.** A wizard who ran far along the dark town's wall had a skeleton brought in behind it, which stood there until the end: the fight could not be won without finding it. With the wizard put at 154 places about the verge, 237 of 770 newcomers had no straight way to them, now 66. Of those, 58 are from places where the wizard was put into rock or a tree, which can't happen in play.
+**Found on the way.** A wizard who ran far along the dark town's wall had a skeleton brought in behind it, which stood there until the end: the fight could not be won without finding it. With the wizard put at 154 places about the verge, 237 of 770 newcomers had no straight way to them, now 66. Of those, 58 are from places where the wizard was put into rock or a tree, which can't happen in play. That leaves 8 who still have to find their way round something.
 
 **Rejected.**
 - *Two bolt carriers who send for bows:* won 3 of 8, 158 s long when won, and much like the older fights with bows.

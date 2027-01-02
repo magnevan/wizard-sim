@@ -193,6 +193,9 @@ function build(v: unknown): Challenge {
     const q = obj(f.sends, 'sends'); only(q, 'sends', ['while', 'every', 'most', 'groups']);
     const by = one(q.while, 'sends.while', Object.keys(FOE_ARCH) as Foe[]), more = list(q.groups, 'sends.groups', 1, 8).map((g, k) => foes(g, `sends.groups[${k}]`));
     if (!groups.some((g) => g.who.some(([who]) => who === by))) no(`sends lasts as long as a ${by} stands, and there is none`);
+    if (standsBy(FOE_ARCH[by])) no(`a ${by} doesn't have to be beaten, so it can't be the one of sends.while`);
+    const like = groups.flatMap((g) => g.who).find(([who]) => who !== by && FOE_ARCH[who] === FOE_ARCH[by]);
+    if (like) no(`${like[0]} and ${by} count as one kind for sends: leave one of them out`);
     if (more.some((g) => g.some(([who]) => FOE_ARCH[who] === FOE_ARCH[by]))) no(`whoever sends.groups brings can't be a ${by}: it would never end`);
     if (!has('rule')) no('rule is missing: the player has to be told that more come for as long as they stand');
     sends = { while: by, every: num(q.every, 'sends.every', 3, 120), most: num(q.most, 'sends.most', 1, 40, true), groups: more };

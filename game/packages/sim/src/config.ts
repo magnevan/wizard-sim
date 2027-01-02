@@ -1102,9 +1102,17 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * are. `leapBack`: a Bulwark's Retreat hops back this far (u; 0 = its own short step); it is ready again after `leapRest` s, or at once when a
  * blow of yours lands. `feel`: drawn and heard only, 1 = heavier hits.
  * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
- * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
+ * `pays`: the Bulwark is a shield of your own Concentration, this much of it for each point it holds off (0 = off; below are its other numbers, SHIELD).
+ * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-02-a-shield-for-who-stays, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
-export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0 };
+export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0, pays: 0 };
+/**
+ * The Bulwark with FRONT.pays on: nothing while carried, and raised it stops `blows` of a blow and `shots` of a shot that come within `half` (turns to
+ * either side) of where you face, and you walk at `walk` of your speed. Your Concentration doesn't come back meanwhile, but each swing that lands
+ * gives `gives` of it. It falls when `falls` is all you have left (where a ward breaks too) and can be raised again once you have `rises`. Behind it
+ * you have your hands and no spells: queued runes wait.
+ */
+export const SHIELD = { blows: 1, shots: 1, half: 0.33, walk: 0.8, gives: 8, falls: 12.5, rises: 30 };
 /**
  * The three Strikes of such a chain (FRONT.chain: a cut, the cut back, a finisher), as shares of the weapon's own: how long each winds up and how long
  * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.

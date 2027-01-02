@@ -36,7 +36,7 @@ import { tideHarm, tideMore } from './tide';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, FRIENDLY, FRONT, GUARD_STOPS, STATUS, T } from './config';
+import { ARMS, FRIENDLY, FRONT, GUARD_STOPS, SHIELD, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -48,8 +48,8 @@ import { addChill, addKnock, applyHit, ignite, thawsSoon } from './hit';
 import { friendShare, spared } from './friendly';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
-import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialArm, type World } from './world';
+import { drainShield, isRockHit, payloadDamage, wallAt, wardResist } from './walls';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, concMax, hopSafe, inWay, mendable, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -78,6 +78,10 @@ const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]:
 const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
 /** Is seat i's guard beaten down, and on its way back (FRONT.back)? Meanwhile it does nothing for its bearer, and nothing to anybody (guardOf). */
 export const guardDown = (w: World, i: number): boolean => w.seats.guard[i] > 0 && w.seats.guardHp[i] <= 0;
+/** Does seat i carry a Bulwark that is kept up with Concentration (FRONT.pays)? */
+export const paidShield = (w: World, i: number): boolean => FRONT.pays > 0 && w.seats.guard[i] === GUARD.bulwark;
+/** Is it raised: hands only behind it, and no Concentration coming back? */
+export const behindShield = (w: World, i: number): boolean => w.seats.guardT[i] > 0 && paidShield(w, i);
 /** A guard's colour element (the view, events). */
 export const GUARD_EL: readonly number[] = [0, EL.earth, EL.shield, EL.fire, EL.cold, EL.lightning, EL.water, EL.arcane, EL.life, EL.ice];
 
@@ -112,7 +116,7 @@ export function conjureGuard(w: World, src: number, counts: Uint8Array): void {
  */
 export function resist(w: World, t: number, col: number): number {
   const g = guardOf(w, t);
-  if (!g) return 0;
+  if (!g || (t < MAX_SEATS && paidShield(w, t))) return 0;
   let r = rowAt(g, col);
   for (let id = 1; id <= N_EL; id++) {
     const n = extra(w, t, id), mg = GUARD_OF[id];
@@ -223,7 +227,7 @@ export function guardCoatLook(w: World, i: number): number {
 /** Does seat i's guard have guard g's passive: its lead's, or a mixed-in element's? */
 export function hasPassive(w: World, i: number, g: number): boolean {
   const lead = guardOf(w, i);
-  if (!lead) return false;
+  if (!lead || (paidShield(w, i) && !blocking(w, i))) return false;
   if (lead === g) return true;
   const id = GUARD_EL[g];
   return g !== GUARD.mirror && extra(w, i, id) > 0;
@@ -261,6 +265,7 @@ export function walkMult(w: World, i: number): number {
   if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane && siphonTarget(w, i) < 0 ? 0 : ARMS.auraWalk; // Siphon on nothing roots you, on a target slows you; Mend slows you
   const g = guardOf(w, i);
   if (!g) return k;
+  if (paidShield(w, i)) return blocking(w, i) ? k * SHIELD.walk : k;
   k *= ARMS.carryWalk;
   if (hasPassive(w, i, GUARD.bulwark)) k *= ARMS.bulwarkWalk;
   const up = blocking(w, i);
@@ -275,7 +280,7 @@ const parryTicks = (g: number): number => T(g === GUARD.mirror ? ARMS.parryMirro
 export function fromFront(w: World, i: number, dx: number, dy: number): boolean {
   const d = len(dx, dy);
   if (d < 1e-9) return false;
-  return (-dx * cosTurns(w.bodies.face[i]) - dy * sinTurns(w.bodies.face[i])) / d >= cosTurns(blockHalf(guardOf(w, i)));
+  return (-dx * cosTurns(w.bodies.face[i]) - dy * sinTurns(w.bodies.face[i])) / d >= cosTurns(paidShield(w, i) ? SHIELD.half : blockHalf(guardOf(w, i)));
 }
 /**
  * Does a shot, beam or dash of `src`'s with elements `els`, going along (dx, dy), pass through body t? One of the party does
@@ -289,7 +294,7 @@ export function throughFriend(w: World, src: number, t: number, els: Uint8Array,
   return !(t < MAX_SEATS && blocking(w, t) && fromFront(w, t, dx, dy));
 }
 /** Blocking, and the press was recent enough to be a parry. */
-export const parrying = (w: World, i: number): boolean => blocking(w, i) && w.seats.guardT[i] <= parryTicks(guardOf(w, i));
+export const parrying = (w: World, i: number): boolean => blocking(w, i) && !paidShield(w, i) && w.seats.guardT[i] <= parryTicks(guardOf(w, i)); // (raising the paid one over and over would stop everything for nothing)
 
 const move = (w: World, i: number, text: string, x2?: number, y2?: number, look = GUARD_EL[w.seats.guard[i]]) =>
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[i], y: w.bodies.y[i], x2, y2, text, look });
@@ -298,6 +303,14 @@ const move = (w: World, i: number, text: string, x2?: number, y2?: number, look 
 export const guardFull = (w: World, i: number): number => (ARMS.hp as Record<string, number>)[GUARD_NAME[w.seats.guard[i]]] * guardSize(w, i);
 /** What a blow of its bearer's gives a guard that is up back. */
 export const mendGuard = (w: World, i: number, n: number): void => { const s = w.seats; if (s.guard[i] && s.guardHp[i] > 0) s.guardHp[i] = Math.min(guardFull(w, i), s.guardHp[i] + n); };
+/** Seat i's shield held off `held`: its bearer pays, and can't hold it up any longer with too little left. */
+function payShield(w: World, i: number, held: number): void {
+  drainShield(w, i, FRONT.pays * held);
+  if (w.seats.conc[i] > SHIELD.falls) return;
+  w.seats.guardHp[i] = 0; w.seats.guardT[i] = 0; move(w, i, 'guardbreak'); // (tickGuards brings it back)
+}
+/** A swing of seat i's landed from behind its shield. */
+export const shieldGives = (w: World, i: number): void => { if (behindShield(w, i)) w.seats.conc[i] = Math.min(concMax(w, i), w.seats.conc[i] + SHIELD.gives); };
 /** The guard soaks `amount`; at 0 it breaks. */
 export function damageGuard(w: World, i: number, amount: number, wear = 1): void {
   const s = w.seats, g = s.guard[i];
@@ -426,6 +439,12 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
 export function guardMissile(w: World, i: number, j: number, ux: number, uy: number): 0 | 1 | 2 {
   if (!blocking(w, i) || !fromFront(w, i, ux, uy)) return 0;
   const m = w.missiles, g = guardOf(w, i), src = m.owner[j];
+  if (paidShield(w, i)) { // (a shot it doesn't stop whole goes on, weaker)
+    const held = payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell)) * SHIELD.shots;
+    w.tally?.held(w, i, i, held, 'guard', src);
+    m.scale[j] *= 1 - SHIELD.shots; payShield(w, i, held * friendShare(w, src, i).damage); move(w, i, 'block');
+    return SHIELD.shots < 1 ? 0 : 1;
+  }
   w.tally?.held(w, i, i, payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell)), parrying(w, i) ? 'parry' : 'guard', src);
   if (parrying(w, i)) {
     if (g === GUARD.mirror || g === GUARD.prism) {
@@ -460,6 +479,13 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (!g) return 1;
   const b = w.bodies, land = taken(w, t, RES.physical);
   const foe = src >= 0 && alive(w, src);
+  if (paidShield(w, t)) {
+    // (by where the striker stands: a slam comes from the spot it hits, which may be at your feet or behind you)
+    const b = w.bodies, sx = src >= 0 ? b.x[t] - b.x[src] : dx, sy = src >= 0 ? b.y[t] - b.y[src] : dy;
+    if (!blocking(w, t) || !fromFront(w, t, sx, sy)) return 1;
+    w.tally?.held(w, t, t, dmg * SHIELD.blows, 'guard', src); move(w, t, 'block'); payShield(w, t, dmg * SHIELD.blows);
+    return 1 - SHIELD.blows;
+  }
   const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || !!FRONT.swing || g === GUARD.bulwark || g === GUARD.spike);
   if (whole || land < 1) w.tally?.held(w, t, t, whole ? dmg : dmg * (1 - land), front && parry ? 'parry' : 'guard', src);
   if (!front) { passiveBite(w, t, src, foe, dx, dy); return land; }
@@ -616,7 +642,8 @@ export function tickGuards(w: World): void {
     if (s.retreatT[i] > 0) s.retreatT[i]--;
     if (s.dashT[i] > 0) s.dashT[i]--;
     const g = s.guard[i];
-    if (guardDown(w, i)) { if (!s.guardCd[i]) { s.guardHp[i] = guardFull(w, i) / 2; move(w, i, 'guardback'); } else continue; }
+    if (paidShield(w, i)) { if (guardDown(w, i)) { if (s.conc[i] < SHIELD.rises) continue; s.guardHp[i] = guardFull(w, i); move(w, i, 'guardback'); } }
+    else if (guardDown(w, i)) { if (!s.guardCd[i]) { s.guardHp[i] = guardFull(w, i) / 2; move(w, i, 'guardback'); } else continue; }
     if (!g || !s.active[i] || b.kind[i] !== KIND.wizard || b.downed[i]) continue;
     // Passives, the lead's or mixed in from a second element.
     if (hasPassive(w, i, GUARD.ember)) { b.wet[i] = 0; b.chill[i] = 0; b.frozen[i] = 0; b.burn[i] = 0; } // Warm: dry at once; fire can't hurt it

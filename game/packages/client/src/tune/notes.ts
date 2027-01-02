@@ -711,6 +711,16 @@ add('front', {
   feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
   chain: { text: '1 = swings of the Flame sword and the maul one after another make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
+  pays: { text: 'The Bulwark costs Concentration in place of breaking: this much for each point it holds off. Nothing while carried. Raised, it covers your front and sides, you can swing but not cast, and Concentration doesn\'t come back by itself. 0 = off.', reach: 'guard', works: 'front.swing' },
+});
+add('shield', {
+  blows: { text: 'How much of a blow the raised Bulwark stops while it is paid with Concentration: 1 = all of it.', reach: 'guard', works: 'front.pays' },
+  shots: { text: 'The same for an arrow or a spell that is shot: 1 = all of it.', reach: 'guard', works: 'front.pays' },
+  walk: { text: 'How fast you walk behind the raised Bulwark, as a share of your speed.', reach: 'guard', works: 'front.pays body.walkSpeed' },
+  half: { text: 'How far to either side of where you face the raised Bulwark covers, in turns: 0.25 = your front half, 0.33 = your sides too, 0.5 = all round.', reach: 'guard', works: 'front.pays' },
+  gives: { text: 'Concentration that a swing gives back when it lands on an enemy from behind the raised Bulwark, however many it hits.', reach: 'guard', works: 'front.pays' },
+  falls: { text: 'The Bulwark falls when this is all the Concentration you have left.', reach: 'guard', works: 'shield.rises' },
+  rises: { text: 'The Concentration you need before a fallen Bulwark can be raised again.', reach: 'guard', works: 'shield.falls' },
 });
 
 // ---- Enemy casters ----

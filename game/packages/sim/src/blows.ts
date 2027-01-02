@@ -7,7 +7,7 @@ import { EL, N_EL, blowKey } from './elements';
 import { angleDiff, inCone, len } from './geom';
 import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { RES, mendGuard, taken } from './guards';
+import { RES, mendGuard, shieldGives, taken } from './guards';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
@@ -66,7 +66,7 @@ const NUDGE = 3;
  */
 export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
   const power = o.power ?? o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
-  let met = 0;
+  let met = 0, landed = false;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
   const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * (w.mode.share?.(w, i, src) ?? 1);
@@ -121,11 +121,13 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.breaks && dealt > 0) breakWindup(w, i, o.breaks === 'all');
+    if (strikes && dealt > 0 && b.kind[i] === KIND.enemy) landed = true;
     if (o.each && dealt > 0 && b.kind[i] === KIND.enemy) o.each(i);
     if (FRONT.leapBack && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src] && w.seats.guard[src] === GUARD.bulwark) w.seats.retreatT[src] = 0; // who fights on may hop back again
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }
+  if (landed && src < MAX_SEATS && !o.arc) shieldGives(w, src); // (once, however many it met; a Sweep, which comes slice by slice, gives nothing)
   // its elements reach the harbor's two sources too
   if (o.p && w.ice) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
   // (a Sweep comes slice by slice, and heats a floe once, with the first)

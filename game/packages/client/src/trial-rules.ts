@@ -37,6 +37,9 @@ const FRONT_LINE = { 'front.arms': 1, 'front.swing': 1, 'front.back': 4, 'front.
 /** Another way for the same arms: they spend the runes they are made with, and your spells stay in your hand. */
 const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25, 'front.step': 2.5, 'front.leapBack': 3, 'front.feel': 1, 'front.chain': 1 };
 
+/** The same, and the Bulwark is held up with Concentration. why: design/2027-01-02-a-shield-for-who-stays */
+const PAID = { ...BUILT, 'front.pays': 0.5 };
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
   { id: 'new-combat-casters', name: NEW_COMBAT.name, says: 'As the one below, and each caster has one job: a wall of fire across your way, a frost cloud that comes after you, mending the big ones, a wide glass before the archers, or calling up the dead you have beaten. Extra Cold makes enemies stay slowed for longer, up to 20 seconds.', set: NEW_COMBAT.set },
@@ -57,6 +60,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'front-new-combat', name: 'New combat, with sword, maul and shield', says: `As ${NEW_COMBAT.name}, casters as before, and as Sword, maul and shield.`, set: { ...NEW_COMBAT_1, ...FRONT_LINE } },
   { id: 'front-built', name: 'Runes built into the sword', says: 'Sigil and other runes on Weapon make a sword of those runes, or a maul with Earth and no Fire. Every hit that lands spends a quarter of each and carries them: Lightning jumps on, Cold goes all round you, Arcane is a long thin cut, Water shoves, Fire burns. Keep swinging and the swings chain: a cut, a cut back, then a slower finisher that hits harder and spends more. What you lack stays out of the hit, and a spin is bare steel. A swing at an enemy just out of reach carries you the last step to him. Your spells are cast as ever. You can strike from behind a raised shield, and one that breaks comes back. With it, Shift + RMB hops back, and again once a blow of yours has landed.', set: BUILT },
   { id: 'built-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name}, casters as before, and as Runes built into the sword.`, set: { ...NEW_COMBAT_1, ...BUILT } },
+  { id: 'front-shield', name: 'A sword of your runes, and a shield you hold up', says: 'As Runes built into the sword, and the Bulwark (Shield and Earth on Weapon) runs on your Concentration. Hold Space to raise it. It stops blows and arrows from the front and the sides, for half as much Concentration as a ward would take, and does nothing from behind or while lowered. While it is up you walk a little slower, you can swing but not cast or Blink, and Concentration comes back only from swings that land, 8 each (not from a Sweep). It falls when you run out, and can be raised again once you have 30. It has no parry.', set: PAID },
+  { id: 'shield-new-combat', name: 'New combat, with a sword of your runes and a shield you hold up', says: `As ${NEW_COMBAT.name}, casters as before, and as A sword of your runes, and a shield you hold up.`, set: { ...NEW_COMBAT_1, ...PAID } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

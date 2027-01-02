@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, GUARD, chainAt, NO_INPUT, N_EL, createWorld, freeBindings, quantize, spawnEnemy, step, type PlayerInput, type World } from '../src';
-import { FRONT } from '../src/config';
+import { FRONT, SHIELD } from '../src/config';
 import { armMatches } from '../src/cast';
 import { compile } from '../src/compile';
 import type { Element } from '../src/elements';
@@ -251,5 +251,35 @@ describe('a chain of swings', () => {
     w.seats.runes.fill(3, 0, N_EL); run(w, 1, { press0: EL.fire }); run(w, 2, { buttons: BTN.force }); for (let t = 0; t < 200 && w.seats.phase[0]; t++) run(w, 1); expect(swing(w)).toBeGreaterThan(0);
     w.seats.linkT[0] = 700; run(w, 1, { press0: EL.sigil, press1: EL.fire }); run(w, 2, { buttons: BTN.weapon }); run(w, 60); expect(swing(w)).toBe(0);
     FRONT.chain = 0; w.seats.linkT[0] = 0; swing(w); expect(w.seats.linkT[0]).toBe(0);
+  });
+});
+
+describe('a Bulwark paid with Concentration', () => {
+  const up = (conc = 100) => { FRONT.pays = 0.5; const w = armed(EL.fire, EL.earth); run(w, 20, { buttons: BTN.self }); w.bodies.face[0] = 0; w.seats.conc[0] = conc; return w; };
+  it('stops a blow from the front for half its worth, and nothing from behind or while lowered', () => {
+    const w = up(), s = w.seats, hp = s.guardHp[0];
+    expect(guardMelee(w, 0, -1, 20, -1, 0)).toBe(0); expect(s.conc[0]).toBeCloseTo(90); expect(s.guardHp[0]).toBe(hp);
+    expect(guardMelee(w, 0, -1, 20, 1, 0)).toBe(1); run(w, 2); expect(guardMelee(w, 0, -1, 20, -1, 0)).toBe(1); expect(s.conc[0]).toBeLessThan(91);
+  });
+  it('is paid for from the first moment, and can\'t go up with nothing left to pay', () => {
+    FRONT.pays = 0.5; const w = armed(EL.fire, EL.earth), s = w.seats; w.bodies.face[0] = 0; run(w, 1, { buttons: BTN.self }); s.conc[0] = 100;
+    expect(guardMelee(w, 0, -1, 20, -1, 0)).toBe(0); expect(s.conc[0]).toBeCloseTo(90);
+    run(w, 1); s.conc[0] = 5; run(w, 3, { buttons: BTN.self }); expect(s.guardT[0]).toBe(0);
+  });
+  it('falls when Concentration runs out, and comes up again once some is back', () => {
+    const w = up(20), s = w.seats;
+    guardMelee(w, 0, -1, 20, -1, 0); expect(s.guardT[0]).toBe(0); expect(s.conc[0]).toBeCloseTo(10);
+    run(w, 5, { buttons: BTN.self }); expect(s.guardT[0]).toBe(0); expect(s.guard[0]).toBe(GUARD.bulwark);
+    s.conc[0] = SHIELD.rises; run(w, 3, { buttons: BTN.self }); expect(s.guardT[0]).toBeGreaterThan(0);
+  });
+  it('keeps Concentration from coming back, and a swing that lands gives some, once for all it hits', () => {
+    const w = up(70), s = w.seats; run(w, 60, { buttons: BTN.self }); expect(s.conc[0]).toBe(70);
+    for (const y of [-0.5, 0.5]) { const i = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 1.5, w.bodies.y[0] + y); w.bodies.hp[i] = w.bodies.maxHp[i] = 900; w.bodies.stun[i] = 600; }
+    run(w, 2, { buttons: BTN.self | BTN.force }); run(w, 20, { buttons: BTN.self }); expect(s.conc[0]).toBe(70 + SHIELD.gives);
+  });
+  it('leaves you your hands and no spells: runes wait, and go off once it is lowered', () => {
+    const w = up(), s = w.seats; run(w, 1, { buttons: BTN.self, press0: EL.cold });
+    for (const b of [BTN.force, BTN.area]) { const e = run(w, 2, { buttons: BTN.self | b }); e.push(...run(w, 60, { buttons: BTN.self })); expect(e.some((q) => q.kind === 'move' && q.who === 0)).toBe(true); expect(s.queueLen[0]).toBe(1); }
+    run(w, 5); run(w, 3, { buttons: BTN.area }); run(w, 20); expect(s.queueLen[0]).toBe(0);
   });
 });

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LOBBY_DOORS, MAX_SEATS, awaited, doorAt, doorOpening, fightBehind, onStep, stepAt, type Challenge, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { howItBegins, seenThrough, type Seen } from '../fight-doors';
+import { doorNote, howItBegins, seenThrough, type Seen } from '../fight-doors';
 import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 import { GLOW, flame } from './indoor-walls';
@@ -63,7 +63,7 @@ function joined(group: THREE.Group, apart: ReadonlySet<THREE.Object3D>): void {
   }
 }
 
-interface Door { pane: THREE.ShaderMaterial; glows: THREE.MeshBasicMaterial[]; sign: THREE.CanvasTexture; leaves: THREE.Object3D | null; lamps: THREE.Object3D[]; lit: THREE.MeshStandardMaterial[]; step: { x: number; y: number; r: number }; shown: Challenge | null | undefined }
+interface Door { pane: THREE.ShaderMaterial; glows: THREE.MeshBasicMaterial[]; sign: THREE.CanvasTexture; leaves: THREE.Object3D | null; lamps: THREE.Object3D[]; lit: THREE.MeshStandardMaterial[]; step: { x: number; y: number; r: number }; note?: string; shown: Challenge | null | undefined }
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 
@@ -84,6 +84,7 @@ export class LobbyView {
   private readonly gas = { uP: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uS: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uS2: { value: Array.from({ length: MAX }, () => new THREE.Vector4()) }, uClock: { value: 0 } };
   private readonly burn = new BodyBurn(MAX, this.gas);
   private made = false;
+  private looks = 0;
   private readonly brass = new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.4, metalness: 0.4, emissive: GOLD, emissiveIntensity: GLOW });
   private readonly board = new THREE.MeshStandardMaterial({ color: 0x3a2430, roughness: 0.8 });
   private readonly bracket = new THREE.MeshStandardMaterial({ color: 0x2b2630, roughness: 0.6, metalness: 0.4 });
@@ -208,14 +209,14 @@ export class LobbyView {
 
   /** The door's sign and place, for the fight behind it now. */
   private hang(q: Door, f: Challenge | undefined, s: Seen | undefined, flip: boolean): void {
-    q.shown = f ?? null;
+    q.shown = f ?? null; q.note = f && doorNote.of(f);
     const c = q.sign.image as HTMLCanvasElement, g = c.getContext('2d')!, font = (px: number): string => `700 ${px}px 'Palatino Linotype', Palatino, Georgia, serif`;
     g.fillStyle = '#241a2e'; g.fillRect(0, 0, c.width, c.height);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe9bd';
     const name = f?.name ?? 'Any fight in the book';
     let px = 54; for (g.font = font(px); px > 42 && g.measureText(name).width > c.width - 50; px -= 2) g.font = font(px - 2);
     g.fillText(name, c.width / 2, 64, c.width - 40);
-    g.fillStyle = '#d3bda0'; g.font = font(36); g.fillText(f ? howItBegins(f) : 'Read it to open this door', c.width / 2, 124, c.width - 40);
+    g.fillStyle = '#d3bda0'; g.font = font(36); g.fillText(f ? q.note ?? howItBegins(f) : 'Read it to open this door', c.width / 2, 124, c.width - 40);
     q.sign.needsUpdate = true;
     if (q.leaves) q.leaves.visible = !f;
     const u = q.pane.uniforms;
@@ -230,8 +231,8 @@ export class LobbyView {
     if (!this.made) { const g = ground(w.starts[0][0], w.starts[0][1]); this.group.position.set(g.x - w.starts[0][0], g.y, g.z - w.starts[0][1]); this.build(w); this.made = true; }
     if (!this.group.parent) this.parent.add(this.group);
     this.fire(t);
-    const opening = doorOpening(w);
-    if (this.doors.some((q, d) => (fightBehind(w, d) ?? null) !== q.shown)) {
+    const opening = doorOpening(w), look = this.looks++ % 30 === 0;   // (the ratings are read from the page's store: not in every frame)
+    if (this.doors.some((q, d) => { const f = fightBehind(w, d) ?? null; return f !== q.shown || (look && !!f && doorNote.of(f) !== q.note); })) {
       const seen = this.seen(w);
       this.frame(w, seen);
       this.doors.forEach((q, d) => this.hang(q, fightBehind(w, d), seen[d], d > 0 && seen.indexOf(seen[d], 1) < d));

@@ -9,7 +9,7 @@ import { tag } from '../census';
 import { GLOW } from './indoor-walls';
 import { plate } from './set-piece';
 
-type Ground = (x: number, y: number) => THREE.Vector3;
+type Ground = (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3;
 /** u: how high a frame is and how thick its timber; how high the rubble lies; from how high the roof falls, and s it takes. */
 const HIGH = 2.7, BEAM = 0.3, HEAP = 1.5, ABOVE = 9, FALLS = 0.5;
 /** Grains of dust in the air at once, rocks to a square u of what has fallen, and s the dust hangs after a fall. */
@@ -27,6 +27,7 @@ export class MineView {
   private rocks: THREE.InstancedMesh | null = null; private lie: { at: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; late: number }[] = [];
   private dust: THREE.InstancedMesh | null = null;
   private held: THREE.Sprite | null = null;
+  private settled = -1; private readonly at = new THREE.Vector3();
   private fight: unknown = null; private loaded = -1;
   private readonly o = new THREE.Object3D();
 
@@ -113,7 +114,7 @@ export class MineView {
       if (m instanceof THREE.Sprite) { m.material.map?.dispose(); m.material.dispose(); }
       if (m instanceof THREE.Mesh) { if (m instanceof THREE.InstancedMesh) m.dispose(); m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
     });
-    this.group.clear(); this.frames = []; this.stretches = []; this.heaps = []; this.lie = []; this.rocks = this.dust = null; this.held = null;
+    this.group.clear(); this.frames = []; this.stretches = []; this.heaps = []; this.lie = []; this.rocks = this.dust = null; this.held = null; this.settled = -1;
   }
 
   /** `now`: s of the world. `loadedAt`: of the land it stands on, for it is laid on that ground. */
@@ -124,19 +125,21 @@ export class MineView {
     if (!this.group.parent) this.parent.add(this.group);
     const q = mineNow(w)!, cracks = !!q.next?.cracks, held = q.next?.held ?? 0, o = this.o, rocks = this.rocks!;
 
-    let n = 0;
+    // (a rock that lies is left alone: only the newest fall moves)
+    const moves = q.since < FALLS + 0.5, whole = this.settled !== q.fallen;
     this.stretches.forEach((s, k) => {
       const next = k === q.fallen;
       s.floor.visible = next;
       if (next) { const c = s.floor.material; c.color.copy(held ? GOLD : cracks ? RED : AMBER); c.opacity = held ? 0.16 : cracks ? 0.22 + 0.16 * Math.sin(now * 11) : 0.1; }
-      if (k >= q.fallen) return;
+      if (k >= q.fallen || !(whole || (moves && k === q.fallen - 1))) return;
       const since = k === q.fallen - 1 ? q.since : 99;
       for (let i = s.from; i < s.to; i++) {
         const r = this.lie[i], t = Math.max(0, Math.min(1, (since - r.late) / FALLS));
-        o.position.copy(r.at); o.position.y += ABOVE * (1 - t * t); o.quaternion.copy(r.turn); o.scale.copy(r.size); o.updateMatrix(); rocks.setMatrixAt(i, o.matrix); n = i + 1;
+        o.position.copy(r.at); o.position.y += ABOVE * (1 - t * t); o.quaternion.copy(r.turn); o.scale.copy(r.size); o.updateMatrix(); rocks.setMatrixAt(i, o.matrix);
       }
     });
-    rocks.count = n; rocks.instanceMatrix.needsUpdate = true;
+    if (whole || moves) { rocks.count = q.fallen ? this.stretches[q.fallen - 1].to : 0; rocks.instanceMatrix.needsUpdate = true; }
+    this.settled = moves ? -1 : q.fallen;
 
     const [x1, x2] = q.next ? [q.to, q.next.to] : [0, 0];
     for (const { x, group } of this.frames) {
@@ -151,7 +154,7 @@ export class MineView {
       for (const p of parts) { p.mesh.visible = whole > 0 && p.goes * 0.85 <= whole; p.mesh.position.set(p.at.x + jolt * Math.sin(now * 70 + p.goes * 20), p.at.y, p.at.z); }
     });
     const sign = this.held!; sign.visible = held > 0;
-    if (held) { const g = ground(px + (x1 + x2) / 2, py); sign.position.set(g.x, g.y + 4, g.z); }
+    if (held) { const r = this.stretches[q.fallen].rooms[0], g = ground(px + (x1 + x2) / 2, py + (r[1] + r[3]) / 2, this.at); sign.position.set(g.x, g.y + 4, g.z); }
     this.drift(q, now, ground, px, py);
   }
 
@@ -167,12 +170,12 @@ export class MineView {
     if (next && q.next) {
       const { cracks, held } = q.next, many = cracks ? (held ? 50 : 150) : 22;
       some(next, many, (k, rx, ry) => {
-        const r = next.rooms.find((v) => v[0] === rx && v[1] === ry)!, t = now * (0.7 + 0.5 * hash(k, rx)) + hash(k, ry), turn = Math.floor(t), g = ground(px + r[0] + (r[2] - r[0]) * hash(k + turn * 3.3, 1 + rx), py + r[1] + (r[3] - r[1]) * hash(k + turn * 1.7, 2 + ry));
+        const r = next.rooms.find((v) => v[0] === rx && v[1] === ry)!, t = now * (0.7 + 0.5 * hash(k, rx)) + hash(k, ry), turn = Math.floor(t), g = ground(px + r[0] + (r[2] - r[0]) * hash(k + turn * 3.3, 1 + rx), py + r[1] + (r[3] - r[1]) * hash(k + turn * 1.7, 2 + ry), this.at);
         o.position.set(g.x, g.y + HIGH * (1 - (t - turn) ** 2), g.z); o.scale.setScalar((cracks ? 1 : 0.7) * (0.7 + 1.5 * hash(k, 9))); o.updateMatrix(); dust.setMatrixAt(n, o.matrix);
       });
     }
     if (last && q.since < HANGS) some(last, 110, (k, rx, ry) => {
-      const r = last.rooms.find((v) => v[0] === rx && v[1] === ry)!, t = q.since / HANGS, g = ground(px + r[0] + (r[2] - r[0] + 3 * t) * hash(k, 11 + rx), py + r[1] + (r[3] - r[1]) * hash(k, 12 + ry));
+      const r = last.rooms.find((v) => v[0] === rx && v[1] === ry)!, t = q.since / HANGS, g = ground(px + r[0] + (r[2] - r[0] + 3 * t) * hash(k, 11 + rx), py + r[1] + (r[3] - r[1]) * hash(k, 12 + ry), this.at);
       o.position.set(g.x, g.y + 0.5 + 3 * Math.sqrt(t) * hash(k, 13), g.z); o.scale.setScalar((1 - t) * (2 + 4 * hash(k, 14))); o.updateMatrix(); dust.setMatrixAt(n, o.matrix);
     });
     dust.count = n; dust.instanceMatrix.needsUpdate = true;

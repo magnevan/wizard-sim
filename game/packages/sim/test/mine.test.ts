@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, BTN, CHALLENGES, EL, KIND, MAX_SEATS, MAX_WALLS, MINE, NO_INPUT, PLACES, T, TERRAIN, challengeNow, createWorld, devRefillRunes, hashWorld, loadRoom, mineBlock, mineNow, restore, snapshot, step, type PlayerInput, type World } from '../src';
-import { WALL } from '../src/compile';
+import { weaponBlow, type Blow } from '../src/blows';
+import { WALL, compile } from '../src/compile';
+import { chain } from '../src/effects';
 import { indoorsClip } from '../src/indoors';
 import { damageWall } from '../src/walls';
 import { N_EL } from '../src/elements';
@@ -64,6 +66,26 @@ describe('a mine that falls in', () => {
     const was = mineNow(w)!.next!.secs;
     damageWall(w, side(w, 1), MINE.timber / MINE.burns + 1, 1, NaN, NaN, 0, 0, 0);
     expect([side(w, 1), was - mineNow(w)!.next!.secs]).toEqual([-1, MINE.costs]);
+  });
+  it('never cuts its warning short when timber goes while a wall holds it', () => {
+    const w = empty(); put(w, 0, -44, -2); w.mine!.st.n[1] = T(MINE.warns) - 5; ice(w, -52); run(w, 1);
+    damageWall(w, side(w, 1), MINE.timber, 1, NaN, NaN, 0, 0, 0);
+    const { secs, held } = mineNow(w)!.next!; expect(secs - held).toBeGreaterThan(MINE.warns - 0.2);
+  });
+  it('beats a wizard it has buried three times from full health', () => {
+    const w = empty(2), b = w.bodies; put(w, 1, 0, 8);
+    for (let k = 0; k < 3; k++) { expect(b.downed[0]).toBe(0); put(w, 0, mineNow(w)!.to + 2, 0); w.mine!.st.n[1] = 1; run(w, 0.05); }
+    run(w, 0.1); expect(b.hp[0]).toBeLessThanOrEqual(0);
+  });
+  it('can be struck open with a weapon and by Lightning, from either side', () => {
+    const w = empty();
+    for (const [x, face] of [[-38, 0], [-32, 0.5]]) {
+      put(w, 0, x, 0);
+      weaponBlow(w, 0, face, { dmg: 15, scale: 1, reach: 3, half: 0.15, knock: 0, look: 0, p: null, move: 'strike' } as Blow);
+      const { whole } = mineBlock(w, 0); expect(whole).toBeCloseTo(x < -35 ? 0.9 : 0.55, 1);
+      const spec = compile(['lightning', 'lightning'], 'force'); chain(w, 0, spec, face, 1);
+      expect(mineBlock(w, 0).whole).toBeLessThan(whole); w.mine!.st.hp[0] = MINE.rocks * 0.65;
+    }
   });
   it('can be shot open', () => {
     const w = empty(), key = (id: number): PlayerInput => ({ ...NO_INPUT, press0: id, aimX: 128 });

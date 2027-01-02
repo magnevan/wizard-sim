@@ -70,6 +70,13 @@ export function mineBlockAt(w: World, k: number): number {
   if (m) for (let q = 0; q < m.slots.length; q++) if (m.slots[q] === k + 1) return q >> 1;
   return -1;
 }
+/** Is wall slot k the side of a block that faces x? */
+export function facesMine(w: World, k: number, x: number): boolean {
+  const q = w.mine && w.walls.owner[k] === TERRAIN ? mineBlockAt(w, k) : -1;
+  if (q < 0) return false;
+  const [near, far] = [w.mine!.st.slots[q * 2] - 1, w.mine!.st.slots[q * 2 + 1] - 1];
+  return k === (x < (w.walls.x1[near] + w.walls.x1[far]) / 2 ? near : far);
+}
 /** Is wall slot k drawn with the mine: a side of a block, or the end of what has fallen? */
 export const mineWall = (w: World, k: number): boolean => !!w.mine && w.walls.owner[k] === TERRAIN && (mineBlockAt(w, k) >= 0 || w.mine.st.n[MN.slot] === k + 1);
 
@@ -88,7 +95,10 @@ export function hitMine(w: World, block: number, dmg: number, fire: number, by: 
   if (m.hp[block] > 0) return;
   clearBlock(w, block);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: px + (at[0] + at[2]) / 2, y: py + (at[1] + at[3]) / 2, amount: 1.5, look: kind === 'timber' ? EL.fire : EL.earth, ev: EV.wallBreak });
-  if (kind === 'timber' && m.n[MN.fallen] < wayOf(w).sections.length && m.n[MN.left] > T(MINE.warns)) m.n[MN.left] = Math.max(T(MINE.warns), m.n[MN.left] - T(MINE.costs));
+  if (kind !== 'timber' || m.n[MN.fallen] >= wayOf(w).sections.length) return;
+  // (whoever holds it up has to hold it that much less long: its warning is never cut short)
+  const cut = Math.max(0, Math.min(T(MINE.costs), m.n[MN.left] - T(MINE.warns)));
+  m.n[MN.left] -= cut; m.n[MN.held] = Math.max(0, m.n[MN.held] - cut);
 }
 
 /** A wizard's burst or ring from (x, y) strikes the near side of whatever block it reaches: `hits` says which spots. Shots, beams and blows come by damageWall. */
@@ -98,7 +108,7 @@ export function burstOnMine(w: World, src: number, x: number, y: number, dmg: nu
   wayOf(w).blocks.forEach(({ at: [x1, y1, x2, y2] }, k) => {
     if (w.mine!.st.hp[k] <= 0) return;
     const qx = px + (x < px + (x1 + x2) / 2 ? x1 : x2), off = qx > x ? -0.3 : 0.3;
-    for (let v = py + y1 + 0.5; v < py + y2; v += 0.5) if (hits(qx, v) && !walledOff(w, x, y, qx + off, v)) return void damageWall(w, w.mine!.st.slots[k * 2] - 1, dmg, fire, qx, v, 0, 0, src);
+    for (let v = py + y1 + 0.5; v < py + y2; v += 0.5) if (hits(qx, v) && !walledOff(w, x, y, qx + off, v)) return void damageWall(w, w.mine!.st.slots[k * 2 + (x < px + (x1 + x2) / 2 ? 0 : 1)] - 1, dmg, fire, qx, v, 0, 0, src);
   });
 }
 
@@ -133,7 +143,8 @@ function fall(w: World): void {
     if (!b.downed[i]) {
       const harm = b.maxHp[i] * MINE.buries;
       w.tally?.harm(w, i, -1, harm, 0, null);
-      b.hp[i] -= harm; b.lastEl[i] = EL.earth;
+      b.hp[i] = b.hp[i] - harm < 1e-6 ? Math.min(0, b.hp[i] - harm) : b.hp[i] - harm; // (three thirds are all of it)
+       b.lastEl[i] = EL.earth;
       w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: -1, x: b.x[i], y: b.y[i], amount: harm, look: EL.earth });
     }
     const [x, y] = outAt(w, front, b.y[i] - py);

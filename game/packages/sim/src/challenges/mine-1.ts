@@ -37,7 +37,7 @@ export const MINE_1: Round = {
         { past: 20, who: [['brute', 45, 0], ['goblin', 43.5, -2], ['goblin', 43.5, 2]] },
       ],
       aim: { feel: 'Stretched', most: 'room', beside: 'react' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'At each fork: spend runes on what blocks the short way, or health on the goblins in the long one.', why: 'A scripted wizard at the level of your ratings got out in 9 of 12 tries, in 69 to 94 seconds, with the roof about a screen behind. What beat it was the brute at the last rockfall. It always took the long way round, so the short one is a guess.' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'At each fork: spend runes on what blocks the short way, or health on the goblins in the long one.', why: 'A scripted wizard at the level of your ratings got out in 12 of 20 tries, in 80 to 121 seconds, with the roof about a screen behind. What beat it was the shields at the second fork or the brute at the last rockfall. It always took the long way round, so the short one is a guess.' },
     },
   ],
 };

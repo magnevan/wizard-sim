@@ -4,7 +4,7 @@
  */
 import { spared, sparedBy } from './friendly';
 import { walledOff } from './indoors';
-import { burstOnMine } from './mine';
+import { burstOnMine, facesMine } from './mine';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
@@ -553,7 +553,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; first = i; }
   }
   if (first < 0) { // a short crackle into the air, or against the wall in the way; an enemy's glass it reaches for, and wears
-    const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && isEnemyGlass(w, pane), air = glass ? far : Math.min(far, 2.5);
+    const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && (isEnemyGlass(w, pane) || facesMine(w, pane, x)), air = glass ? far : Math.min(far, 2.5);
     if (glass) batterWall(w, pane, wallDamage(w, pane, spec.counts, 0, scale, true), spec.counts[EL.fire - 1], x + cosTurns(face) * air, y + sinTurns(face) * air, disruptOf(spec.counts, 0, scale, true), src, 0);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x, y, x2: x + cosTurns(face) * air, y2: y + sinTurns(face) * air, look: spec.look });
     return;

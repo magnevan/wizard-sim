@@ -29,9 +29,9 @@ fights-line: A new fight indoors, a mine whose roof falls in behind you, with bl
 | Wider galleries, nothing shut on the main way | Run through in 30 s without a fight |
 | Galleries 3.5 u wide, so that bodies fill them, and a rockfall at the hall's end | The player's level won 5 of 8 |
 | The same, made to take the blocked short ways | Won 3 of 8 |
-| One goblin fewer at the end, and the last stretches 1 to 2 s slower | Won 9 of 12, in 69 to 94 s |
+| One goblin fewer at the end, and the last stretches 1 to 2 s slower | Won 21 of 32, the last 20 of them by `tools/wizard/run.mjs` (12 won, in 80 to 121 s) |
 
-Breaking a block takes about 6 s. Most of the harm came from the brute, who stands between you and the last rockfall.
+Breaking a block takes about 6 s. In those last 20, four losses came at the shieldbearers and archer of the second fork, and four at the brute between you and the last rockfall. The expert level won 6 of 8. The stone, which the user called hard 2, was won by the same script in 2 of 6, so "hard 3" may be too much.
 
 **Rejected.**
 - A roof that kills: one wrong step would end the fight, and being beaten by a timer teaches nothing about the enemies.

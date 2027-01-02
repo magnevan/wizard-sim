@@ -25,7 +25,7 @@ Stop when they say so, or when three waits in a row bring nothing and nobody is 
 - Each rates on their own page: `PLAYER 1 RATED`, `PLAYER 2 RATED`. Wait for both before you make the next. When they disagree, ask why: one of them may have had nothing to do.
 - **Two change a fight.** They split the enemies, one draws and one casts, and one gets the other up. So a single threat is easier than it looks, and what makes it a fight for two is a reason to part: a bell to hold while the door is held, threats from two sides, a heart that one of them gives up.
 - A pickup goes to who takes it; `boon` with `to: "wizards"` is for all. `stand` counts anybody.
-- They fight by today's rules: trials are off in a match, so leave `--rules` out.
+- They fight by today's rules until whoever hosts picks others in the hall's book, which then hold for everybody. `look` names the rules that are on: give the same to `try` with `--rules`.
 
 ## A fight
 

@@ -19,9 +19,9 @@ export const SESSION = {
 const BEFORE = 'new-combat', CASTERS = ['shaman', 'cult priest', 'necromancer'];
 const byRules = (r: FightRating, f: Challenge, rules: string): boolean => (r.trial ?? '') === rules || (rules === SESSION.rules && r.trial === BEFORE && !f.groups.some((g) => g.who.some(([who]) => CASTERS.includes(who))));
 
-/** The newest rating given alone by these rules; for a fight of the session by its own rules, since it was set up. */
-export const sessionRated = (all: readonly FightRating[], f: Challenge, rules = SESSION.rules): FightRating | undefined =>
-  all.filter((r) => r.id === f.id && byRules(r, f, rules) && r.setup === setupOf(f) && r.players === 1 && !r.cheats && !(rules === SESSION.rules && SESSION.fights.includes(f) && r.at < SESSION.since)).at(-1);
+/** The newest rating given by these rules and so many players; for a fight of the session by its own rules, since it was set up. */
+export const sessionRated = (all: readonly FightRating[], f: Challenge, rules = SESSION.rules, players = 1): FightRating | undefined =>
+  all.filter((r) => r.id === f.id && byRules(r, f, rules) && r.setup === setupOf(f) && r.players === players && !r.cheats && !(rules === SESSION.rules && SESSION.fights.includes(f) && r.at < SESSION.since)).at(-1);
 
 /** The next of them still to rate: after the one just fought, or else the first. Undefined: all are. */
 export function sessionNext(all: readonly FightRating[], last: Challenge | null, rules = SESSION.rules): Challenge | undefined {

@@ -1,7 +1,7 @@
 /**
  * The cards of challenge-run.ts on the screen: how hard a fight looks, the rating, the builder's guess, a small sign with the fight's name while
  * it is on, and what one can do then. The list of fights is the book of the lobby (sim lobby.ts): a pick there turns the great door to that fight.
- * The rules picked in the book hold in the hall too, so that they can be tried on its dummies. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
+ * The rules picked in the book hold in the hall too, so that they can be tried on its dummies. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights and the rules, which go to everybody's page (net/netplay.ts pickRules).
  */
 import { FEELINGS, ROUNDS, T, boonsOf, challengeNow, checkpointOf, doorOpening, fallsBack, fightBehind, findTunable, isMade, roomAt, pieceSays, postNow, readMade, inLobby, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, type Ask, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
@@ -17,7 +17,7 @@ import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
 import { SESSION, sessionNext, sessionRated } from './fight-session';
-import { TODAY, TRIALS, dropTrial, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
+import { TODAY, TRIALS, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
 
 /** What each feeling means, for who holds the pointer over it. */
 const FELT: Readonly<Record<Feeling, string>> = {
@@ -111,6 +111,8 @@ export interface FightsHost {
   play(checkpoint: string): void;
   /** In the lobby: the book is turned to this fight, for everybody. */
   turn(f: Challenge): void;
+  /** In a match: the rules for the next room it goes on to. False out of one, also where several play on this machine. */
+  rules(t: Trial): boolean;
   /** Everybody goes to the lobby, or it begins anew. */
   toLobby(): void;
   /** The game master's (gm/link.ts), or null without one: the fight it has ready, and whether it may be making another. */
@@ -155,7 +157,7 @@ export class ChallengePanel {
   private words = new Map<string, string>();
   /** The rules picked for the next go. They wait for that go: the one that is on, or is watched back, keeps those it began with. */
   private rules: Trial | null = null;
-  /** The rules picked last, which hold in the hall, alone. Before any pick they are those of the next sitting. */
+  /** The rules picked last, which the hall begins with, alone. Before any pick they are those of the next sitting. */
   private picked: Trial = trialNamed(SESSION.rules)!;
   /** The hall has got its rules for who came in. */
   private settled = false;
@@ -171,7 +173,7 @@ export class ChallengePanel {
   /** The fight whose log is open, over the list or the guess's card. */
   private logOf: Challenge | null = null;
   /** Taken as the go ended: what its report is made of. */
-  private taken: { about: About; log: Promise<MatchLogFile | null> } | null = null;
+  private taken: { about: About; log: Promise<MatchLogFile | null>; /** By which rules, and how many knobs stood otherwise: the next match may have others by the time it is saved. */ trial?: string; tuned: number } | null = null;
   /** Saved, and sent once they leave the guess's card. */
   private told: { fight: Challenge; rating: FightRating; report: Promise<ReportFile>; picture: string | null } | null = null;
 
@@ -199,7 +201,7 @@ export class ChallengePanel {
   /** The rating a fight has by the rules that are on now. */
   private ratedHere(f: Challenge, players: number): FightRating | undefined {
     const all = ratings(), rules = rulesOn()?.id;
-    return players > 1 || !rules ? standing(all, f, players) : sessionRated(all, f, rules);
+    return rules ? sessionRated(all, f, rules, players) : standing(all, f, players);
   }
 
   /** What is on the screen now: in the lobby the open book, else what the fights ask. */
@@ -208,20 +210,22 @@ export class ChallengePanel {
   openBook(): void { this.book = true; }
   /** False if it lay shut already. */
   shutBook(): boolean { if (!this.book) return false; this.book = false; this.logOf = null; this.letGo(); return true; }
-  /** Everybody goes in by a door of the lobby: alone by the hall's rules, which are on already. */
+  /** Everybody goes in by a door of the lobby, by the hall's rules, which are on already. */
   goIn(): void {
     const w = this.host.world, by = inLobby(w) && doorOpening(w);
     this.book = false; this.rules = null;
     if (!by) return;
     this.turnedTo = fightBehind(w, by.door) ?? null;
-    if (this.host.who().players > 1 && dropTrial()) this.host.tuned();
   }
 
-  /** In the hall the rules are on at once. Where they put something in your hands, or took it away, the hall begins anew with it. */
+  /** The next go is by these rules: they are on from now, in a match once it goes on to another room. True: it has to. */
+  private useRules(t: Trial): boolean { if (this.host.rules(t)) return true; playBy(t); this.host.tuned(); return false; }
+
+  /** In the hall the rules are on at once. Where they put something in your hands, or took it away, and always in a match, the hall begins anew with them. */
   private ruleHall(t: Trial): void {
     const gear = (): number => findTunable('front.gear')!.get(), had = gear(), great = fightBehind(this.host.world, 0);
-    playBy(t); this.host.tuned();
-    if (gear() === had) return;
+    if (t === rulesOn()) return;
+    if (!this.useRules(t) && gear() === had) return;
     this.turnedTo = great ?? this.turnedTo;
     this.host.toLobby();
   }
@@ -232,7 +236,7 @@ export class ChallengePanel {
       this.settled = true; this.leaving = false;
       // (picked in a fight that they left by the menu, or from before)
       const waits = this.rules; this.rules = null;
-      if (who.players === 1 && (waits ?? (rulesOn() === TODAY && this.picked !== TODAY))) this.ruleHall(waits ?? this.picked);
+      if (waits ? who.leads : who.players === 1 && rulesOn() === TODAY) this.ruleHall(waits ?? this.picked);
     }
     // (shutting the book lets go of every press, this one too)
     if (this.book || !who.leads || !this.turnedTo || fightBehind(this.host.world, 0) || this.host.master()?.fight) return;
@@ -268,13 +272,13 @@ export class ChallengePanel {
     if (live && !lobby && !run.fight && who.leads && !this.leaving) { this.leaving = true; host.toLobby(); return; }
     // (not under somebody's hands while they write)
     if (!(document.activeElement instanceof HTMLTextAreaElement && this.card.contains(document.activeElement))) { const m = host.master(); this.ready = `${m?.fight?.id ?? ''} ${m?.here ?? ''}`; }
-    this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1) || (lobby && who.players > 1);
+    this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
     this.sign.classList.toggle('hall', lobby);
     if (!this.sign.hidden && lobby) {
-      const text = `Rules in the hall: ${rulesOn()?.name ?? 'your own tuning'}`;
+      const text = `Rules in the hall: ${rulesOn()?.name ?? (who.leads ? 'your own tuning' : 'the host\'s own tuning')}`;
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== 'Change') this.signButton.textContent = 'Change';
-      this.signRule.textContent = this.signTold.textContent = this.signHas.textContent = ''; this.signButton.hidden = false; this.replay.hidden = true;
+      this.signRule.textContent = this.signTold.textContent = this.signHas.textContent = ''; this.signButton.hidden = !who.leads; this.replay.hidden = true;
     } else if (!this.sign.hidden) {
       const now = challengeNow(host.world), trial = rulesOn();
       const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
@@ -299,7 +303,7 @@ export class ChallengePanel {
     }
     // (a panel over the card only hides it)
     if (this.now !== 'list' && this.now !== 'guess') this.logOf = null;
-    const show = ask ? `${this.logOf?.id ?? ''} ${ask} ${run.fight?.id} ${who.players} ${who.leads} ${ask === 'list' || ask === 'guess' ? this.ready : ''}` : '';
+    const show = ask ? `${this.logOf?.id ?? ''} ${ask} ${run.fight?.id} ${who.players} ${who.leads} ${ask === 'list' || ask === 'guess' ? this.ready : ''} ${ask === 'list' && who.players > 1 ? rulesOn()?.id : ''}` : '';
     if (show === this.shown) return;
     this.shown = show;
     this.card.hidden = !ask;
@@ -325,7 +329,7 @@ export class ChallengePanel {
   }
 
   private take(): void {
-    this.taken = { about: this.host.about(), log: this.host.log().catch((err: unknown) => { console.error('no recording of the fight', err); return null; }) };
+    this.taken = { trial: rulesOn()?.id, tuned: Object.keys(overrides()).length, about: this.host.about(), log: this.host.log().catch((err: unknown) => { console.error('no recording of the fight', err); return null; }) };
   }
 
   /** The guess's card is left: the rating goes out. */
@@ -342,7 +346,7 @@ export class ChallengePanel {
 
   private play(f: Challenge): void {
     this.leave();
-    if (this.host.who().players > 1) { if (dropTrial()) this.host.tuned(); } else if (this.rules) { playBy(this.rules); this.host.tuned(); }
+    if (this.rules) this.useRules(this.rules);
     this.rules = null;
     if (inLobby(this.host.world)) { this.shutBook(); this.turnedTo = null; this.host.turn(f); return; }
     this.turnedTo = f;
@@ -357,7 +361,7 @@ export class ChallengePanel {
   private watchEnd(): void { this.run.stopWatching(); this.letGo(); }
   private toLobby(): void {
     this.leave();
-    if (this.rules && this.host.who().players === 1) { playBy(this.rules); this.host.tuned(); }
+    if (this.rules) this.useRules(this.rules);
     this.rules = null;
     this.turnedTo = this.run.fight ?? this.turnedTo;
     this.host.toLobby();
@@ -441,7 +445,7 @@ export class ChallengePanel {
     return [...seen.values()];
   }
 
-  /** The fights chosen for the next sitting, which are the six small doors'. Alone only, as the trials are. */
+  /** The fights chosen for the next sitting, which are the six small doors'. Alone only: with friends those hold fights for two. */
   private session(next: Challenge | undefined): Node[] {
     if (this.host.who().players > 1) return [];
     const all = ratings(), row = h('div', 'row session');
@@ -467,9 +471,9 @@ export class ChallengePanel {
     return line;
   }
 
-  /** Which rules the next go is fought by, and the hall is under at once. Alone only: with friends the host's Tune panel turns the same knobs for everybody. */
+  /** Which rules the next go is fought by, and the hall is under at once. With friends whoever hosts picks them. */
   private trials(): Node[] {
-    if (this.host.who().players > 1) return [];
+    if (!this.host.who().leads) return [h('p', 'dim', `Rules: ${rulesOn()?.name ?? 'the host\'s own tuning'}. Whoever hosts picks them.`)];
     const box = h('div'), row = h('div', 'row trials'), on = this.rules ?? rulesOn(), every = [TODAY, ...TRIALS];
     const all = this.allRules ? every : every.filter((t) => t === TODAY || t.id === SESSION.rules || t === on);
     // (only this box changes: what was written or answered beside it stays)
@@ -576,12 +580,10 @@ export class ChallengePanel {
 
   private save(): void {
     if (!this.hard || !this.fun || this.run.ask !== 'rate') return;
-    const f = this.run.fight!, id = newReportId(), { about, log } = this.taken!, picture = this.picture, who = this.host.who();
+    const f = this.run.fight!, id = newReportId(), { about, log, trial, tuned } = this.taken!, picture = this.picture, who = this.host.who();
     const rating = this.run.rate(this.hard, this.fun, this.words.get(f.id) ?? '', id, who, ratings().find((r) => r.id === f.id && r.setup === setupOf(f) && r.looks)?.looks);
-    const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;
-    const trial = rulesOn()?.id;
     if (trial) rating.trial = trial;
     if (this.could && rating.end === 'lost') rating.could = this.could;
     if (this.felt.size) rating.felt = FEELINGS.filter((q) => this.felt.has(q));

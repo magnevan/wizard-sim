@@ -18,6 +18,8 @@ topic: Rooms, Survive, death
 
 **Trade-off.** The first fight of a sitting now costs a walk to a door, where it was one click. Rules that hold everywhere can't differ from door to door: a small door no longer brings the session's rules with it if you have picked others.
 
-**Not in it yet.** Trial rules with friends (being built on top of this), and choosing your gear at the weapon rack.
+**With friends** too the rules are picked in the book, by whoever hosts, and [hold for everybody](../code/2027-01-02-a-trial-goes-with-the-matchs-tuning.md): the hall begins anew with them.
+
+**Not in it yet.** Choosing your gear at the weapon rack.
 
 **Rejected.** A second board with the rules beside the book: the book is where you choose what comes next, and two things to read at the same spot make you look for the right one. Keeping the list for the quick way: two places to pick a fight drift apart.

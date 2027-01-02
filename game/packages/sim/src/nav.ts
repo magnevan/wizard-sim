@@ -14,7 +14,7 @@
  * The windows and fields live in world state (nav), so a restored snapshot steers the same way.
  * Integer costs (10 straight, 14 diagonal) and a fixed neighbour order keep it deterministic.
  */
-import { solidWall } from './compile';
+import { WALL, solidWall } from './compile';
 import { CELL, STRUCT, T, WADE } from './config';
 import { len } from './geom';
 import { dryLine, wadeAt } from './wade';
@@ -33,8 +33,8 @@ const INF = 0x3fffffff;
 /** A field value for a cell the flood didn't reach but whose pocket runs off the window's edge: the way may lie outside. */
 const OUT = INF - 1;
 const INFLATE = 0.45;
-// The eight neighbours (dx, dy, cost), in a fixed order; flat arrays, so the hot loops allocate nothing.
-const NBX = [1, -1, 0, 0, 1, -1, 1, -1] as const, NBY = [0, 0, 1, -1, 1, 1, -1, -1] as const, NBC = [10, 10, 10, 10, 14, 14, 14, 14] as const;
+// The eight neighbours (dx, dy), in a fixed order; flat arrays, so the hot loops allocate nothing.
+const NBX = [1, -1, 0, 0, 1, -1, 1, -1] as const, NBY = [0, 0, 1, -1, 1, 1, -1, -1] as const;
 
 // The grid is the world's (w.dims): the survive arena's is bigger than the other rooms'. Positions clamp to it.
 const gridX = (w: World, x: number) => Math.max(0, Math.min(w.dims.gw - 1, Math.floor((x + w.dims.w / 2) / CELL)));
@@ -114,39 +114,49 @@ function rebuildBlocked(w: World, s: number): void {
 // improvement, at most 8 times), so the hot loop allocates nothing. why: code/2026-12-10-nav-field-bucket-queue
 let entC = new Int32Array(0), entNext = new Int32Array(0);
 let head = new Int32Array(64);
+/** What a cell costs to enter besides the step, by its grid mark. */
+const dear = new Int32Array(CHURN + 1);
 function dijkstra(f: Int32Array, nb: Uint8Array, base: number, GW: number, GH: number, goal: number): void {
   const CELLS = GW * GH, extra = barrierCost(), wade = wadeCost(), churn = Math.round(wade * 1.5 / WADE.churn);
+  dear[BARRIER] = extra; dear[WET] = wade; dear[CHURN] = churn;
   let ring = 32;
   while (ring <= 14 + Math.max(extra, churn)) ring *= 2;
   if (head.length < ring) head = new Int32Array(ring);
   if (entC.length < CELLS * 8) { entC = new Int32Array(CELLS * 8); entNext = new Int32Array(CELLS * 8); }
-  const mask = ring - 1;
-  head.fill(-1, 0, ring);
+  const mask = ring - 1, heads = head, cells = entC, nexts = entNext, cost = dear;
+  heads.fill(-1, 0, ring);
   f.fill(INF, base, base + CELLS);
-  let used = 0, pending = 0;
-  const push = (d: number, c: number) => {
-    const e = used++, k = d & mask;
-    entC[e] = c; entNext[e] = head[k]; head[k] = e; pending++;
-  };
   f[base + goal] = 0;
-  push(0, goal);
+  cells[0] = goal; nexts[0] = -1; heads[0] = 0;
+  let used = 1, pending = 1;
   for (let d0 = 0; pending > 0; d0++) {
     const k = d0 & mask;
-    while (head[k] >= 0) {
-      const e = head[k];
-      head[k] = entNext[e]; pending--;
-      const c = entC[e];
-      if (f[base + c] !== d0) continue; // improved since it was queued
-      const cx = c % GW, cy = (c - cx) / GW;
+    while (heads[k] >= 0) {
+      const e = heads[k];
+      heads[k] = nexts[e]; pending--;
+      const c = cells[e], at = base + c;
+      if (f[at] !== d0) continue; // improved since it was queued
+      const cx = c % GW;
+      // the four straight neighbours' marks, what lies off the window counting as rock: a diagonal needs both of its sides open (no corner cutting)
+      const E = cx < GW - 1 ? nb[at + 1] : ROCK, W = cx > 0 ? nb[at - 1] : ROCK, S = c < CELLS - GW ? nb[at + GW] : ROCK, N = c >= GW ? nb[at - GW] : ROCK;
       for (let q = 0; q < 8; q++) {
-        const dx = NBX[q], dy = NBY[q];
-        const nx = cx + dx, ny = cy + dy;
-        if (nx < 0 || ny < 0 || nx >= GW || ny >= GH) continue;
-        const nc = ny * GW + nx, m = nb[base + nc];
+        let o = 0, m = ROCK, step = 10;
+        switch (q) {
+          case 0: o = 1; m = E; break;
+          case 1: o = -1; m = W; break;
+          case 2: o = GW; m = S; break;
+          case 3: o = -GW; m = N; break;
+          case 4: if (E !== ROCK && S !== ROCK) { o = GW + 1; m = nb[at + o]; step = 14; } break;
+          case 5: if (W !== ROCK && S !== ROCK) { o = GW - 1; m = nb[at + o]; step = 14; } break;
+          case 6: if (E !== ROCK && N !== ROCK) { o = 1 - GW; m = nb[at + o]; step = 14; } break;
+          default: if (W !== ROCK && N !== ROCK) { o = -1 - GW; m = nb[at + o]; step = 14; }
+        }
         if (m === ROCK) continue;
-        if (dx && dy && (nb[base + cy * GW + nx] === ROCK || nb[base + ny * GW + cx] === ROCK)) continue; // no corner cutting
-        const nd = d0 + NBC[q] + (m === BARRIER ? extra : m === WET ? wade : m === CHURN ? churn : 0);
-        if (nd < f[base + nc]) { f[base + nc] = nd; push(nd, nc); }
+        const nd = d0 + step + cost[m];
+        if (nd >= f[at + o]) continue;
+        f[at + o] = nd;
+        const b = nd & mask;
+        cells[used] = c + o; nexts[used] = heads[b]; heads[b] = used++; pending++;
       }
     }
   }
@@ -167,6 +177,12 @@ function markOut(w: World, seat: number, goal: number): void {
   const ox = n.origin[seat * 2], oy = n.origin[seat * 2 + 1], gw = w.dims.gw, rock = terrainRock(w);
   const open = (c: number) => rock[(oy + Math.floor(c / GW)) * gw + ox + (c % GW)] !== ROCK;
   if (ox === 0 && oy === 0 && GW === gw && GH === w.dims.gh) return; // the field's frame is the whole grid: nothing lies outside
+  // (mostly the flood reached every open cell along those edges: then there is nowhere to start from, and nothing to mark)
+  const missed = (c: number): boolean => f[base + c] === INF && nb[base + c] !== ROCK;
+  let any = false;
+  for (let y = 0; y < GH && !any; y++) any = (ox > 0 && missed(y * GW)) || (ox + GW < gw && missed(y * GW + GW - 1));
+  for (let x = 0; x < GW && !any; x++) any = (oy > 0 && missed(x)) || (oy + GH < w.dims.gh && missed((GH - 1) * GW + x));
+  if (!any) return;
   // the cells the room's rock alone leaves joined to the wizard's
   if (byRock.length < CELLS) byRock = new Uint8Array(CELLS);
   byRock.fill(0, 0, CELLS);
@@ -256,7 +272,7 @@ function clearOfWalls(w: World, ax: number, ay: number, bx: number, by: number):
   if (!clearRock(w, ax, ay, bx, by, lim)) return false;
   const steps = Math.ceil(d / 0.4), m = lim + 1e-6, lx = Math.min(ax, bx) - m, hx = Math.max(ax, bx) + m, ly = Math.min(ay, by) - m, hy = Math.max(ay, by) + m;
   for (let k = 0; k < MAX_WALLS; k++) {
-    if (!enemyWall(w, k)) continue;
+    if (wl.type[k] === WALL.none || !enemyWall(w, k)) continue;
     if (Math.max(wl.x1[k], wl.x2[k]) < lx || Math.min(wl.x1[k], wl.x2[k]) > hx || Math.max(wl.y1[k], wl.y2[k]) < ly || Math.min(wl.y1[k], wl.y2[k]) > hy) continue;
     for (let s = 1; s < steps; s++) {
       const px = ax + ((bx - ax) * s) / steps, py = ay + ((by - ay) * s) / steps;
@@ -267,11 +283,11 @@ function clearOfWalls(w: World, ax: number, ay: number, bx: number, by: number):
 }
 
 // Steps to a spot from everywhere in a room, round its own rock: kept like the rock marks above (they follow from the
-// terrain and the spot alone), for the few spots a bot is sent to.
+// terrain, the wall thickness and the spot alone), for the few spots a bot is sent to.
 const WAYS_KEPT = 12;
-const ways: { terrain: Terrain; dims: Dims; goal: number; steps: Int32Array }[] = [];
+const ways: { terrain: Terrain; dims: Dims; thick: number; goal: number; steps: Int32Array }[] = [];
 function stepsTo(w: World, goal: number): Int32Array {
-  const d = w.dims, seen = ways.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal);
+  const d = w.dims, thick = STRUCT.wallThickness, seen = ways.find((q) => q.terrain === w.terrain && q.dims === d && q.thick === thick && q.goal === goal);
   if (seen) return seen.steps;
   const rock = terrainRock(w), steps = new Int32Array(d.gw * d.gh).fill(INF), todo = new Int32Array(d.gw * d.gh);
   let end = 1;
@@ -290,7 +306,7 @@ function stepsTo(w: World, goal: number): Int32Array {
   }
   workAdd('ways', end);
   if (ways.length >= WAYS_KEPT) ways.shift();
-  ways.push({ terrain: w.terrain, dims: d, goal, steps });
+  ways.push({ terrain: w.terrain, dims: d, thick, goal, steps });
   return steps;
 }
 
@@ -316,10 +332,10 @@ export function wayTo(w: World, i: number, x: number, y: number): [number, numbe
 const NEAR_WAYS = [45, 80, 130, 190, 260] as const;
 /** u of room round the two of them for the way to go round things. */
 const NEAR_ROOM = 30;
-const nearWays: { terrain: Terrain; dims: Dims; goal: number; r: number; x0: number; y0: number; n: number; steps: Int32Array }[] = [];
-/** Steps to `goal` from every cell of the square of `r` u about it, round the room's own rock and into water only where there is no dry way; like stepsTo it follows from the terrain and the spot alone. */
+const nearWays: { terrain: Terrain; dims: Dims; thick: number; goal: number; r: number; x0: number; y0: number; n: number; steps: Int32Array }[] = [];
+/** Steps to `goal` from every cell of the square of `r` u about it, round the room's own rock and into water only where there is no dry way; like stepsTo it follows from the terrain, the wall thickness and the spot alone. */
 function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
-  const d = w.dims, seen = nearWays.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal && q.r === r);
+  const d = w.dims, thick = STRUCT.wallThickness, seen = nearWays.find((q) => q.terrain === w.terrain && q.dims === d && q.thick === thick && q.goal === goal && q.r === r);
   if (seen) return seen;
   const cells = Math.ceil(r / CELL), gx = goal % d.gw, gy = (goal - gx) / d.gw, n = cells * 2 + 1, x0 = gx - cells, y0 = gy - cells, rock = terrainRock(w), steps = new Int32Array(n * n).fill(INF), todo = new Int32Array(n * n);
   let end = 1;
@@ -338,7 +354,7 @@ function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
     }
   }
   workAdd('ways', end);
-  const made = { terrain: w.terrain, dims: d, goal, r, x0, y0, n, steps };
+  const made = { terrain: w.terrain, dims: d, thick, goal, r, x0, y0, n, steps };
   if (nearWays.length >= WAYS_KEPT) nearWays.shift();
   nearWays.push(made);
   return made;

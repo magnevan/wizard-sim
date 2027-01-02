@@ -1198,8 +1198,8 @@ export class ForceFields {
     const x = glassFront(w);
     if (x === undefined || !glassRunning(w) || overRavine(w, x)) return;
     const y = siteOf(w.def).wallY, h = heightAt(x + 1, y + 6), flick = 0.88 + 0.12 * Math.sin(w.clock[0] * 0.9) * Math.cos(w.clock[0] * 0.37);
-    lights.add(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, 90 * flick, 12);
-    lights.add(x + 1.5, h + 7, y + 19, GLASS_LIGHT, 900 * flick, 22);
+    lights.still(x + 0.6, h + 1.6, y + 0.8, GLASS_LIGHT, 90 * flick, 12);
+    lights.still(x + 1.5, h + 7, y + 19, GLASS_LIGHT, 900 * flick, 22);
   }
 
   /** A broken segment's shards at `age` s: thrown off the face, tumbling, dissolving before they land. */

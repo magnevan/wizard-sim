@@ -73,8 +73,19 @@ export const firstCliff = (def: RoomDef): number => def.rock.length - (def.heigh
 
 /** The props with this tag, in map order. */
 export const propsTagged = (def: RoomDef, tag: string): readonly PropDef[] => def.props.filter((p) => p.tag === tag);
+/** The last few rooms' markers by name, for markerOf, oldest out first: a land has hundreds, and some are asked for many times a tick. The first of a name counts. */
+const named: { list: readonly MarkerDef[]; n: number; by: Record<string, MarkerDef> }[] = [];
+const NAMED = 6;
 /** The marker called `id`, or undefined. */
-export const markerOf = (def: RoomDef, id: string): MarkerDef | undefined => def.markers.find((m) => m.id === id);
+export function markerOf(def: RoomDef, id: string): MarkerDef | undefined {
+  const list = def.markers;
+  for (let k = named.length - 1; k >= 0; k--) if (named[k].list === list && named[k].n === list.length) return named[k].by[id];
+  const by = Object.create(null) as Record<string, MarkerDef>;
+  for (const m of list) by[m.id] ??= m;
+  if (named.length >= NAMED) named.shift();
+  named.push({ list, n: list.length, by });
+  return by[id];
+}
 /** The markers with this tag, in map order. */
 export const markersTagged = (def: RoomDef, tag: string): readonly MarkerDef[] => def.markers.filter((m) => m.tag === tag);
 /** The region called `id`, or undefined. */

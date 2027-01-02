@@ -1,7 +1,7 @@
 import type { Ground } from './fluid';
 import { fireAura } from './fire-aura';
 import { HasteEchoes } from './haste-echo';
-import { BODY, DT, STRUCT, EL, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, wearersAbout, type World } from '@wizard-sim/sim';
+import { BODY, DT, STRUCT, EL, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, wearersAbout, type World, inSeat } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { BUFF_MUTE, onOption, optNum } from '../../dev-options';
 import { hash, type V3 } from './math';
@@ -109,7 +109,7 @@ export class BodySigils {
         // It builds over its first moments and thins out over its last.
         const left = s.aura[k] * DT, on = Math.min(1, Math.max(0, STRUCT.auraTime - left) / OPEN_IN) ** 2 * Math.min(1, left * 2), by = auraHolder(w, k);
         open = Math.max(open, on);
-        if (by !== i && s.active[by]) link(B, at(by), [x, z], t, K.uKAura.v * on, linkStrain(w, by, i), pal(EL.arcane));
+        if (by !== i && inSeat(w, by)) link(B, at(by), [x, z], t, K.uKAura.v * on, linkStrain(w, by, i), pal(EL.arcane));
       }
       if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
       const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, far = (e: number): number => auraReach(w, elements.get(e)!);

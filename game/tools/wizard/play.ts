@@ -1,5 +1,5 @@
 /** One process's share of the fights (run.mjs starts them): node <bundle> '{"fights":[...],"skills":[...],"n":4,"shard":0,"of":4}'. A line of JSON for each fight. */
-import { EL, NO_INPUT, MAX_SEATS, KIND, challengeNow, createWorld, loadRoom, overrides, step } from '../../packages/sim/src';
+import { firstFoe, EL, NO_INPUT, MAX_SEATS, KIND, challengeNow, createWorld, loadRoom, overrides, step } from '../../packages/sim/src';
 import { CHALLENGE_MODE } from '../../packages/sim/src/challenge';
 import { CHALLENGES } from '../../packages/sim/src/challenges';
 import { checkpointOf, fightFlaws, readMade } from '../../packages/sim/src/made';
@@ -7,6 +7,7 @@ import { playBy, trialNamed } from '../../packages/client/src/trial-rules';
 import * as config from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { TWIST } from '../../packages/sim/src/twists';
+import { RIVAL } from '../../packages/sim/src/rival-tiers';
 import { PILOTS, fight, newMem, pilot, type Pilot } from '../packs/bench';
 import { REAL } from '../packs/real';
 import { Mind, skillOf, type Learned, type Skill } from './mind';
@@ -23,7 +24,7 @@ const o = JSON.parse(process.argv[2]) as { gear?: string; fights: string[]; skil
 if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial}`); playBy(t); }
 // other rules for this run: any number of config.ts or TWIST by its path, how many runes of each element the wizard has, how tough everybody is
 const { runes, tough, ...numbers } = o.rules ?? {};
-for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, TWIST, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables, or TWIST`); const was = JSON.stringify(overrides()), old = t[last]; t[last] = v; if (o.tape && v !== old && JSON.stringify(overrides()) === was) throw new Error(`a recording keeps only numbers that Tune has (F2): not ${path}`); }
+for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, TWIST, RIVAL, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables, or TWIST`); const was = JSON.stringify(overrides()), old = t[last]; t[last] = v; if (o.tape && v !== old && JSON.stringify(overrides()) === was) throw new Error(`a recording keeps only numbers that Tune has (F2): not ${path}`); }
 if (tough) for (const f of CHALLENGES) (f as { tough?: number }).tough = (f.tough ?? 1) * tough;
 if (runes) { const was = CHALLENGE_MODE.runeMax!; (CHALLENGE_MODE as { runeMax: typeof was }).runeMax = (w, i, id) => (id !== EL.sigil && id !== EL.shield && was(w, i, id)! > 0 ? runes : was(w, i, id)); }
 await loadRoom('challenge');
@@ -65,7 +66,7 @@ for (let k = 0; k < o.n; k++) for (const id of o.fights) for (const who of o.ski
   const hands = Array.from({ length: P }, (_, s) => { const mem = newMem((seed + s) % 2 ? 1 : -1, s); mem.warded = true; return { mem, mind: skillOf(who) ? new Mind(w, { ...skillOf(who)!, ...o.set }, seed + s * 13, s, fresh, s ? { who: seed + s * 13, tried: new Map() } : learned) : null }; }), { mind } = hands[0];
   const cam = o.film ? new Camera(w) : null, tape = o.tape ? taper(w, at.get(id) ?? id, 'challenge', P) : null; let began = 0;
   for (let t = 0; t < (o.secs ?? 180) * 60 && !challengeNow(w)!.over; t++) {
-    const f: number[] = []; for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) f.push(q);
+    const f: number[] = []; for (let q = firstFoe(w); q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) f.push(q);
     // (as a player's page and a recording have it: no -0, which the sim's sums would keep)
     const all = Array.from({ length: MAX_SEATS }, (_, s) => { const h = hands[s]; if (!h) return NO_INPUT; if (P > 1 && b.downed[s]) return { ...NO_INPUT, aimX: 32 }; return plainInput(h.mind ? h.mind.next() : f.length && !b.downed[s] ? pilot(w, p, f, h.mem) : NO_INPUT); });
     if (o.gear && !t) { const [a, c, off] = o.gear.split(','), [press0, n, aimX] = sayGear({ arm: ARM_ELS[ARMS_BY.indexOf(a)], other: ARM_ELS[ARMS_BY.indexOf(c)], off: OFF_HAND[(off ?? 'none') as keyof typeof OFF_HAND] }); for (let s = 0; s < P; s++) all[s] = { ...NO_INPUT, press0, press1: n + 1, aimX }; }

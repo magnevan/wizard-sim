@@ -8,7 +8,7 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { AI, ARCH, EV, HEX, KIND, MAX_BODIES, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, hasTrade, isEnemyGlass, isVidar, plies, riftHeldBy, type World } from '@wizard-sim/sim';
+import { AI, ARCH, EV, HEX, KIND, MAX_BODIES, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, hasTrade, isCoachDoor, isEnemyGlass, isVidar, plies, riftHeldBy, type World } from '@wizard-sim/sim';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
@@ -20,7 +20,7 @@ import { TickList } from './fx/tick-list';
 import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
 
 /** A pane of theirs that is drawn here: Vidar's Shield is a dome of its own (class-view.ts). */
-const ofGlass = (w: World, k: number): boolean => isEnemyGlass(w, k) && !isVidar(w, w.walls.owner[k]);
+const ofGlass = (w: World, k: number): boolean => isEnemyGlass(w, k) && !isCoachDoor(w, k) && !isVidar(w, w.walls.owner[k]);
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 

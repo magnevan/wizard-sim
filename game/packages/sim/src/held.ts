@@ -14,7 +14,7 @@ import { len } from './geom';
 import { auraHolder, aurasOn, opened, packAuras } from './auras';
 import { disruptEnemy, enemyHolds, riftHeldBy } from './enemy-magic';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
-import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, carriedArm, loseWeapon, runeMax, wearers, type World } from './world';
+import { inSeat, DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, carriedArm, loseWeapon, runeMax, wearers, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). `portal`: an enemy's alone (enemy-magic.ts), its slot the rift. */
@@ -48,7 +48,7 @@ export function heldMagic(w: World, seat: number): [number, number][] {
  */
 export function holdsMagic(w: World, i: number): boolean {
   if (i >= MAX_SEATS) return strippable(w, i);
-  if (i < 0 || !w.seats.active[i]) return false;
+  if (i < 0 || !inSeat(w, i)) return false;
   if (strippable(w, i)) return true;
   for (const [kind] of heldMagic(w, i)) if (kind !== HELD.turret && kind !== HELD.glyph) return true;
   return false;
@@ -58,7 +58,7 @@ export function holdsMagic(w: World, i: number): boolean {
 export function strippable(w: World, t: number): boolean {
   const s = w.seats;
   if (t >= MAX_SEATS) return w.bodies.kind[t] === KIND.ally ? wardsOn(w, t, WARD.ward).length > 0 || aurasOn(w, t).length > 0 : enemyHolds(w, t);
-  return t >= 0 && s.active[t] === 1 && (wardsOn(w, t, WARD.ward).length > 0 || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
+  return t >= 0 && inSeat(w, t) && (wardsOn(w, t, WARD.ward).length > 0 || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
 }
 
 /**

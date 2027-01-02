@@ -7,7 +7,7 @@
 import { grown, OPENING, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
-import { AURA_SLOTS, EV, KIND, MAX_SEATS, wearPlace, wornAt, wearerAt, type World } from './world';
+import { inSeat, AURA_SLOTS, EV, MAX_SEATS, wearPlace, wornAt, wearerAt, type World } from './world';
 
 /** Does body i wear any aura? */
 export const wearsAura = (w: World, i: number): boolean => { const at = i < 0 ? -1 : wearPlace(w, i); return at >= 0 && w.seats.aura[wornAt(at, 0, AURA_SLOTS)] > 0; };
@@ -91,7 +91,7 @@ export function tickOpenings(w: World, i: number): void {
   let any = false;
   for (const k of aurasOn(w, i)) {
     const by = auraHolder(w, k);
-    if (!auraRunes(w, k, EL.arcane) || by === i || (s.active[by] && b.kind[by] === KIND.wizard && !b.downed[by] && openReach(w, by, i))) continue;
+    if (!auraRunes(w, k, EL.arcane) || by === i || (inSeat(w, by) && !b.downed[by] && openReach(w, by, i))) continue;
     s.aura[k] = 0; any = true;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: by, x: b.x[i], y: b.y[i], amount: 1, look: EL.arcane, ev: EV.dismiss, text: 'dismissed' });
   }

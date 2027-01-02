@@ -1,5 +1,5 @@
 // Plays the land stories' fights with wizards that think ahead (mind.ts), on every core: README.md beside this file.
-// node tools/wizard/stories.mjs --fights gang/chief,gang/bridge --skills player --n 6 [--grown 0,3] [--beaten bridge,village] [--barn] [--set '{"react":20}'] [--rules '{"CHAIR.every":2.5}'] [--secs 240] [--tape <folder, for npm run recording>] [--out shots/tmp/stories.jsonl]
+// node tools/wizard/stories.mjs --fights gang/chief,gang/bridge,trip/town --skills player --n 6 [--grown 0,3] [--beaten bridge,village] [--barn] [--set '{"react":20}'] [--rules '{"CHAIR.every":2.5}'] [--secs 240] [--tape <folder, for npm run recording>] [--out shots/tmp/stories.jsonl]
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';

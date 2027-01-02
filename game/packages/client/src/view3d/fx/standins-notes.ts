@@ -5,7 +5,7 @@ import { turretZap } from './turret';
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, GUARD, MAX_SEATS, N_EL, SLEDGE_PHASE, TERRAIN, imbueLine, ringReach, specOf, warNow, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, N_EL, SLEDGE_PHASE, TERRAIN, imbueLine, ringReach, specOf, warNow, type SimEvent, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneCarried, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
@@ -92,7 +92,7 @@ export class StandinNotes {
       this.keys.add(key);
       this.recs.push({ key, tick, life: LIFE[kind], kind, x: e.x, y: e.y, x2: e.x2 ?? e.x, y2: e.y2 ?? e.y, r: 0, look: e.look ?? 0, who: e.who, half: 0, line: false, heal: false, ...o });
     };
-    const seatSpec = (): SpellSpec | null => (e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] ? specOf(w, e.who) : null);
+    const seatSpec = (): SpellSpec | null => (e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) ? specOf(w, e.who) : null);
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;

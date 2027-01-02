@@ -40,7 +40,7 @@ import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
 import { blinkedIn, carries, tickGlass } from './gear';
-import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialArm, type World, firstFoe } from './world';
 
 /** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do; FRONT.infuse: none, since the blade has its own). Life lends resistance, Shield and Sigil keep their casts. */
 export const armMatches = (arm: number, q: readonly Element[]): boolean =>
@@ -105,11 +105,11 @@ function refundQueue(w: World, i: number): void {
   w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
 }
 
-/**
- * Can seat i cast Sigil now: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
- * why: design/2026-12-22-weapon-swap-takes-its-binding
- */
-export const sigilReady = (w: World, i: number): boolean => takesRunes(w, EL.fire) || freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
+/** Does seat i hold a weapon that holds a Binding? The next one it conjures takes that Binding over at once. why: design/2026-12-22-weapon-swap-takes-its-binding */
+const swaps = (w: World, i: number): boolean => !!w.seats.weapon[i] && !trialArm(w, i);
+
+/** Can seat i cast Sigil now: with a Binding free, also for what holds none (a light, runes into a carried weapon), or to swap a weapon that holds one. why: design/2027-01-02-sigil-needs-a-free-binding */
+export const sigilReady = (w: World, i: number): boolean => freeBindings(w, i) >= 1 || swaps(w, i);
 
 /** Is a Sigil of seat i's waiting for a Binding that is cooling down? It can be queued, and cast once the Binding is back. why: design/2026-12-27-sigil-queues-while-it-comes-back */
 export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
@@ -138,7 +138,7 @@ function pressElement(w: World, i: number, id: number): void {
   // With no free Binding, two Sigil presses close together are the double-tap, whatever the first one did.
   const bound = id === EL.sigil && freeBindings(w, i) < 1;
   const quick = bound && s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
-  // Sigil with no free Binding, none coming back and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
+  // Sigil with no free Binding, none coming back and no weapon that holds one to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
   // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
   if ((!cancels && !isStyle(id) && !queueable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !(sigilReady(w, i) || sigilWaits(w, i))))) {
     if (quick) {
@@ -267,8 +267,8 @@ export function waitLeft(w: World, i: number): Wait | null {
   const s = w.seats, q = queueOf(w, i), owe = owesOf(w, i).slice();
   if (!s.active[i] || !q.length) return null;
   if (w.bodies.downed[i]) return null;
-  // with a weapon in hand a Sigil can go at once, to swap it, and alone it can as a light; for anything else it waits for a Binding too
-  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !w.seats.weapon[i] && compile(q, 'force').shape !== 'light';
+  // a weapon that holds a Binding can be swapped at once; anything else waits for a free one
+  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !swaps(w, i);
   if (bound ? !sigilWaits(w, i) : !owing(w, i) && !(sigil && bindingComing(w, i))) return null;
   const casts = CASTS.slice(1).filter((c) => compile(q, c).shape !== 'none'), goes = (): boolean => casts.every((c) => loaded(w, i, c, owe));
   const have = s.runes.slice(i * N_EL, (i + 1) * N_EL), mult = openedRegen(w, i), R = regenOf(w, i);
@@ -324,7 +324,7 @@ function blinkShort(w: World, i: number): { x: number; y: number; need?: number 
   const paid = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
   let far = Infinity;
   if (CASTING.blinkStops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = Math.min(far, at - b.r[i]); }
-  if (CASTING.blinkStops >= 2) for (let j = MAX_SEATS; j < b.kind.length; j++) {
+  if (CASTING.blinkStops >= 2) for (let j = firstFoe(w); j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
     const ax = b.x[j] - x, ay = b.y[j] - y, on = ax * dx + ay * dy;
     if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);
@@ -365,9 +365,9 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
     if (spec.shape === 'blink' && (blinkLocked(w, i) > 0 || blinkShort(w, i))) return false;
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
-  // with every Binding used, a queued Sigil is only good for swapping the weapon you hold, or for a light, which holds none
-  if (spec.form === EL.sigil && spec.shape !== 'weapon' && spec.shape !== 'light' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   if (spec.form === EL.sigil) {
+    // with no Binding free, a queued Sigil is only good for swapping a weapon that holds one
+    if (freeBindings(w, i) < 1 && !(spec.shape === 'weapon' && swaps(w, i))) return false;
     if (noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec)) return false;
     return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
   }

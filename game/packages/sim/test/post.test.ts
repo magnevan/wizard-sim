@@ -52,6 +52,18 @@ describe('the guard post', () => {
     expect(mine.filter((i) => b.x[i] > px + 7.5)).toEqual([]);
   });
 
+  it('has no furniture that holds a brute off a wizard who stands beside it', () => {
+    const held: string[] = [];
+    for (const [x, y, from] of [[-4, 6, 4], [-4.2, 6.2, 6], [0.8, 6, -5], [0.8, 6.3, -4.5], [5, -6, -4], [-5.3, -6, 6], [-0.3, -6, 5.5], [10.5, 6, 17], [15.8, 6, 9], [22.2, 6.2, 20], [24.2, 6, 20], [14, -6, 9]]) for (const fy of from === 20 ? [4.5] : [y, y - Math.sign(y) * 1.5]) { // (20 is where the straw is)
+      const w = world(), b = w.bodies; w.enc.state[2] = 1; tough(w); put(w, x, y); run(w, 0.1);
+      for (const i of foes(w)) b.hp[i] = 0;
+      spawnEnemy(w, ARCH.brute, px + from, py + fy); const hp = b.hp[0];
+      for (let t = 0; t < T(12) && b.hp[0] >= hp; t++) { put(w, x, y); step(w, still); } // (the next group comes at 16 s)
+      if (b.hp[0] >= hp) held.push(`${x},${y} from ${from},${fy}`);
+    }
+    expect(held).toEqual([]);
+  }, 60000);
+
   it('has shut doors that stop a Blink and every spell like its walls', () => {
     const w = world(), way = (): number => indoorsClip(w, px + 4, py + 2.3, px + 11, py + 2.3);
     expect(way()).toBeLessThan(0.5);

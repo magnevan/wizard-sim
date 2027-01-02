@@ -345,7 +345,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
   function knockPose(): LivePose | null {
     if (s.fell !== s.fell || !meta.clips.rise || !meta.clips.death) return null;
-    const wiz = s.kind === 'wizard', gear: Partial<LivePose> = wiz ? { props: wizardProps(s), seat: X.TEAMS[s.pal % X.TEAMS.length], grip: 1, ...inlays } : {};
+    const wiz = s.kind === 'wizard', gear: Partial<LivePose> = wiz ? { props: wizardProps(s), seat: X.robeOf(s.pal), grip: 1, ...inlays } : {};
     // out of health: thrown down the same way, but the staff drops and the body lies until it is raised
     if (s.toUp === Infinity) return { move: 'death', t: pathTime(FALL.path, s.fell) + Math.min(0.6, Math.max(0, s.fell - 0.75)), face: turned(s.fell / 0.1), flash, ...gear };
     const total = s.fell + s.toUp, lead = s.revived ? 0 : riseLead(total), short = !s.revived && total < FALL.stumble;
@@ -370,7 +370,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     return s.guard && c.behind ? { ...c, arc: c.behind } : c;
   }
   function wizardPose(): LivePose {
-    const seat = X.TEAMS[s.pal % X.TEAMS.length], c = meta.casts?.cast, props = wizardProps(s);
+    const seat = X.robeOf(s.pal), c = meta.casts?.cast, props = wizardProps(s);
     // a moveset's blow (the jab): its path through the clip, then the ready pose held for its linger unless a cast or a
     // block takes over; the shaft points along the facing throughout
     const base = blowOf(props[0]), own = MOVESETS[base] && meta.clips[base];

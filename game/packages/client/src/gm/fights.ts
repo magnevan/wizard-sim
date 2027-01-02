@@ -3,7 +3,7 @@
  * player said of it, and takes the next fight, which then waits behind the hall's great door. With friends it sits beside one page, which passes its fights on (net/netplay.ts).
  * why: design/2027-01-01-a-game-master-for-the-fights
  */
-import { KIND, MAX_SEATS, SIM_HZ, challengeNow, createWorld, doorOpening, fightFlaws, inLobby, isMade, loadRoom, readMade, standsBy, turnedToMade, type Challenge, type World } from '@wizard-sim/sim';
+import { KIND, MAX_SEATS, SIM_HZ, challengeNow, createWorld, doorOpening, fightFlaws, inLobby, isMade, loadRoom, readMade, standsBy, turnedToMade, type Challenge, type World, firstFoe } from '@wizard-sim/sim';
 import { HARD } from '../judge';
 import { COULD, FUN, wentText, type FightRating } from '../challenge-run';
 import { rulesOn } from '../trial-rules';
@@ -74,7 +74,7 @@ export class FightsWatch {
     return out;
   }
 
-  private left(w: World): number { let n = 0; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && !standsBy(w.bodies.arch[i])) n++; return n; }
+  private left(w: World): number { let n = 0; for (let i = firstFoe(w); i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && !standsBy(w.bodies.arch[i])) n++; return n; }
   /** (sim challenge.ts: a bit from 8 up for each group that has come) */
   private came(w: World): number { let n = 0; for (let bits = w.enc.state[1] >> 8; bits; bits >>= 1) n += bits & 1; return n; }
 

@@ -5,10 +5,9 @@
  * It plays the made fights (challenge room) and the bench's packs. The copy rolls with luck of its own, and no later group ever comes in it: a
  * thought that knew of them would leave the last goblin alive to keep them away. What an enemy has begun, it reads better than a person does.
  */
-import {
+import { firstFoe,
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
-import { takesRunes } from '../../packages/sim/src/world';
 import { OFF_HAND, carries } from '../../packages/sim/src/gear';
 import { guardDown } from '../../packages/sim/src/guards';
 import { elementName } from '../../packages/sim/src/elements';
@@ -132,7 +131,7 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 /** Every later group of a made fight, marked as come (challenge.ts CAME). */
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
-const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
+const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = firstFoe(w); i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
 /** Every mix of the runes that hurt, one of each at most, that loses none of them as it is pressed (Lightning cancels Earth). Water comes before Lightning, which spares it once it is Ice or Steam. */
 const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [fire, cold, water, lightning, arcane, earth].filter((_, i) => (n + 1) >> i & 1)).filter((q) => { let queue: ReturnType<typeof elementName>[] = []; return q.every((e) => { const a = rules.addElement(queue, elementName(e)); queue = a.queue; return a.kind === null || a.kind === 'combine'; }); });
 /** Those that are a short spray when sent off: Fire, Cold, Water or Steam alone (Ice flies). */
@@ -161,8 +160,8 @@ export class Mind {
     const s = this.w.seats, me = this.me, n = me * N_EL;
     for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', carries(this.w) ? s.weaponEls.subarray(n, n + N_EL).some((c) => c > 0) : s.weapon[me] || s.wand[me], this.k.weapon], ['shield', s.guard[me], this.k.shield], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
-      // (stone armour holds a Binding too; the trial's sword and maul hold none)
-      if ((name === 'ward' && !els.includes(earth) || (name === 'weapon' && els.some((e) => takesRunes(this.w, e))) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
+      // (stone armour holds a Binding too, and every Sigil needs a free one)
+      if ((name === 'ward' && !els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
         const b = this.w.bodies, f = foesOf(this.w).sort((p, q) => Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) - Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]))[0], dx = f === undefined ? 0 : b.x[f] - b.x[me], dy = f === undefined ? 1 : b.y[f] - b.y[me], d = Math.hypot(dx, dy) || 1;
         return { name, els, button: name === 'weapon' || name === 'shield' ? BTN.weapon : name === 'turret' ? BTN.force : BTN.self, hold: name === 'turret' ? 12 : 3, at: -1, ox: dx / d * 3, oy: dy / d * 3 };
       }

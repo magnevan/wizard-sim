@@ -84,6 +84,7 @@ export function joined(group: THREE.Group, apart: ReadonlySet<THREE.Object3D>): 
     if (ms.length < 2) continue;
     const gs = ms.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(home.clone().multiply(m.matrixWorld)); });
     const one = new THREE.Mesh(mergeGeometries(gs)!, ms[0].material); one.castShadow = ms[0].castShadow; one.receiveShadow = ms[0].receiveShadow; one.renderOrder = ms[0].renderOrder; one.raycast = () => {};
+    if (ms.every((m) => m.userData.kit)) one.userData.shared = true; // (the kit's own material: not ours to throw away)
     for (const g of gs) g.dispose();
     for (const m of ms) m.removeFromParent();
     group.add(one);

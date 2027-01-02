@@ -1,0 +1,94 @@
+/**
+ * Draws the pressure a player felt while their fight is shown again: the mouse's height on the whole screen is how pressed they were, so their
+ * eyes stay on the fight. A scale at the side says what the heights mean, and the line grows on a strip over the replay.
+ */
+import { FeltDrawing, type FeltLine } from './felt-line';
+import { h } from './panel-bar';
+
+/** What the heights mean, from the bottom up. */
+const WORDS = ['None', 'Some', 'A lot', 'Too much'] as const;
+/** Parts of the screen's height left free over the scale and under it. */
+const OVER = 0.2, UNDER = 0.14;
+const GOLD = '#ffd860';
+
+export const LINE_CSS = `
+/* (it lies where enemies come down the screen: low, and seen through) */
+.cf-pad { display: none; width: min(520px, 44vw); height: 46px; cursor: pointer; pointer-events: auto; touch-action: none; border-radius: 5px; background: #0f0d1899; }
+.cf-sign .back, .cf-sign.drawing .skip, .cf-sign.drawing .bar { display: none; } .cf-sign.drawing .cf-pad { display: block; } .cf-sign.drawing .back { display: inline-block; }
+.cf-sign.drawing { flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 5px 10px; background: #1a172699; } .cf-sign.drawing .named { display: none; } .cf-sign.waits .named { display: flex; flex-basis: 100%; align-items: center; }
+.cf-felt { position: fixed; left: 2.5vw; top: ${100 * OVER}vh; bottom: ${100 * UNDER}vh; width: 6px; z-index: 20; border-radius: 3px; background: linear-gradient(#ff7a3c, #ffd860 50%, #6fae7c); pointer-events: none; font: 15px/1 'Palatino Linotype', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+.cf-felt[hidden] { display: none; }
+.cf-felt span { position: absolute; left: 20px; transform: translateY(50%); white-space: nowrap; }
+.cf-felt i { position: absolute; left: -7px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; transform: translateY(50%); background: #1a1726; border: 4px solid #fff; }
+.cf .drawn { display: block; width: min(360px, 80vw); height: 54px; margin: 6px auto 0; border-radius: 5px; background: #0f0d18; }
+`;
+
+/** Draws a line over `secs`. `at`: how far the replay is; what lies ahead of it is fainter. */
+function paint(c: HTMLCanvasElement, line: FeltLine, secs: number, at?: number): void {
+  const s = devicePixelRatio, w = c.clientWidth, H = c.clientHeight, g = c.getContext('2d')!;
+  if (!w || !H) return;
+  if (c.width !== Math.round(w * s) || c.height !== Math.round(H * s)) { c.width = Math.round(w * s); c.height = Math.round(H * s); }
+  const x = (t: number): number => (t / secs) * w, y = (v: number): number => H - 4 - (v / 100) * (H - 8);
+  g.setTransform(s, 0, 0, s, 0, 0); g.clearRect(0, 0, w, H);
+  g.fillStyle = '#4a4266'; for (let k = 0; k < WORDS.length; k++) g.fillRect(0, Math.round(y((100 * k) / (WORDS.length - 1))), w, 1);
+  const stretch = (from: number, to: number, alpha: number): void => {
+    g.save(); g.beginPath(); g.rect(x(from), 0, x(to) - x(from), H); g.clip(); g.globalAlpha = alpha; g.strokeStyle = g.fillStyle = GOLD; g.lineWidth = 2; g.lineJoin = 'round';
+    for (let k = 0; k < line.v.length; k++) {
+      if (line.v[k] === null) continue;
+      const begin = k, p = new Path2D();
+      for (; k < line.v.length && line.v[k] !== null; k++) p.lineTo(x(k * line.every), y(line.v[k]!));
+      g.stroke(p);
+      p.lineTo(x((k - 1) * line.every), H); p.lineTo(x(begin * line.every), H); g.globalAlpha = alpha * 0.22; g.fill(p); g.globalAlpha = alpha;
+    }
+    g.restore();
+  };
+  if (at === undefined) { stretch(0, secs, 1); return; }
+  stretch(0, at, 1); stretch(at, secs, 0.35);
+  g.fillStyle = '#fff'; g.fillRect(x(at) - 1, 0, 2, H);
+}
+
+/** A drawn line as a small picture on a card. */
+export function linePicture(line: FeltLine, secs: number): HTMLCanvasElement {
+  const c = h('canvas', 'drawn');
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'The pressure you drew');
+  requestAnimationFrame(() => paint(c, line, secs));
+  return c;
+}
+
+export class LinePad {
+  /** Goes where the replay's bar is. */
+  readonly strip = h('canvas', 'cf-pad');
+  /** Stands over the game. */
+  readonly scale = h('div', 'cf-felt');
+  private mark = h('i');
+  private drawing: FeltDrawing | null = null;
+  /** The fight waits for a press before it plays. */
+  private held = false;
+  /** 0 to 1, as the mouse is. */
+  private level = 0;
+
+  constructor() {
+    this.scale.hidden = true;
+    this.scale.append(...WORDS.map((w, k) => { const s = h('span', '', w); s.style.bottom = `${(100 * k) / (WORDS.length - 1)}%`; return s; }), this.mark);
+    for (const kind of ['pointermove', 'pointerdown'] as const) addEventListener(kind, (e) => {
+      this.level = Math.min(1, Math.max(0, (1 - UNDER - e.clientY / innerHeight) / (1 - UNDER - OVER)));
+      if (kind === 'pointermove' || !this.waits || (e.target as Element).closest?.('.cf-sign')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); this.go();
+    }, true);
+  }
+
+  get on(): boolean { return !!this.drawing; }
+  get waits(): boolean { return this.on && this.held; }
+  /** What they are told while they draw. */
+  get says(): string { return this.held ? 'Mouse up: more pressure. Mouse down: less. Click anywhere to begin.' : 'How much pressure were you under?'; }
+
+  /** `from`: the tick at which the replay begins; `old`: a line to draw over. */
+  begin(from: number, old: FeltLine | null): void { this.drawing = new FeltDrawing(from, old); this.held = true; this.scale.hidden = false; }
+  go(): void { this.held = false; }
+  /** After a step of the replay. */
+  step(tick: number): void { this.drawing?.put(tick, this.level); }
+  /** Every frame: `at` of `secs` of the replay. */
+  frame(at: number, secs: number): void { if (!this.drawing) return; this.mark.style.bottom = `${100 * this.level}%`; paint(this.strip, this.drawing.line, secs, at); }
+  /** Done: the line, or null where hardly anything was drawn. */
+  end(): FeltLine | null { const l = this.drawing?.done() ?? null; this.drawing = null; this.scale.hidden = true; return l; }
+}

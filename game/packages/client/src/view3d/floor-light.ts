@@ -11,6 +11,17 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 export interface FloorLamp { x: number; y: number; r: number; color: THREE.Color }
+/** A place as its light needs it. All but `from` and `corner` in u from the corner of what is lit. */
+export interface LitPlace {
+  /** Another one is another place. */
+  readonly of: unknown;
+  readonly size: readonly [number, number];
+  solid(x: number, y: number): boolean;
+  /** Its corner in the world (sim u), and as drawn (scene x and z). */
+  readonly from: readonly [number, number]; readonly corner: readonly [number, number];
+  /** Its lamps, for the asker to change, and what is shut: middle and half size. */
+  lamps(): FloorLamp[]; shut(): [number, number, number, number][];
+}
 /** Spots a u, how many passes, how far the nearest pass looks (u), the most lights, doors and bodies, and how much light a wall throws back. */
 const SPOTS = 5, LEVELS = 5, NEAR = 0.22, MAX = 32, DOORS = 10, BODIES = 24, BACK = 0.45;
 /** What is worked out moves and grows by STEP spots, one spot of the last pass, or the light would crawl as the view glides; how far round the view things count, u, and over how many of them a lamp fades out. */

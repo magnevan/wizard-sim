@@ -69,6 +69,7 @@ A fight can bring its own rooms, things made of plain shapes, and acts: what hap
   { "when": { "at": 40 }, "does": [{ "do": "say", "text": "A drum, far below. Everybody quickens." }, { "do": "boon", "kind": "pace", "by": 1.3, "secs": 15, "to": "all" }] }]
 ```
 
+- **Night**: `night: true` has the fight drawn at night, each wizard with a light; nothing else changes. Shades are fought by night.
 - **Rooms** (at most 12) make a fight indoors: spells and Blinks stop at the walls. Each needs a door, and only what stands in a room can be walked to. `dark` paints everything outside the rooms black and lights them as under ground; without it they stand in the daylight of the place. About 31 u to the sides, 21 up and 16 down of the middle of `verge` can be used. From inside one room they see into the next, so rooms hide nobody: `sees` decides who wakes when.
 - **Doors** are open gaps unless `shut`. One with an `id` is an iron gate that only an act moves; one with a `bar` is wooden, the wizard bars it by standing there, and brutes break it.
 - **Things** are 1 to 12 plain shapes. A wizard is 1.8 u tall. A label is for what the player has to know before they choose ("35 health"), never for decoration. Glow is for what can be taken. `solid` ones are cover.

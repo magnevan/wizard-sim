@@ -24,7 +24,7 @@ try {
   p.on('console', (m) => { if (m.text().startsWith('[load]')) console.log(m.text()); });
   p.on('pageerror', (e) => { console.log('page error:', e.message); process.exitCode = 1; });
   await p.setViewport(gpu ? { width: 1920, height: 1080 } : { width: 640, height: 400 });
-  await p.goto(`${ROOT}?timerloop=1${gpu ? '' : '&shadows=low&msaa=0'}${query}#${room}`);
+  await p.goto(`${ROOT}?timerloop=1&farshaders=0${gpu ? '' : '&shadows=low&msaa=0'}${query}#${room}`);
   await p.waitForFunction(() => !!window.wizardSim && !window.wizardSim.view.busy, { timeout: 600000, polling: 200 });
   const rows = await p.evaluate(async (spots, secs, fight, ticks) => {
     const g = window.wizardSim, r = g.view.renderer, gl = r.getContext(), out = [];

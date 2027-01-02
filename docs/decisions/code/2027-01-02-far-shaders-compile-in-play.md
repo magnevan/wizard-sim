@@ -1,0 +1,22 @@
+---
+status: accepted
+date: 2027-01-02
+topic: 3D view
+---
+# The loading screen waits only for the shaders near the start
+
+**Context.** Most of a first load is Direct3D compiling shaders (29 to 31 s of a 49 to 52 s first load of the wide land `landb1e2b1dc` on the laptop). What each program took there showed the laid stone alone at the end: every other program was ready 8 to 11 s before it. That land has two pieces of laid stone, and the nearer is about 580 u from where the wizards start, when the view reaches about 35 u. Of its 47 programs of 80 KB and more, 21 stand within 100 u of the start.
+
+**Decision.** When the warm-up begins, `view3d/far-shaders.ts` sorts the map's meshes by how far their edge is from the nearest wizard. Those past 120 u are left out of the warm-up (and a far floor out of the early start). Once the loading screen is gone they are handed to the driver, the nearest first, at most four programs at a time and none while a newcomer waits for the driver (`newcomers.ts`). At the end each is asked for its inputs, one a frame, as [the loading screen does](2027-01-02-programs-met-while-loading.md).
+
+Distance goes by mesh, not by material: a near mesh gets its material's program whatever else wears it, and the same material on another shape far away may need a program of its own.
+
+Nothing is hidden meanwhile. A piece that comes into view before its turn is drawn at once and the page waits for its shader, at most as long as the loading screen would have.
+
+**Rejected.**
+- Hiding far pieces until they are ready, as newcomers are: a floor that isn't there is worse than a pause, and at 5.5 u/s the edge of the 120 u is about 15 s away.
+- Leaving out only the laid stone: the next land's slowest may be another.
+
+**Consequences.** `?farshaders=0` waits for everything, to compare. The scripts that count programs or jump about the map use it (`new-programs.mjs`, `shader-audit.mjs`, `walk-spikes.mjs`). Shots and labs compile as they draw and aren't touched. A jump of more than 120 u inside one map, soon after a load, can pause.
+
+**Record.** [Load-time thread](../../threads/load-time.md).

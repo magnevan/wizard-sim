@@ -24,6 +24,7 @@ import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
+import { FarShaders, NEAR, edgeFrom } from './far-shaders';
 import { Newcomers } from './newcomers';
 import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour, setUnder } from '../world/hours';
 import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, nightK, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
@@ -796,7 +797,7 @@ export class View3D implements GameView {
     const told = loadTiming.mine();
     // before each long step: behind the loading screen a frame drawn, so the step's name is up while it holds the page
     const pause = () => (this.spells.stage.hold ? painted() : nextTask());
-    this.spells.stage.stopWarm();   // (what is left of the old scene's would compile in the new one's light)
+    this.spells.stage.stopWarm(); this.far.clear();   // (what is left of the old scene's would compile in the new one's light)
     // the old scene's fader lets go now: the kit's occluder list is refilled mid-load, and a cut made then would be
     // batched in. why: code/2026-12-21-sliced-scene-build
     this.fader.dispose();
@@ -814,7 +815,9 @@ export class View3D implements GameView {
       };
       const floorsUp = (floors: THREE.Mesh[]) => {
         this.setLight(scene);
-        stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors);
+        const starts = this.starts();
+        // (one that is far may never be seen: it is made in play with the rest of what is)
+        stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors.filter((f) => { f.updateWorldMatrix(true, false); return !starts.length || starts.some(([x, z]) => edgeFrom(f, x, z) <= NEAR); }));
       };
       await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp } : undefined), this.bodies.loadWardrobe()]);
       if (own && this.look) await this.placeView().prepare(own);   // (after the kit's, which asks for its models the same way)
@@ -1314,6 +1317,7 @@ export class View3D implements GameView {
       this.ground.seeLights(this.scene);
       sweepHaze(this.scene, this.kit.root);   // (without a haze too: newcomers.ts takes everybody out of it, and that is part of a program's key)
       this.fader.warm(this.kit.root);
+      this.spells.stage.later = this.far.split(this.kit.root, this.starts());
     }
     // the loading screen is about to go: the wardrobe (bodies.ts) and the fader's stand-ins leave before the first frame anyone sees
     if (!this.busy) { this.bodies.showWardrobe(false); this.fader.unwarm(); }
@@ -1330,6 +1334,12 @@ export class View3D implements GameView {
       });
     }
     prof.end();
+    if (stage.hold && !this.busy && this.far.working) {
+      prof.begin('far shaders');
+      const lights = this.lightsNow();
+      this.far.frame(real, { compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, lights), busy: !!this.newcomers?.compiling });
+      prof.end();
+    }
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.lift = (i) => this.spells.weather.lift(i, (w.clock[0] + alpha) / 60); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => (this.spells.weather.hides(w, i) ? NOWHERE : lordAt(w, i) ?? this.drawnAt(w, i, alpha)), (x, y) => ground(x, y)); prof.end();
@@ -1377,6 +1387,15 @@ export class View3D implements GameView {
   }
 
   private newcomers: Newcomers | null = null;
+  /** The shaders of what stands far from where the wizards start, made in play. */
+  readonly far = new FarShaders();
+  /** Where the wizards stand in the scene being loaded (x, z): none when every shader is to be made behind the loading screen. */
+  private starts(): [number, number][] {
+    const w = this.wanted, scene = this.loading || this.kit.name, at: [number, number][] = [];
+    if (!this.spells.stage.hold || !optOn('farshaders') || !w || sceneOf(w.def.id) !== scene) return at;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard) at.push([w.bodies.x[s] + w.def.w / 2, w.bodies.y[s] + w.def.h / 2]);
+    return at;
+  }
   /** For the spike log: how many new meshes' shaders the driver has, and who was shown before theirs were ready. */
   waiting(): { compiling: number; early: readonly string[] } { return { compiling: this.newcomers?.compiling ?? 0, early: this.newcomers?.early ?? [] }; }
   /** The map's own lights, found once a build: the map is not walked for them again. */

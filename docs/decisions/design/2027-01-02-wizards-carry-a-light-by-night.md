@@ -13,4 +13,4 @@ topic: Visuals and deaths
 
 **What it takes from spells.** The game draws eight lights at most, and the carried ones come first, since one that gave way to a spell would blink. So the strongest seven spells light the ground with one wizard, and the strongest four with four.
 
-**Not in** the opening, whose way home after dark is lit lamp by lamp, or under a roof. `?carry=` scales it, 0 for none.
+**Not in** the opening, whose way home after dark is lit lamp by lamp. Under a roof the wizards' light is a small one of its own, which walls stop: [moving light indoors](2027-01-02-moving-light-indoors.md). `?carry=` scales it, 0 for none.

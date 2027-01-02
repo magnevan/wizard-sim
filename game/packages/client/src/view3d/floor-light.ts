@@ -1,5 +1,5 @@
 /**
- * Light on the floor plan of an indoor place by radiance cascades (a trial, ?indoorlight=cascades): walls, shut doors and bodies stop it, lamps and
+ * Light on the floor plan of an indoor place by radiance cascades (indoor-light.ts): walls, shut doors and bodies stop it, lamps and
  * spells give it, and lit walls throw a little of it back. The place seen from above is one small picture; for each of its spots the light that
  * comes in from every side is gathered in LEVELS passes: near by from few sides at many spots, further off from four times the sides at a
  * quarter of the spots, each pass taking over where the one before ends. What comes out is one map (mood.ts mdLamp) that every lit material
@@ -19,6 +19,10 @@ export interface LitPlace {
   solid(x: number, y: number): boolean;
   /** Its corner in the world (sim u), and as drawn (scene x and z). */
   readonly from: readonly [number, number]; readonly corner: readonly [number, number];
+  /** How high its lamps hang, u, when their light on a wall is to fade above and below them; none: it stands as high as the wall. */
+  readonly hang?: number;
+  /** How many times stronger spells and the wizards' own light are here (1 without): for a place whose dark ground gives little of it back. */
+  readonly gain?: number;
   /** Its lamps, for the asker to change, and what is shut: middle and half size. */
   lamps(): FloorLamp[]; shut(): [number, number, number, number][];
 }
@@ -211,7 +215,19 @@ function farFrom(W: number, H: number, solid: (x: number, y: number) => boolean)
   const to = (of: number): Float64Array => {
     const far = 1e6, g = new Float64Array(W * H), out = new Float64Array(W * H);
     for (let y = 0; y < H; y++) { let d = far; for (let x = 0; x < W; x++) { d = rock[y * W + x] === of ? 0 : d + 1; g[y * W + x] = d; } d = far; for (let x = W - 1; x >= 0; x--) { d = rock[y * W + x] === of ? 0 : d + 1; g[y * W + x] = Math.min(g[y * W + x], d); } }
-    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let best = Infinity; for (let q = 0; q < H && best > 0; q++) { const v = g[q * W + x]; if (v < far) best = Math.min(best, v * v + (q - y) ** 2); } out[y * W + x] = best; }
+    // (a row's distance squared is a parabola down the column: only those that are lowest somewhere are kept, `at` their rows and `till` where each ends, so a long map takes no second)
+    const at = new Int32Array(H), till = new Float64Array(H + 1);
+    for (let x = 0; x < W; x++) {
+      let n = -1;
+      for (let q = 0; q < H; q++) {
+        const v = g[q * W + x]; if (v >= far) continue;
+        let from = -Infinity;
+        for (; n >= 0; n--) { const p = at[n], u = g[p * W + x]; from = (v * v + q * q - u * u - p * p) / (2 * (q - p)); if (from > till[n]) break; from = -Infinity; }
+        at[++n] = q; till[n] = from;
+      }
+      till[n + 1] = Infinity;
+      for (let y = 0, k = 0; y < H; y++) { while (till[k + 1] < y) k++; out[y * W + x] = n < 0 ? Infinity : g[at[k] * W + x] ** 2 + (at[k] - y) ** 2; }
+    }
     return out;
   };
   const a = to(1), b = to(0);

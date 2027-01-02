@@ -40,6 +40,8 @@ export function make(fight: Challenge): Place { return new MinePlace(fight, figh
 
 class MinePlace implements Place {
   readonly group = new THREE.Group();
+  /** Its floor and rock are dark, and goblins read against a dark floor: more than this, or stronger lanterns, and they melt into it. */
+  readonly gain = 8;
   readonly walls: (readonly [number, number, number, number])[] = [];
   private readonly frames: Frame[] = []; private readonly lanterns: { lamp: PlaceLamp; hangs: THREE.Object3D; on: boolean }[] = [];
   private readonly lie: { at: THREE.Vector3; turn: THREE.Quaternion; size: THREE.Vector3; late: number }[] = []; private readonly lumps: Lump[] = [];
@@ -174,7 +176,7 @@ class MinePlace implements Place {
   /** Timber frames along the galleries, and the lanterns. */
   private brace(): void {
     const mats = stuffs(), rnd = dice('mine frames'), { from, blocks } = this.way;
-    const hang = (x: number, y: number, up: number, strength: number, to: THREE.Object3D): number => { const g = new THREE.Group(); ironLantern(g, 0); g.position.y = up - 0.45; to.add(g); this.lanterns.push({ lamp: { x, y, up, color: LANTERN, strength: strength * 2, r: 0.25 }, hangs: g, on: true }); return this.lanterns.length - 1; };
+    const hang = (x: number, y: number, up: number, strength: number, to: THREE.Object3D): number => { const g = new THREE.Group(); ironLantern(g, 0); g.position.y = up - 0.45; to.add(g); this.lanterns.push({ lamp: { x, y, up, color: LANTERN, strength: strength * 6, r: 0.25 }, hangs: g, on: true }); return this.lanterns.length - 1; };
     const nth = new Map<number, number>();
     for (let x = from + 2; x < blocks[blocks.length - 1].at[2] + 3; x += EACH) for (const [a, b] of spans(this.fight, x)) {
       if (b - a > 7.5 || ![-1, 1].every((d) => spans(this.fight, x + d).some((s) => s[0] === a && s[1] === b)) || blocks.some(({ at }) => x > at[0] - 0.7 && x < at[2] + 0.7 && at[1] < b && at[3] > a)) continue;
@@ -234,7 +236,7 @@ class MinePlace implements Place {
       else { for (const s of [-1, 1]) q.timber([s * 0.98, 0.3, 0], [s * 0.85, 0.34, 1.9], 0.26, 0.2, [0, 1, 0], '#8d745a', rnd); q.timber([-1.25, 0.34, 1.85], [1.2, 0.36, 2.05], 0.3, 0.2, [0, 1, 0], '#9a8064', rnd); q.timber([0.5, 0.5, 0.05], [1.5, 1.1, 0.12], 0.26, 0.08, [0, 0, 1], '#8d745a', rnd); }
       for (const m of q.meshes(mats)) { if (!floor) m.position.z = -0.72; g.add(m); }
       for (let k = 0; k < 9; k++) { const s = 0.16 + 0.24 * rnd(), a = rnd() * 6.28, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s), earth); m.position.set(floor ? Math.cos(a) * 1.3 : (rnd() - 0.5) * 2.6, s * 0.4, floor ? Math.sin(a) * 1.2 : 0.1 + 0.6 * rnd()); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; g.add(m); }
-      const light = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glow, color: 0xff7a30, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); light.position.set(0, 0.07, floor ? 0 : 0.3); light.renderOrder = 3; light.raycast = () => {}; g.add(light);
+      const light = new THREE.Mesh(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glow, color: 0xff6428, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); light.position.set(0, 0.07, floor ? 0 : 0.3); light.renderOrder = 3; light.raycast = () => {}; g.add(light);
       const pos: number[] = []; for (const [ex, ez, up] of floor ? [[-0.35, 0, 0.12], [0.3, -0.25, 0.12], [0.1, 0.35, 0.12]] : [[-0.35, -0.38, 0.75], [0.3, -0.38, 1.05], [0.05, -0.38, 0.5]]) for (const s of [-1, 1]) pos.push(ex + s * 0.09, up, ez);
       const eyes = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), new THREE.PointsMaterial({ color: 0xffd84a, size: 0.16 })); eyes.raycast = () => {}; g.add(eyes);
       this.holes.push({ glow: light, eyes: eyes as unknown as THREE.Mesh });
@@ -304,7 +306,7 @@ class MinePlace implements Place {
     this.rays.forEach((r, k) => { const on = (k * 3) % 7 < open * 8; r.material.opacity = on ? (0.16 + 0.3 * open) * (0.9 + 0.1 * Math.sin(now * 1.7 + k)) : 0; r.visible = on; r.position.x = last > 0 ? way.blocks[way.blocks.length - 1].at[0] : this.railsEnd() + 0.5; });
 
     // the holes, and eyes in the dark
-    this.holes.forEach((h, k) => { const s = mineStirs(w, k); h.glow.material.opacity = 0.75 * s * (0.85 + 0.15 * Math.sin(now * 17 + k)); h.eyes.visible = (s > 0.05 || !q.begun) && way.burrows[k][0] > q.edge + 2; });
+    this.holes.forEach((h, k) => { const s = mineStirs(w, k); h.glow.material.opacity = s * (0.85 + 0.15 * Math.sin(now * 17 + k)); h.eyes.visible = (s > 0.05 || !q.begun) && way.burrows[k][0] > q.edge + 2; });
     let n = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) {
       const [x, y] = at(i), f = b.face[i] * 2 * Math.PI, r = b.r[i] / 0.3, up = 1.05 * r;

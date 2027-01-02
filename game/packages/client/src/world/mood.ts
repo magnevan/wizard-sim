@@ -110,25 +110,22 @@ export const MOODS: Record<string, Mood> = {
     haze: { col: 0x5f7ea6, top: 2, depth: 22, max: 0.2 }, glitter: 1, contact: 0.8, lush: 0.6, shadowLift: 0.12, softShadow: 0.9, shadeFill: 0.8, uprightShade: 0.4 },
   night: { sun: 0.16, sunCol: 0x8fa8ff, sunAt: [26, 40, 24], sky: 0x31447e, ground: 0x0c0d16, hemi: 0.13, env: 0, bg: 0x05060b, exposure: 1,
     clouds: 0, sheen: 0, shadow: 1024, lamps: 1, carry: 5, carryRange: 7 },
-  // under a roof: an even light from above so that every fight reads, no weather, and the light the wizards carry on the walls round them
-  indoors: { sun: 1.5, sunCol: 0xffd9ae, sunAt: [-14, 40, 20], sky: 0x9aa4c8, ground: 0x4a3c30, hemi: 0.55, env: 0, bg: 0x141218, exposure: 1.05,
-    clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 3, carryRange: 7 },
-  // the same dark but for its lamps, whose light lies on the floor plan (view3d/indoor-light.ts): a cool light from above, so that pale bodies stand out from a warm floor
-  lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
-    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
+  // under ground, dark but for its lamps, whose light lies on the floor plan (view3d/indoor-light.ts): a pale light from above, stronger than the lamps, so that bones stand out from the floor
+  lamplit: { sun: 2, sunCol: 0xd6d4ea, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.22, env: 0, bg: 0x0d0c14, exposure: 0.97,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },
   // a mine: hardly any light but the lamps' and your own, and that little cold, so that the rock is still told from the dark and goblins from the floor
-  mine: { sun: 2.9, sunCol: 0xb4bedc, sunAt: [-14, 40, 20], sky: 0x8f97ac, ground: 0x24252e, hemi: 1.7, env: 0, bg: 0x04050a, exposure: 1.06,
-    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 8, carryRange: 10 },
+  mine: { sun: 3.3, sunCol: 0xb4bedc, sunAt: [-14, 40, 20], sky: 0x8f97ac, ground: 0x24252e, hemi: 1, env: 0, bg: 0x04050a, exposure: 1.06,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },
   // a barn at evening: the sun low behind it, in by the door and between the boards (places/barn.ts), and a warm dusk else
   barn: { sun: 11, sunCol: 0xffbe6a, sunAt: [-13, 13, -40], sky: 0xbcb0d2, ground: 0x86706a, hemi: 1.8, env: 0, bg: 0x0a080c, exposure: 1.15,
     clouds: 0, sheen: 0, shadow: 4096, lamps: 1, carry: 0, carryRange: 0 },
   // the guard post at night, snow all round it (view3d/places.ts): a cold moon outside, and the rooms lit by what burns in them
   post: { sun: 1.5, sunCol: 0xbcc4f0, sunAt: [-16, 40, 18], sky: 0x7c84bc, ground: 0x242238, hemi: 0.55, env: 0, bg: 0x05050b, exposure: 1.15,
-    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 2.5, carryRange: 8, shadowLift: 0.12 },
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0, shadowLift: 0.12 },
   // under ground by water (view3d/places/cistern.ts): as lamplit, a little lighter and bluer, so that stone and bones read between the lamps
   sunken: { sun: 1.9, sunCol: 0xbcc4f0, sunAt: [-14, 40, 20], sky: 0x8a92c8, ground: 0x2a3440, hemi: 0.95, env: 0, bg: 0x07070b, exposure: 1.12,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },
-  // a hall people like to be in: the same roof, and far more lamps
+  // a hall people like to be in: a roof, an even light and no weather
   hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },
 };
@@ -139,7 +136,7 @@ export const MOODS: Record<string, Mood> = {
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', lobby: 'hall', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'lamplit', lobby: 'hall', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -166,6 +163,8 @@ export const MOOD_U = {
   /** The lamp map's box on the ground: x0, z0, 1 / width, 1 / depth (u). */
   mdLampBox: { value: new THREE.Vector4(0, 0, 1, 1) },
   mdLampOn: { value: 0 },
+  /** The height (scene y) that a place's lamps hang at, and how fast their light on a wall fades above and below it (0: not at all). */
+  mdLampUp: { value: new THREE.Vector2(0, 0) },
   /** While MOOD.hours: which of the lamps along the way back burn, those lit one after another (sim homecoming.ts HOME.lamps): how many groups of them, counted from the first. */
   mdWayLit: { value: 99 },
   /** 1 while the other street lamps burn, 0 while they are out. */
@@ -273,11 +272,14 @@ export function hazeAt(scene: THREE.Scene, world: THREE.Object3D, groundY: numbe
 /** The lamp map and its lookup, for a lit material's shader (declared only while MOOD.local). */
 const LOCAL_PARS = `
 #define MOOD_LOCAL
-uniform sampler2D mdLamp; uniform vec4 mdLampBox; uniform float mdLampOn;
+uniform sampler2D mdLamp; uniform vec4 mdLampBox; uniform float mdLampOn; uniform vec2 mdLampUp;
 // the baked lamps' light at a world point; an upright face reads the ground in front of it
 vec3 lampLight(vec3 wp, vec3 nW) {
   vec2 uv = (wp.xz + nW.xz * 0.4 - mdLampBox.xy) * mdLampBox.zw;
-  return textureLod(mdLamp, uv, 0.0).rgb * mdLampOn;
+  vec3 l = textureLod(mdLamp, uv, 0.0).rgb * mdLampOn;
+  // the map has no heights: a strong light is a lamp close by, so on a wall it fades above and below where lamps hang
+  float up = wp.y - mdLampUp.x;
+  return l / (1.0 + mdLampUp.y * length(nW.xz) * max(l.r, max(l.g, l.b)) * up * up);
 }
 `;
 
@@ -329,6 +331,10 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 `;
 
 const patched = new WeakSet<THREE.Material>();
+/** The most lamplight a body takes, where floors and walls take all of it. */
+const BODY_MOST = 2.5;
+/** u towards the camera that what faces up on a body looks its light up: right under it the body itself keeps the light out. */
+const BODY_TOP = 0.55;
 /** The shader changes made here: a shared material that was let go of keeps its own, and isn't changed twice when it is used again. */
 const litBy = new WeakSet<THREE.Material['onBeforeCompile']>();
 /** The same materials, to go through: held weakly, since the shader change of a building's material keeps the whole scene it stood in. */
@@ -352,9 +358,10 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 /**
  * Let a lit material take the mood's local light (the baked lamps), after any shader change it already makes. `own`:
  * the material lights itself in its vertex stage (the foliage cards), so only the declarations go in, there, and it
- * adds lampLight() itself under #ifdef MOOD_LOCAL.
+ * adds lampLight() itself under #ifdef MOOD_LOCAL. `body`: somebody's, who may carry a light, and isn't bleached by it: the
+ * stronger the lamps, the less of them it takes, and never more than BODY_MOST.
  */
-export function moodLit(m: THREE.Material, own = false): void {
+export function moodLit(m: THREE.Material, own = false, body = false): void {
   if (patched.has(m)) return;
   patch(m);
   if (litBy.has(m.onBeforeCompile)) { m.needsUpdate = true; return; }
@@ -370,10 +377,12 @@ export function moodLit(m: THREE.Material, own = false): void {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${pars}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
-        reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
+        vec3 mdN = inverseTransformDirection(normal, viewMatrix);${body && MOOD.local ? ` mdW.z += ${BODY_TOP} * max(mdN.y, 0.0);` : ''}
+        vec3 mdL = lampLight(mdW, mdN);${body && MOOD.local ? ` mdL /= 1.0 + max(mdL.r, max(mdL.g, mdL.b)) / ${BODY_MOST.toFixed(1)};` : ''}
+        reflectedLight.directDiffuse += mdL * material.diffuseColor * RECIPROCAL_PI; }`);
   };
   litBy.add(m.onBeforeCompile);
-  m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : MOOD.hours ? 2 : 0}`;
+  m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? (body ? 3 : 1) : MOOD.hours ? 2 : 0}`;
   m.needsUpdate = true;
 }
 
@@ -390,11 +399,14 @@ export function moodLitAll(root: THREE.Object3D): void {
 
 /** The light (sun and sky, what reaches the eye of each) from which spells begin to light the dark more than by day, and under which they do so in full. */
 const NIGHT = { from: 0.6, full: 0.46 };
-/** How dark a mood is for spells to light it: 0 by day, at dusk and under a roof, 1 at night. */
+/** How dark a mood is for spells to light it: 0 by day and at dusk, 1 at night and among lamps under ground. */
 export function nightK(m: Mood): number {
   const light = lum(new THREE.Color(m.sunCol)) * m.sun * 0.35 + lum(new THREE.Color(m.sky)) * m.hemi, u = Math.max(0, Math.min(1, (NIGHT.from - light) / (NIGHT.from - NIGHT.full)));
   return u * u * (3 - 2 * u);
 }
+
+/** What a mood's sun and sky are multiplied by (?nightlevel); the day's never are. */
+export const levelOf = (m: Mood): number => (m === MOODS.day ? 1 : MOOD.level);
 
 /** What applyMood moves: the stage's lights (kit-render.ts setupStage). */
 export interface MoodStage { renderer: THREE.WebGLRenderer; scene: THREE.Scene; sun: THREE.DirectionalLight }
@@ -419,7 +431,7 @@ export function plantLight(m: Mood, k: number, out: THREE.Color): THREE.Color {
 export function applyMood(name: string, st: MoodStage): Mood {
   const m = MOODS[name] ?? MOODS.day, day = MOODS.day;
   MOOD.name = MOODS[name] ? name : 'day';
-  const k = m === day ? 1 : MOOD.level;
+  const k = levelOf(m);
   st.sun.intensity = m.sun * k; st.sun.color.setHex(m.sunCol);
   const hemi = skyOf(st.scene);
   if (hemi) { hemi.color.setHex(m.sky); hemi.groundColor.setHex(m.ground); hemi.intensity = m.hemi * k; }

@@ -13,6 +13,7 @@ import { OFF_HAND, carries } from '../../packages/sim/src/gear';
 import { guardDown } from '../../packages/sim/src/guards';
 import { elementName } from '../../packages/sim/src/elements';
 import { rules } from '@wizard-sim/rules';
+import { strawNow } from '../../packages/sim/src/straw';
 import { pieceWants } from '../../packages/sim/src/set-piece';
 import { twistWants } from '../../packages/sim/src/twists';
 import { walledOff } from '../../packages/sim/src/indoors';
@@ -216,6 +217,7 @@ export class Mind {
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
     const goal = this.k.deaf ? null : twistWants(w, me) ?? (w.piece ? pieceWants(w, challengeNow(w)!.fight, me) : null); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
+    if (w.straw && !this.k.deaf) { const { left, burning, keep } = strawNow(w)!; v -= 0.12 * (8 - left + burning) + 0.5 * Math.max(0, keep + 1 - left + burning); } // (and that the straw is the harvest)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }

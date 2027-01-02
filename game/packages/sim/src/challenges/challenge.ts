@@ -128,6 +128,11 @@ export interface Challenge {
    * and a place on its inner side; `hatch` is where the groups marked so come up; `bell` is only something to see.
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
+  /**
+   * A barn's stacks of straw (straw.ts), each the floor from one corner to the other: cover that burns, whoever lights it, and falls to ash. The fight is lost with fewer than `keep` of them left. Needs a `rule`
+   * that says so.
+   */
+  readonly straw?: { readonly stacks: readonly (readonly [x0: number, y0: number, x1: number, y1: number])[]; readonly keep: number };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
   readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /**

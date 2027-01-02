@@ -25,6 +25,7 @@ import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
 import { castOnFloes, heldHeat } from './floes';
+import { castOnStraw } from './straw';
 import { cellAt, floorDisc, surfAt, touchFloor, putsOut, quenchDrop, quenchRing } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
@@ -343,6 +344,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       else {
         for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, el === EL.water ? longer : lasts, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
         if (w.floes) castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= r);
+        if (w.straw) castOnStraw(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= r);
       }
       if (fog) castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * lasts, { floor: true });

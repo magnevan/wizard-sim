@@ -131,7 +131,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   }
   if (landed && src < MAX_SEATS && !o.arc && !o.quiet) shieldGives(w, src); // (once, however many it met; a Sweep, which comes slice by slice, gives nothing)
   // its elements reach the harbor's two sources too
-  if (o.p && w.ice) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
+  if (o.p && (w.ice || w.straw)) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
   // (a Sweep comes slice by slice, and heats a floe once, with the first)
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);
   if (!o.quiet && (!o.arc || o.arc[0] === 0)) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.lead !== undefined ? { el: o.lead, half: o.half } : {}), ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });

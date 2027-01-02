@@ -7,6 +7,7 @@ import { playBy, trialNamed } from '../../packages/client/src/trial-rules';
 import * as config from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { TWIST } from '../../packages/sim/src/twists';
+import { STRAW, strawNow } from '../../packages/sim/src/straw';
 import { PILOTS, fight, newMem, pilot, type Pilot } from '../packs/bench';
 import { REAL } from '../packs/real';
 import { Mind, skillOf, type Learned, type Skill } from './mind';
@@ -21,9 +22,9 @@ import { ARM_ELS, OFF_HAND, sayGear } from '../../packages/sim/src/gear';
 const ARMS_BY = ['sword', 'maul', 'spear', 'bow', 'whip'];
 const o = JSON.parse(process.argv[2]) as { gear?: string; fights: string[]; skills: string[]; n: number; /** How many times each player plays each fight, keeping what it has found out. */ again?: number; /** When to give a fight up as unfinished. */ secs?: number; rules?: Record<string, number>; shard: number; of: number; set?: Partial<Skill>; packs?: boolean; /** A folder to write each fight's film to (tools/fights/film.ts). */ film?: string; /** A folder to write each fight's recording to, as a match log's leg: replayLeg (packages/client/src/match-replay.ts) plays it again on the same build. */ tape?: string; /** Fights in no list, as JSON, in place of `fights`. */ made?: string[]; /** How many wizards fight together; a made fight's own number if left out. */ players?: number; /** The trial whose rules they go by. */ trial?: string };
 if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial}`); playBy(t); }
-// other rules for this run: any number of config.ts or TWIST by its path, how many runes of each element the wizard has, how tough everybody is
+// other rules for this run: any number of config.ts, TWIST or STRAW by its path, how many runes of each element the wizard has, how tough everybody is
 const { runes, tough, ...numbers } = o.rules ?? {};
-for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, TWIST, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables, or TWIST`); const was = JSON.stringify(overrides()), old = t[last]; t[last] = v; if (o.tape && v !== old && JSON.stringify(overrides()) === was) throw new Error(`a recording keeps only numbers that Tune has (F2): not ${path}`); }
+for (const [path, v] of Object.entries(numbers)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, TWIST, STRAW, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (!at.length || typeof t?.[last] !== 'number') throw new Error(`no number ${path} in one of config.ts's tables, TWIST or STRAW`); const was = JSON.stringify(overrides()), old = t[last]; t[last] = v; if (o.tape && v !== old && JSON.stringify(overrides()) === was) throw new Error(`a recording keeps only numbers that Tune has (F2): not ${path}`); }
 if (tough) for (const f of CHALLENGES) (f as { tough?: number }).tough = (f.tough ?? 1) * tough;
 if (runes) { const was = CHALLENGE_MODE.runeMax!; (CHALLENGE_MODE as { runeMax: typeof was }).runeMax = (w, i, id) => (id !== EL.sigil && id !== EL.shield && was(w, i, id)! > 0 ? runes : was(w, i, id)); }
 await loadRoom('challenge');
@@ -73,5 +74,5 @@ for (let k = 0; k < o.n; k++) for (const id of o.fights) for (const who of o.ski
   }
   if (tape) writeFileSync(`${o.tape}/${id}-${who}-${seed}.json`, JSON.stringify({ v: 1, legs: [await tape.leg()], who, began: Math.round(began * 60) }));
   if (cam) writeFileSync(`${o.film}/${id}-${who}-${seed}.json`, JSON.stringify({ ...cam.ground(w, rockOf(w)), began, id, who, name: challengeNow(w)!.fight.name, over: challengeNow(w)!.over ?? 'unfinished' }));
-  console.log(JSON.stringify({ id, who, seed, go, ...(P > 1 ? { players: P } : {}), ...together(seen.map((q) => q.end())), used: mind?.used, took: +((performance.now() - from) / 1000).toFixed(1), thought: mind?.ticks }));
+  console.log(JSON.stringify({ id, who, seed, go, ...(P > 1 ? { players: P } : {}), ...together(seen.map((q) => q.end())), ...(w.straw ? { straw: strawNow(w)!.left } : {}), used: mind?.used, took: +((performance.now() - from) / 1000).toFixed(1), thought: mind?.ticks }));
 } }

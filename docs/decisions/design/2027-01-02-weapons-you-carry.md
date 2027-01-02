@@ -44,7 +44,7 @@ fights-line: Trial, off: you carry two of five weapons and an off hand that you 
 | Bow | 11 | 2.49 |
 | Whip | 12 | 1.24 |
 
-They win about as often, with so few goes that two or three wins more mean nothing, and the two fought without a shield lose about twice the health. In `gang-open` alone, of eight goes: 8, 5, 8, 5, 8. A first table (12 to 14 wins each) came from a wizard who mostly cast spells and landed its first blow after 17 to 65 seconds, so it said little about the weapons. The bow came out far ahead at first, 35 to 40 harm a second on one enemy against the sword's 25 to 29, and its shots were cut.
+They win about as often, with so few goes that two or three wins more mean nothing, and the two fought without a shield lose about twice the health. In a run of its own on `gang-open`, eight goes each, they won 8, 5, 8, 5 and 8 in that order. A first table (12 to 14 wins each) came from a wizard who mostly cast spells and landed its first blow after 17 to 65 seconds, so it said little about the weapons. The bow came out far ahead at first, 35 to 40 harm a second on one enemy against the sword's 25 to 29, and its shots were cut.
 
 **Rejected.**
 - Runes picked with the weapon on the screen: the user took it out.

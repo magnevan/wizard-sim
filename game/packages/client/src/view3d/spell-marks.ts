@@ -3,7 +3,7 @@
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
-import { burstLineHalf, CELL, challengeNow, EL, EV, MAX_SEATS, PLACES, specOf, ZONE, type SimEvent, type World, inSeat } from '@wizard-sim/sim';
+import { burstLineHalf, CELL, challengeNow, EL, EV, isRival, MAX_SEATS, PLACES, SHAPES, specOf, ZONE, type SimEvent, type World, inSeat } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
 import { healingSprays } from './fx/life';
@@ -117,7 +117,7 @@ export class MarksFromSim {
     const x = sceneX(e.x), z = sceneZ(e.y), look = e.look ?? 0;
     if (e.kind === 'zap' && e.x2 === e.x && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) {   // (a bolt out of the sky: effects.ts strike)
       const at = sceneZ(e.y2);
-      if (look !== EL.life) this.spread(w, id, 'burnt', 0.95, (g) => disc(x, at, BOLT * g), NARROW); else this.spread(w, id, 'bloom', 0.95, (g) => disc(x, at, 2 * g));
+      if (look !== EL.life) this.spread(w, id, 'burnt', 0.95, (g) => disc(x, at, BOLT * (seat && !isRival(w, e.who) ? SHAPES.placeWide : 1) * g), NARROW); else this.spread(w, id, 'bloom', 0.95, (g) => disc(x, at, 2 * g));
       return;
     }
     if (e.kind === 'burst' && (!e.ev || e.ev === EV.chargeBurst)) {

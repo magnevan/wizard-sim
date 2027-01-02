@@ -8,7 +8,7 @@ The user: "I'm trying to think about how we can make more interesting balanced e
 - **The best plan does change with the fight,** but one idea wins most often: go for those at the back first. In the 15 fights with somebody at the back, always running in at them costs 0.18 more than the best plan for each fight and always shooting them from a distance 0.19, against 0.56 for always going for the nearest and 0.64 for keeping far off.
 - **The clearest choice is a brute with two menders.** In the open, going past the brute to the menders never ends in a fall. Fighting whoever is nearest falls in 58 % and isn't done in 75 s in another 25 %.
 - **Too easy and too hard look the same here:** twelve goblins and two brutes in a corridor leave nothing to choose, because every plan wins the first and loses the second.
-- **Waves set how hard a fight is by their timing, and can add a choice.** 8 s apart they are as hard as everybody at once, 16 s apart half as many fights are lost. Saving runes for the next wave pays when small ones come first, and costs dearly when a brute does.
+- **Waves set how hard a fight is by their timing, and can add a choice.** 8 s apart they are as hard as everybody at once, 16 s apart half as many fights are lost. *(Only in these three groups: see Waves.)* Saving runes for the next wave pays when small ones come first, and costs dearly when a brute does.
 
 ## The plans
 
@@ -77,6 +77,7 @@ The user asked whether any of the fights have waves or reinforcements. None of t
 
 Two new plans, both as `person`, for as long as more are to come. `saver` casts one rune at a time, and only with more than three ready, while six enemies or fewer stand. `lingerer` keeps away from the last three of a wave until its runes and health are back. Between waves every plan heals itself, puts its ward back up and waits.
 
+- *(2027-01-02: the next point didn't hold in 240 [random rooms](2027-01-02-random-rooms.md), where waves 16 s apart lost as many fights as everybody at once.)*
 - **The time between waves sets how hard it is.** Waves 8 s apart are as hard as everybody at once. At 16 s half as many fights are lost. A full set of runes takes 14 s to come back.
 - **Saving runes pays when small ones come first and you get to finish them.** With the next wave held back until all are beaten, it fell in none of 32 fights in the two groups that begin with small ones, where `person` fell in 6. It was the cheapest plan in the skeletons' group there and at 8 s. With the brute first it is a bad plan: 11 falls of 16 against 3 when the next wave comes at two left.
 - **So waves can force a choice, if the player can guess what comes.** Spend everything now, or keep it for whoever is next. Against the goblin groups going for those at the back is still the cheapest plan however they come.

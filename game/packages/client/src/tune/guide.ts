@@ -85,7 +85,7 @@ function area(s: Spell): HowLine[] {
 function place(s: Spell): HowLine[] {
   const e = s.form;
   switch (e) {
-    case 'fire': return [['Damage', 'Half of {damage.fire} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second; each extra rune adds {combat.formScaling} of that. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
+    case 'fire': return [['Damage', '{damage.fire} × {shapes.patchHit} as it lands. ' + GROW + '.'], ['Fire floor', 'Per Fire rune: {status.burnFloorTouch} burn on entering, then {status.burnFloorRate} a second; each extra rune adds {combat.formScaling} of that. Fire damage doesn\'t change it.'], ['Duration', '{surface.fire} s.']];
     case 'water': return [['Damage', 'Half of {damage.water} as it lands, none after. ' + GROW + '.'], ['Rain', 'Soaks fully for {shapes.rainLife} s, then leaves a puddle for {surface.water} s.']];
     case 'cold': return [['Damage', `Half of ${base(e)} as it lands, then a quarter of it every 0.5 s. ${grows(e)}.`], ['Duration', '{shapes.patchLife} s.'], ...status(e)];
     case 'steam': return [['Damage', 'None. The cloud only hides.'], ['Duration', '{shapes.patchLife} s, + {shapes.lingerPerRune} of that per extra rune.']];
@@ -230,7 +230,7 @@ function sigil(s: Spell): HowLine[] {
   ];
   // what lingers keeps its own strength
   const power = `${e === 'ice' || (e === 'life' && !els.includes('lightning')) ? '' : ' Each hits at × {structures.glyphPower}.'}${e === 'lightning' || e === 'arcane' || e === 'earth' ? '' : ' What it leaves behind lasts × {structures.glyphLasts}.'}`;
-  return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', 'Only targets holding magic set it off.'] as const] : [])];
+  return [['Glyph', `Casts the spell below {structures.glyphCharges} times, {structures.glyphRearm} s apart at the least, whatever its runes.${power}`], ...(els.includes('arcane') ? [['Trigger', els.length > 1 ? 'Led by Arcane, only targets holding magic set it off, unless {!structures.glyphWake} is above 0.' : 'Only targets holding magic set it off.'] as const] : [])];
 }
 
 const hurts = (els: readonly string[]): HowLine[] => (els.length ? [['Damage', `Hits you for 60% of ${els.map((e) => gear(e).replace(/^\{/, '{!')).join(' + ')}.`]] : []);

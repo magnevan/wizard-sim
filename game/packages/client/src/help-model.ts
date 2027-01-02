@@ -116,7 +116,7 @@ function hitScale(spec: SpellSpec): number {
     case 'palm': return S.palmPower;
     case 'discharge': return S.ringPower;
     case 'strike': return (h ? S.healStrikePower : S.strikePower);
-    case 'patch': return 0.5;
+    case 'patch': return spec.form === EL.fire ? S.patchHit : 0.5;
     case 'blast': return S.blastPower;
     case 'geyser': return S.blastPower;
     case 'spring': return 0.7;

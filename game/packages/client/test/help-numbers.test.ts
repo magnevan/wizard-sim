@@ -1,7 +1,7 @@
 // The F1 panel's damage and healing against what the sim's spells do: each spell is cast at somebody and the loss or gain compared.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, EL, KIND, STRUCT, NO_INPUT, N_EL, STATUS, T, createWorld, elementId, elementName, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { BTN, EL, KIND, SHAPES, STRUCT, NO_INPUT, N_EL, STATUS, T, createWorld, elementId, elementName, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import { spellNumbers, strikeDamage, strikeHeal } from '../src/help-model';
 
 const TARGET = 6;
@@ -51,6 +51,12 @@ it("the panel's BURN is what a Fire hit leaves burning", () => {
 });
 
 describe('the numbers on the F1 panel are the sim\'s', () => {
+  // design/2027-01-02-stronger-placed-spells
+  it('a Fire patch lands as the panel says, also where it lands in full', () => {
+    const half = said(['fire'], 'place');
+    SHAPES.patchHit = 1;
+    try { expect(said(['fire'], 'place')).toBeCloseTo(2 * half); expect(cast(['fire'], BTN.area, 8, false, 0, 10) / said(['fire'], 'place')).toBeCloseTo(1, 1); } finally { SHAPES.patchHit = 0.5; }
+  });
   for (const [q, friend] of [
     [['fire'], false], [['fire', 'fire', 'fire'], false], [['cold', 'cold'], false], [['ice'], false], [['ice', 'ice'], false], [['arcane', 'arcane'], false], [['lightning'], false], [['lightning', 'lightning'], false],
     [['life'], true], [['life', 'life'], true], [['life', 'ice'], true], [['life', 'ice', 'ice'], true], [['life', 'lightning'], true],

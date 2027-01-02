@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, CHALLENGES, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PLAYS, QUEUE_MAX, RIVAL, TEAM, challengeNow, createWorld, hashWorld, loadRoom, restore, rivalPlay, snapshot, step, wardsOn, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, CHALLENGES, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PLAYS, QUEUE_MAX, RIVAL, SHAPES, TEAM, challengeNow, createWorld, hashWorld, loadRoom, restore, rivalPlay, snapshot, step, wardsOn, type PlayerInput, type World } from '../src';
+import { compile } from '../src/compile';
+import { placeRadius } from '../src/effects';
 import { LATEST } from '../src/rival-tiers';
 import { concMax, isRival } from '../src/world';
 
@@ -29,6 +31,13 @@ describe('enemy wizards', () => {
       expect(challengeNow(w)!.over, f.id).toBe('won');
       expect(rivals(w)).toEqual([]);
     }
+  });
+
+  // design/2027-01-02-stronger-placed-spells
+  it('place their spells as wide as ever in the trial that widens yours', () => {
+    const w = fight('the-old-master'), [r] = rivals(w), fire = compile(['fire'], 'place'), before = placeRadius(w, r, fire);
+    SHAPES.placeWide = 1.35;
+    try { expect(placeRadius(w, r, fire)).toBe(before); expect(placeRadius(w, 0, fire)).toBeCloseTo(before * 1.35); } finally { SHAPES.placeWide = 1; }
   });
 
   it('have less of everything than you, and pay for what they cast', () => {

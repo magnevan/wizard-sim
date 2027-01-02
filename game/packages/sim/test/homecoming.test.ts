@@ -1,7 +1,7 @@
 // The way back to the graduation court (homecoming.ts), walked with real inputs.
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BS_BEND, BTN, CF, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeSaid, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, spawnEnemy, step, wayDark, type World,
+  ARCH, BS_BEND, BTN, CF, findTunable, resetTuning, courtBram, NO_INPUT, HOME, HOME_LONG, HS, KIND, LESSON, RING_PHASE, RS, T, WALK, benchAt, byRing, createWorld, goingHome, hashWorld, homeDusk, homeFor, homeLamp, homeLook, homeSaid, homeWave, lanternAt, lanternFor, restore, ringSergeant, saying, snapshot, spawnEnemy, step, wayDark, type World,
 } from '../src';
 import { goTo, inputs, put } from './ice-play';
 
@@ -160,6 +160,16 @@ describe('the way back', () => {
     const i = ringSergeant(w);
     expect(most).toBeLessThan(9);
     expect(Math.hypot(b.x[i] - bench.x - HOME.walkers[0].at[0], b.y[i] - bench.y - HOME.walkers[0].at[1])).toBeLessThan(0.3);
+  });
+
+  it('has the sergeant as close beside them at any pace (BODY.pace)', () => {
+    const far = (pace: number): number => {
+      findTunable('body.pace')!.set(pace);
+      const w = won(), b = w.bodies, go = walker(w, 0); let most = 0;
+      for (let t = 0; t < T(60); t++) { step(w, inputs({ 0: go() })); const i = ringSergeant(w); if (t > T(18) && w.home!.walk[0] === WALK.walks) most = Math.max(most, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }
+      return most;
+    };
+    try { expect([far(0.6), far(1.4)].filter((d) => !(d > 0 && d < 9))).toEqual([]); } finally { resetTuning(); }
   });
 
   it('has her stand while they stand, and never push one', () => {

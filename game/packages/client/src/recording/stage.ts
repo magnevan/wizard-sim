@@ -317,7 +317,7 @@ export class Stage implements Watched {
       openHand: (i) => { const p = this.bodies.fists(i)?.[0]; return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
-    if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
+    if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam, at, (x, y) => ground(x, y).y);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
     if (!w.piece) this.piece?.hide();
     if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0, () => false, at); else this.post?.hide();

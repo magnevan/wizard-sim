@@ -18,6 +18,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
 import { castStand, castsMagic, tickCaster, undoCaster } from './casters';
+import { forgetShade, newShades, tickShades } from './shades';
 import { callsNow, forgetTrade, newTrades, plies, raises, tickTrades } from './trades';
 import { T } from './config';
 import { EL, N_EL } from './elements';
@@ -377,10 +378,10 @@ export function withEnemyMagic(mode: Mode): Mode {
   };
   return {
     ...mode, enemies,
-    state: (w, opts) => { mode.state?.(w, opts); w.magic = newMagic(); w.trades = newTrades(); },
-    pools: (w) => [...(mode.pools?.(w) ?? []), w.magic!, w.trades!],
-    onSpawn: (w, i) => { mode.onSpawn?.(w, i); if (w.magic) { forget(w, i); forgetTrade(w, i); } },
-    director: (w) => { mode.director(w); tickMagic(w); tickTrades(w); },
+    state: (w, opts) => { mode.state?.(w, opts); w.magic = newMagic(); w.trades = newTrades(); if (mode.shades) w.shades = newShades(); },
+    pools: (w) => [...(mode.pools?.(w) ?? []), w.magic!, w.trades!, ...(w.shades ? [w.shades] : [])],
+    onSpawn: (w, i) => { mode.onSpawn?.(w, i); if (w.magic) { forget(w, i); forgetTrade(w, i); } if (w.shades) forgetShade(w, i); },
+    director: (w) => { mode.director(w); tickMagic(w); tickTrades(w); if (w.shades) tickShades(w); },
   };
 }
 

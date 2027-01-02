@@ -14,7 +14,7 @@ export type OwnPlace = 'post' | 'cistern' | 'barn' | 'mine';
 
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
-  | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
+  | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest' | 'shade' | 'follower' | 'tall shade';
 /**
  * Where a fight can be: open, level ground along the first road through the wilds (the trip room, which this one is made from), as the
  * place its fights count from. About 13 u to every side are free but for what stands there; challenge.test.ts holds every fight to what is.
@@ -41,6 +41,9 @@ export const PLACES = {
 /** Who, and where they stand or come in: u from the place's middle, x to the right and y down the screen. A shaman without an element holds glass and looses bolts; a necromancer casts cold. */
 export type Foes = readonly [who: Foe, x: number, y: number, element?: 'fire' | 'cold' | 'life' | 'shield'];
 
+/** From one corner to the other, or a line's two ends, in the fight's own u. */
+export type Box = readonly [x1: number, y1: number, x2: number, y2: number];
+
 export interface Group {
   readonly who: readonly Foes[];
   /**
@@ -51,6 +54,8 @@ export interface Group {
   readonly at?: number;
   /** Or, in a push or a mine (Challenge.push, Challenge.mine), once a wizard is this far to the right of the place's middle, u, and not before. */
   readonly past?: number;
+  /** They come once nobody who sends more (Challenge.sends) stands, whoever else does, through the gate of the fight's water (Challenge.water). */
+  readonly next?: true;
   /** They come up the hatch of the fight's guard post (Challenge.post), wherever it says they stand, after it has rattled for a while. */
   readonly hatch?: true;
 }
@@ -154,6 +159,14 @@ export interface Challenge {
    * and a place on its inner side; `hatch` is where the groups marked so come up; `bell` is only something to see.
    */
   readonly post?: { readonly help: number; readonly doors: readonly PostDoor[]; readonly hatch: readonly [x: number, y: number]; readonly bell: readonly [x: number, y: number] };
+  /**
+   * Chest-deep water in the whole of `in` but where a walkway is `dry`: waded, and frozen with Cold (cistern.ts). Who is sent (`sends`) rises from it, at those of `rises` near the wizards. Whoever sends them keeps to the first
+   * of `posts`, those of the `next` group to the second, and `gate` is shut until that group comes. With the last who sends, the rest fall, and the fight is won.
+   */
+  readonly water?: {
+    readonly in: Box; readonly dry: readonly Box[]; readonly rises: readonly (readonly [x: number, y: number])[];
+    readonly posts: readonly [readonly [x: number, y: number], readonly [x: number, y: number]]; readonly gate: Box;
+  };
   /** A ring of might (twists.ts): its places, and s it stays at each before it goes on to the next. With no `stays` it stays at the first. */
   readonly might?: { readonly at: readonly (readonly [x: number, y: number])[]; readonly stays?: number };
   /**

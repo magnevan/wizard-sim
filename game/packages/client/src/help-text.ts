@@ -6,7 +6,7 @@
  * How to write it: docs/presentation/game-text.md. why: design/2026-12-24-help-panel-in-plain-words
  */
 import { rules, type Cast, type Element, type SpellDescriptor } from '@wizard-sim/rules';
-import { CASTING, OPENING, SHAPES, STRUCT, SURFACE, WEATHER } from '@wizard-sim/sim';
+import { CASTING, OPENING, SHAPES, LIGHTS, STRUCT, SURFACE, WEATHER } from '@wizard-sim/sim';
 
 /** What one added element does to the spell. */
 export interface Add { el: Element; text: string }
@@ -207,7 +207,7 @@ export const costNow = (d: SpellDescriptor): number => (d.cost?.kind === 'lump' 
 
 /** What the panel says for a queue and a cast. */
 export function spellText(queue: readonly Element[], cast: Cast, d: SpellDescriptor): SpellText {
-  if (d.id === 'none') return { line: queue[0] === 'sigil' ? 'Nothing happens with Sigil alone. Add an element to make a turret.' : d.text, more: '', adds: [] };
+  if (d.id === 'none') return { line: d.text, more: '', adds: [] };
   if (cast === 'self') return selfText(queue);
   const form = d.form as Element, rest = uniq(queue.filter((e) => e !== form)), geo = cast as 'force' | 'area' | 'place' | 'conjure';
   if (form === 'shield') return shieldText(queue.filter((e) => e !== 'shield'), rest, geo);
@@ -323,6 +323,7 @@ function sigilText(others: readonly Element[], rest: readonly Element[], geo: 'f
     const line = lead === 'arcane' ? 'A trap that explodes under enemies who carry magic.' : `A trap that ${DOES[as!]![1]} when ${by} on it.`;
     return { line, more: lead === 'arcane' ? 'Others walk over it safely.' : '', adds: extra };
   }
+  if (!lead) return { line: `A light that floats to the cursor and stays. You keep ${LIGHTS.each}.`, more: 'Spells that pass through it give it their colour. It holds no Binding.', adds: [] };
   return { line: `Plants a turret at the cursor that ${DOES[as!]![0]}.`, more: '', adds: extra };
 }
 

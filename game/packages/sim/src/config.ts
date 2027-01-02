@@ -547,6 +547,13 @@ export const SHAPES = {
 
 export const BODY = {
   wizardHp: 100, wizardRadius: 0.45, walkSpeed: 5.5,
+  /**
+   * × how fast everybody moves, wizards, enemies, allies and beasts alike: walks, runs, charges, leaps and grabs (which reach as far and take
+   * longer), how fast a shield or a great bow turns after you, and what enemies shoot and throw, or a slower wizard couldn't get out of its way.
+   * Not spells, Blinks, hops, knockback, wind-ups or any clock. Speeds elsewhere are as at 1: what compares one with how a body really
+   * moves multiplies it by this. why: design/2027-01-02-one-pace-for-all-movement
+   */
+  pace: 1,
   /** Walking speed while you hold a channel or a charge, as a fraction of walkSpeed. */
   castWalk: 0.5,
   dummyHp: 400, dummyRadius: 0.5, dummyResetAfter: 3,
@@ -589,7 +596,7 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast, design/2027-01-01-goblins-who-surround-you, design/2027-01-01-charges-that-turn-after-you
  */
 export const HUNT = {
-  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2, caster: 5.2, shaman: 0, 'cult-priest': 0, necromancer: 0 },
+  run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, follower: 6.3, carrier: 4.2, caster: 5.2, shaman: 0, 'cult-priest': 0, necromancer: 0 },
   from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, round: 0, ring: 0, before: 1.5, block: 0, soon: 4.5, shut: 0.35, wide: 5, back: 8, sprint: 1, big: 0, bend: 0, hold: 1, apart: 4, abreast: 5,
 };
 

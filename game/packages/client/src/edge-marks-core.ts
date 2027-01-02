@@ -5,7 +5,7 @@
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, isSunPriest, lordBeaten, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, isSunPriest, lordBeaten, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, goesOff, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { DEBT, MENDED, healedNow } from './view3d/sunk-ring';
 
@@ -64,7 +64,7 @@ export interface Cover { x0: number; y0: number; x1: number; y1: number }
 /** Is enemy i a threat to a wizard of this screen's: near enough, and after somebody or, having seen nobody yet, with a way to that wizard? One making off isn't. */
 function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
-  if (makesOff(w, i)) return false;
+  if (makesOff(w, i) || goesOff(w, i)) return false;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || !mine(s) || Math.hypot(b.x[i] - b.x[s], b.y[i] - b.y[s]) > FAR) continue;
     if (b.target[i] >= 0 || hasWay(w, i, s)) return true;

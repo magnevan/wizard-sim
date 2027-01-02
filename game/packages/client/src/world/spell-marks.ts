@@ -70,13 +70,15 @@ vec4 markLook(vec2 p) {
   }
   // Fire: black stubble, brown where it stopped; on bare ground only soot; snow it melts to dark wet earth inside a rim of slush
   if (m.r > 0.01) {
-    float h = m.r + rag * (1.0 - 0.6 * snow) * smoothstep(0.0, 0.25, m.r), on = smoothstep(0.27, 0.40, h), rim = smoothstep(0.08, 0.27, h);
+    // (straw first, then brown, then black, each tuft in its own time)
+    float h = m.r + rag * (0.62 - 0.3 * snow) * smoothstep(0.0, 0.3, m.r), on = smoothstep(0.58, 0.80, h), brown = smoothstep(0.30, 0.56, h), rim = smoothstep(0.05, 0.30, h);
     vec3 stub = mix(vec3(0.026, 0.024, 0.023), vec3(0.080, 0.076, 0.072), smoothstep(0.35, 0.85, blade)) * (0.8 + 0.5 * mkN(p * 0.7 + 9.0).x) * (grLand > 1.5 ? vec3(1.0) : vec3(0.62, 0.72, 0.76));   // (cool, since the green country's gold light turns a plain black brown)
-    vec3 burnt = mix(vec3(0.115, 0.086, 0.044) * mix(0.55, 1.25, blade), stub, on);
-    float ba = mix(0.60 * rim * smoothstep(0.2, 0.7, blade + 0.35 * rim), 0.93, on) * mix(0.42 * on, 1.0, grass);
+    vec3 straw = mix(grLawnMean, vec3(0.30, 0.215, 0.085), 0.8) * mix(0.55, 1.3, blade);
+    vec3 burnt = mix(mix(straw, vec3(0.115, 0.078, 0.040) * mix(0.55, 1.35, blade), brown), stub, on);
+    float ba = mix(mix(0.62 * rim * smoothstep(0.1, 0.7, blade + 0.45 * rim), 0.84, brown), 0.93, on) * mix(0.42 * on, 1.0, grass);
     if (snow > 0.0) {
       vec3 wet = mkEarth(p) * vec3(0.72, 0.60, 0.50), slush = vec3(0.52, 0.64, 0.84) * mix(0.75, 1.1, blade);
-      burnt = mix(burnt, mix(slush, wet, on), snow); ba = mix(ba, max(on, 0.9 * rim), snow);
+      burnt = mix(burnt, mix(slush, wet, brown), snow); ba = mix(ba, max(brown, 0.9 * rim), snow);
     }
     c = mix(c, burnt, ba); a = max(a, ba); mkAsh = 0.95 * on * (1.0 - snow);
   }
@@ -112,7 +114,7 @@ const material = (tex: THREE.Texture): THREE.Material => {
         diffuseColor = mk;`)
       .replace('#include <opaque_fragment>', 'outgoingLight = frosty(ashen(outgoingLight, mkAsh), mkIce);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `spell-marks-3${groundKey()}`;
+  m.customProgramCacheKey = () => `spell-marks-4${groundKey()}`;
   return m;
 };
 
@@ -120,6 +122,10 @@ const material = (tex: THREE.Texture): THREE.Material => {
 export const takesMarks = (): boolean => GROUND_U.grCountry.value > 0.5 && GROUND_U.grOn.value > 0.5;
 
 const AT: Record<Mark, number> = { burnt: 0, frost: 1, bloom: 2, torn: 3 };
+/** How much of a mark (of the whole, a second) comes up where it is laid, and goes where another undoes it: grass dries, browns and only then chars; turf is torn at once. */
+const COMES: readonly number[] = [0.36, 0.55, 0.6, 8], GOES: readonly number[] = [0.7, 0.9, 0.8, 0.8];
+/** s between two steps of that. */
+const EASES = 0.1;
 /** What each mark takes away of the others where it lies: Fire thaws and burns flowers, Cold kills them, Life mends all. */
 const UNDOES: Record<Mark, readonly number[]> = { burnt: [0, 1, 1, 0], frost: [0, 0, 0.8, 0], bloom: [1, 1, 0, 1], torn: [0, 0, 1, 0] };
 
@@ -131,11 +137,38 @@ export class SpellMarks extends GroundPicture {
   /** What was struck, and when (s on the sim's clock). */
   private blows: { key: string; x: number; z: number; r: number; k: number; t: number }[] = [];
   private cx = NaN; private cz = NaN;
+  /** What the picture is on its way to, texel for texel, the squares of it that aren't there yet, and when (s) they last came nearer. */
+  private readonly goal = new Uint8Array(TN * TN * 4);
+  private readonly easing = new Set<number>();
+  private eased = NaN;
 
   /** `height`: the drawn ground's height at a scene point. */
   constructor(height: (x: number, z: number) => number) { super('spell-marks', TK, SIDE, 4, LIFT, height, material); this.mesh.receiveShadow = true; cloudify(this.mesh); }
 
-  override clear(): void { super.clear(); this.blows = []; this.cx = this.cz = NaN; MARKS_U.mkAt.value.w = 0; for (const b of MARKS_U.mkBlow.value) b.w = 0; }
+  override clear(): void { super.clear(); this.goal.fill(0); this.easing.clear(); this.eased = NaN; this.blows = []; this.cx = this.cz = NaN; MARKS_U.mkAt.value.w = 0; for (const b of MARKS_U.mkBlow.value) b.w = 0; }
+
+  protected override blank(n: number): void {
+    super.blank(n); this.easing.delete(n);
+    const X = (n % SIDE) * TK, Z = Math.floor(n / SIDE) * TK;
+    for (let j = 0; j < TK; j++) this.goal.fill(0, ((Z + j) * TN + X) * 4, ((Z + j) * TN + X + TK) * 4);
+  }
+
+  /** Bring the marks nearer to what was laid, by `s` seconds; Infinity: all the way. */
+  ease(s: number): void {
+    const up = COMES.map((v) => Math.max(1, Math.round(v * s * 255))), down = GOES.map((v) => Math.max(1, Math.round(v * s * 255)));
+    workAdd('spell marks', this.easing.size * TK * TK);
+    for (const n of this.easing) {
+      const X = (n % SIDE) * TK, Z = Math.floor(n / SIDE) * TK;
+      let left = false;
+      for (let j = 0; j < TK; j++) for (let q = ((Z + j) * TN + X) * 4, e = q + TK * 4; q < e; q++) {
+        const d = this.goal[q] - this.px[q];
+        if (!d) continue;
+        const c = q & 3, by = d > 0 ? Math.min(d, up[c]) : Math.max(d, -down[c]);
+        this.px[q] += by; if (by !== d) left = true;
+      }
+      this.touch(n); if (!left) this.easing.delete(n);
+    }
+  }
 
   /** How strong a mark is at a scene point, 0 to 1. */
   at(x: number, z: number, m: Mark): number { return this.read(x, z, AT[m]); }
@@ -143,23 +176,26 @@ export class SpellMarks extends GroundPicture {
   /** Whether a scene point is near enough to what the camera looks at to be kept. */
   near(x: number, z: number): boolean { return Math.abs(x - this.cx) < KEPT && Math.abs(z - this.cz) < KEPT; }
 
-  /** Lay a mark, 0 to 1 strong, soft over `soft` u at its edge. `dry`: whether a scene point is ground and not water. */
-  lay(m: Mark, s: Shape, k: number, soft = SOFT, dry?: (x: number, z: number) => boolean): void {
+  /**
+   * Lay a mark, 0 to 1 strong, soft over `soft` u at its edge; it comes up there over the next seconds (ease). `dry`: whether a scene
+   * point is ground and not water. `adds`: only this much more than what is laid there already, till it's `k` (a spray held on a spot).
+   */
+  lay(m: Mark, s: Shape, k: number, soft = SOFT, dry?: (x: number, z: number) => boolean, adds = 0): void {
     const c = AT[m], undo = UNDOES[m];
     const x0 = Math.max(s.x0, this.cx - KEPT), x1 = Math.min(s.x1, this.cx + KEPT), z0 = Math.max(s.z0, this.cz - KEPT), z1 = Math.min(s.z1, this.cz + KEPT);
     if (!(x0 < x1 && z0 < z1)) return;
     const i0 = Math.floor(x0 * TK), i1 = Math.ceil(x1 * TK), j0 = Math.floor(z0 * TK), j1 = Math.ceil(z1 * TK);
     workAdd('spell marks', (i1 - i0 + 1) * (j1 - j0 + 1));
     for (let Z = Math.floor(j0 / TK) - 1; Z <= Math.floor(j1 / TK + SEEN) + 1; Z++) for (let X = Math.floor(i0 / TK) - 1; X <= Math.floor(i1 / TK) + 1; X++)
-      if (s.inside(X + 0.5, Z + 0.5) > -1.5 && this.near(X, Z)) this.take(X, Z);   // (its corners are 0.71 from its middle, and the frayed edge runs out past the mark's own)
+      if (s.inside(X + 0.5, Z + 0.5) > -1.5 && this.near(X, Z)) { this.take(X, Z); this.easing.add(wrap(Z, SIDE) * SIDE + wrap(X, SIDE)); }   // (its corners are 0.71 from its middle, and the frayed edge runs out past the mark's own)
     for (let j = j0; j <= j1; j++) {
       const z = (j + 0.5) / TK, row = wrap(j, TN) * TN;
       for (let i = i0; i <= i1; i++) {
         const x = (i + 0.5) / TK, d = s.inside(x, z);
         if (d <= 0 || (dry && !dry(x, z))) continue;
-        const on = k * Math.min(1, d / soft), q = (row + wrap(i, TN)) * 4;
-        if (on * 255 > this.px[q + c]) this.px[q + c] = on * 255;
-        for (let u = 0; u < 4; u++) if (undo[u] && this.px[q + u] > 255 * (1 - on * undo[u])) this.px[q + u] = 255 * (1 - on * undo[u]);
+        const q = (row + wrap(i, TN)) * 4, g = this.goal, full = k * Math.min(1, d / soft), on = adds ? Math.min(full, g[q + c] / 255 + adds) : full;
+        if (on * 255 > g[q + c]) g[q + c] = on * 255;
+        for (let u = 0; u < 4; u++) if (undo[u] && g[q + u] > 255 * (1 - on * undo[u])) g[q + u] = 255 * (1 - on * undo[u]);
       }
     }
   }
@@ -177,6 +213,8 @@ export class SpellMarks extends GroundPicture {
   /** Before a frame: where the camera looks (scene x, z), and the time (s) on the sim's clock. */
   sync(cx: number, cz: number, t: number): void {
     if (!(Math.abs(cx - this.cx) < 2 && Math.abs(cz - this.cz) < 2)) { this.cx = cx; this.cz = cz; this.drop(cx, cz, KEPT); }
+    if (!(t >= this.eased - 1)) this.eased = t;   // (the first time, or the clock begun again)
+    if (t - this.eased >= EASES) { if (this.easing.size) this.ease(Math.min(0.5, t - this.eased)); this.eased = t; }
     MARKS_U.mkTex.value = this.tex; MARKS_U.mkLow.value = this.low;
     MARKS_U.mkAt.value.set(this.cx, this.cz, KEPT - 1, this.squares ? 1 : 0);
     this.blows = this.blows.filter((b) => t - b.t < 6 && t >= b.t - 1);

@@ -5,7 +5,7 @@
  * `{damage.fire}` stands for that knob: the panel shows its value now (with its name in a formula) and opens it on a click. Pure, and
  * tested with every subject of the catalogue: test/tune-notes.test.ts fails on a knob that is gone.
  */
-import { ARCHETYPES, CASTING, findTunable } from '@wizard-sim/sim';
+import { ARCHETYPES, CASTING, findTunable, LIGHTS } from '@wizard-sim/sim';
 import { spellSubject, type Subject } from './reach';
 
 /** One line: what it is about, and how it is worked out. */
@@ -222,6 +222,7 @@ function sigil(s: Spell): HowLine[] {
     if (e === 'life') return [['Healing', `{combat.healPerLife} per Life rune × {structures.orbitPower}, ${split}.`]];
     return [['Damage', `${base(e)} × {structures.orbPower} × {structures.orbitPower}, ${split}. ${grows(e)}.`], ...status(e), ...mixed(e, 'area', els, ' × {structures.orbitPower}', ' × {structures.orbPower}')];
   }
+  if (!e && s.cast === 'force') return [['Kept', `${LIGHTS.each} at a time. Another puts out your oldest.`]];
   if (!e) return [['Effect', 'Snares whoever steps on it for {structures.snareTime} s.']];
   if (s.cast === 'force') return [
     ['Fire rate', 'Your turrets spend at most {structures.turretShare} of your {!runes.regen}. A shot costs {structures.turretShotCost} of the spell\'s runes.'],

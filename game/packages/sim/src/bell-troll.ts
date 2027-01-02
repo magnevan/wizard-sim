@@ -7,7 +7,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { ARCHES, BELL, BELL_PHASE, GATE_ARCH, HITS, LEGS, LINK, S, A, SAYS, inYard, isCook, isPlace, isTroll, nearest, note, say, stands, stops, gateFalls, type BellSite } from './bell';
 import { bares, breaksLeg, cookBody, lidded, takesLadle } from './bell-cook';
 import { flings, swatted } from './bell-lids';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL } from './elements';
 import { strike } from './enemies';
 import { angleDiff, len } from './geom';
@@ -70,7 +70,7 @@ const SQUEEZES = { r: 0.55, after: 0.4, for: 2 } as const;
 function squeezes(w: World, i: number, speed: number): boolean {
   const at = w.bell!.at, b = w.bodies, went = len(b.x[i] - at[A.px], b.y[i] - at[A.py]);
   at[A.px] = b.x[i]; at[A.py] = b.y[i];
-  if (at[A.held] < 0) at[A.held]++; else at[A.held] = went < (0.3 * speed) / 60 ? at[A.held] + 1 : 0;
+  if (at[A.held] < 0) at[A.held]++; else at[A.held] = went < (0.3 * speed * BODY.pace) / 60 ? at[A.held] + 1 : 0;
   if (at[A.held] > T(SQUEEZES.after)) at[A.held] = -T(SQUEEZES.for);
   return at[A.held] < 0;
 }
@@ -96,7 +96,7 @@ export function goes(w: World, i: number, x: number, y: number, speed: number, r
     }
     dx = cosTurns(to) * d; dy = sinTurns(to) * d;
   }
-  const u = Math.min(d, (speed * (1 - chillSlowOf(b.chill[i]))) / 60);
+  const u = Math.min(d, (speed * BODY.pace * (1 - chillSlowOf(b.chill[i]))) / 60);
   b.x[i] += (dx / d) * u; b.y[i] += (dy / d) * u;
   if (left > 0.4) turns(w, i, tx, ty, rate);
   return left;

@@ -1,61 +1,880 @@
 {
-  "sure": {"played": ["Played", "you fought it and rated it"], "measured": ["Measured", "scripts played it many times over, nobody has rated it"], "idea": ["Idea", "nobody has tried it"]},
-  "found": [
-    "Walls make a fight harder only when something survives your first burst. Sixteen goblins or ten skeletons cost next to nothing in every layout, indoors too.",
-    "Against sturdier groups a room with one door costs about two thirds more health than open ground: 0.73 bars against 0.44, by the trial rules in which walls and big enemies stop a Blink.",
-    "A gap has to be narrow. At 3 u it costs 0.28 bars, at 8 u it is open ground with a wall in it.",
-    "Once enemies surround you, a narrow gap still helps against goblins with shields and bows (0.32 bars against 0.54), but not against dead knights.",
-    "A second door, or a way round the wall, cost the scripts nothing extra. Either it matters less than we think, or the scripts never settled at the door in the first place.",
-    "The scripted wizard is poor at holding a place and never prepares, so what a door is worth to somebody who defends it is still a question for you."
+ "lead": "What the ground, the enemies and the set pieces each do to a fight, so we can put one together on purpose.",
+ "short": [
+  [
+   "Ground decides how hard the big ones are.",
+   "Goblins die to your first burst wherever you meet them. Brutes and dead knights live through it. Among pillars or in a small yard, brutes cost more than twice as much. A scripted wizard beats two dead knights with six skeletons nine times in ten in the open, and half the time in a room."
   ],
-  "layouts": [
-    {"id": "open", "name": "Open ground", "does": "Nothing limits you, so circling wins nearly everything. More enemies only make it longer.", "helps": "You", "asks": "Aim, and when to burst", "broken": "Enemies who cut you off; bows that lead their shots", "sure": "played", "from": "A crowd in the open 1 for fun twice, six bows in the open 2"},
-    {"id": "gap3", "name": "A narrow gap", "does": "Only a few reach you at a time, and they arrive from one side you know. The wall also stops arrows, and it stops your own shots before they are through.", "helps": "You, as long as the gap is the only way", "asks": "Block it with your body, a wall or a shield, or stand back and let them bunch up", "broken": "A way round, leaping skeletons, bows lined up with the gap, a caster mending the front", "sure": "played", "from": "A crowd at a gap: hard 2, fun 3. \"The narrow gap helped make me feel more clever\", but you didn't need it"},
-    {"id": "gap8", "name": "A wide gap", "does": "At 8 u it plays as open ground does. At 5 u it starts to matter.", "helps": "Nobody much", "asks": "Little", "broken": "Anything", "sure": "measured"},
-    {"id": "flanked", "name": "A gap with a way round", "does": "Half of them come round the end of the wall some seconds later, so holding the gap should have a time limit. The scripts lost no more than at the plain gap.", "helps": "Them, once you have settled", "asks": "When to leave the gap, or who watches the side", "broken": "", "sure": "measured"},
-    {"id": "door", "name": "A room with one door", "does": "You know where they come from, and you can't leave. Blink stops at the walls, so getting away is over after one room's length.", "helps": "You until the door is lost, then them", "asks": "Win the door early, and save something for when it breaks", "broken": "A brute or a knight who walks in and stays", "sure": "measured"},
-    {"id": "doors", "name": "A room with two doors", "does": "The same room, and no single direction is safe to burst. The scripts lost no more here than with one door, so its worth rests on your fight in the lane.", "helps": "Them", "asks": "Shut one door and fight at the other, or hold the middle", "broken": "", "sure": "measured", "near": true, "from": "The lane, open at both ends: hard 4, fun 4. You held one end with a shield and boxed in the archers at the other"},
-    {"id": "shut", "name": "Shut in with them", "does": "No door to hold and no way out. They are round you within seconds.", "helps": "Them, if they are sturdy", "asks": "Room: whom you kill first decides where you can stand", "broken": "Small enemies die to one burst here as anywhere", "sure": "measured"},
-    {"id": "pillars", "name": "A hall with pillars", "does": "Pillars break up arrows and charges. They also hide who is coming, and catch you when you back away.", "helps": "You against bows, them against everything else", "asks": "Which pillar to keep between you and the worst of them", "broken": "", "sure": "measured"},
-    {"id": "refuge", "name": "Somewhere to fall back to", "does": "Open ground first, with a walled yard behind you. Going in is a trade: one side to watch, and no way out.", "helps": "You, if you go in on purpose", "asks": "When to give up the open ground", "broken": "Whatever you can't kill at the gate", "sure": "measured"},
-    {"id": "cover", "name": "Short walls to stand behind", "does": "Cover from bows that you can also walk round. Enemies lose time going round it, and so do your shots.", "helps": "You", "asks": "Where to stand against whom", "broken": "Melee in numbers, from both sides of the wall at once", "sure": "played", "from": "Six bows among stones: 1 for fun. Archers shot into the stones while you burst through them. Bursts going through walls is what made it dull"}
+  [
+   "Narrow ground takes the sting out of archers.",
+   "Behind a gap, in a passage or among pillars fewer of them see you at once, and alone they do about half the harm. Give them somebody to hide behind."
   ],
-  "breach": [
-    ["Goblins", "crowd into it and die together"],
-    ["Shieldbearers", "walk in front and soak up what you meant for the crowd"],
-    ["Skeletons", "leap past whoever blocks it"],
-    ["Brutes and dead knights", "take a whole burst and still walk in, so the gap doesn't hold them"],
-    ["Archers", "shoot through the opening, so they hold you off its middle line"],
-    ["Necromancers, shamans, priests", "stay out of sight and keep the front standing, so waiting costs you"],
-    ["Powder runners", "blow up whoever stands in it, you or them"],
-    ["Grabbers", "pull the one who blocks it out of the way"]
-  ],
-  "pieces": [
-    {"name": "A stone to hold", "kind": "Ties you to a place", "does": "Win by standing at it. Takes away circling without walls, and every enemy knows where you will be.", "sure": "played", "from": "Hard 2, fun 4. \"Probably needs to be a lot longer\", starting slow and ramping up. Two longer versions are built and wait for you"},
-    {"name": "Powder runners", "kind": "Puts a clock on it", "does": "Something that must be dealt with now, whatever else you were doing. Stretches your runes when they keep coming.", "sure": "played", "from": "Hard 2, fun 4. They must come from off the screen or out of a door"},
-    {"name": "Callers of the dead", "kind": "Puts a clock on it", "does": "Pressure that grows until you reach the caller. Good under something urgent: kegs and callers together are your hardest fight that was also fun.", "sure": "played", "from": "Kegs and bones: hard 5, 5, 4, fun 4, 4, 4"},
-    {"name": "A hedge that closes in", "kind": "Takes room away", "does": "Shrinks where you can stand. You can cut a hole for now, end it for good at a price, or live with it.", "sure": "played", "from": "Hard 3, fun 3. You liked the three ways to answer it, but the singer died at once. A version with the singer outside the ring waits for you"},
-    {"name": "Arrow volleys on marked ground", "kind": "Takes room away", "does": "Says where you can't stand, for a moment.", "sure": "played", "from": "Hard 2, fun 3. 1.3 seconds of warning was too short to work around"},
-    {"name": "Lights that bring runes back", "kind": "Pays you to go somewhere", "does": "A safer way with little power, or a detour with more. Sets when you move and where.", "sure": "measured", "from": "Built from your idea as From light to light, and waits for you"},
-    {"name": "Runes on the ground", "kind": "Pays you to go somewhere", "does": "Was meant to pull you forward. Felt like a chore.", "sure": "played", "from": "\"Very annoying more than fun\". Dropped in this form"},
-    {"name": "The war drum", "kind": "Puts a clock on it", "does": "Calls more of them from behind their line for as long as it stands: go in for it, or stay back and face whoever it calls.", "sure": "played", "from": "The far drum: hard 2, fun 3"},
-    {"name": "A place that makes you stronger", "kind": "Ties you to a place", "does": "Stand in it for power, step out to live. The stone's choice, but one you can leave. At two and a half times the harm a script loses about as much health with it as without, and is done a third sooner. At twice, going after one that moves wasn't worth it.", "sure": "measured", "from": "Built as The bright ring and The ring moves on, and waits for you"},
-    {"name": "A way you can open", "kind": "Costs you to use", "does": "Fallen rock from wall to wall: runes and time to shoot open. Dull with nobody about; with a crowd that comes up right beside it, every spell on the rock is one not on them.", "sure": "measured", "from": "Built into Out of the mine, and waits for you. Scripts that shot only the rock never got out, in 24 tries"},
-    {"name": "A roof that falls in behind you", "kind": "Puts a clock on it", "does": "It comes on without a pause and buries whoever it reaches, goblins too. A number at the edge of the screen says how many seconds you have, so a side path becomes a bet.", "sure": "measured", "from": "Built into Out of the mine, and waits for you. You called the first version, The falling mine, a very bad attempt: its problems came one at a time"},
-    {"name": "A door you walk back through", "kind": "Buys you time", "does": "It stands shut. You walk through it one way, nobody can follow, and no spell goes through. A brute breaks it in a few blows, so it is worth a breath and not a win.", "sure": "measured", "from": "Built into The guard post. Hiding behind two of them was lost after 43 seconds"},
-    {"name": "A hatch behind you", "kind": "Puts a clock on it", "does": "They come up in the room you hold, after it has rattled for four seconds. Ends the safety of a door held too long.", "sure": "measured", "from": "Built into The guard post, and waits for you"},
-    {"name": "A room that changes", "kind": "Takes room away", "does": "Walls that fall, a floor that floods, a door that bursts. The same room asks two questions.", "sure": "idea"},
-    {"name": "Something you can set off", "kind": "Pays you to go somewhere", "does": "Powder kegs, a hanging load, a brazier. Rewards bringing them to it.", "sure": "idea"}
-  ],
-  "starts": [
-    {"name": "Walk up to it", "does": "They haven't noticed you, so you plan an opener. It is often strong enough to win: in nine fights you spent 13 to 181 seconds preparing.", "suits": "Pillars, a camp, short walls", "sure": "played"},
-    {"name": "Time to make ready", "does": "A count, then they come. Lets you build a defence, so it only makes sense where there is something to defend. Built into One door; the scripts don't prepare, so nothing is known yet.", "suits": "One door, a narrow gap, a stone", "sure": "idea"},
-    {"name": "Straight in", "does": "They are already coming. Tests what you do by reflex.", "suits": "Two doors, shut in, open ground", "sure": "played"},
-    {"name": "Low, from another fight", "does": "Spent runes and Concentration. Turns an easy fight into a question of what is left.", "suits": "Somewhere to fall back to", "sure": "measured"}
-  ],
-  "next": [
-    "Three indoor fights are built to be played: One door (20 seconds to make ready), Two doors (straight in) and Between the pillars (you walk up to it). A script at your level wins 12, 11 and 9 of 12 today, and 8, 10 and 5 of 12 by New combat. Your ratings decide whether the three cards above are right.",
-    "Two fights with a place that makes you stronger are built too: in one it lies open to bows before two walls, in the other it moves on every 12 seconds.",
-    "Then a way you can open at a cost, in the room with one door, so giving up the door is a plan and not a loss."
+  [
+   "One good rule can carry a fight.",
+   "A stone to hold and kegs that run at you got fun 4 each, alone. Kegs and bones asks for three things at once and was hard as well as fun. Two rules that don't pull against each other got 3."
   ]
+ ],
+ "rows": [
+  [
+   "open",
+   "Open ground"
+  ],
+  [
+   "gap3",
+   "Narrow gap"
+  ],
+  [
+   "flanked",
+   "Gap with a way round"
+  ],
+  [
+   "corridor",
+   "Passage"
+  ],
+  [
+   "ends",
+   "Passage, both ends"
+  ],
+  [
+   "door",
+   "Room, one door"
+  ],
+  [
+   "doors",
+   "Room, two doors"
+  ],
+  [
+   "shut",
+   "Shut in with them"
+  ],
+  [
+   "pillars",
+   "Hall with pillars"
+  ],
+  [
+   "refuge",
+   "Yard to fall back to"
+  ],
+  [
+   "cover",
+   "Short walls"
+  ]
+ ],
+ "cols": [
+  [
+   "small",
+   "Goblins",
+   "goblin"
+  ],
+  [
+   "archers",
+   "Archers",
+   "archer"
+  ],
+  [
+   "mixed",
+   "Shields, bows",
+   "shieldbearer"
+  ],
+  [
+   "brutes",
+   "Brutes",
+   "brute"
+  ],
+  [
+   "menders",
+   "Brutes, healer",
+   "healer"
+  ],
+  [
+   "cult",
+   "Sun cult",
+   "cult-bruiser"
+  ],
+  [
+   "knights",
+   "Knights, skeletons",
+   "dead-knight"
+  ],
+  [
+   "necromancer",
+   "Necromancer, knight",
+   "necromancer"
+  ]
+ ],
+ "why": {
+  "small": "One burst takes them before the ground matters. Use them to fill a room, not to make it hard.",
+  "brutes": "In the open you walk away from a brute. Here you can't for long.",
+  "archers": "Walls cut their view, so fewer of them shoot at once.",
+  "archers:ends": "Nothing between you and the row at either end, so the walls don't help.",
+  "archers:door": "They shoot in through the door, and you can't spread them out.",
+  "archers:shut": "They are in the room with you, and nothing stands between.",
+  "knights": "They take a whole burst and charge. What counts is room to step aside.",
+  "knights:door": "They come in by the door you meant to hold.",
+  "menders": "He keeps the brutes up while you run out of room.",
+  "menders:refuge": "The brutes stand in the only way out, and he heals them from behind.",
+  "cult": "Six quick ones and a bruiser who charges, with two priests behind. In a closed room you get no distance from the charge.",
+  "mixed:gap3": "Fewer of the bows see you at once.",
+  "mixed:door": "",
+  "mixed:pillars": "",
+  "mixed": "The shields hide the bows. Most ground changes little, because the shields are in the way anywhere.",
+  "necromancer": "Hard everywhere. Getting to him matters more than where you fight."
+ },
+ "hold": [
+  [
+   "Stand in it",
+   "Your body fills a gap 3 steps wide. The flame sword's charge carries you out of it, so that one fights the doorway."
+  ],
+  [
+   "Shut it",
+   "A wall or a shield across it buys seconds, and splits a crowd so you can take one half at a time. That is what you did, with a shield of fire."
+  ],
+  [
+   "Let them bunch up",
+   "Stand back and burst the crowd in the opening. Indoors the walls stop your spells, so you have to aim through it."
+  ],
+  [
+   "Leave something in it",
+   "Runes on the floor, an aura, a turret. Not tried."
+  ]
+ ],
+ "breach": [
+  [
+   "brute",
+   "Brute: walks in.",
+   "He takes a whole burst and keeps coming. Two of them cost about the same at a gap as in the open, and more than twice as much where you can't back away: among pillars, or in a small yard."
+  ],
+  [
+   "dead-knight",
+   "Dead knight: charges in.",
+   "Costs as much at a gap as in the open. The most reliable way to break a hold."
+  ],
+  [
+   "shieldbearer",
+   "Shieldbearer: soaks it up.",
+   "Goes first and takes what you meant for the crowd behind."
+  ],
+  [
+   "archer",
+   "Archer: shoots through.",
+   "Only from straight in front. Step aside and he has to come to you."
+  ],
+  [
+   "healer",
+   "Healer: keeps the front standing.",
+   "Out of sight behind the wall, so waiting costs you."
+  ],
+  [
+   "skeleton",
+   "Skeleton: leaps past.",
+   "Lands behind whoever blocks. They die so fast that it hasn't mattered yet."
+  ],
+  [
+   "grabber",
+   "Grabber: pulls you out.",
+   "The one who stands in the gap is the one he wants."
+  ],
+  [
+   "keg",
+   "Powder runner: blows it up.",
+   "Hits everybody in the narrow place, you or them."
+  ]
+ ],
+ "ground": [
+  {
+   "id": "open",
+   "name": "Open ground",
+   "says": "You can always walk away, so nearly everything can be solved by running in circles.",
+   "with": "Archers standing apart, or enemies who come from all round.",
+   "bad": "More of the same enemy. It gets longer and not harder.",
+   "cost": "The choice to run has to be taken away by who comes, not by where you are.",
+   "played": "A crowd in the open: 1 and 2 for fun. \"They can't get to me, so it just becomes a larger grind.\" Goblins who surround you didn't change that: \"I can still easily do it.\"",
+   "sure": "played",
+   "films": [
+    "open:mixed",
+    "open:goblins"
+   ],
+   "size": "No walls.",
+   "play": [
+    "crowd-open"
+   ]
+  },
+  {
+   "id": "gap3",
+   "name": "A narrow gap",
+   "says": "They reach you a few at a time and from one side, so you get to feel clever.",
+   "with": "Crowds of goblins. Archers only with shields and a healer in front of them, to make you come out.",
+   "bad": "Archers alone, who do half their harm here.",
+   "cost": "Against most enemies it is no easier and no harder than open ground. It is worth it for how it feels.",
+   "played": "The same crowd got fun 2 in the open and 3 at a gap. \"The narrow gap helped make me feel more clever\", but you didn't need it.",
+   "sure": "played",
+   "films": [
+    "gap3:mixed",
+    "gap3:goblins",
+    "gap3:archers"
+   ],
+   "size": "3 steps wide. At 5 it still helps, at 8 it plays like open ground.",
+   "much": "Two dead knights, who come through as if it weren't there.",
+   "play": [
+    "crowd-gap"
+   ]
+  },
+  {
+   "id": "flanked",
+   "name": "A gap with a way round",
+   "says": "The gap holds until the second group comes round the end of the wall.",
+   "with": "Two players: one holds, one watches the side. That is an idea, the table is one wizard.",
+   "bad": "Small ones, who die before the way round matters.",
+   "cost": "The second group needs something to announce it, or it only feels unfair.",
+   "sure": "measured",
+   "films": [
+    "flanked:mixed",
+    "flanked:brutes"
+   ],
+   "size": "A gap of 5 steps. Half of them walk round the end, 13 steps to the side.",
+   "played": "The way round in the first drawing was \"probably too short\", and you have to have \"some technique for the stragglers\"."
+  },
+  {
+   "id": "corridor",
+   "name": "A passage",
+   "says": "Nobody gets round you, and everybody stands in a line for one spell.",
+   "with": "Something slow and sturdy that you have to burn down while you back away. Spells that go far in a line.",
+   "bad": "Archers alone. Only the first two can see you.",
+   "cost": "There is one plan, to back off and blast, and it needs an end to back into. Nobody has played it.",
+   "sure": "measured",
+   "films": [
+    "corridor:brutes",
+    "corridor:archers"
+   ],
+   "size": "6 steps wide, 17 long, walls of a building."
+  },
+  {
+   "id": "ends",
+   "name": "A passage with both ends taken",
+   "says": "You have to turn your back on somebody. This is where you have to shut one side.",
+   "with": "Archers at one end and runners at the other.",
+   "cost": "Very hard without time to make ready.",
+   "played": "You played an outdoor cousin, A lane between rocks: hard 4, fun 4. You held one end with a shield and froze the archers at the other. You could have Blinked out and chose not to, so indoors it will be harder.",
+   "sure": "near",
+   "films": [
+    "ends:archers",
+    "ends:knights"
+   ],
+   "size": "The same passage, half of them at each end.",
+   "much": "Two dead knights. The script won half of those, against nine in ten in the open.",
+   "play": [
+    "the-lane",
+    "open-ends"
+   ]
+  },
+  {
+   "id": "door",
+   "name": "A room with one door",
+   "says": "You know where they come from. Once the door is lost you can't leave.",
+   "with": "Brutes and a healer, and a few seconds to make ready.",
+   "bad": "Small ones alone. They pile up in the door and die there.",
+   "cost": "Hiding must not win, so something has to break the hold: a brute, a hatch, a clock.",
+   "played": "You played a bigger one, The guard post: \"quite hard\". You lost the door and got boxed in, then won by \"stepping back to recover\".",
+   "sure": "near",
+   "films": [
+    "door:brutes",
+    "door:menders"
+   ],
+   "size": "22 by 13 steps, a door of 5.",
+   "much": "Two dead knights. The script won four in ten.",
+   "play": [
+    "one-door",
+    "guard-post"
+   ]
+  },
+  {
+   "id": "doors",
+   "name": "A room with two doors",
+   "says": "No direction is safe to burst, and the middle is the worst place to stand.",
+   "with": "Two groups that want different answers, such as bows at one door and a brute at the other.",
+   "bad": "The same enemies at both doors. Then it is one fight twice.",
+   "cost": "You need to see which door is the worse one before you choose.",
+   "sure": "measured",
+   "films": [
+    "doors:brutes",
+    "doors:knights"
+   ],
+   "size": "The same room, the second door in its side.",
+   "much": "Two dead knights. They cost half as much again as in the open.",
+   "play": [
+    "two-doors"
+   ]
+  },
+  {
+   "id": "shut",
+   "name": "Shut in with them",
+   "says": "No door to hold and no way out. They are round you within seconds.",
+   "with": "One or two big ones. Whom you kill first decides where you can stand.",
+   "bad": "A crowd of goblins, which one burst clears.",
+   "cost": "It takes running away from you, so keep it short or give the room something to hide behind.",
+   "sure": "measured",
+   "films": [
+    "shut:brutes",
+    "shut:goblins"
+   ],
+   "size": "22 by 25 steps, no doors.",
+   "much": "Two dead knights. The script won about half, as in most closed rooms."
+  },
+  {
+   "id": "pillars",
+   "name": "A hall with pillars",
+   "says": "Something to keep between you and the bows. It also stops you from backing away in a straight line.",
+   "with": "Archers together with one brute, so standing still behind a pillar stops being safe.",
+   "bad": "Archers alone.",
+   "cost": "Pillars don't stop a charge: dead knights cost as much with them as without.",
+   "sure": "measured",
+   "films": [
+    "pillars:archers",
+    "pillars:knights"
+   ],
+   "size": "The closed room with four pillars, each 1.6 steps wide.",
+   "much": "Two brutes, who cost more than twice what they do in the open, since there is nowhere to walk to. Or a necromancer with a knight beside him.",
+   "play": [
+    "the-pillars"
+   ]
+  },
+  {
+   "id": "refuge",
+   "name": "Somewhere to fall back to",
+   "says": "You start in the open and can give it up for a walled yard: one side to watch and no way out.",
+   "with": "Waves, so there is a moment to decide in.",
+   "bad": "Goblins, who never drive you into it. Archers alone, who do less harm here than in the open.",
+   "cost": "Falling back must buy time and not safety.",
+   "played": "In the guard post, falling back was what won it: \"In this one I was able to save it by retreating.\"",
+   "sure": "near",
+   "films": [
+    "refuge:mixed"
+   ],
+   "size": "A yard of 16 by 9 steps, a way in of 5.",
+   "much": "Brutes. They follow you in, and then the yard is a closed room.",
+   "play": [
+    "guard-post"
+   ]
+  },
+  {
+   "id": "cover",
+   "name": "Short walls on open ground",
+   "says": "Cover from bows that you and they can both walk round.",
+   "with": "Archers on two sides, so no wall covers you from all of them.",
+   "bad": "Archers on one side.",
+   "cost": "Outdoors your bursts go through the stones and arrows don't, so cover favours you twice.",
+   "played": "Six bows among stones: 1 for fun, against 2 without the stones. \"I could more or less just hide behind one rock and it blocked all of them.\" Archers have since learnt to walk round a rock.",
+   "sure": "played",
+   "films": [
+    "cover:archers",
+    "cover:brutes"
+   ],
+   "size": "Four walls, 5 to 6 steps long.",
+   "play": [
+    "bows-stones"
+   ]
+  }
+ ],
+ "families": [
+  {
+   "name": "Stay, or go?",
+   "says": "They tie you to a spot, which ends the running in circles without a single wall.",
+   "pieces": [
+    {
+     "id": "stone",
+     "name": "A stone to hold",
+     "does": "You win by standing near it while it charges.",
+     "with": "A start that is slow and then ramps up. Kegs, because they come to where you must be.",
+     "tradeoff": "Everybody knows where you will be. Give the archers cover, and not yourself.",
+     "said": "Hard 2, fun 4. \"Probably needs to be a lot longer.\"",
+     "sure": "played",
+     "fights": "Hold the stone. Two longer ones wait: The long stone, The bare stone"
+    },
+    {
+     "id": "ring",
+     "name": "A ring that makes you stronger",
+     "does": "Inside it you hit two and a half times as hard. Step out to live.",
+     "with": "Bows that can see into it. Knights, who are worth the extra harm.",
+     "tradeoff": "At twice the harm nobody should bother, at three times it isn't a choice.",
+     "sure": "measured",
+     "fights": "The bright ring, The ring moves on"
+    }
+   ]
+  },
+  {
+   "name": "This now, or that first?",
+   "says": "They put a clock on the fight. Three different clocks at once made the hardest fight you liked.",
+   "pieces": [
+    {
+     "id": "kegs",
+     "name": "Powder runners",
+     "does": "A goblin with a lit keg runs at you. Shoot him far away, or among his friends.",
+     "with": "Skeletons or a stone: anything that already takes your spells.",
+     "tradeoff": "They must come from off the screen or out of a door. One that appears beside you \"did not feel fun\".",
+     "said": "Hard 2, fun 4. Pack after pack \"stretched my resource regeneration a lot\".",
+     "sure": "played",
+     "fights": "Powder runners, Kegs and bones, The long stone"
+    },
+    {
+     "id": "callers",
+     "name": "Callers of the dead",
+     "does": "What you killed gets up again until you reach the one who calls.",
+     "with": "Something urgent in front of him, and a wall or knights in between.",
+     "tradeoff": "Dead knights who get up again are too much: the script won 1 of 12.",
+     "said": "Kegs and bones: hard 5, 5 and 4, fun 4 all three times.",
+     "sure": "played",
+     "fights": "Two callers, Kegs and bones"
+    },
+    {
+     "id": "drum",
+     "name": "A war drum",
+     "does": "More of them come for as long as it stands.",
+     "with": "A brute near it, so going in costs something.",
+     "tradeoff": "You decide: go in behind their line, or stay out and face them at their best.",
+     "said": "Hard 2, fun 3.",
+     "sure": "played",
+     "fights": "A drum in the village"
+    },
+    {
+     "id": "hatch",
+     "name": "A hatch in the floor",
+     "does": "It rattles for four seconds, then they climb up inside the room you hold.",
+     "with": "A door that is being held too well.",
+     "tradeoff": "Without the rattle it is only a trick.",
+     "sure": "near",
+     "fights": "The guard post"
+    }
+   ]
+  },
+  {
+   "name": "Where can I still stand?",
+   "says": "They change how much ground there is while the fight goes on.",
+   "pieces": [
+    {
+     "id": "hedge",
+     "name": "A hedge that closes in",
+     "does": "A ring of thorns shrinks round you. Cut a hole for now, or kill the one who sings it.",
+     "with": "A singer who stands out of reach, and enemies who push you toward the thorns.",
+     "tradeoff": "It needs an answer that is cheap and one that lasts. You liked having both.",
+     "said": "In Empty hands in the ring: hard 3, fun 3. The singer died at once.",
+     "sure": "played",
+     "fights": "Empty hands in the ring, The closing hedge, Sung from outside"
+    },
+    {
+     "id": "volleys",
+     "name": "Arrows on marked ground",
+     "does": "A patch lights up, and arrows land on it a moment later.",
+     "with": "A stone to hold, since leaving has to cost something.",
+     "tradeoff": "At 1.3 seconds of warning \"it was mostly luck if they hit or not\". It is 1.8 now, not played.",
+     "said": "With the stone: hard 2, fun 3.",
+     "sure": "played",
+     "fights": "Volleys, The stone under fire"
+    },
+    {
+     "id": "roof",
+     "name": "A roof that comes down behind you",
+     "does": "Your idea: a long passage with branches that collapses from left to right, so standing still isn't a plan.",
+     "with": "A wall you have to bang down while they keep coming, so you choose between the wall and the pressure. A short side path with something worth having.",
+     "tradeoff": "You have to see how far behind you the fall is, or there is nothing to decide: a number at the edge of the screen says how many seconds you have. A few goblins at a wall you can break are no threat.",
+     "sure": "measured",
+     "fights": "Out of the mine",
+     "said": "Of the first try, from its recording: \"a very bad attempt\". It should be dimly lit and shake, with things \"collapsing as you walk past them\"."
+    },
+    {
+     "id": "opens",
+     "name": "A wall that gives way",
+     "does": "The room gets bigger halfway, and more of them stand on the other side.",
+     "with": "A room that you have just learnt to hold.",
+     "tradeoff": "Cracks or a sound have to announce it, or it is only a surprise.",
+     "sure": "idea",
+     "fights": "Can be built today: a door that opens at a given second, or once few are left"
+    }
+   ]
+  },
+  {
+   "name": "Worth the walk?",
+   "says": "They pay you to go somewhere you would rather not.",
+   "pieces": [
+    {
+     "id": "light",
+     "name": "Lights that bring runes back",
+     "does": "A near light gives a little and a far one a lot. You choose when to cross.",
+     "with": "Long fights that drain you, and a line of enemies between the lights.",
+     "tradeoff": "The far one has to be worth a fight on the way.",
+     "sure": "measured",
+     "fights": "From light to light"
+    },
+    {
+     "id": "boon",
+     "name": "Power lying on the ground",
+     "does": "Walk over it and you hit harder, take less, run faster or heal for some seconds.",
+     "with": "A bad place to stand: in sight of the bows, or past the brute.",
+     "tradeoff": "Short enough that you take it for a reason. If you always want it, it is only a detour.",
+     "sure": "idea",
+     "fights": "Can be built today. All five kinds exist, and no fight uses them yet"
+    },
+    {
+     "id": "motes",
+     "name": "Runes dropped on the ground",
+     "does": "The dead leave runes, and yours come back slowly.",
+     "with": "Nothing, as it is.",
+     "tradeoff": "It was meant to pull you forward and it was a chore.",
+     "said": "\"Very annoying more than fun\", in Empty hands in the ring. Dropped in this form.",
+     "sure": "played",
+     "fights": "Empty hands in the ring, Runes where they fall"
+    }
+   ]
+  },
+  {
+   "name": "Is this door worth it?",
+   "says": "Doors and walls that you can spend, or make them spend.",
+   "pieces": [
+    {
+     "id": "post",
+     "name": "A door you walk back through",
+     "does": "It stands shut. You pass one way, and nobody and no spell follows until a brute breaks it.",
+     "with": "Two rooms in a row, each a little worse to hold.",
+     "tradeoff": "It buys about fifteen seconds. Hiding behind two of them still lost, after 43.",
+     "said": "You asked for it: \"something closed that you could just retreat through\".",
+     "sure": "measured",
+     "fights": "The guard post"
+    },
+    {
+     "id": "gate",
+     "name": "A way you can open",
+     "does": "Fallen rock to shoot through, a bar to lift or a tunnel to dig free. Seconds and runes now, for a shorter way, an exit or a flank.",
+     "with": "Enemies who keep coming while you work at it.",
+     "tradeoff": "Only worth it if the seconds hurt and a crowd comes up right beside it, so every spell on the rock is one not on them. A script that shot only the rock never got out, in 24 tries.",
+     "sure": "measured",
+     "fights": "Out of the mine. A door that opens when you stand by a thing can be built today"
+    },
+    {
+     "id": "load",
+     "name": "Something to set off",
+     "does": "Barrels by the door, a load on a chain. Lure them under it.",
+     "with": "Brutes, who are slow and worth it.",
+     "tradeoff": "One use. If it is always the best opening, it is a chore.",
+     "sure": "idea",
+     "fights": "Can be built today: stand by a thing, and the ground there blows up"
+    }
+   ]
+  }
+ ],
+ "enemies": [
+  {
+   "id": "goblin",
+   "name": "Goblin",
+   "job": "Takes your room",
+   "asks": "One good burst.",
+   "use": "For feeling powerful, or to cover somebody worse. More of them don't make it hard: 16 cost a fifth of a health bar on any ground.",
+   "kind": "swarmer"
+  },
+  {
+   "id": "skeleton",
+   "name": "Skeleton",
+   "job": "Takes your room, fast",
+   "asks": "To act now. It leaps, so walls and sniping don't keep it off.",
+   "use": "The pressure at the start, while something slower gets going.",
+   "said": "\"They don't allow you to just set up walls and snipe.\"",
+   "kind": "skeleton"
+  },
+  {
+   "id": "archer",
+   "name": "Archer",
+   "job": "Hurts from afar",
+   "asks": "To keep moving, or to find cover.",
+   "use": "Apart and on two sides. Four standing together die to one burst; four apart did ten times the harm.",
+   "said": "\"Currently probably the hardest enemy. Not pound for pound.\"",
+   "kind": "caster"
+  },
+  {
+   "id": "shieldbearer",
+   "name": "Shieldbearer",
+   "job": "Blocks your target",
+   "asks": "To get round him.",
+   "use": "Only in front of somebody. With bows behind he makes them about twice as dangerous.",
+   "said": "\"Shields don't do much if they're not blocking anyone.\"",
+   "kind": "shieldbearer"
+  },
+  {
+   "id": "brute",
+   "name": "Brute",
+   "job": "Hurts up close",
+   "asks": "Distance, which is why he needs walls.",
+   "use": "Indoors, or with your way back closed. In the open you walk away from him: 3.4 steps a second against your 5.5.",
+   "said": "\"Isn't very challenging unless you get trapped/cornered/surrounded.\"",
+   "kind": "brute"
+  },
+  {
+   "id": "dead-knight",
+   "name": "Dead knight",
+   "job": "Makes you react",
+   "asks": "To step aside in time, and not to be greedy.",
+   "use": "One is plenty. Two in a closed room beat the script half the time.",
+   "said": "\"They really dominate the pace of the fight.\"",
+   "kind": "dead-knight"
+  },
+  {
+   "id": "cult-bruiser",
+   "name": "Cult bruiser",
+   "job": "Makes you react",
+   "asks": "The same, a little slower.",
+   "use": "With cultists round him and a priest behind.",
+   "kind": "cult-bruiser"
+  },
+  {
+   "id": "grabber",
+   "name": "Grabber",
+   "job": "Takes your escape",
+   "asks": "To kill him first, or to stay out of his reach.",
+   "use": "Seldom, and one at a time.",
+   "said": "\"You would get tired of like kind of having your body taken over the way this enemy does if it happens too much.\"",
+   "kind": "grabber"
+  },
+  {
+   "id": "healer",
+   "name": "Healing shaman",
+   "job": "Strengthens the others",
+   "asks": "To reach the back.",
+   "use": "Behind brutes and out of sight. Behind goblins he does nothing.",
+   "kind": "shaman"
+  },
+  {
+   "id": "necromancer",
+   "name": "Necromancer",
+   "job": "Gets worse with time",
+   "asks": "To get to him before the second wave.",
+   "use": "With skeletons only, and something in front of him. With a dead knight beside him it is a hard fight on any ground.",
+   "kind": "necromancer"
+  },
+  {
+   "id": "drummer",
+   "name": "Drummer",
+   "job": "Strengthens the others",
+   "asks": "Whether to go in for him.",
+   "use": "Beside a brute, where a faster brute matters.",
+   "said": "\"It forces you to make some strategic decision.\"",
+   "kind": "drummer"
+  },
+  {
+   "id": "fire-shaman",
+   "name": "Fire shaman",
+   "job": "Takes your room",
+   "asks": "To leave by another side.",
+   "use": "Not for the harm: he cost about as much as his goblins would without him, in the open and in a passage. For changing where you stand.",
+   "kind": "shaman"
+  }
+ ],
+ "arrive": [
+  [
+   "From one side",
+   1,
+   "The easiest. You always know where to run."
+  ],
+  [
+   "From two sides",
+   1.4,
+   "Worst with archers and goblins mixed."
+  ],
+  [
+   "From all round",
+   1.9,
+   "You have to break out before you can fight."
+  ]
+ ],
+ "arrivals": [
+  [
+   "Archers apart, not together",
+   "Four of them a few steps apart did ten times the harm of four in a bunch. It is the cheapest way to make a fight harder."
+  ],
+  [
+   "Waves 16 seconds apart",
+   "Half as many fights were lost as with everybody at once. At 8 seconds apart nothing changes. Make each wave different: identical ones had \"nothing new to absorb\"."
+  ],
+  [
+   "Let them be found",
+   "When you walk up and prepare, a fight gets one to three steps easier. Your opening is often the best part."
+  ],
+  [
+   "Coming when you are drained",
+   "Empty runes turn an easy fight into a question of what is left. Built, not played."
+  ]
+ ],
+ "worked": [
+  {
+   "name": "Kegs and bones",
+   "score": "Hard 5, 5, 4 and fun 4 each time",
+   "parts": "Skeletons, powder runners, two callers, open ground",
+   "why": "Three clocks at once: the skeletons now, the keg in five seconds, the callers for as long as you let them. It was hard and you still wanted another go.",
+   "good": true
+  },
+  {
+   "name": "A lane between rocks",
+   "score": "Hard 4, fun 4",
+   "parts": "Runners at one end, archers at the other",
+   "why": "Each end wanted another answer, so you split your spells: a shield for one, frost for the other.",
+   "good": true
+  },
+  {
+   "name": "They have not seen you",
+   "score": "Hard 4, fun 4",
+   "parts": "A camp, time to make ready",
+   "why": "The opening was yours to plan, and it wasn't enough to win.",
+   "good": true
+  },
+  {
+   "name": "Hold the stone, Powder runners",
+   "score": "Hard 2, fun 4, both",
+   "parts": "Goblins, a few archers and one rule each",
+   "why": "One clear thing to do that isn't killing everybody. Both could be a good deal harder.",
+   "good": true
+  },
+  {
+   "name": "The stone under fire, Empty hands in the ring",
+   "score": "Hard 2 and 3, fun 3",
+   "parts": "Two rules each",
+   "why": "The second rule didn't pull against the first. Arrows landed by luck, and the runes were a chore.",
+   "good": false
+  },
+  {
+   "name": "A goblin crowd, step 3",
+   "score": "Hard 2, fun 1",
+   "parts": "38 small ones, open ground",
+   "why": "One question, asked 38 times.",
+   "good": false
+  },
+  {
+   "name": "Six bows among stones",
+   "score": "Hard 1, fun 1",
+   "parts": "Archers on one side, stones in the middle",
+   "why": "The ground answered the only question the enemies asked.",
+   "good": false
+  }
+ ],
+ "next": [
+  {
+   "name": "The storeroom",
+   "feel": "Clever",
+   "film": "door:brutes",
+   "ground": "A room with one door",
+   "who": [
+    "brute",
+    "brute",
+    "goblin",
+    "healer"
+   ],
+   "piece": "Barrels beside the door, to set off once",
+   "how": "Hold the door until the brutes stand in it, then blow it. The healer out of sight makes waiting a bad plan.",
+   "risk": "If the barrels kill the brutes outright, the fight is over after ten seconds.",
+   "guess": "Hard 3, fun 4",
+   "no": "Standing outside and bursting them on the way in. You start inside, and they are already at the door.",
+   "first": true
+  },
+  {
+   "name": "The side gate",
+   "feel": "Together, for two",
+   "film": "flanked:mixed",
+   "ground": "A gap with a way round",
+   "who": [
+    "shieldbearer",
+    "archer",
+    "archer",
+    "skeleton"
+   ],
+   "piece": "A gate on the side that rattles and gives way after 20 seconds",
+   "how": "One holds the gap. The other has to choose between helping and being at the gate in time.",
+   "risk": "The one in front takes three times the harm of the one behind, so they should want to swap.",
+   "guess": "Hard 3, fun 4",
+   "no": "Both at the gap, until the gate gives way behind them."
+  },
+  {
+   "name": "The load on the chain",
+   "feel": "Tested",
+   "film": "ends:knights",
+   "ground": "A passage with both ends taken",
+   "who": [
+    "dead-knight",
+    "skeleton",
+    "archer"
+   ],
+   "piece": "A chain by the wall. Three seconds at it drop a load and shut one end for good",
+   "how": "Three seconds is a long time with a knight coming. Then it is a fair fight at one end.",
+   "risk": "Everybody will pull it first. The knight has to be close enough to make that a mistake.",
+   "guess": "Hard 4, fun 4",
+   "no": "Pulling the chain at once, with the knight still close."
+  }
+ ],
+ "ask": [
+  [
+   "Is a door worth holding?",
+   "The script never prepares and gives up a door too easily. You do neither. Play One door, then Two doors."
+  ],
+  [
+   "Does a closed room feel tense, or only cramped?",
+   "You liked being more limited in the barrow. Play Between the pillars, which is the hardest of the three for the script."
+  ],
+  [
+   "Do you go into the ring?",
+   "At two and a half times the harm the numbers say it is an even choice. Play The bright ring."
+  ]
+ ],
+ "how": [
+  "The table comes from a scripted wizard at about your level, by the rules of New combat: enemies surround you, casters have one job each, and a Blink stops at walls. It played every mix {n} times on every ground, in two rounds with different starts. An arrow is shown only where both rounds agree and the gap is bigger than luck.",
+  "The script aims well but holds a place badly and never prepares. At the stone it lost 2.8 health bars where you lost 0.2. So trust the table for what is harder than what, and not for how hard.",
+  "Words in quotes and ratings from 1 to 5 are yours. Most are from before enemies learnt to surround you, so the open-ground ones may be a little low by now.",
+  "One step is the game's unit of length. You walk 5.5 steps a second, and you are 1.8 tall. Outdoors a burst goes through rocks; the walls of a building stop it."
+ ],
+ "company": {
+  "small": "16 goblins, or 10 skeletons, or 8 goblins and 2 grabbers",
+  "archers": "6 archers standing apart",
+  "mixed": "2 shieldbearers, 6 goblins, 4 archers",
+  "brutes": "2 brutes, 6 goblins",
+  "menders": "2 brutes, 6 goblins, a healer",
+  "cult": "A bruiser, 6 cultists, 2 priests",
+  "knights": "2 dead knights, 6 skeletons",
+  "necromancer": "A necromancer, a dead knight, 6 skeletons"
+ },
+ "holdsays": "Left alone, the script backs off and picks them off as they come. Told to keep going back into a gap 3 steps wide, it is done in little more than half the time and pays for it: 33 seconds and 0.45 health bars against shields and bows, where backing off takes about 57 seconds and 0.3. So holding costs health and wins you time. It is worth it when something else is running out.",
+ "groundless": "Not measured yet: water, which soaks and slows; bridges; thorns, which stop even a Blink but can be burnt; and ground that opens up or falls away during the fight. Slopes only look different.",
+ "piecesays": "Sorted by the question they put to you. One is enough for a good fight. A second only helps if it pulls you the other way. None of them has been measured against each kind of enemy or ground yet, so the advice here is ours.",
+ "others": "Also in the game, and not in the table: the fire shaman (measured, and no ground clearly changes him), the brute with a rider (the strongest single enemy tested), the ballista (dangerous from the first second), the wheel bearer (a shieldbearer with a bigger shield), the beekeeper (one is nothing, three hurt), the hedge boar and the rootwalker.",
+ "arrivesays": "The bar is the harm they do, with one side as 1. Measured with an older and simpler script, before enemies surrounded you by themselves, so the gaps are probably smaller now.",
+ "many": [
+  [
+   "Hard 1 to 2",
+   "12 goblins, 2 shieldbearers and a brute",
+   "One group from one side, in the open. Even 29 goblins, 6 shieldbearers and 3 brutes got no more than a 2."
+  ],
+  [
+   "Hard 3",
+   "20 goblins, 4 brutes and 8 archers, in four waves",
+   "Or 23 archers and 8 goblins at once."
+  ],
+  [
+   "Hard 4",
+   "A brute, a shieldbearer, 2 goblins and 3 archers",
+   "Seven enemies, with both ends of a lane taken. Or 5 archers apart with 2 grabbers and 2 goblins."
+  ],
+  [
+   "Hard 5",
+   "2 callers, 5 skeletons, 6 kegs and 4 goblins",
+   "The kegs come after the rest, a few at a time."
+  ]
+ ],
+ "manysays": "Your ratings, with who was there. Where they stood did more than how many they were: seven enemies got a 4 and 38 got a 2.",
+ "two": [
+  [
+   "Add three for every four",
+   "Against the same enemies each of two players loses a third of what one does alone. About three more for every four makes up for it. More goblins hardly help: add the ones who last."
+  ],
+  [
+   "Somebody is in front",
+   "With one wizard in front and one helping, the front one lost 0.76 health bars and the other 0.22. So give them a reason to swap."
+  ],
+  [
+   "Two places at once",
+   "A way round, two doors, a stone and a caller. Something that one person can't watch is what makes it a fight for two. An idea: nobody has measured it."
+  ]
+ ],
+ "nextsays": "Proposals, in the order we'd build them. Nobody has built them, and the guesses are only that."
 }

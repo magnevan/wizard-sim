@@ -71,8 +71,8 @@ export interface KitBatch {
 }
 
 const own = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k);
-/** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs). */
-const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile') || copies(m);
+/** Whether a material's shader is the stock one (so an instance matrix in the vertex stage is all it needs), or reckons with that matrix itself (marked-model.ts). */
+const plain = (m: THREE.Material) => !own(m, 'onBeforeCompile') || copies(m) || !!m.userData.marks;
 /** Whether a material's shader must have each copy's own space, however few there are (an old tree's trunk: tall-trunk.ts). */
 const copies = (m: THREE.Material) => !!m.userData.trunk;
 

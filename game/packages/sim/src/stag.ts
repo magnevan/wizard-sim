@@ -17,7 +17,7 @@ import { ARCH } from './archetypes';
 import { THING, carriedBy, moveThing } from './carry';
 import { canAct } from './cast';
 import { WALL } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL, N_EL } from './elements';
 import { strike } from './enemies';
 import { angleDiff, len } from './geom';
@@ -222,7 +222,7 @@ export function herdLooks(w: World, x: number, y: number): void {
 
 /** Steps animal k toward a point. True once it is there. */
 function goes(w: World, k: number, x: number, y: number, speed: number): boolean {
-  const dx = x - at(w, k, P.x), dy = y - at(w, k, P.y), d = len(dx, dy), step = speed / 60;
+  const dx = x - at(w, k, P.x), dy = y - at(w, k, P.y), d = len(dx, dy), step = (speed * BODY.pace) / 60;
   if (d > 1e-6) {
     const u = Math.min(1, step / d);
     if (d > step * 0.5) turns(w, k, x, y);
@@ -280,7 +280,7 @@ export function runsOver(w: World, src: number, x: number, y: number, ux: number
 
 /** A tick of animal k's run: through whoever is on its line, and the stag into what is hard. */
 function charge(w: World, k: number): void {
-  const st = w.stag!.state, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = STAG.speed / 60;
+  const st = w.stag!.state, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = (STAG.speed * BODY.pace) / 60;
   if (d <= step) { does(w, k, DEER_DOES.runs); return; }
   const ux = dx / d, uy = dy / d;
   // a wall somebody raised: the others are only smoke, and end there
@@ -419,11 +419,11 @@ function tickStag(w: World, land: StagLand): void {
     if (!land.out(w)) return;
     // (with the antlers here they stand and look, and turn on whoever comes in among the stones; without them they only run round, and round whoever is there)
     if (land.begins(w)) { if (near(w, m.x, m.y) < STAG.begins) { const was = w.stag!.at.slice(); startStag(w, 0); if (land !== ROOM) { w.stag!.at.set(was); w.stag!.at[A.share] = 1; } } return; }
-    w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
+    w.stag!.at[A.base] = (w.stag!.at[A.base] + (STAG.runs * BODY.pace) / 60 / (2 * Math.PI * STAG.ring)) % 1;
   }
   // (once the stag kneels, the others stand round it and look on)
   const runs = st[S.phase] === STAG_PHASE.fight;
-  if (runs && of(w, 0, D.does) !== DEER_DOES.lies) w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
+  if (runs && of(w, 0, D.does) !== DEER_DOES.lies) w.stag!.at[A.base] = (w.stag!.at[A.base] + (STAG.runs * BODY.pace) / 60 / (2 * Math.PI * STAG.ring)) % 1;
   workAdd('stag', STAG.herd);
   if (runs) {
     st[S.gone] = near(w, m.x, m.y) > STAG.leaves ? st[S.gone] + 1 : 0;

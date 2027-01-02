@@ -11,7 +11,7 @@
  *
  * attackK() gives a body its pose (RigState.atk, art/rig-state.ts); hitT() times the model's attack clip.
  */
-import { AI, ARCH, ARCHETYPES, charging, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BODY, ARCHETYPES, charging, windupOf, type World } from '@wizard-sim/sim';
 
 /** Per archetype, seconds: how long the strike pose is held, then how long the recovery takes. */
 const BEATS: Record<number, { hold: number; rec: number }> = {
@@ -47,7 +47,7 @@ export function attackK(w: World, i: number): number {
  * their clips at their own speed against this, so the contact frame lands on the hit (the grabber's dash holds it).
  */
 export function hitT(w: World, i: number): number {
-  const b = w.bodies, ai = b.ai[i], c = ARCHETYPES[b.arch[i]].charge, runs = c && (ai === AI.dash || charging(w, i)) ? c.time / b.speedMult[i] : 0; // a charge ends in the blow
+  const b = w.bodies, ai = b.ai[i], c = ARCHETYPES[b.arch[i]].charge, runs = c && (ai === AI.dash || charging(w, i)) ? c.time / b.speedMult[i] / BODY.pace : 0; // a charge ends in the blow
   if (ai === AI.windup) return (b.aiT[i] - Math.round(windupOf(w, i) * 60)) / 60 - runs; // the sim's T(): it hits on that tick
   if (ai === AI.dash) return Math.min(0, b.aiT[i] / 60 - runs);
   return ai === AI.cooldown ? b.aiT[i] / 60 : NaN;

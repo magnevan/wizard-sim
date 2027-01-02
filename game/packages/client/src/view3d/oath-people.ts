@@ -3,7 +3,7 @@
  * the levy move by oathBodyFx too. why: design/2026-12-29-doors-the-dead-carry
  */
 import * as THREE from 'three';
-import { ARCH, DOOR_IS, HANDS, MARCH, MAX_DOORS, MOVE, OATH, OATH_LAND, OATH_PHASE, SLAB_MOVE, bringsDoor, carriesDoor, doorNow, goesUp, hornNow, inHonour, kingNow, landDrum, marchNow, marches, moment, oathKneels, oathNow, slabNow, type OathNow, type World } from '@wizard-sim/sim';
+import { BODY, ARCH, DOOR_IS, HANDS, MARCH, MAX_DOORS, MOVE, OATH, OATH_LAND, OATH_PHASE, SLAB_MOVE, bringsDoor, carriesDoor, doorNow, goesUp, hornNow, inHonour, kingNow, landDrum, marchNow, marches, moment, oathKneels, oathNow, slabNow, type OathNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { hash } from './fx/math';
 import { toCamera } from './moment-view';
@@ -71,7 +71,7 @@ function later(w: World, now: OathNow, more: number): BodyFx {
   if (now.phase === P.climbs && now.stage === 2) return { ...still, move: 'horn', t, lift: PERCH };
   if (now.phase === P.march) {
     // (a stone he has let go says how long ago that was)
-    const m = marchNow(w), last = Math.min(9, ...(m?.stones ?? []).map((q) => q.k)) * MARCH.stones.flies, s = m && m.throws >= 0 ? m.throws + more / 60 : MARCH.stones.winds + last + more / 60;
+    const m = marchNow(w), last = Math.min(9, ...(m?.stones ?? []).map((q) => q.k)) * MARCH.stones.flies / BODY.pace, s = m && m.throws >= 0 ? m.throws + more / 60 : MARCH.stones.winds + last + more / 60;
     return s < LASTS.hurl ? { ...still, move: 'hurl', t: s, lift: PERCH, props: NO_SWORD } : { ...idle, lift: PERCH, props: NO_SWORD };
   }
   if (now.phase === P.down) {

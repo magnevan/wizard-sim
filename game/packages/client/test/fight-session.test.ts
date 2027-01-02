@@ -5,7 +5,7 @@ import { trialNamed } from '../src/trial-rules';
 
 const rated = (k: number, more: Partial<FightRating> = {}): FightRating => {
   const f = SESSION.fights[k];
-  return { id: f.id, setup: setupOf(f), at: '', looks: 3, hard: 3, fun: 3, words: '', knew: false, end: 'won', secs: 10, lost: 0, falls: 0, goes: 1, report: 'R-aaaa-bbbb', players: 1, seat: 0, trial: SESSION.rules, ...more };
+  return { id: f.id, setup: setupOf(f), at: '2027-02-01T10:00:00Z', looks: 3, hard: 3, fun: 3, words: '', knew: false, end: 'won', secs: 10, lost: 0, falls: 0, goes: 1, report: 'R-aaaa-bbbb', players: 1, seat: 0, trial: SESSION.rules, ...more };
 };
 
 describe('the fights for the next sitting', () => {
@@ -23,6 +23,8 @@ describe('the fights for the next sitting', () => {
     expect(sessionNext([rated(2)], f[2])).toBe(f[3]);
     expect(sessionNext([rated(f.length - 1)], f[f.length - 1])).toBe(f[0]);
     expect(sessionNext(f.map((_, k) => rated(k)), f[0])).toBeUndefined();
+    // rated before they were chosen: once more
+    expect(sessionNext([rated(0, { at: '2027-01-02T03:20:00Z' })], null)).toBe(f[0]);
     // the rules picked in the hall count for its doors: what was rated by others is still to do
     expect(sessionNext([rated(0)], null, '')).toBe(f[0]);
     expect(sessionNext([rated(0, { trial: undefined })], null, '')).toBe(f[1]);

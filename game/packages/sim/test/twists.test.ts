@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, PLACES, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
+import { FOE_ARCH } from '../src/challenge-sizes';
 import { applyHit } from '../src/hit';
 import { N, PIECES, keepsPost, mightShare } from '../src/twists';
 
@@ -18,8 +19,8 @@ const won = (w: World): boolean => w.enc.state[3] > 0;
 describe('fights with a rule of their own', () => {
   beforeAll(async () => { await loadRoom('challenge'); });
 
-  it('tell their rule, as those between walls do, and no other fight has one', () => {
-    for (const f of CHALLENGES) expect(!!f.twist || !!f.indoors || f.ready !== undefined, f.id).toBe(!!f.rule);
+  it('tell their rule, as those between walls and those where somebody sends for more do, and no other fight has one', () => {
+    for (const f of CHALLENGES) expect(!!f.twist || !!f.indoors || f.ready !== undefined || !!f.sends, f.id).toBe(!!f.rule);
     expect(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }).twist).toBeNull();
   });
 
@@ -132,9 +133,11 @@ describe('fights with a rule of their own', () => {
       const w = begun(f.id), b = w.bodies, came = (): number[] => b.kind.reduce<number[]>((a, k, i) => (k === KIND.enemy ? [...a, i] : a), []);
       b.x[0] += ox; b.y[0] += oy; step(w, idle);
       const first = new Set(came());
-      w.enc.state[2] = T(f.groups[1].at!) - 1; step(w, idle);
+      const more = f.sends, lots = more ? Array.from({ length: f.groups[0].who.filter(([who]) => who === more.while).length }, (_, k) => more.groups[k % more.groups.length].length) : [f.groups[1].who.length];
+      if (more) for (const i of first) if (b.arch[i] !== FOE_ARCH[more.while]) b.hp[i] = 0; // (none come while many are about)
+      w.enc.state[2] = T(more ? more.every : f.groups[1].at!) - 1; step(w, idle);
       const late = came().filter((i) => !first.has(i));
-      expect(late.length, f.id).toBe(f.groups[1].who.length);
+      expect(late.length, f.id).toBe(lots.reduce((a, n) => a + n, 0));
       for (const i of late) { const dx = Math.abs(b.x[i] - b.x[0]), dy = b.y[i] - b.y[0]; expect(dx > 21 || dy < -19 || dy > 11, `${f.id} from ${ox}, ${oy}: ${dx}, ${dy}`).toBe(true); }
     }
   });

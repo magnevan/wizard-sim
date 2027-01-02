@@ -27,7 +27,7 @@ fights-line: Trial, off: a raised Bulwark is paid with Concentration in place of
 | A plain ward | 1.13 ± 0.13 | 0.52 ± 0.07 |
 | Both | 0.94 ± 0.12 | 0.61 ± 0.08 |
 
-It helps who stays and not who runs, as meant, about as much as a ward does, and the two together do best. It is one scripted wizard, so it shows the direction, not the size. (At first it came out behind the ward, 1.42: the wizard kept it lowered a quarter of the time with an enemy beside it, which the user guessed from the numbers, and half of the harm came then.)
+It helps who stays and not who runs, as meant, about as much as a ward does, and in front the two together do best. It is one scripted wizard, so it shows the direction, not the size. (At first it came out behind the ward, 1.42: the wizard kept it lowered a quarter of the time with an enemy beside it, which the user guessed from the numbers, and half of the harm came then.)
 
 **Rejected.**
 - Three quarters of a blow, a third of a shot and a slow walk, the first version: who stayed in front lost more than with no shield (2.41 against 1.93, 24 fights), as walking slowly meant more blows.
@@ -36,6 +36,6 @@ It helps who stays and not who runs, as meant, about as much as a ward does, and
 
 **Costs.** One more thing that draws on Concentration, beside Blink and wards. Of the harm that is left, a quarter comes from behind, a third after it has fallen and most of the rest while walking away.
 
-**Not built.** A raised shield about three steps wide, where arrows and piercing blows stop before they reach a friend and past which enemies can't squeeze; and a slot that holds no Binding. Runes in the shield are dropped: the user would rather free the cast that conjures one ("I don't know if we need to infuse shields & talismans", chat, 2027-01-01).
+**Not built.** A raised shield about three steps wide, where arrows and piercing blows stop before they reach a friend and past which enemies can't squeeze; and a slot that holds no Binding. No runes in the shield, most likely: the user is considering to free the cast that conjures one ("I don't know if we need to infuse shields & talismans", chat, 2027-01-01).
 
 **Record.** `SHIELD` in `game/packages/sim/src/config.ts`, `paidShield` and `behindShield` in `guards.ts`. Tests: "a Bulwark paid with Concentration" in `front-line.test.ts`. The scripted wizard's `shield`, `swing` and style `sword` in `game/tools/wizard/mind.ts`.

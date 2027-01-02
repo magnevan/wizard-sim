@@ -8,7 +8,7 @@ const MANY = 64, DARK = 0.72, NONE = 9;
 export class BeastShade {
   private readonly mesh: THREE.InstancedMesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly dark = new THREE.InstancedBufferAttribute(new Float32Array(MANY), 1);
-  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3();
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private tilt = new THREE.Quaternion(); private p = new THREE.Vector3(); private s = new THREE.Vector3();
   constructor(parent: THREE.Object3D) {
     const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); g.setAttribute('dark', this.dark);
     this.mesh = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
@@ -19,11 +19,12 @@ export class BeastShade {
     this.mesh.frustumCulled = false; this.mesh.raycast = () => {}; this.clear(); parent.add(this.mesh);
   }
   clear(): void { this.mesh.count = 0; this.mesh.visible = false; }
-  /** Under one at `at` on the ground, `up` u over it: half as `wide` and as `long`, turned by `turn`. */
-  add(at: THREE.Vector3, up: number, wide: number, long: number, turn: number): void {
+  /** On the ground under one at (x, y), `up` u over it: half as `wide` and as `long`, turned by `turn`, and tilted as the ground is there. */
+  add(x: number, y: number, ground: (x: number, y: number) => THREE.Vector3, up: number, wide: number, long: number, turn: number): void {
     const n = this.mesh.count, k = 1 - up / NONE; if (n >= MANY || k <= 0) return;
-    const grow = 1.5 + 0.1 * up;
-    this.p.set(at.x, at.y + clearOf(at.x, at.z) + 0.03, at.z); this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn); this.s.set(wide * grow, 1, long * grow);
+    const grow = 1.5 + 0.1 * up, r = Math.max(wide, long), e = ground(x + r, y).y, w = ground(x - r, y).y, s = ground(x, y + r).y, o = ground(x, y - r).y, at = ground(x, y);
+    this.p.set((w - e) / (2 * r), 1, (o - s) / (2 * r)).normalize(); this.tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.p); this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn).premultiply(this.tilt);
+    this.p.set(at.x, at.y + clearOf(at.x, at.z) + 0.03, at.z); this.s.set(wide * grow, 1, long * grow);
     this.mesh.setMatrixAt(n, this.m.compose(this.p, this.q, this.s)); this.dark.setX(n, DARK * k); this.mesh.count = n + 1; this.mesh.visible = true;
     this.mesh.instanceMatrix.needsUpdate = this.dark.needsUpdate = true;
   }

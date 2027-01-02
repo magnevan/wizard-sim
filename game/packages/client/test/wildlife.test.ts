@@ -83,6 +83,14 @@ describe('wild animals', () => {
     const b = critter('tit', 0, 0); b.doing = 'gone'; b.away = 1;
     run(b, 40, around({ lures, foes: [[8, 0]] })); expect(b.doing).toBe('gone');
   });
+  it('come down clear of every other animal, also of another group', () => {
+    const sits = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => critter('robin', (n % 4) * 3 - 4, n < 4 ? -2 : 2)); let landed = 0, close = 9;
+    for (let seed = 1; seed < 30; seed++) {
+      const a = critter('tit', 0, 0, 1, roll(seed)); a.doing = 'gone'; a.away = 0.5; let was = '';
+      run(a, 12, around({ all: [...sits, a] }, seed), () => { if (was === 'comes' && a.doing === 'calm') { landed++; close = Math.min(close, ...sits.map((o) => Math.hypot(o.x - a.x, o.y - a.y))); } was = a.doing; });
+    }
+    expect(landed).toBeGreaterThan(20); expect(close).toBeGreaterThan(1);
+  });
   it('never stand where there is no ground for them', () => {
     const free = (x: number, y: number): boolean => Math.abs(x) < 6 && Math.abs(y) < 6 && Math.hypot(x - 3, y) > 1; let out = 0;
     for (let seed = 1; seed < 12; seed++) {

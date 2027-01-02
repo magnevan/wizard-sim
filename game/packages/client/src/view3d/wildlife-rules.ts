@@ -205,9 +205,12 @@ function arrives(a: Critter, K: Wild, w: Around, rnd: () => number, lure?: { x: 
   a.away = 2;
 }
 
-/** A place for a bird to come down, `off` u from `by`: one in the picture if there is, where nobody walks and none of its own sits. */
+/** u a bird that comes down keeps from any other animal. */
+const ROOM = 1.3;
+/** A place for a bird to come down, `off` u from `by`: one in the picture if there is, where nobody walks and no other animal is or is about to be. */
 function landing(a: Critter, w: Around, rnd: () => number, by: readonly [number, number], off: readonly [number, number]): Spot | null {
-  const apart = (x: number, y: number, d: number): boolean => !w.wizards.some((z) => Math.hypot(z.x - x, z.y - y) < wild(a.kind).shy * 1.4) && !w.foes.some((f) => Math.hypot(f[0] - x, f[1] - y) < WARY.foes + 4) && !w.band?.some((o) => o !== a && Math.hypot(o.home[0] - x, o.home[1] - y) < d);
+  const apart = (x: number, y: number, d: number): boolean => !w.wizards.some((z) => Math.hypot(z.x - x, z.y - y) < wild(a.kind).shy * 1.4) && !w.foes.some((f) => Math.hypot(f[0] - x, f[1] - y) < WARY.foes + 4) && !w.band?.some((o) => o !== a && Math.hypot(o.home[0] - x, o.home[1] - y) < d)
+    && !w.all?.some((o) => o !== a && o.doing !== 'gone' && (Math.hypot(o.x - x, o.y - y) < ROOM || Math.hypot(o.home[0] - x, o.home[1] - y) < ROOM));
   if (rnd() < FLIT.stone) for (const s of w.stones ?? []) if (Math.hypot(s[0] - by[0], s[1] - by[1]) < off[1] && w.seen(s[0], s[1], s[2]) && apart(s[0], s[1], 1) && !(a.floor && a.home[0] === s[0])) return s;
   let second: Spot | null = null;
   for (let n = 0; n < 10; n++) {

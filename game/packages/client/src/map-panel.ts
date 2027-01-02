@@ -176,7 +176,7 @@ export class MapPanel {
     const { w, h } = this.def, land = this.land;
     if (this.shownFor !== this.def.id || (land && this.drawnFor !== this.host.scene())) { this.picture(); this.sync(); } // (a friend's game can go to another room under an open map)
     const put = (e: HTMLElement, x: number, y: number): void => { e.style.left = `${(x / w + 0.5) * 100}%`; e.style.top = `${(y / h + 0.5) * 100}%`; };
-    this.places(land && this.drawnFor ? placesOn(this.host.world()) : [], put);
+    this.places(land && this.drawnFor ? placesOn(this.host.world(), this.drawnFor) : [], put);
     // the party begins at the start: its flag makes way for whoever stands on it
     for (const m of this.marks) if (m.at.is === 'start') { const hid = all.some((p) => Math.hypot((p.x - m.at.x) / w * this.pic.clientWidth, (p.y - m.at.y) / h * this.pic.clientHeight) < 45); m.el.style.display = hid ? 'none' : ''; m.name!.style.display = hid ? 'none' : ''; }
     while (this.wiz.length < all.length) { const e = mk('wiz'); e.append(mk('', 'b'), mk('', 'i')); this.frameEl.append(e); this.wiz.push(e); }

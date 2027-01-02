@@ -21,7 +21,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 **What the room says.** Cells are the sim's CELL (0.5 u), taken at their centres:
 - each cell's surface is the terrace whose compiled floor covers it (the highest where two do), or a flight;
 - walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock,
-  or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over);
+  or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over),
+  or '=' for one with "shut": true: rock to everybody, and the river runs on through it (sim flow.ts);
   or 'o' for any other terrace nobody walks with "shots": "over" (a pit);
 - a terrace's "region" names it for the sim: the box round its cells;
 - an edge between two walkable cells stops everyone unless the scene walks over it: a kerb (0.3 m or less), steps, a
@@ -31,9 +32,9 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - heights: each cell's terrace metres as a tier; flight cells and the treads of 'steps' edges are '/' (stair);
 - a flight's side walls (cheeks, a ramp's own wall) are drawn CHEEK thick outside its paving: where the ground beside it
   is lower and walked, they block from their outer face too, so nobody beside a flight stands inside its wall (cheek_walls);
-- set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), unless
-  lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked` in kit.json (a crop field, waded through);
-  PASSAGES leaves a building's archway open;
+- set pieces, vignettes and dressing block with their kit.json footprint (box or round, turned with the piece), or as wide
+  as their `stem` where they have one (solid), unless lower than MIN_BLOCK_M, standing on a pier's cap or marked `walked`
+  in kit.json (a crop field, waded through); PASSAGES leaves a building's archway open;
 - a wall or fence run (a scene's `fence` object, compile.py's fence.run) blocks along its solid spans and shut gates
   (fence_walls); an open gate is a way through;
 - a building made in building mode (compile.py's `buildings`) blocks with the outline of its volumes standing on the
@@ -129,6 +130,40 @@ def treat(up, lo):
 
 PASSABLE = ('kerb', 'steps', 'seam', 'flight')
 EDGE_KINDS = ['wall', 'parapet', 'retain', 'drop', 'steps', 'kerb', 'flight', 'flight-side']
+
+
+ROOT_GAP = 3.6      # u left open between a root's wall and anything else solid: two of the widest walkers abreast
+ROOT_LEAST = 1.0    # u: a root with less of it left blocks nobody
+
+
+def solid(piece):
+    """How wide and deep a kit piece blocks (u): its `stem` where it has one, since a tree's crown hangs over ground one
+    walks on, else its footprint.
+    why: code/2027-01-02-trees-block-by-their-stems"""
+    return piece.get('stem', piece['footprint'])
+
+
+def root_walls(piece, cx, cy, rot, k=1):
+    """The walls along a tree's thick roots (kit.json `roots`: from and to, each u across its front and toward it)."""
+    fx, fy = cos_sin(rot)
+    at = lambda u, v: (cx + (u * fy + v * fx) * k, cy + (-u * fx + v * fy) * k)
+    return [at(a, b) + at(c, d) for a, b, c, d in piece.get('roots', ())]
+
+
+def clear_part(s, others):
+    """How much of the wall s, from its start, stays ROOT_GAP from every wall of `others` (an array of them), or None
+    where less than ROOT_LEAST does."""
+    n = max(2, int(math.hypot(s[2] - s[0], s[3] - s[1]) / 0.25) + 1)
+    t = np.linspace(0, 1, n)
+    if len(others):
+        px, py = s[0] + (s[2] - s[0]) * t[:, None], s[1] + (s[3] - s[1]) * t[:, None]
+        ax, ay, dx, dy = others[:, 0], others[:, 1], others[:, 2] - others[:, 0], others[:, 3] - others[:, 1]
+        u = np.clip(((px - ax) * dx + (py - ay) * dy) / np.maximum(dx * dx + dy * dy, 1e-9), 0, 1)
+        near = (np.hypot(ax + u * dx - px, ay + u * dy - py) < ROOT_GAP + 2 * WALL_HALF).any(axis=1)
+        if near.any(): n = int(np.argmax(near))
+    end = t[n - 1] if n else 0
+    if end * math.hypot(s[2] - s[0], s[3] - s[1]) < ROOT_LEAST: return None
+    return (s[0], s[1], s[0] + (s[2] - s[0]) * end, s[1] + (s[3] - s[1]) * end)
 
 
 def footprint_walls(cx, cy, rot, fw, fd, round_, gaps=()):
@@ -413,8 +448,10 @@ def export(name, r=None):
     # a pit: any other terrace nobody walks that asks for the same. It is no water ('o'): nothing wades, freezes or splashes there
     pit = np.array([t.get('mat') != 'water' and t.get('shots') == 'over' for t in terr])[surf] & ~walk
     low = (low_t[surf] & ~walk) | pit
+    # water nobody gets to: rock to everybody, but the current is reckoned over the whole river (sim flow.ts)
+    past = np.array([bool(t.get('mat') == 'water' and t.get('shut')) for t in terr])[surf] & ~walk
     rows = [''.join('/' if stair[y, x] else TIER_CHARS[tier[y, x]] for x in range(gw)) for y in range(gh)]
-    terrain = [''.join('.' if walk[y, x] else 'o' if pit[y, x] else '~' if low[y, x] else '#' for x in range(gw)) for y in range(gh)]
+    terrain = [''.join('.' if walk[y, x] else 'o' if pit[y, x] else '~' if low[y, x] else '=' if past[y, x] else '#' for x in range(gw)) for y in range(gh)]
 
     X = lambda cx: snap(cx * CELL - ox)
     Y = lambda cy: snap(cy * CELL - oy)
@@ -462,14 +499,16 @@ def export(name, r=None):
         if not near.any(): continue    # in the woods or the sea: nobody comes near
         foot.append(it)
     foot.sort(key=lambda it: (snap(it['y']), snap(it['x']), it['p']))
-    prop_rock, prop_low = [], []
+    prop_rock, prop_low, rooted = [], [], []
     for it in foot:
         pc = kit.KIT['pieces'][it['p']]
-        k = 1 if 'vary' in pc else it.get('scale', 1)    # a placed piece's own scale; a varied piece blocks at its kit size
-        fw, fd = pc['footprint'][0] * k, pc['footprint'][1] * k
+        k = 1 if 'vary' in pc and 'stem' not in pc else it.get('scale', 1)    # a placed piece's own scale; a varied piece blocks at its kit size, but for a stem, which is as thick as it's drawn
+        fw, fd = (v * k for v in solid(pc))
+        first = len(prop_rock)
         for s in footprint_walls(it['x'], it['y'], it['rot'], fw, fd, pc.get('shape') == 'round', PASSAGES.get(it['p'], ())):
             if it.get('low'): prop_low.append(len(prop_rock))
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+        if pc.get('roots'): rooted.append((root_walls(pc, it['x'], it['y'], it['rot'], k), first, len(prop_rock)))
     for b in r.get('buildings', []):
         for s in building_walls(b):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
@@ -485,6 +524,18 @@ def export(name, r=None):
     for f in flights:
         for s in cheek_walls(f, drop):
             prop_rock.append([snap(s[0] - ox), snap(s[1] - oy), snap(s[2] - ox), snap(s[3] - oy)])
+
+    # ---- old trees' roots: each only as far as it leaves a way past everything else solid ----
+    every = [(-1, s) for s in rock + [c[0] for c in cliffs]] + [(next((n for n, (_, a, b) in enumerate(rooted) if a <= i < b), -1), s) for i, s in enumerate(prop_rock)]
+    for n, (roots, _, _) in enumerate(rooted):
+        others, cut = np.array([s for m, s in every if m != n], dtype=float).reshape(-1, 4), None
+        for s in roots:
+            whole = (s[0] - ox, s[1] - oy, s[2] - ox, s[3] - oy)
+            part = None if cut and math.dist(cut, whole[:2]) < 1e-6 else clear_part(whole, others)
+            if part is None or math.dist(part[2:], whole[2:]) > 1e-6: cut = whole[2:]    # (what grows on from its end goes with it)
+            if part is None: continue
+            prop_rock.append([snap(v) for v in part])
+            every.append((n, prop_rock[-1]))
 
     # ---- markers and starts ----
     tags = json.load(open(TAGS, encoding='utf-8')).get('markers', {})

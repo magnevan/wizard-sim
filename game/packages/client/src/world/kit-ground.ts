@@ -36,7 +36,7 @@ import { joinedAt } from './slopes';
 import { programKey } from './program-key';
 
 type GFloor = { h: number; mat: string; polys: number[][][][] };
-type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
+type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string; src?: string };
 type GPiece = { class?: string; shape?: string; footprint?: [number, number]; height?: number;
   /** worn bare round its foot whatever its size (kit.json; otherwise only pieces up to about 3 u across are); false:
    *  never (a seat or a lamp on a kept lawn: no dirt circle at its feet, walk-2026-12-18b gap 8) */
@@ -861,7 +861,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));
   }
   const cells = { nx, ny, x0, y0, cell: CELL, top, lawn, patch, long: G, worn: old ? R : null, dWear, noise: vnoise };
-  landScarps(cells); landDrifts(cells, standing.map((s) => ({ sd: s.sd, r: s.r, tall: (s.k.height ?? 1) * (s.it.scale ?? 1), x: s.it.x, y: s.it.y })));
+  // (small stones along the end of open ground get none: one after another, their drifts would run together into a strip)
+  landScarps(cells); landDrifts(cells, standing.filter((s) => !(s.it.src?.startsWith('hem-') && (s.it.scale ?? 1) < 0.8)).map((s) => ({ sd: s.sd, r: s.r, tall: (s.k.height ?? 1) * (s.it.scale ?? 1), x: s.it.x, y: s.it.y })));
   if (country.length) troddenOut({ nx, ny, cell: CELL, worn: R, ridge }, (q, left) => { fpx[q * 4 + 3] = Math.round((1 - left) * 255); });
   const px = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) {

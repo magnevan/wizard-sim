@@ -8,12 +8,12 @@ import { room } from './trip-walk';
 
 const ID = 'landb1000009' as Room;
 let made = false;
-/** Marta by the road at way-7, and her door further along it. */
+/** Marta by the road at way-6, and her door further along it. */
 const land = (seats = 1): World => {
   room(1, undefined, 3, 'trip');
   if (!made) {
     made = true;
-    const def = ROOMS['trip' as Room], like = def.markers.find((m) => m.id === 'fire')!, at = def.markers.find((m) => m.id === 'way-7')!, put = (id: string, x: number, y: number) => ({ ...like, id, x, y });
+    const def = ROOMS['trip' as Room], like = def.markers.find((m) => m.id === 'fire')!, at = def.markers.find((m) => m.id === 'way-6')!, put = (id: string, x: number, y: number) => ({ ...like, id, x, y });
     registerRoom(ID, { ...def, id: ID, markers: [...def.markers, { ...like, id: 'tale-chief' }, put('silver', at.x, at.y), put('silver-0', at.x, at.y - 1), put('silver-door', at.x + 6, at.y), put('before-calm-barn', at.x - 12, at.y), put('behind-calm-barn', at.x + 12, at.y)] });
   }
   return room(seats, undefined, 3, ID);

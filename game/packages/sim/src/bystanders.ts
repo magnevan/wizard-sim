@@ -17,7 +17,7 @@ import { BODY, T } from './config';
 import type { Kept } from './deeds';
 import { turnToward } from './enemies';
 import { churchOpens, landlordOver, lordBeaten } from './landlord';
-import { FOLK_DOES, faceTo, marker, nearest, pointTo, plainCause, plainOver, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
+import { FOLK_DOES, faceTo, marker, nearest, placesIn, pointTo, plainCause, plainOver, taleEnded, taleOf, taleStage, trouble, VILLAGES, wayTo, type FolkLine, type Road, type Saying } from './folk';
 import { len } from './geom';
 import { isDark } from './day';
 import type { Post } from './mode';
@@ -158,7 +158,7 @@ const CALM: Omit<Crowd, 'id'> = {
   ],
   else: VILLAGE_ELSE,
   gift: [{ by: O, text: "Take something along. It's a long way.", secs: 3, does: D.gives, gives: [['provisions', 1]] }],
-  words: ["We've had no trouble here. Touch wood.", 'My sister lives down the road. I haven\'t heard from her.', "Mind the beans. They're just coming up.", 'If you see a brown cow, she\'s ours.'], glad: [2, 3],
+  words: ["We've had no trouble here. Touch wood.", 'My sister lives {there}. I haven\'t heard from her.', "Mind the beans. They're just coming up.", 'If you see a brown cow, she\'s ours.'], glad: [2, 3],
 };
 export const CROWDS: readonly Crowd[] = [
   { id: 'calm', forks: true, ...CALM }, { id: 'calm2', forks: true, ...CALM },
@@ -195,7 +195,7 @@ export const CROWDS: readonly Crowd[] = [
     id: 'taken', caught: [0, 1, 3],
     first: [
       [{ by: A, text: 'They made us sing. Every morning, before it was light.', secs: 3.6 }, { by: O, text: "I won't miss it.", secs: 2 }],
-      [{ by: A, text: "They said the sun had picked our village. It's a village!", secs: 3.8 }, { by: O, text: 'Half of us were to go and dig for them today.', secs: 3.2 }],
+      [{ by: A, text: "They said the sun had picked {home}. {home}!", secs: 3.8 }, { by: O, text: 'Half of us were to go and dig for them today.', secs: 3.2 }],
     ],
     tells: [
       { stop: 'dig', say: { by: A, text: "They're digging something up, {way} of here. That's what they want us for.", secs: 4.8, does: D.points } },
@@ -214,7 +214,7 @@ export const CROWDS: readonly Crowd[] = [
     ],
     tells: [
       { stop: 'dig', say: { by: A, text: "They're digging {way} of here. That's where we were going.", secs: 4.2, does: D.points } },
-      { stop: 'taken', say: { by: A, text: 'They have our whole village, {way} of here.', secs: 4, does: D.points } },
+      { stop: 'taken', say: { by: A, text: 'They have all of {village}, {way} of here.', secs: 4, does: D.points } },
       { stop: 'haulers', say: { by: A, text: 'The rest of them are {way}, with a wagon of stone.', secs: 4, does: D.points } },
     ],
     else: { by: A, text: "Don't go {way} without looking out for {place}.", secs: 4, does: D.points },
@@ -254,7 +254,7 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'calm-leaving', caught: [], calm: true, stays: true, cast: [1], names: ['Sissel'], when: 'before',
     first: [[{ by: A, text: "They took the goat. There's nothing left to take, so I'm going too.", secs: 4.4 }]],
-    tells: [{ stop: 'village', say: { by: A, text: "Our village is {way} of here. Whatever you hide there, they find it. The first time.", secs: 5, does: D.points } }],
+    tells: [{ stop: 'village', say: { by: A, text: "I'm from {village}, {way} of here. Whatever you hide there, they find it. The first time.", secs: 5, does: D.points } }],
     else: { by: A, text: "It's {way} you want to look out. {place}.", secs: 3.4, does: D.points }, gift: [],
     words: ['Morten said to put her in the cellar. A goat, in a cellar. And they went straight to the cellar.', "She's brown. She bites. You'd know her.", "I'll go when I've got my breath back."],
   },
@@ -561,8 +561,7 @@ const each = (w: World, g: number, f: (n: number, i: number) => void): void => {
 /** How far the land has got, as taleStage has it, also where it has no story. */
 const landStage = (w: World): number => (plainOver(w) ? 2 : taleStage(w));
 /** The village that tells of the end on a land without a story: one that was at peace all along, or else the one that had it worst, once it is free and has told of that. */
-const TELLERS = ['calm', 'calm2', 'village', 'besieged', 'taken'] as const;
-export const plainTeller = (w: World): string | undefined => TELLERS.find((id) => marker(w, STOPS[STOPS.findIndex((s) => s.id === id)].at));
+export const plainTeller = (w: World): string | undefined => VILLAGES.find((id) => marker(w, STOPS[STOPS.findIndex((s) => s.id === id)].at));
 /** Crowd g as this land has it now: with its story's words for how far it has got (`stage`: landStage). */
 function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1): Crowd {
   const { c } = LIST[g], tale = taleOf(w);
@@ -614,9 +613,9 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
     const s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
     if (s) {
       const n = sayer(w, g, s.by), i = bodyOf(w, g, n), told = STOPS[f[at(g, S.told)] - 1];
-      if (i >= 0) hear(i, () => ({ key: `${c.id}/${f[at(g, S.said)]}`, who: nameOf(w, g, n), text: s.text.replace(/\{way:([\w-]+)\}/, (_, id) => wayTo(w, STOPS[k].at, STOPS.find((q) => q.id === id))).replace('{way}', wayTo(w, STOPS[k].at, told)).replace('{place}', told?.name ?? ''), body: i, at: [w.bodies.x[i], w.bodies.y[i]] }));
+      if (i >= 0) hear(i, () => ({ key: `${c.id}/${f[at(g, S.said)]}`, who: nameOf(w, g, n), text: placesIn(w, s.text.replace(/\{way:([\w-]+)\}/, (_, id) => wayTo(w, STOPS[k].at, STOPS.find((q) => q.id === id))).replace('{way}', wayTo(w, STOPS[k].at, told)), c.id, told), body: i, at: [w.bodies.x[i], w.bodies.y[i]] }));
     }
-    each(w, g, (n, i) => { const say = f[of(g, n, Q.says)]; if (say) hear(i, () => ({ key: `${c.id}/word/${n}/${say}`, who: nameOf(w, g, n), text: saidOf(wordsOf(w, g, n), say), body: i, at: [w.bodies.x[i], w.bodies.y[i]] })); });
+    each(w, g, (n, i) => { const say = f[of(g, n, Q.says)]; if (say) hear(i, () => ({ key: `${c.id}/word/${n}/${say}`, who: nameOf(w, g, n), text: placesIn(w, saidOf(wordsOf(w, g, n), say), c.id, undefined), body: i, at: [w.bodies.x[i], w.bodies.y[i]] })); });
   }
   return best;
 }

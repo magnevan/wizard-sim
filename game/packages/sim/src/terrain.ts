@@ -48,10 +48,10 @@ const cellOf = (v: number, origin: number, size: number): number => Math.max(0, 
 
 type Ground = Pick<RoomDef, 'rock' | 'propRock'> & Partial<Pick<RoomDef, 'low' | 'terrain' | 'height'>>;
 
-/** How deep each cell of water is, by how far it lies from the shore: two sweeps over the grid, integers only. The map's edge is no shore. */
+/** How deep each cell of water is, by how far it lies from the shore: two sweeps over the grid, integers only. The map's edge is no shore, nor is water that nobody gets to ('='). */
 function depths(rows: readonly string[]): Uint8Array {
   const gw = rows[0].length, gh = rows.length, out = new Uint8Array(gw * gh), d = new Int32Array(gw * gh), most = Math.round((WADE.deep / FLOOR) * 10);
-  for (let y = 0, c = 0; y < gh; y++) for (let x = 0; x < gw; x++, c++) d[c] = rows[y][x] === '~' ? most : 0;
+  for (let y = 0, c = 0; y < gh; y++) for (let x = 0; x < gw; x++, c++) d[c] = rows[y][x] === '~' || rows[y][x] === '=' ? most : 0;
   const near = (c: number, o: number, far: number): void => { if (d[o] + far < d[c]) d[c] = d[o] + far; };
   for (let y = 0, c = 0; y < gh; y++) for (let x = 0; x < gw; x++, c++) if (d[c]) {
     if (x) near(c, c - 1, 10);
@@ -60,7 +60,7 @@ function depths(rows: readonly string[]): Uint8Array {
   for (let y = gh - 1, c = gw * gh - 1; y >= 0; y--) for (let x = gw - 1; x >= 0; x--, c--) if (d[c]) {
     if (x < gw - 1) near(c, c + 1, 10);
     if (y < gh - 1) { near(c, c + gw, 10); if (x < gw - 1) near(c, c + gw + 1, 14); if (x) near(c, c + gw - 1, 14); }
-    out[c] = Math.max(1, Math.round((255 * d[c]) / most));
+    if (rows[y][x] === '~') out[c] = Math.max(1, Math.round((255 * d[c]) / most));
   }
   return out;
 }
@@ -70,7 +70,7 @@ function churns(rows: readonly string[], height: RoomDef['height']): Uint8Array 
   const gw = rows[0].length, gh = rows.length, out = new Uint8Array(gw * gh), R = Math.round(WADE.foot / FLOOR);
   if (!height) return out;
   const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', wet = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < gw && y < gh && rows[y][x] === '~', metres = (x: number, y: number): number => height.metres[TIERS.indexOf(height.rows[y][x])] ?? 0;
-  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (wet(x, y)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (wet(x, y) || rows[y][x] === '=') for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     if (!wet(x + a, y + b) || height.rows[y][x] === height.rows[y + b][x + a] || metres(x + a, y + b) >= metres(x, y)) continue;
     for (let q = 1; q <= R && wet(x + a * q, y + b * q); q++) out[(y + b * q) * gw + x + a * q] = 1;
   }

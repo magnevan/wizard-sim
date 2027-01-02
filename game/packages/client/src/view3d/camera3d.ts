@@ -156,6 +156,15 @@ export class Camera3D implements ViewCamera {
     return { x: (this.v.x + 1) / 2 * this.sw, y: (1 - this.v.y) / 2 * this.sh };
   }
 
+  /** The level floor the local wizard stands on, as far as it is in view (scene x and z): its middle, and how far it goes to each side at the top and at the bottom of the screen. None when the horizon is in view. */
+  floorSeen(): { x: number; top: number; bottom: number; halfTop: number; halfBottom: number } | undefined {
+    const c = this.cam.position, at = [1, -1].map((ny) => {
+      const d = this.v.set(1, ny, 0.5).unproject(this.cam).sub(c); if (d.y > -0.05 * d.length()) return undefined;
+      const k = (this.target.y - c.y) / d.y; return [c.z + d.z * k, d.x * k] as const;
+    });
+    return at[0] && at[1] && { x: c.x, top: at[0][0], bottom: at[1][0], halfTop: at[0][1], halfBottom: at[1][1] };
+  }
+
   /** Half the view's width at the target, in u (for the sound's pan). */
   halfWidth(): number {
     const dist = this.cam.position.distanceTo(this.target);

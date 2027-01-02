@@ -99,6 +99,12 @@ def hopper(b, ear=1., long=100., up=26., sit=58., paws=None, tail=None, quick=1.
         return {'Body': {'r': (pitch, 0, 0), 't': (0, lift + squat, 0)}, 'Chest': (-pitch * .3, 0, 0), 'Head': (-pitch * .7 + 2 * fly, 0, 0), **ears(-20 * fly - 5 * squat * .3), **tail(u),
                 'feet': {**{f: (0, hl, hind, 32 * bump(u, .2, .33, .45, .62)) for f in ('HFoot.L', 'HFoot.R')}, 'FFoot.L': (0, lift * 1.05, front, 26 * fly), 'FFoot.R': (0, lift * 1.05, front - 4 * fly, 26 * fly)}}
 
+    def leap(u):
+        # (what it travels by: long and high, the ears lying back in the air)
+        pitch, lift, hind, front, hl, fly = bound(u, .2, .8, up * 2.5, long * .62, 20); squat = -8 * bump(u, .02, .12, .15, .24) - 10 * bump(u, .76, .84, .87, .98)
+        return {'Body': {'r': (pitch, 0, 0), 't': (0, lift + squat, 0)}, 'Chest': (-pitch * .35, 0, 0), 'Head': (-pitch * .65 + 3 * fly, 0, 0), **ears(-34 * fly - 1.5 * squat), **tail(u, -.9 * fly),
+                'feet': {**{f: (0, hl, hind, 46 * bump(u, .16, .3, .45, .66)) for f in ('HFoot.L', 'HFoot.R')}, 'FFoot.L': (0, lift * 1.02, front, 30 * fly), 'FFoot.R': (0, lift * 1.02, front - 6 * fly, 30 * fly)}}
+
     def run(u):
         # (the ground goes by under it all the while: what stands on it moves back)
         s = long * 1.75; w = TAU * u; lift = up * (.62 - .5 * np.cos(2 * w)) * .8
@@ -111,7 +117,7 @@ def hopper(b, ear=1., long=100., up=26., sit=58., paws=None, tail=None, quick=1.
             y, z, q = paw(at, .24, ah); f[foot] = (0, y, z, q)
         return {'Body': {'r': (pitch, 0, 0), 't': (0, lift, 0)}, 'Chest': (-pitch * .9 + 4, 0, 0), 'Head': (-pitch * .25 + 6, 0, 0), **ears(-48 + 9 * np.sin(w), -48 + 9 * np.sin(w - .5), 3), **tail(u, -.9), 'feet': f}
     q = quick
-    return {'stand': clip(b, 4, stand), 'nibble': clip(b, 2, nibble), 'wash': clip(b, 2, wash), 'eat': clip(b, 3, eat), 'alert': clip(b, .45, alert, False), 'lie': clip(b, 3, lie, rate=8),
+    return {'bound': clip(b, .4 * q, leap, step=long * 3.2, rate=40), 'stand': clip(b, 4, stand), 'nibble': clip(b, 2, nibble), 'wash': clip(b, 2, wash), 'eat': clip(b, 3, eat), 'alert': clip(b, .45, alert, False), 'lie': clip(b, 3, lie, rate=8),
             'walk': clip(b, .56 * q, walk, step=long), 'run': clip(b, .36 * q, run, step=long * 1.75, rate=40)}
 
 
@@ -176,7 +182,7 @@ def hedgehog(b):
 
 # ---- birds ----
 
-AWAY = {'Fan.L': {'s': .01}, 'Fan.R': {'s': .01}}   # (an open wing is a leaf of its own, which hides in the shoulder)
+AWAY = {'Fan.L': {'s': .01}, 'Fan.R': {'s': .01}, 'Worm': {'s': .01}}   # (an open wing is a leaf of its own, which hides in the shoulder)
 
 
 def flaps(u, mid, by, tip=26.):
@@ -212,8 +218,18 @@ def bird(b, hop=70., beat=.2, big=False):
 
     def fly(u):
         y = -np.cos(TAU * u); up = 5. if big else 9.
-        return {**flaps(u, 8, 46 if big else 58), 'Wing.L': {'t': (-22, -10, -20), 's': .1}, 'Wing.R': {'t': (22, -10, -20), 's': .1}, 'Body': {'r': (22 if not big else 34, 0, 0), 't': (0, up * np.sin(TAU * u) + 24, 0)}, 'Head': (-18 if not big else -30, 0, 0), 'Tail': (-12 + 4 * y, 0, 0), 'held': {'Foot.L': (0, 12, -26, 60), 'Foot.R': (0, 12, -26, 60)}}
+        return {'Worm': {'s': .01}, **flaps(u, 8, 46 if big else 58), 'Wing.L': {'t': (-22, -10, -20), 's': .1}, 'Wing.R': {'t': (22, -10, -20), 's': .1}, 'Body': {'r': (22 if not big else 34, 0, 0), 't': (0, up * np.sin(TAU * u) + 24, 0)}, 'Head': (-18 if not big else -30, 0, 0), 'Tail': (-12 + 4 * y, 0, 0), 'held': {'Foot.L': (0, 12, -26, 60), 'Foot.R': (0, 12, -26, 60)}}
+    def worm(u):
+        # (it cocks its head and listens, stabs, leans back on its legs and tugs three times, and swallows)
+        cock = bump(u, .03, .07, .2, .23); jab = ease((u - .23) / .05) * (1 - ease((u - .72) / .06)); held = bump(u, .27, .29, .8, .9); tug = sum(bump(u, a, a + .06, a + .08, a + .12) for a in (.32, .45, .58)) * .55 + bump(u, .68, .73, .75, .8) * .3
+        gulp = bump(u, .8, .84, .92, .97); long = held * (.5 + 1.1 * tug * (u < .68)) * (1 - ease((u - .8) / .1))
+        return {**AWAY, 'Body': {'r': (46 * jab - 34 * tug - 10 * gulp, 0, 6 * cock), 't': (0, -5 * jab + 3 * tug, -6 * jab - 13 * tug)}, 'Head': (15 * jab - 8 * tug - 26 * gulp, 16 * cock, 26 * cock), 'Tail': (-14 * jab + 24 * tug, 0, 0), 'Worm': {'r': (-(46 * jab - 34 * tug + 15 * jab - 8 * tug - 36 * gulp) - 12 * tug, 0, 0), 's': np.array([1, max(.01, long), 1]) if long > .02 else .01}}
+
+    def sing(u):
+        # (two phrases with a breath between; the throat and the tail shake with the notes)
+        on = bump(u, .04, .1, .42, .48) + bump(u, .56, .62, .84, .9); trill = np.sin(TAU * 24 * u) * on; way = 14 * line(u, (0, 0), (.3, 1), (.5, 1), (.8, -1), (1, 0))
+        return {**AWAY, 'Body': {'r': (-13 * on - 4, 0, 0), 't': (0, 2 * on, 0), 's': 1 + .03 * on + .012 * trill}, 'Head': {'r': (-20 * on + 3 * trill, way, 0), 't': (0, 3 * on, 0), 's': 1 + .02 * trill}, 'Bill': (26 * on + 9 * trill, 0, 0), 'Tail': (12 * on + 5 * trill, 0, 0), 'Wing.L': (0, 0, 4 * on), 'Wing.R': (0, 0, -4 * on)}
     out = {'stand': clip(b, 4 if not big else 5, rest if big else stand, rate=24 if not big else 10), 'fly': clip(b, beat, fly, rate=60 if not big else 30)}
     if big: out['look'] = clip(b, 5, look, rate=16)
-    else: out.update(peck=clip(b, 3, peck), walk=clip(b, .36, walk, step=hop, rate=36))
+    else: out.update(peck=clip(b, 3, peck), worm=clip(b, 4, worm), sing=clip(b, 3, sing, rate=48), walk=clip(b, .36, walk, step=hop, rate=36))
     return out

@@ -169,6 +169,28 @@ def fan(shoulder, tip, span, chord, lift, high=30, under=.8):
     return make
 
 
+def and_(*makers): return lambda b, atlas: [p for m in makers for p in m(b, atlas)]
+
+
+def bill_and_worm(x0, y0, x1, y1):
+    """The lower half of the bill, which opens as it sings, and a worm hanging from the tip, which shows only when it has one."""
+    def make(b, atlas):
+        # (two plain colours in the corner of the last rows, by the eye)
+        c = ATLAS - 30; y = ATLAS - 12; atlas[y:y + 6, c:c + 6] = (70, 54, 52); atlas[y:y + 6, c + 7:c + 13] = (238, 120, 112); out = []
+        for bone, a, e, r0, r1, n, at, bend in (('Bill', (x0 - 4, y0 + 1), (x1 - 4, y1 + 3), 7., 1.5, 1, c + 3, 0), ('Worm', (x1, y1), (x1, y1 + 46), 7.5, 6., 4, c + 10, 7)):
+            p, q = b.spot(a), b.spot(e); d = (q - p) / np.linalg.norm(q - p); s = np.array([1., 0, 0]); t = np.cross(d, s); v, nn, f = [], [], []
+            for i in range(n + 1):
+                k = i / n; mid = p + (q - p) * k + t * bend * np.sin(k * 5)
+                for j in range(5): w = 2 * np.pi * j / 5; o = s * np.cos(w) + t * np.sin(w); v.append(mid + o * (r0 + (r1 - r0) * k)); nn.append(o)
+            for i in range(n):
+                for j in range(5): g, h = i * 5 + j, i * 5 + (j + 1) % 5; f += [[g, h, h + 5], [g, h + 5, g + 5]]
+            v, nn, f = np.array(v), np.array(nn), np.array(f)
+            if np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]]) @ nn[f[0][0]] < 0: f = f[:, ::-1]
+            out.append((v, nn, np.tile([(at + .0) / ATLAS, (y + 3) / ATLAS], (len(v), 1)), f, bone))
+        return out
+    return make
+
+
 def songbird(name, dx, mid, rows, eyes, top=0, tone=1., coat=None):
     """The three small ones are one body; what differs is the painting. `dx`: how far right of the robin it is drawn; `top`: how much lower its head lies."""
     X = lambda x: x + dx; coat = coat and {'paint': coat}; coat = coat or {}
@@ -176,13 +198,13 @@ def songbird(name, dx, mid, rows, eyes, top=0, tone=1., coat=None):
     bill = lambda b, q, n, c, P: np.array([82, 66, 64.]) * (1 + .18 * n[:, 1:2])
     def make(sheet):
         b = Beast(name, sheet, (X(45), 150, X(385), 462), (mid - 118, 600, mid + 118, 920), X(245), 447, (mid, 1.03, rows),
-                  [('Root', None, (X(245), 447)), ('Body', 'Root', (X(240), 372)), ('Head', 'Body', (X(268), 285)), ('Tail', 'Body', (X(160), 338)), ('Wing.L', 'Body', (X(262), 300, 66)),
+                  [('Root', None, (X(245), 447)), ('Body', 'Root', (X(240), 372)), ('Head', 'Body', (X(268), 285)), ('Bill', 'Head', (X(340), 246 + top * .7)), ('Worm', 'Head', (X(366), 244 + top * .7)), ('Tail', 'Body', (X(160), 338)), ('Wing.L', 'Body', (X(262), 300, 66)),
                    ('Fan.L', 'Body', (X(250), 285, 58)), ('FanTip.L', 'Fan.L', (X(250), 285, 118)), ('Leg.L', 'Body', (X(232), 400, 30)), ('Foot.L', 'Leg.L', (X(240), 436, 31))],
                   [E('Body', (X(262), 332), (76, 80, 79), -16, k=12, **coat), E('Body', (X(212), 322), (64, 48, 52), -32, k=26, **coat), E('Head', (X(280), 242 + top * .6), (66, 65 - top * .2, 70), k=30, **coat), E('Body', (X(300), 300), (48, 50, 58), k=20, **coat),
                    E('Wing.L', (X(206), 330, 66), (12, 33, 78), -30, 7, 0, k=5, both=True), E('Tail', (X(112), 346), (25, 8.5, 64), -19, k=10),
                    C('Head', (X(338), 241 + top * .7), 12, (X(372), 242 + top * .7), 2, k=4, paint=bill),
                    C('Leg.L', (X(230), 404, 30), 8, (X(238), 430, 31), 5.5, k=6, both=True, paint=leg), C('Foot.L', (X(222), 441, 31), 4.6, (X(272), 441, 31), 5, k=4, both=True, paint=leg), C('Foot.L', (X(240), 441, 31), 5, (X(264), 441, 44), 4.4, k=4, both=True, paint=leg), C('Foot.L', (X(240), 441, 31), 5, (X(264), 441, 18), 4.4, k=4, both=True, paint=leg)],
-                  [{'at': (X(311), 236 + top * .8, 57), 'r': 13, 'out': 56, 'up': 4, 'flat': .5}], .0019, faces=1700, spare=46, more=fan((X(272), 318), (X(122), 378), 178, 100, (46, 302, X(238))), side_eyes=[(X(317 + (-6 if dx == 380 else 0) + (1 if dx == 752 else 0)), eyes[0], 15)], front_eyes=[(x, eyes[1], 15) for x in eyes[2]], front_of=('Head', 'Body'), tone=tone)
+                  [{'at': (X(311), 236 + top * .8, 57), 'r': 13, 'out': 56, 'up': 4, 'flat': .5}], .0019, faces=1700, spare=46, more=and_(fan((X(272), 318), (X(122), 378), 178, 100, (46, 302, X(238))), bill_and_worm(X(340), 246 + top * .7, X(366), 244 + top * .7)), side_eyes=[(X(317 + (-6 if dx == 380 else 0) + (1 if dx == 752 else 0)), eyes[0], 15)], front_eyes=[(x, eyes[1], 15) for x in eyes[2]], front_of=('Head', 'Body'), tone=tone)
         return b, mv.bird(b)
     return make
 

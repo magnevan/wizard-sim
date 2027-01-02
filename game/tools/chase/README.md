@@ -24,3 +24,11 @@ What a gang's numbers can't say is whether anybody who watches sees a plan. The 
 Show the user a gang only when the readers name each role's job and the plan, the numbers are well above random, and both hold with `--kills`.
 
 The strips' two moments are picked blindly, so a single good rope can sit in one; the numbers are over all ten fights. The readers don't feel a fight, and say nothing of whether it is fun.
+
+## The ambush
+
+`ambush/` is a fight of highwaymen in a place made for it: a yard with a coaching inn, four ways out, and doors only they use ([why](../../../docs/decisions/design/2027-01-02-highwaymen-lie-in-ambush.md)). It is a model of its own and **not the game's rules**: what works here is still to be built in the sim.
+
+- `ambush/model.ts`: the place, the seventeen of them, the captain's orders, and three wizards who play it (one flees, one shoots their way out, one stays and fights).
+- `ambush.html`: the page, written to `shots/ambush` by `node tools/chase/build.mjs --page ambush`. Put `index.html` and `ambush.js` on an artifact.
+- `node tools/chase/ambush/watch.mjs` plays twelve fights for each wizard, prints how they ended, how long each order stood, and how often a way out had its rope when the wizard got there, beside the same gang placed by chance. It films three of them as strips in `shots/ambush-watch`; `--readers 1` has a Claude without this project's notes say what it sees in each.

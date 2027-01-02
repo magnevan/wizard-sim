@@ -42,6 +42,7 @@ import { syncRoadOut } from './road-out';
 import { WestLamps, lampsOut } from './west-lamps';
 import { WayCracks } from './way-cracks';
 import { AnimalsView } from './animals';
+import { WildlifeView } from './wildlife';
 import { StoryThings } from './story-things';
 import { WagonsView } from './wagons';
 import { BendLeak } from './bend-leak';
@@ -278,6 +279,7 @@ export class View3D implements GameView {
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
   private animals: AnimalsView | null = null;
+  private wildlife: WildlifeView | null = null;
   private storyThings: StoryThings | null = null;
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
@@ -933,12 +935,13 @@ export class View3D implements GameView {
     if (this.kit.ready) this.stories.afterStep(w);
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); prof.end();
+    this.wildlife?.afterStep(w);
     this.arms?.afterStep(w);
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.dash.replayStep(w); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.gang?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.dash.replayStep(w); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.wildlife?.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.gang?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
@@ -1266,6 +1269,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
       if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(townLamps(w), (w.clock[0] + alpha) / 60, ground, !inLamps(w) ? 1 : taleEnded(w) ? 0 : 0.6, castsNow(w, (i) => this.drawnAt(w, i, alpha), ground)); else this.townLamps?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
+      if (w.trip && onRoad && optOn('wildlife') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.wildlife ??= new WildlifeView(this.scene)).sync(w, this.kit.data, dt, this.camera.cam, this.camera.target, this.hour ?? HOUR.gold, ground); else this.wildlife?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y).y);
       if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)

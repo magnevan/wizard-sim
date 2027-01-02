@@ -39,6 +39,7 @@ export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): 
 
 /** Every place there is: its light (world/mood.ts), and its file. */
 export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  barn: { mood: 'barn', load: () => import('./places/barn') },
   post: { mood: 'post', load: () => import('./places/post') },
   cistern: { mood: 'sunken', load: () => import('./places/cistern') },
 };

@@ -20,6 +20,7 @@ import { BODY, CELL, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { castOnFloes, rides } from './floes';
+import { castOnStraw } from './straw';
 import { warm } from './guards';
 import { castOnWater } from './wade';
 import { addChill, douse, drench, tryFreeze } from './hit';
@@ -192,8 +193,9 @@ const nearGem = (w: World, o: IceSite, c: number): boolean => { const [x, y] = m
 export const touches = (inside: (px: number, py: number) => boolean, x: number, y: number, r: number): boolean =>
   inside(x, y) || RINGS.some((k) => RIM.some(([rx, ry]) => inside(x + rx * r * k, y + ry * r * k)));
 
-/** A cast that may touch the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. `flame`: what it reaches of the crystal, if that is less than `inside`. `share`: of a whole cast's heat, for one that is held (floes.ts). */
+/** A cast that may touch a barn's straw (straw.ts), the site's `core`, or the cold store's crystal with Fire: Water or Fire, not both, and no healing Fire. `flame`: what it reaches of the crystal, if that is less than `inside`. `share`: of a whole cast's heat, for one that is held (floes.ts). */
 export function castOnCore(w: World, counts: Uint8Array, at: number, inside: (px: number, py: number) => boolean, flame = inside, share = 1): void {
+  if (w.straw) castOnStraw(w, counts, at, inside, share);
   if (!w.ice) return;
   castOnFloes(w, counts, at, inside, share);
   const { core, gem } = iceSite(w), water = counts[at * N_EL + EL.water - 1] > 0, fire = counts[at * N_EL + EL.fire - 1] > 0;
@@ -211,6 +213,7 @@ export function coreWakes(w: World, els: Uint8Array, k: number, off: (x: number,
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
 export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean, flame = inside, share = 1): void {
   if (w.terrain.depth.length) castOnWater(w, counts, at, x, y, r, inside);
+  if (w.straw) castOnStraw(w, counts, at, inside, share);
   if (!w.ice) return;
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;

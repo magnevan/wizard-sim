@@ -27,6 +27,7 @@ import { conjureLight, nearestLight, touchLights } from './lights';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
 import { castOnFloes, heldHeat } from './floes';
+import { castOnStraw } from './straw';
 import { cellAt, floorDisc, surfAt, touchFloor, putsOut, quenchDrop, quenchRing } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
@@ -351,6 +352,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       else {
         for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1]) floorDisc(w, tx, ty, r, el, el === EL.water ? longer : lasts, spec.counts[EL.fire - 1], src); // a fire floor burns by its Fire
         if (w.floes) castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= r);
+        if (w.straw) castOnStraw(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= r);
       }
       if (fog) castOnBay(w, spec.counts, 0, tx, ty, r, (px, py) => len(px - tx, py - ty) <= r);
       if (flames(spec)) kindle(w, tx, ty, r, SURFACE.fire * lasts, { floor: true });
@@ -368,7 +370,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x: tx, y: ty - 6, x2: tx, y2: ty, look: spec.look });
       if (spec.heal) { healStrike(w, src, spec, p, tx, ty, k); break; }
       disc(w, p, src, tx, ty, placeRadius(w, src, spec), SHAPES.strikePower * k, -1);
-      castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec));
+      castOnFloes(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec)); castOnStraw(w, spec.counts, 0, (px, py) => len(px - tx, py - ty) <= placeRadius(w, src, spec));
       surge(w, tx, ty, p, src);
       break;
     case 'swing': // an empty Weapon cast: the bare staff's shove (your hands' moves go through heldBlow)

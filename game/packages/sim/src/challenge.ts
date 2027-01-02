@@ -37,6 +37,7 @@ import { THORNS, putThorns } from './thorns';
 import { beginMight, beginPush, beginTwist, mightShare, pushSends, callersSend, forgetTwist, newTwist, stoneSends, tickTwist, twistRegen, hasTwist, keepsPost, outOfThorns, postOutside, tickOutside, TWIST } from './twists';
 import { beginMine, mineSleeps, newMine, tickMine } from './mine';
 import { GUARD_POST, beginPost, byHatch, climbing, newPost, tickPost } from './post';
+import { beginStraw, newStraw, tickStraw } from './straw';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { wallAt } from './walls';
 import { firstFoe, KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
@@ -138,6 +139,7 @@ function setOut(w: World, n: number): void {
     wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
   });
   let slot = MAX_WALLS - 1 - (f.rocks?.length ?? 0);
+  if (f.straw) slot = beginStraw(w, f.straw.stacks, f.straw.keep, px, py, slot);
   if (f.water) { w.terrain = floodedGround(w.def, w.terrain, f); shutGate(w, f, slot--); }
   f.thorns?.forEach(([x1, y1, x2, y2]) => {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
@@ -221,6 +223,7 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
+  if (w.straw && tickStraw(w)) { st[3] = -1; return; }
   if (w.piece) { const [px, py] = PLACES[f.place]; if (tickPiece(w, f, st[2] > 0, px, py, cameOf(w) === (1 << f.groups.length) - 1, () => left(w), (who) => bring(w, who, false, PIECE.climbs))) { st[3] = 1; return; } }
   if (w.twist && tickTwist(w, st[2] > 0, strike, f.might?.stays)) { st[3] = 1; return; }
   if (w.post && tickPost(w, st[2] > 0, (group, n, x, y) => climb(w, group, n, x, y))) { for (let i = firstFoe(w); i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; st[3] = 1; return; }
@@ -273,14 +276,14 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   hunts: true,
   shades: true,
   indoors: (w) => { const f = fightOf(w); return !!(f?.indoors || f?.rooms); },
-  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f && everyone(f).some(([who]) => ofGang(FOE_ARCH[who]))) w.gang = newGang(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f?.mine) w.mine = newMine(f); if (f && hasPiece(f)) w.piece = newPiece(); if (f && everyone(f).some(([who]) => RIVAL_TIER[who] !== undefined)) w.rivals = newRivals(); },
+  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f && everyone(f).some(([who]) => ofGang(FOE_ARCH[who]))) w.gang = newGang(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f?.straw) w.straw = newStraw(); if (f?.mine) w.mine = newMine(f); if (f && hasPiece(f)) w.piece = newPiece(); if (f && everyone(f).some(([who]) => RIVAL_TIER[who] !== undefined)) w.rivals = newRivals(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = w.made ? MADE : CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   press: (w, inputs) => pressGear(w, inputs, !w.enc.state[2] || w.clock[0] < T(LATE_CHOICE)),
   hands: handsGear,
-  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.gang ? [w.gang] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.mine ? [w.mine.st] : []), ...(w.piece ? [w.piece] : []), ...(w.rivals ? [w.rivals] : [])],
+  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.gang ? [w.gang] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.straw ? [w.straw] : []), ...(w.mine ? [w.mine.st] : []), ...(w.piece ? [w.piece] : []), ...(w.rivals ? [w.rivals] : [])],
   passes: aloft,
   onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetGang(w, i); forgetTwist(w, i); if (w.mine) w.mine.st.woke[i] = 0; },
   share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),

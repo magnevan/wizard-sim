@@ -88,7 +88,7 @@ describe('a made fight', () => {
   });
 
   it('is told a free spot for whoever stands in something, and has no flaw with them there', () => {
-    const w = createWorld(1, 1, { room: 'challenge' }), who = [['brute', -26, 0], ['powder goblin', -25, -3]], at = { layout: undefined, shift: undefined, ready: undefined, rule: undefined, place: 'crossroads' };
+    const w = createWorld(1, 1, { room: 'challenge' }), who = [['brute', -26, 0], ['powder goblin', -26, -1]], at = { layout: undefined, shift: undefined, ready: undefined, rule: undefined, place: 'crossroads' };
     const crowd = (later: unknown): Challenge => made({ ...at, groups: [{ who: [['goblin', 0, -11]] }, { who: later }] }), flaws = fightFlaws(crowd(who), w);
     expect(flaws).toHaveLength(2);
     const moved = flaws.map((f, k) => { const [, x, y] = /: (-?\d+), (-?\d+) is free$/.exec(f)!; return [who[k][0], Number(x), Number(y)]; });

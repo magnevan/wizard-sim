@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BARROW_DOORS, BARROW_ROOMS, BTN, EL, KIND, MAX_SEATS, NO_INPUT, T, barrowNow, compile, createWorld, doorShut, goodsTaken, nicheOpen, roomEntered, roomSeen, spawnEnemy, startBarrow, step, walledOff, type World,
+  ARCH, BARROW_DOORS, BARROW_ROOMS, BTN, EL, KIND, MAX_SEATS, NO_INPUT, T, barrowNow, compile, createWorld, doorShut, goodsTaken, inLightRoom, nicheOpen, roomEntered, roomSeen, shutLightRoom, spawnEnemy, startBarrow, step, walledOff, type World,
 } from '../src';
 import { fireSpell } from '../src/effects';
 
@@ -196,5 +196,25 @@ describe('the barrow', () => {
   it('has every room inside its map', () => {
     const w = make();
     for (const [x0, y0, x1, y1] of Object.values(BARROW_ROOMS)) for (const [x, y] of [[x0 + 1.5, y0 + 1.5], [x1 - 1.5, y1 - 1.5], [(x0 + x1) / 2, (y0 + y1) / 2]]) expect(w.def.terrain[Math.floor((y + w.def.h / 2) / 0.5)][Math.floor((x + w.def.w / 2) / 0.5)]).toBe('.');
+  });
+});
+
+describe('the room to try the light in', () => {
+  it('is open all through, and nobody in it fights, whatever you do', () => {
+    const w = createWorld(5, 1, { room: 'barrow', checkpoint: 'light' }), at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
+    expect(at.length).toBe(5);
+    for (const r of Object.keys(BARROW_ROOMS) as (keyof typeof BARROW_ROOMS)[]) expect(roomSeen(w, r)).toBe(true);
+    expect(doorShut(w, 'south') || doorShut(w, 'west')).toBe(false);
+    const hp = w.bodies.hp[0], i = foes(w)[1];
+    put(w, w.bodies.x[i] + 1, w.bodies.y[i]); w.bodies.hp[i] -= 1; run(w, 8);
+    expect(w.bodies.hp[0]).toBe(hp);
+    put(w, -24, -8); run(w, 4);   // (on the stairs, where the barrow starts over)
+    expect(inLightRoom(w)).toBe(true);
+    shutLightRoom(w, true); run(w, 0.1);
+    expect(doorShut(w, 'south') && doorShut(w, 'west')).toBe(true);
+    kill(w); run(w, 20);
+    expect(foes(w).length).toBe(0); expect(doorShut(w, 'south')).toBe(true);
+    shutLightRoom(w, false); run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(false);
   });
 });

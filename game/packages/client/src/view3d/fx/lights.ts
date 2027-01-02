@@ -36,6 +36,9 @@ export class SpellLights {
   private later: Req[] = [];
   /** How dark the hour is, 0 by day to 1 at night (world/mood.ts nightK): the spells' light is stronger and reaches further by it. What the world's own things ask for (`glow`, `still`) is set for their hour already. */
   dark = 0;
+  /** All that is asked for this frame, and the share of it that the lights give themselves (view3d/indoor-light.ts gives the rest). */
+  get asked(): readonly Req[] { return this.reqs; }
+  share = 1;
   /** Requests last frame, and how many of them got a light. */
   readonly stats = { asked: 0, lit: 0 };
 
@@ -83,7 +86,7 @@ export class SpellLights {
     this.pool.forEach((l, i) => {
       const q = r[i];
       if (!q) { l.intensity = 0; return; }
-      l.position.set(q.x, q.y, q.z); l.color.copy(q.color); l.intensity = q.intensity; l.distance = q.range; l.decay = q.decay;
+      l.position.set(q.x, q.y, q.z); l.color.copy(q.color); l.intensity = q.intensity * this.share; l.distance = q.range; l.decay = q.decay;
     });
   }
 }

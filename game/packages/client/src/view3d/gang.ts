@@ -127,13 +127,9 @@ export class GangView {
     if (this.doors) { this.doors.count = d; this.doors.instanceMatrix.needsUpdate = true; }
 
     this.rings.begin();
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-      const is = b.kind[i] === KIND.enemy && b.arch[i] === ARCH.captain ? gangNow(w, i, alpha) : null;
-      if (is?.does === GANGS.whistles) { const k = is.s / GANG.plans.whistles, [x, y] = at(i); this.rings.add(ground(x, y), 1.9, WARN, 0.9, k, 0.35, 1, 0.08); }
-    }
     for (const q of this.blown.items) {
       const s = Math.max(0, (w.clock[0] - q.tick + alpha) / 60);
-      if (s < 0.7) this.rings.add(ground(q.x, q.y), q.cut ? 1.9 * (1 - s) : 1.9 + s * 16, q.cut ? CUT : WARN, 0.8 * (1 - s / 0.7), 0, 0, 1, 0.05);
+      if (s < 0.7) this.rings.add(ground(q.x, q.y), q.cut ? 1.9 * (1 - s) : 1.9 + s * 16, q.cut ? CUT : WARN, 0.45 * (1 - s / 0.7), 0, 0, 1, 0.05);
     }
     this.rings.end();
   }

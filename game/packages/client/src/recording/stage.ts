@@ -34,6 +34,8 @@ import { MOODS, applyMood, skyOf, sunAt, type Mood } from '../world/mood';
 import { SetPieceView } from '../view3d/set-piece';
 import { MineView } from '../view3d/mine';
 import { TwistView } from '../view3d/twists';
+import { GangView, gangBodyFx } from '../view3d/gang';
+import { highwaymanBodyFx } from '../view3d/highwayman-moves';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
 import { loadKitArt, useKitArt } from '../world/kit-render';
 import { setupStage } from '../world/stage-lights';
@@ -92,6 +94,7 @@ export class Stage implements Watched {
   private readonly hurls = new HurlView();
   private drums: WarDrums | null = null;
   private twists: TwistView | null = null;
+  private gang: GangView | null = null;
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private mine?: MineView;
@@ -235,7 +238,7 @@ export class Stage implements Watched {
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
     this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
-    this.magic?.rewind(w); this.shades?.startOver(); this.lamps?.startOver();
+    this.magic?.rewind(w); this.gang?.rewind(w.clock[0]); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
   }
@@ -268,6 +271,7 @@ export class Stage implements Watched {
     if (hasTwist(w, 'bones') || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
+    if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w);
     this.spells.afterStep(w);
     this.core.noteStep(w);
     for (const e of w.events) {
@@ -307,7 +311,7 @@ export class Stage implements Watched {
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? momentBodyFx(w, i, more) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? momentBodyFx(w, i, more) ?? highwaymanBodyFx(w, i, alpha) ?? gangBodyFx(w, i, alpha) ?? this.risen?.bodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
@@ -318,13 +322,14 @@ export class Stage implements Watched {
       openHand: (i) => { const p = this.bodies.fists(i)?.[0]; return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
-    if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
+    if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam, at, (x, y) => ground(x, y).y);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
     if (!w.piece) this.piece?.hide();
     if (w.post) (this.post ??= new PostView(this.scene)).sync(w, now, ground, 0, () => false, at); else this.post?.hide();
     if (w.piece) (this.piece ??= new SetPieceView(this.scene)).sync(w, now, at, ground, 0); else this.piece?.hide();
     if (w.mine) (this.mine ??= new MineView(this.scene)).sync(w, now, ground, 0); else this.mine?.hide();
     if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, now, alpha, at, ground); else this.twists?.hide();
+    if (GangView.shows(w)) (this.gang ??= new GangView(this.scene)).sync(w, now, alpha, at, ground); else this.gang?.hide();
     this.risen?.sync(w, alpha, ground);
     if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();

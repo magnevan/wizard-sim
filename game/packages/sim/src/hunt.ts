@@ -16,7 +16,7 @@ import { KIND, MAX_SEATS, type World } from './world';
 
 const share = (v: number): number => Math.max(0, Math.min(1, v));
 
-/** The pace enemy i runs at when its target gets away, u/s; 0 for whoever never runs (its run is no faster than its walk). */
+/** The pace enemy i runs at when its target gets away, u/s before BODY.pace; 0 for whoever never runs (its run is no faster than its walk). */
 export function runOf(w: World, i: number): number {
   if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return 0;
   const a = ARCHETYPES[w.bodies.arch[i]], run = (HUNT.run as Record<string, number>)[a.id] ?? 0;
@@ -33,7 +33,7 @@ export function huntPace(w: World, i: number, t: number, gap: number): number {
     const spot = ringSpot(w, i, t, ARCHETYPES[b.arch[i]].bolt?.keepAway ?? 0), far = spot ? len(spot[0] - b.x[i], spot[1] - b.y[i]) : 0;
     return 1 + (run / walk - 1) * Math.max(share((d - nearOf(w, i)) / RUNS_IN), share(far / STRAY - 1));
   }
-  const off = (b.vx[t] * dx + b.vy[t] * dy) / d / BODY.walkSpeed;
+  const off = (b.vx[t] * dx + b.vy[t] * dy) / d / (BODY.walkSpeed * BODY.pace);
   const k = Math.max(share((gap - HUNT.from) / Math.max(0.1, HUNT.full - HUNT.from)), share(off));
   return 1 + (run / walk - 1) * k;
 }
@@ -41,9 +41,9 @@ export function huntPace(w: World, i: number, t: number, gap: number): number {
 /** Where enemy i heads off wizard t, who walks past it or away: ahead of them, as far as it takes it to get there. null: it goes straight for them, as for one who comes at it, or it shoots. */
 export function cutSpot(w: World, i: number, t: number, gap: number, speed: number): [number, number] | null {
   if (t >= MAX_SEATS || gap < HUNT.from || !runOf(w, i) || shoots(w, i) || (i * 0.7548776662) % 1 >= HUNT.cut) return null;
-  const b = w.bodies, s = Math.min(HUNT.ahead, gap / Math.max(1, speed));
+  const b = w.bodies, s = Math.min(HUNT.ahead, gap / Math.max(1, speed * BODY.pace));
   const v = len(b.vx[t], b.vy[t]), dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i];
-  if (v < BODY.walkSpeed * 0.4 || b.vx[t] * dx + b.vy[t] * dy < -0.3 * v * len(dx, dy)) return null;
+  if (v < BODY.walkSpeed * BODY.pace * 0.4 || b.vx[t] * dx + b.vy[t] * dy < -0.3 * v * len(dx, dy)) return null;
   const x = b.x[t] + b.vx[t] * s, y = b.y[t] + b.vy[t] * s;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
 }
@@ -137,11 +137,11 @@ function abreast(w: World, i: number, tx: number, ty: number, r: number): [numbe
 const rings = (w: World, j: number): boolean => shoots(w, j) && ARCHETYPES[w.bodies.arch[j]].attack === ATTACK.bolt && !ARCHETYPES[w.bodies.arch[j]].bolt?.magic && runOf(w, j) > 0 && !glassed(w, j);
 /**
  * Where archer i's place is round wizard t, `r` u off, or the next step on its way round; null where nobody surrounds, or its way is
- * shut. The places are HUNT.ring of the whole way round, as far from each other as they can be, in the order the archers stand in
+ * shut. The places are `round` of the whole way round, as far from each other as they can be, in the order the archers stand in
  * now, so nobody crosses another's way. In the middle is where t will be in HUNT.before s.
  */
-export function ringSpot(w: World, i: number, t: number, r: number): [number, number] | null {
-  if (!HUNT.ring || !w.mode.hunts || t >= MAX_SEATS || !rings(w, i)) return null;
+export function ringSpot(w: World, i: number, t: number, r: number, round = HUNT.ring): [number, number] | null {
+  if (!round || !w.mode.hunts || t >= MAX_SEATS || !rings(w, i)) return null;
   const b = w.bodies, [wx, wy] = walkOf(w, t, HUNT.before), cx = b.x[t] + wx, cy = b.y[t] + wy, mine = atan2Turns(b.y[i] - cy, b.x[i] - cx);
   let n = 1, before = 0, sum = 0;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
@@ -151,7 +151,7 @@ export function ringSpot(w: World, i: number, t: number, r: number): [number, nu
     if (off < 0 || (off === 0 && j < i)) before++;
   }
   // (no more than a sixth of the way round at a time: straight to the other side leads past the wizard)
-  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * HUNT.ring)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
+  const to = mine + Math.max(-1 / 6, Math.min(1 / 6, sum / n + ((before - (n - 1) / 2) / n) * round)), x = cx + cosTurns(to) * r, y = cy + sinTurns(to) * r;
   return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y] : null;
 }
 /** From how far off its place in a ring an archer starts to run there, u; twice that far it is at full pace. */

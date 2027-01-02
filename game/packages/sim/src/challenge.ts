@@ -11,10 +11,11 @@ import { standsBy } from './archetypes';
 import { clearHands } from './battery';
 import { giveElement } from './casters';
 import { CHALLENGE, FOE_ARCH } from './challenge-sizes';
-import { CHALLENGES, PLACES, type Challenge, type Foes } from './challenges';
+import { CHALLENGES, PLACES, type Challenge, type Foe, type Foes } from './challenges';
 import { WALL } from './compile';
 import { RUNES, T } from './config';
 import { EL, elementName, N_EL } from './elements';
+import { CISTERN, callerKeeps, floodedGround, openGate, risesAt, shutGate } from './cistern';
 import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
@@ -27,6 +28,7 @@ import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
+import { flees, forgetGang, gangBeaten, newGang, ofGang, tellGang } from './gang';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
@@ -47,11 +49,14 @@ const LATE_CHOICE = 2;
 const fightOf = (w: World): Challenge | undefined => { const n = w.enc.state[1] & NONE; return n === MADE ? w.made ?? undefined : CHALLENGES[n]; };
 const cameOf = (w: World): number => w.enc.state[1] >> CAME;
 
-/** Those still to beat (a war drum is none). */
+/** Everybody fight `f` can bring. */
+const everyone = (f: Challenge): Foes[] => [...f.groups.flatMap((g) => g.who), ...(f.sends?.groups.flat() ?? []), ...(f.again?.who ?? []), ...(f.push?.flow.groups.flat() ?? [])];
+
+/** Those still to beat (a war drum is none, and a highwayman who runs for it neither). */
 function left(w: World): number {
   const b = w.bodies;
   let n = 0;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.hp[i] > 0 && !standsBy(b.arch[i])) n++;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.hp[i] > 0 && !standsBy(b.arch[i]) && !flees(w, i)) n++;
   return n;
 }
 
@@ -126,6 +131,7 @@ function setOut(w: World, n: number): void {
   });
   let slot = MAX_WALLS - 1 - (f.rocks?.length ?? 0);
   if (f.straw) slot = beginStraw(w, f.straw.stacks, f.straw.keep, px, py, slot);
+  if (f.water) { w.terrain = floodedGround(w.def, w.terrain, f); shutGate(w, f, slot--); }
   f.thorns?.forEach(([x1, y1, x2, y2]) => {
     const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
     for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
@@ -181,13 +187,24 @@ function pushOn(w: World, f: Challenge, push: NonNullable<Challenge['push']>): v
   if (nth >= 0) bring(w, groups[nth < groups.length ? nth : groups.length - 3 + ((nth - groups.length) % 3)].map(([who, x, y, el]): Foes => [who, nth % 2 ? 2 * sx - x : x, y, el]));
 }
 
+/** How many of those who send more stand. */
+function sending(w: World, who: Foe): number { const b = w.bodies; let n = 0; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === FOE_ARCH[who] && b.hp[i] > 0) n++; return n; }
+
+/** Nobody sends the dead: whoever is next comes through the gate, and with nobody next everybody falls. True: it is won. */
+function nextCaller(w: World, f: Challenge): boolean {
+  if (sending(w, f.sends!.while)) return false;
+  const k = f.groups.findIndex((g, q) => g.next && !(cameOf(w) & (1 << q))), b = w.bodies;
+  if (k >= 0) { w.enc.state[1] |= 1 << (CAME + k); openGate(w, f); bring(w, f.groups[k].who, false); return false; }
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
+  return true;
+}
+
 /** More come for as long as somebody who sends them stands (Challenge.sends). */
 function sent(w: World, f: Challenge, { while: who, every, most, groups }: NonNullable<Challenge['sends']>): void {
-  const b = w.bodies, t = w.enc.state[2], [sx] = f.start ?? [0, 0];
+  const t = w.enc.state[2], [sx] = f.start ?? [0, 0];
   if (t % T(every)) return;
-  let senders = 0;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === FOE_ARCH[who] && b.hp[i] > 0) senders++;
-  for (let c = 0, nth = t / T(every) - 1; c < senders && left(w) < most; c++, nth++) bring(w, groups[nth % groups.length].map(([q, x, y, el]): Foes => [q, nth % 2 ? 2 * sx - x : x, y, el]));
+  const senders = sending(w, who);
+  for (let c = 0, nth = t / T(every) - 1; c < senders && left(w) < most; c++, nth++) if (f.water) bring(w, risesAt(w, f, groups[nth % groups.length], nth), false, CISTERN.climbs); else bring(w, groups[nth % groups.length].map(([q, x, y, el]): Foes => [q, nth % 2 ? 2 * sx - x : x, y, el]));
 }
 
 function director(w: World): void {
@@ -203,8 +220,11 @@ function director(w: World): void {
   if (w.post && tickPost(w, st[2] > 0, (group, n, x, y) => climb(w, group, n, x, y))) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || (f.ready !== undefined && w.clock[0] >= T(f.ready)) || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
+  if (gangBeaten(w) && f.groups.every((g) => g.who.every(([who]) => ofGang(FOE_ARCH[who])))) st[1] |= ((1 << f.groups.length) - 1) << CAME;
+  tellGang(w, cameOf(w) === (1 << f.groups.length) - 1 && !f.sends && !f.push && !f.again);
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
+  if (f.water && nextCaller(w, f)) { st[3] = 1; return; }
   if (w.mine) {
     if (!tickMine(w)) return comeAhead(w, f);
     for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0;
@@ -212,7 +232,7 @@ function director(w: World): void {
     return;
   }
   if (f.sends) sent(w, f, f.sends);
-  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w, f);
+  const came = cameOf(w), k = f.groups.findIndex((g, q) => !g.next && !(came & (1 << q))), still = left(w) + (climbing(w) ? 1 : 0) + piecePending(w, f);
   if (k < 0) {
     if (hasTwist(w, 'stone')) { const nth = stoneSends(w, still), from = f.stone ? f.groups.length - 3 : 1; if (nth >= 0) bring(w, f.groups[from + (nth % (f.groups.length - from))].who); }
     else if (!still) { if (!wonByAct(f)) st[3] = 1; }
@@ -235,23 +255,28 @@ export function challengeNow(w: World): { fight: Challenge; secs: number; over?:
 }
 
 /** Before anybody has noticed the wizards, each keeps to where they are. */
-const waits = (w: World, i: number): Rest | undefined => (w.enc.state[2] && !keepsPost(w, i) && !mineSleeps(w, i) ? undefined : [w.bodies.x[i], w.bodies.y[i]]);
+function waits(w: World, i: number): Rest | undefined {
+  if (!w.enc.state[2] || keepsPost(w, i) || mineSleeps(w, i)) return [w.bodies.x[i], w.bodies.y[i]];
+  const f = w.terrain.depth.length ? fightOf(w) : undefined;
+  return f?.water && callerKeeps(w, f, i, f.groups.some((g, q) => !!g.next && (cameOf(w) & (1 << q)) !== 0));
+}
 
 export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
+  shades: true,
   indoors: (w) => { const f = fightOf(w); return !!(f?.indoors || f?.rooms); },
-  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f?.straw) w.straw = newStraw(); if (f?.mine) w.mine = newMine(f); if (f && hasPiece(f)) w.piece = newPiece(); },
+  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f && everyone(f).some(([who]) => ofGang(FOE_ARCH[who]))) w.gang = newGang(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f?.straw) w.straw = newStraw(); if (f?.mine) w.mine = newMine(f); if (f && hasPiece(f)) w.piece = newPiece(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = w.made ? MADE : CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   press: (w, inputs) => pressGear(w, inputs, !w.enc.state[2] || w.clock[0] < T(LATE_CHOICE)),
   hands: handsGear,
-  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.straw ? [w.straw] : []), ...(w.mine ? [w.mine.st] : []), ...(w.piece ? [w.piece] : [])],
+  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.gang ? [w.gang] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.straw ? [w.straw] : []), ...(w.mine ? [w.mine.st] : []), ...(w.piece ? [w.piece] : [])],
   passes: aloft,
-  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetTwist(w, i); if (w.mine) w.mine.st.woke[i] = 0; },
+  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetGang(w, i); forgetTwist(w, i); if (w.mine) w.mine.st.woke[i] = 0; },
   share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),
   regen: (w, i) => { const own = w.enc.state[2] ? twistRegen(w, i) : undefined, k = boon(w, i, 'runes'); return k === 1 ? own : (own ?? RUNES.regen) * k; },
   enemies: { restAt: waits },

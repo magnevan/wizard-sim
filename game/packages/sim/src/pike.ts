@@ -7,7 +7,7 @@
  * why: design/2026-12-30-a-pike-that-leaps-the-road
  */
 import { ARCH } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { strike } from './enemies';
 import { len } from './geom';
 import { airAt, lakeX, lakeY } from './lake';
@@ -93,7 +93,7 @@ export function tickPike(w: World): void {
     if (i < 0) { q[S.does] = PIKE_DOES.gone; q[S.body] = 0; return; }
     q.fill(0); q[S.body] = i + 1; q[S.x] = (PIKE.from + PIKE.to) / 2; q[S.side] = -1; q[S.y] = -PIKE.off; does(w, PIKE_DOES.swims);
   }
-  const dt = 1 / 60;
+  const dt = BODY.pace / 60;
   q[S.t]++;
   // (its water is gone)
   const dry = airAt(w, lakeX(w, q[S.x]), lakeY(w, q[S.side] * PIKE.off)) > 0 && airAt(w, lakeX(w, q[S.x]), lakeY(w, -q[S.side] * PIKE.off)) > 0;

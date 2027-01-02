@@ -8,7 +8,7 @@ import { DeadRise, climbAt } from '../src/view3d/dead-rise';
 const A = MAX_SEATS, B = MAX_SEATS + 1;
 function world(): World {
   const f = (): Float64Array => new Float64Array(MAX_BODIES);
-  return { def: {}, clock: [100], bodies: { kind: new Uint8Array(MAX_BODIES), arch: new Uint8Array(MAX_BODIES), hp: f(), x: f(), y: f(), r: f().fill(0.5), down: new Int32Array(MAX_BODIES), frozen: new Int32Array(MAX_BODIES) } } as unknown as World;
+  return { def: {}, clock: [100], dims: { w: 2, h: 2, gw: 4, gh: 4 }, terrain: { water: new Uint8Array(16) }, bodies: { kind: new Uint8Array(MAX_BODIES), arch: new Uint8Array(MAX_BODIES), hp: f(), x: f(), y: f(), r: f().fill(0.5), down: new Int32Array(MAX_BODIES), frozen: new Int32Array(MAX_BODIES) } } as unknown as World;
 }
 const put = (w: World, i: number, down: number): void => { w.bodies.kind[i] = KIND.enemy; w.bodies.hp[i] = 10; w.bodies.down[i] = down; };
 const next = (w: World, d: DeadRise): void => { w.clock[0]++; for (const i of [A, B]) if (w.bodies.down[i] > 0) w.bodies.down[i]--; d.afterStep(w); };

@@ -89,7 +89,7 @@ export function carried(w: World, i: number): readonly [number, number] {
   const k = raftAt(w, x, y);
   if (k >= 0) return [r.vx[k], r.vy[k]];
   if (w.terrain.churn[c] || b.down[i] || b.downed[i]) return STILL;
-  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), deep = w.terrain.depth[c] / 255, own = (b.kind[i] === KIND.wizard ? BODY.walkSpeed : ARCHETYPES[b.arch[i]].speed) * (1 - WADE.slow * deep) * (1 - chillSlowOf(b.chill[i])), by = v ? Math.min(Math.min(v, 1.5) * WADE.push * WADE.current * deep, AGAINST * own) / v : 0;
+  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), deep = w.terrain.depth[c] / 255, own = (b.kind[i] === KIND.wizard ? BODY.walkSpeed : ARCHETYPES[b.arch[i]].speed) * BODY.pace * (1 - WADE.slow * deep) * (1 - chillSlowOf(b.chill[i])), by = v ? Math.min(Math.min(v, 1.5) * WADE.push * WADE.current * deep, AGAINST * own) / v : 0;
   return [vx * by, vy * by];
 }
 

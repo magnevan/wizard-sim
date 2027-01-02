@@ -21,7 +21,7 @@ import type { Blow } from './blows';
 import { bucketRest, isBucketer, tickBuckets, type BucketJob } from './buckets';
 import { canAct } from './cast';
 import { WALL } from './compile';
-import { ARMS, T } from './config';
+import { BODY, ARMS, T } from './config';
 import { EL, N_EL } from './elements';
 import { strike } from './enemies';
 import type { FolkLine } from './folk';
@@ -493,7 +493,7 @@ function marches(w: World, site: SledgeSite): void {
   // (through the gate, they turn on whoever is left)
   if (met || !st[S.gate] || left <= st[S.lineN] * (1 - SLEDGE.breaks) + 1e-9) { st[S.marching] = 0; st.fill(0, S.member, S.member + MAX_LINE); return; }
   const end = site.gate.y + SLEDGE.long + 0.4;
-  if (at[A.lineY] < end) { if (ready || st[S.waveT] > T(SLEDGE.forms)) at[A.lineY] = Math.min(end, at[A.lineY] + SLEDGE.march / 60); }
+  if (at[A.lineY] < end) { if (ready || st[S.waveT] > T(SLEDGE.forms / BODY.pace)) at[A.lineY] = Math.min(end, at[A.lineY] + (SLEDGE.march * BODY.pace) / 60); }
   else if (++st[S.beat] >= T(SLEDGE.beats)) { st[S.beat] = 0; rammed(w, site); }
 }
 /** A hole in his ice counts before the wagon has run, too. */

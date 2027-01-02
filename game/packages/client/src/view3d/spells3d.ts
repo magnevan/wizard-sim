@@ -45,6 +45,7 @@ import { BodyStatuses } from './fx/statuses';
 import { StatusHold } from './fx/status-hold';
 import { ZoneFogs } from './fx/zone-fog';
 import { ZoneSigils } from './fx/zone-sigil';
+import { FloatingLights } from './fx/floating-light';
 import { ForceFields } from './fx/force-field';
 import { BoilFx } from './fx/boil';
 import { QuenchFx } from './fx/quench';
@@ -156,6 +157,8 @@ export class Spells3D {
   readonly steamClouds: ZoneFogs;
   /** The Arcane blast's fuse (Arcane's Place: fx/zone-sigil.ts). */
   readonly sigils: ZoneSigils;
+  /** Sigil alone on Force (fx/floating-light.ts). */
+  readonly floating = new FloatingLights();
   /** The Fire ring and the Fire burst, one travelling wave (fx/fire-wave.ts), unless the stand-ins draw Fire (standins.standin.fire). */
   readonly fireWaves = new FireWaves();
   /** The Fire, Frost, Steam, Water and Life sprays, and the wizards' rings and bursts, as a live fluid (fx/fluid-casts.ts). */
@@ -348,6 +351,7 @@ export class Spells3D {
     this.sigils = new ZoneSigils(h);
     this.show(this.sigils.group);
     this.lit(this.sigils.meshes, 'sigil.stones');
+    this.show(this.floating.mesh, 'sigil.light');
     this.show(this.fields.group, 'field');
     this.cues = new CastCues(h);
     this.show(this.cues.group, 'cues');
@@ -592,6 +596,7 @@ export class Spells3D {
     prof.end();
     prof.begin('weather'); const sky = this.weather.update(w, t + alpha / 60, alpha, this.fxCam, this.lights, bodyAt, o.eyes ?? [Math.max(0, o.localSeat ?? 0)]); this.keep(this.weather.group, sky); this.keep(this.weather.meshes, sky, this.lightRoot); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
+    this.keep(this.floating.mesh, this.floating.update(w, t, alpha, this.fxCam, (x, y) => this.simHeight(x, y), this.lights));
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
     basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));
     if (fxOff('lights')) this.lights.begin();
@@ -670,7 +675,7 @@ export class Spells3D {
     this.releases.rewind(-1); this.air.reset();
     for (const l of this.logs) l.reset();
     this.fields.reset();
-    this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset(); this.wetGround?.reset();
+    this.floating.reset(); this.fogs.reset(); this.steamClouds.reset(); this.floor?.reset(); this.wetGround?.reset();
     for (const row of this.spraysBy) row.forEach(f => f.reset());
     this.arcane.reset(); this.fluid.reset();
   }
@@ -681,7 +686,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent(); this.fluid.dispose();
-    for (const d of [this.weapons, this.blocked, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.weather, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.blocked, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.floating, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.weather, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

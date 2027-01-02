@@ -1839,7 +1839,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vec3 mgP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);
         // and a spell's blow does the same; where Fire has been only stubble stands (spell-marks.ts)
         vec3 mgW = blowAt(aRoot.xz); mgP = vec3(mgP.xy + mgW.xy * 1.5, max(mgP.z, mgW.z));
-        vMgM = marksAt(aRoot); mgH *= 1.0 - 0.72 * smoothstep(0.3, 0.6, vMgM.r) + 0.15 * vMgM.b;
+        vMgM = marksAt(aRoot); mgH *= 1.0 - 0.72 * smoothstep(0.35, 0.85, vMgM.r) + 0.15 * vMgM.b;
         // (the foot grass grows up out of the lawn as it fades in, whole and in proportion: its alpha is nearly all on or
         // off, so fading that pops, and shrinking only its height squashes it into a streak)
         float mgS = 1.0;
@@ -1887,7 +1887,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${groundKey()}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-11' : 'margin-grass-14'}-bk-${groundKey()}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }

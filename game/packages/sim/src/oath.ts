@@ -5,7 +5,7 @@
  * enc.state[0] is always 1: whoever falls stays down (sink.ts). why: design/2026-12-29-doors-the-dead-carry
  */
 import { ARCH } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { FORM, clearForm, doorsLeft, doorsPush, doorsUp, dragged, dropForm, formNow, layForm, moveForm, tickDoors, withDoors } from './doors';
 import { elementName } from './elements';
 import { len } from './geom';
@@ -92,7 +92,7 @@ function tickRow(w: World): void {
     for (let k = 0; k < n; k++) spawnEnemy(w, ARCH.skeleton, from.x + (k - (n - 1) / 2) * 1.4, from.y + (k % 2), { face: 0.75 });
   }
   if (doorsUp(w, FORM.row)) {
-    const d = end.y - f.y, u = Math.min(Math.abs(d), (OATH_ROOM.pace / 60) * dragged(w, FORM.row));
+    const d = end.y - f.y, u = Math.min(Math.abs(d), ((OATH_ROOM.pace * BODY.pace) / 60) * dragged(w, FORM.row));
     if (u > 1e-6) moveForm(w, FORM.row, f.x, f.y + (d > 0 ? u : -u), f.a);
     row[R.back] = atBack(w) ? row[R.back] + 1 : 0;
     if (row[R.back] > T(OATH_ROOM.breaks)) dropForm(w, FORM.row, OATH_ROOM.row);

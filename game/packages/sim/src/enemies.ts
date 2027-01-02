@@ -23,7 +23,7 @@
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { bulldozes, openPrice } from './auras';
 import { hasteOf } from './structures';
-import { DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
+import { BODY, DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -51,11 +51,13 @@ import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, wal
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { shunsFire } from './trades';
+import { shadeWork, solidShare, sunk, sweepArm, type ShadeHands } from './shades';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
+import { gangPace, gangSpot, gangTarget, gangWork, holdsShot, tickGang } from './gang';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
 import { twistWork } from './twists';
 import { boarsWay, runBoar, tickBoarThorns } from './boars';
@@ -116,6 +118,7 @@ const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i]
 /** Can body i (an enemy or an ally) fight body t: a wizard still up or an ally for an enemy (not one the mode spares, while it lies floored), a live enemy that fights for an ally? */
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
+  if (sunk(w, t)) return false;
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
   if (k === KIND.enemy) return b.team[t] !== b.team[i] && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive && w.mode.enemies?.feuds?.(w, i, t) === true;
   return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !isApart(w, t) && !ARCHETYPES[b.arch[t]].shrugs && !(b.down[t] && w.mode.spares?.(w, t)));
@@ -186,8 +189,10 @@ function setAi(w: World, i: number, state: number): void { const b = w.bodies; b
 export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
+  const share = solidShare(w, t);
+  if (!share) return;
   metInFight(w, src, t);
-  let d = dmg;
+  let d = dmg * share;
   // A conjured guard (guards.ts): a parry or a Bulwark block stops the blow; resistance cuts it.
   if (t < MAX_SEATS && s.guard[t]) {
     const land = guardMelee(w, t, src, dmg, dx, dy);
@@ -241,8 +246,18 @@ export function lostInSteam(w: World, i: number): boolean {
   return false;
 }
 
+/** What the shades borrow (shades.ts). */
+const shadeHands = (w: World): ShadeHands => ({
+  go: (i, x, y, pace, seat) => { move(w, i, [x, y], seat, pace); },
+  turn: (i, face) => turnToward(w, i, face, WALK_TURN),
+  state: (i, ai) => setAi(w, i, ai),
+  strike: (i, t, damage, knock, dx, dy) => strike(w, i, t, damage, knock, dx, dy),
+  prey: (i, t) => isPrey(w, i, t),
+});
+
 export function tickEnemies(w: World): void {
   const b = w.bodies, modeRules = w.mode.enemies; // the mode's say in what they do (mode.ts EnemyRules)
+  const hands = w.shades && shadeHands(w);
   veilWork(w);
   planFan(w);
   planDrums(w);
@@ -250,6 +265,7 @@ export function tickEnemies(w: World): void {
   planRoots(w);
   tickBoarThorns(w);
   tickHurls(w, strike);
+  tickGang(w, strike);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -270,6 +286,7 @@ export function tickEnemies(w: World): void {
     if (ally) b.aiT[i] += hastens(w, i);
     if (driven && b.ai[i] === AI.cooldown && a.attack !== ATTACK.slam && w.clock[0] % JOBS.drumRest === 0) b.aiT[i]++; // (a shockwave's age is aiT)
     if (b.ai[i] === AI.cooldown && a.attack === ATTACK.slam) slamWave(w, i);
+    if (hands && b.ai[i] === AI.dash && b.arch[i] === ARCH.tallShade) { sweepArm(w, i, hands); continue; }
     if (b.ai[i] === AI.dash && a.charge?.thorns) { if (runBoar(w, i, strike)) setAi(w, i, AI.cooldown); continue; }
     if (b.ai[i] === AI.dash) { (a.charge ? runDown : dash)(w, i); continue; }
     if (b.ai[i] === AI.grab) { grab(w, i); continue; }
@@ -293,12 +310,14 @@ export function tickEnemies(w: World): void {
     }
     if (w.hurls && !ally && hurlWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, a.speed * HURL.pace * chillPace(b.chill[i])); })) continue;
     if (w.twist && !ally && twistWork(w, i, (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * chillPace(b.chill[i])); })) continue;
+    if (w.gang && !ally && gangWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y, pace) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, pace * b.speedMult[i] * chillPace(b.chill[i])); })) continue;
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
       t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
       if (t < 0 && a.leans) { t = drawnTo(w, i); if (t >= 0 && !isPrey(w, i, t)) t = -1; }
+      if (t < 0 && w.gang && !ally) { t = gangTarget(w, i); if (t >= 0 && !isPrey(w, i, t)) t = -1; }
       if (t < 0) t = nearestPrey(w, i);
     }
     if (order === ORDER.jab && t >= 0 && t === w.dir.body[g] && jab(w, i, a, t, g)) continue;
@@ -318,9 +337,10 @@ export function tickEnemies(w: World): void {
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
     const hurry = cutsOff(i, t) ? (runOf(w, i) / a.speed) * HUNT.sprint : huntPace(w, i, t, gap);
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * hurry * hurlPace(w, i) * gangPace(w, i) * (ally ? hasteOf(w, i) : boon(w, i, 'pace'));
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
+    if (hands && !ally && shadeWork(w, i, t, live, b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * boon(w, i, 'pace'), hands)) continue;
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
     const planted = !!a.plants && (b.ai[i] === AI.windup || (b.ai[i] === AI.cooldown && b.aiT[i] < T(a.plants)));
     if (!planted) turnToward(w, i, atan2Turns(dy, dx), b.ai[i] === AI.approach || a.plants ? WALK_TURN : 0);
@@ -343,7 +363,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) || (w.gang && holdsShot(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach + (a.attack === ATTACK.melee ? awaits(w, i, t, a.windup) : 0) || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
@@ -352,7 +372,7 @@ export function tickEnemies(w: World): void {
       }
     } else if (b.ai[i] === AI.windup) {
       if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab || a.burrows) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
-        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? (a.burrows ? a.slamSpeed! : 0), [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
+        const flies = a.bolt ? a.bolt.speed * BODY.pace : a.grab ? a.grab.dashSpeed * BODY.pace : a.burrows ? a.slamSpeed! : 0, [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
@@ -364,7 +384,7 @@ export function tickEnemies(w: World): void {
       const bent = runs && bends(w, i);
       if (bent) { const k = (d + PAST) / (d || 1); b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; }
       else if (runs && b.aiT[i] < T(a.charge!.windup * TRACK_SHARE)) {
-        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed) : [0, 0];
+        const [ax, ay] = live ? leadOf(w, i, t, a.charge!.windup - b.aiT[i] / T(1), a.charge!.speed * BODY.pace) : [0, 0];
         markCharge(w, i, sx + ax, sy + ay);
       }
       if (runs) b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
@@ -409,13 +429,13 @@ function manBow(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, 
     swingBow(w, i, b.face[i]);
     if (Math.abs(b.slamX[i]) > JOBS.greatSet || b.root[i]) return; // straight ahead first
     turnToward(w, i, way);
-    b.vx[i] = cosTurns(b.face[i]) * speed; b.vy[i] = sinTurns(b.face[i]) * speed;
+    b.vx[i] = cosTurns(b.face[i]) * speed * BODY.pace; b.vy[i] = sinTurns(b.face[i]) * speed * BODY.pace;
   }
 }
 
 /** Turns the bow on its post towards `want`, as far as it goes, `rate` turns a second. */
 function swingBow(w: World, i: number, want: number, rate = JOBS.greatSwings): void {
-  const b = w.bodies, most = rate / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
+  const b = w.bodies, most = (rate * BODY.pace) / 60, to = Math.max(-JOBS.greatCone, Math.min(JOBS.greatCone, angleDiff(want, b.face[i])));
   b.slamX[i] += Math.max(-most, Math.min(most, to - b.slamX[i]));
 }
 
@@ -425,7 +445,7 @@ function heave(w: World, i: number, a: (typeof ARCHETYPES)[number], want: number
   if (Math.abs(off) <= (heaves ? JOBS.greatSet : JOBS.greatCone) || b.root[i]) return false;
   b.slamY[i] = off < 0 ? -1 : 1;
   swingBow(w, i, b.face[i], a.turn); // as fast as the barrow comes round under it, so it never swings away from whom he is after
-  const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), a.turn! / 60), far = JOBS.greatWheel * 60;
+  const was = b.face[i], face = was + b.slamY[i] * Math.min(Math.abs(off), (a.turn! * BODY.pace) / 60), far = JOBS.greatWheel * 60;
   b.vx[i] = (cosTurns(was) - cosTurns(face)) * far; b.vy[i] = (sinTurns(was) - sinTurns(face)) * far;
   b.face[i] = face;
   return true;
@@ -535,17 +555,17 @@ const SQUARE = 0.04;
 function lookFrom(w: World, i: number, faced: number, face: number): void { w.bodies.face[i] = faced; turnToward(w, i, face, WALK_TURN); }
 /** Shieldbearers turn slowly (flank them), and whoever has a `turn` at that rate; everything else faces its target at once, or at `most` turns a second. */
 export function turnToward(w: World, i: number, face: number, most = 0): void {
-  const b = w.bodies, a = ARCHETYPES[b.arch[i]], rate = a.guard?.turnRate ?? a.turn ?? most;
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], own = a.guard?.turnRate ?? a.turn, rate = own === undefined ? most : own * BODY.pace;
   if (!rate) { b.face[i] = face; return; }
   const step = rate / 60, d = angleDiff(face, b.face[i]);
   b.face[i] += Math.max(-step, Math.min(step, d));
 }
 
-/** Walks body i towards a spot. True: a wall is in the way, and it is going round. */
+/** Walks body i towards a spot, at `speed` u/s before BODY.pace. True: a wall is in the way, and it is going round. */
 function move(w: World, i: number, [tx, ty]: [number, number], seat: number, speed: number): boolean {
   const b = w.bodies;
   const [ux, uy, detour] = steer(w, i, tx, ty, seat < MAX_SEATS ? seat : -1);
-  const v = speed * (detour ? 0.8 : 1);
+  const v = speed * BODY.pace * (detour ? 0.8 : 1);
   if (len(tx - b.x[i], ty - b.y[i]) < 0.3 || shunsFire(w, i, ux, uy)) return false;
   b.vx[i] = ux * v; b.vy[i] = uy * v;
   return detour;
@@ -559,6 +579,8 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
+  const planned = gangSpot(w, i, t, tx, ty); // (round rock first, if that is in the way)
+  if (planned && !rockBetween(w, i, tx, ty) && !rockBetween(w, i, tx, ty, ...planned)) return planned;
   if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
   const ring = ringSpot(w, i, t, keep);
   if (ring && !rockBetween(w, i, tx, ty, ring[0], ring[1])) return ring;
@@ -621,14 +643,14 @@ function wallInReach(w: World, i: number, reach: number): number {
 
 /** A shaman or a priest looses a bolt along (dx, dy), a unit vector: what it does is an arrow's, but it is slower, and magic to look at. */
 function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
-  const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
+  const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed * BODY.pace;
   if (j < 0) return;
   w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = ARROW_R; w.missiles.life[j] = T(BOLT_REACH / v);
 }
 
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
-  const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
+  const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed * BODY.pace, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
   if (j < 0) return;
   m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = ARROW_R;
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
@@ -720,7 +742,7 @@ function bend(w: World, i: number, ux: number, uy: number): boolean {
   if (!spot) return false;
   const tx = spot[0] - b.x[i], ty = spot[1] - b.y[i], far = len(tx, ty);
   if (tx * ux + ty * uy < 0) { setAi(w, i, AI.approach); return true; }
-  const most = HUNT.bend / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - b.aiT[i] / 60));
+  const most = (HUNT.bend * BODY.pace) / 360 / 60, turn = Math.max(-most, Math.min(most, angleDiff(atan2Turns(ty, tx), atan2Turns(uy, ux)))), cos = cosTurns(turn), sin = sinTurns(turn), on = Math.min(far + PAST, c.speed * Math.max(0.1, c.time - (b.aiT[i] * BODY.pace) / 60));
   b.lockX[i] = b.x[i] + (ux * cos - uy * sin) * on; b.lockY[i] = b.y[i] + (ux * sin + uy * cos) * on;
   b.face[i] = atan2Turns(b.lockY[i] - b.y[i], b.lockX[i] - b.x[i]);
   return false;
@@ -731,7 +753,7 @@ function runDown(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], c = a.charge!, dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], d = len(dx, dy), ux = d ? dx / d : 0, uy = d ? dy / d : 0;
   if (b.root[i] > 0) { setAi(w, i, AI.cooldown); return; }
   if (bends(w, i) && bend(w, i, ux, uy)) return;
-  const step = Math.min(d, (c.speed * b.speedMult[i]) / 60);
+  const step = Math.min(d, (c.speed * b.speedMult[i] * BODY.pace) / 60);
   b.x[i] += ux * step; b.y[i] += uy * step;
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s] || isApart(w, s)) continue;
@@ -740,13 +762,13 @@ function runDown(w: World, i: number): void {
     setAi(w, i, AI.cooldown);
     return;
   }
-  if (b.aiT[i] >= T(c.time / b.speedMult[i]) || d <= 0.1) setAi(w, i, AI.cooldown);
+  if (b.aiT[i] >= T(c.time / b.speedMult[i] / BODY.pace) || d <= 0.1) setAi(w, i, AI.cooldown);
 }
 
 function dash(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], g = a.grab!;
   const tx = b.lockX[i] - b.x[i], ty = b.lockY[i] - b.y[i], tl = len(tx, ty);
-  const step = g.dashSpeed / 60;
+  const step = (g.dashSpeed * BODY.pace) / 60;
   if (tl > 0.05) { const k = Math.min(1, step / tl); b.x[i] += tx * k; b.y[i] += ty * k; }
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s] || b.heldBy[s] >= 0) continue;
@@ -764,7 +786,7 @@ function dash(w: World, i: number): void {
     setAi(w, i, AI.grab);
     return;
   }
-  if (b.aiT[i] >= T(g.dashTime) || tl <= 0.05) setAi(w, i, AI.cooldown);
+  if (b.aiT[i] >= T(g.dashTime / BODY.pace) || tl <= 0.05) setAi(w, i, AI.cooldown);
 }
 
 function grab(w: World, i: number): void {
@@ -778,7 +800,7 @@ function grab(w: World, i: number): void {
   const toX = Math.abs(ex - b.x[i]) < Math.abs(ey - b.y[i]);
   const dx = toX ? Math.sign(ex - b.x[i]) : 0, dy = toX ? 0 : Math.sign(ey - b.y[i]);
   const atEdge = toX ? Math.abs(ex - b.x[i]) < 0.3 : Math.abs(ey - b.y[i]) < 0.3;
-  if (!atEdge) { b.vx[i] = dx * g.dragSpeed; b.vy[i] = dy * g.dragSpeed; }
+  if (!atEdge) { b.vx[i] = dx * g.dragSpeed * BODY.pace; b.vy[i] = dy * g.dragSpeed * BODY.pace; }
   // (pulled in behind it, not there at once)
   const hx = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05) - b.x[t], hy = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05) - b.y[t], k = Math.min(1, PULL / 60 / (len(hx, hy) || 1));
   b.x[t] += hx * k; b.y[t] += hy * k;

@@ -1,10 +1,10 @@
 // usage: node scripts/heat-map.mjs <room or land> [--at x,y] [--size 1920x1200] [--soft] [--dist packages/client/dist] [--out shots/heat] [--unweighted]
 // Opens the game's own page (npm run build first), presses F8 and waits for the heat map (packages/client/src/heat-map.ts) to finish, then
-// saves its four views as <out>/<room>-time.png, -paints.png, -draws.png and -tris.png and prints what a report of it would say. The lands of
+// saves its four views as <out>/<room>-time.png, -paints.png, -draws.png and -tris.png, each square's ms as <room>-squares.json, and prints what a report of it would say. The lands of
 // kept-lands/ are served too. It needs a graphics card with nothing else on it: --soft draws with SwiftShader, which shows that it
 // works (small, some minutes) but whose times mean nothing.
 import http from 'node:http';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createGunzip } from 'node:zlib';
@@ -46,6 +46,7 @@ try {
   console.log(`done in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   for (const [key, view] of [['1', 'time'], ['2', 'paints'], ['3', 'draws'], ['4', 'tris']]) { await page.keyboard.press(key); if (key === '4') await page.waitForFunction(() => window.wizardSim.heat.edges, { timeout: 120000 }); await page.screenshot({ path: join(out, `${room}-${view}.png`) }); }
   for (const [k, v] of await page.evaluate(() => window.wizardSim.heat.rows())) console.log(`${k}: ${v}`);
+  writeFileSync(join(out, `${room}-squares.json`), JSON.stringify(await page.evaluate(() => window.wizardSim.heat.found.sound)));
   await page.keyboard.press('F8');
   const after = await page.evaluate(() => ({ open: window.wizardSim.heat.open, gl: window.wizardSim.view.renderer.getContext().getError() }));
   if (after.open || after.gl) { console.error('it did not close cleanly:', after); process.exitCode = 1; }

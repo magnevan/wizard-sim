@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, PLACES, SPOT, T, TWIST, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, stoneCharged, type World } from '../src';
+import { GANG_1 } from '../src/challenges/gang-1';
 import { FOE_ARCH } from '../src/challenge-sizes';
 import { applyHit } from '../src/hit';
 import { N, PIECES, keepsPost, mightShare } from '../src/twists';
@@ -19,8 +20,9 @@ const won = (w: World): boolean => w.enc.state[3] > 0;
 describe('fights with a rule of their own', () => {
   beforeAll(async () => { await loadRoom('challenge'); });
 
-  it('tell their rule, as those between walls and those where somebody sends for more and a mine do, and no other fight has one', () => {
-    for (const f of CHALLENGES) expect(!!f.twist || !!f.indoors || f.ready !== undefined || !!f.sends || !!f.mine, f.id).toBe(!!f.rule);
+  it('tell their rule, as those between walls and those where somebody sends for more, a mine and the highwaymen do, and no other fight has one', () => {
+    const gang = new Set(GANG_1.fights.map((f) => f.id));
+    for (const f of CHALLENGES) expect(gang.has(f.id) || !!f.twist || !!f.indoors || f.ready !== undefined || !!f.sends || !!f.mine, f.id).toBe(!!f.rule);
     expect(createWorld(1, 1, { room: 'challenge', checkpoint: 'two-stones' }).twist).toBeNull();
   });
 
@@ -135,7 +137,9 @@ describe('fights with a rule of their own', () => {
       const first = new Set(came());
       const more = f.sends, lots = more ? Array.from({ length: f.groups[0].who.filter(([who]) => who === more.while).length }, (_, k) => more.groups[k % more.groups.length].length) : [f.groups[1].who.length];
       if (more) for (const i of first) if (b.arch[i] !== FOE_ARCH[more.while]) b.hp[i] = 0; // (none come while many are about)
-      w.enc.state[2] = T(more ? more.every : f.groups[1].at!) - 1; step(w, idle);
+      const next = f.groups[1];
+      if (!more && next.at === undefined) for (const i of [...first].slice(next.left ?? 0)) b.hp[i] = 0; // (they come once few are left)
+      w.enc.state[2] = T(more ? more.every : next.at ?? 5) - 1; step(w, idle);
       const late = came().filter((i) => !first.has(i));
       expect(late.length, f.id).toBe(lots.reduce((a, n) => a + n, 0));
       for (const i of late) { const dx = Math.abs(b.x[i] - b.x[0]), dy = b.y[i] - b.y[0]; expect(dx > 21 || dy < -19 || dy > 11, `${f.id} from ${ox}, ${oy}: ${dx}, ${dy}`).toBe(true); }

@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, charging, guardUp, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BODY, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, isShade, charging, guardUp, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { restFace } from '../art/face-look';
@@ -96,7 +96,7 @@ export function leaping(w: World, i: number, alpha: number): { crouch: number; u
   if (!c.leaps) return charging(w, i) ? { crouch: BRACES.crouch * Math.min(1, age / (windupOf(w, i) * 0.6)), up: 0 } : b.ai[i] === AI.dash ? { crouch: BRACES.crouch * Math.max(0, 1 - age / BRACES.straightens), up: 0 } : NO_LEAP;
   if (charging(w, i)) return { crouch: LEAPS.crouch * Math.min(1, age / (windupOf(w, i) * 0.7)), up: 0 };
   if (b.ai[i] !== AI.dash) return NO_LEAP;
-  const k = Math.min(1, (age * b.speedMult[i]) / c.time);
+  const k = Math.min(1, (age * b.speedMult[i] * BODY.pace) / c.time);
   return { crouch: LEAPS.crouch * (1 - k), up: LEAPS.high * 4 * k * (1 - k) };
 }
 /** Which way body i looks now, from straight ahead: it holds each look, and turns to the next in half a second. */
@@ -251,7 +251,7 @@ export class Bodies3D {
       if (rc) { const q = toScene(x + rc.dx, y + rc.dy).sub(toScene(x, y)); q.y = 0; q.normalize(); AXIS.crossVectors(UP, q).normalize(); sh.holder.quaternion.setFromAxisAngle(AXIS, rc.lean); }
       else sh.holder.quaternion.identity();
       sh.holder.updateMatrixWorld(true);
-      const tint = real.bodies.kind[i] === KIND.enemy && real.bodies.arch[i] === ARCH.shade ? SHADE : 0xffffff;
+      const tint = real.bodies.kind[i] === KIND.enemy && isShade(real.bodies.arch[i]) ? SHADE : 0xffffff;
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
@@ -618,7 +618,7 @@ export class Bodies3D {
   private drawFalls(ct: number, toScene: (x: number, y: number) => THREE.Vector3): void {
     this.lastCt = ct;
     for (const d of this.falls.slice()) {
-      if (d.arch === ARCH.shade) { this.drawGone(d, ct, toScene); continue; }
+      if (isShade(d.arch)) { this.drawGone(d, ct, toScene); continue; }
       if (Number.isNaN(d.t0)) d.t0 = ct - d.from;
       if (d.plan) { this.drawPlanned(d, d.plan, ct - d.t0, toScene); continue; }
       const td = ct - d.t0, m = model(d.slug)!, play = liveMeta(d.slug)?.clips.death?.duration ?? 2;

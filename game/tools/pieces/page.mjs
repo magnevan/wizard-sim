@@ -1,86 +1,127 @@
-// The library of fight pieces as one page to read on a phone: library.json's words, plans drawn from LAYOUTS, numbers from measured.json.
-// node tools/pieces/page.mjs [--out shots/tmp/fight-pieces.html]   node tools/pieces/page.mjs --keep today.jsonl surround.jsonl (makes measured.json of two runs of run.mjs)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// The library of fight pieces as one page to read on a phone: library.json's words, numbers from measured.json, moving plans from films.json, pictures/.
+// node tools/pieces/page.mjs [--out shots/tmp/fight-pieces.html]   node tools/pieces/page.mjs --keep first.jsonl second.jsonl (makes measured.json of two runs of run.mjs)
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 
-const here = dirname(fileURLToPath(import.meta.url)), keep = process.argv.indexOf('--keep'), at = process.argv.indexOf('--out');
-const rowsOf = (f) => readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-/** The companies the bars are about: those both runs played, without the goblins, who die to one burst wherever they are. */
-const STURDY = ['brutes', 'knights', 'mixed'];
+const here = dirname(fileURLToPath(import.meta.url)), argv = process.argv, keep = argv.indexOf('--keep'), at = argv.indexOf('--out'), pics = argv.includes('--pictures') ? argv[argv.indexOf('--pictures') + 1] : join(here, 'pictures');
+const json = (f) => JSON.parse(readFileSync(join(here, f), 'utf8'));
 if (keep > 0) {
-  const [today, round] = process.argv.slice(keep + 1, keep + 3).map(rowsOf), out = {};
-  for (const [name, rows] of [['today', today], ['surround', round]]) for (const r of rows) {
-    const k = r.way === 'holds' ? `${name}-holds` : name, c = (((out[k] ??= {})[r.layout] ??= {})[r.company] ??= { n: 0, won: 0, lost: 0 });
-    c.n++; c.won += r.over === 'won' ? 1 : 0; c.lost += r.lost;
+  const out = {};
+  for (const f of argv.slice(keep + 1, keep + 3)) for (const [k, v] of Object.entries(Object.groupBy(readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)), (r) => `${r.layout}:${r.company}`))) {
+    const n = v.length, mean = v.reduce((a, r) => a + r.lost, 0) / n, sd = Math.sqrt(v.reduce((a, r) => a + (r.lost - mean) ** 2, 0) / Math.max(1, n - 1));
+    (out[k] ??= []).push([n, Math.round(mean * 1000) / 1000, Math.round(sd * 1000) / 1000, v.filter((r) => r.over === 'won').length]);
   }
-  for (const a of Object.values(out)) for (const b of Object.values(a)) for (const c of Object.values(b)) c.lost = Math.round(c.lost / c.n * 100) / 100;
-  writeFileSync(join(here, 'measured.json'), JSON.stringify(out, null, 1).replace(/\{\s+"n": (\d+),\s+"won": (\d+),\s+"lost": ([\d.]+)\s+\}/g, '{ "n": $1, "won": $2, "lost": $3 }') + '\n');
+  writeFileSync(join(here, 'measured.json'), `{\n  "on": "${new Date().toISOString().slice(0, 10)}",\n` + Object.entries(out).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n}\n');
   process.exit(0);
 }
-const b = await rolldown({ input: join(here, '../../packages/sim/src/challenges/layouts.ts'), logLevel: 'silent' }), { output } = await b.generate({ format: 'esm' });
-const { LAYOUTS } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
-const L = JSON.parse(readFileSync(join(here, 'library.json'), 'utf8')), M = JSON.parse(readFileSync(join(here, 'measured.json'), 'utf8'));
+const bundle = async (f) => { const b = await rolldown({ input: f, logLevel: 'silent' }), { output } = await b.generate({ format: 'esm', codeSplitting: false }); return import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64')); };
+const { LAYOUTS } = await bundle(join(here, 'companies.ts')), { CHALLENGES } = await bundle(join(here, '../../packages/sim/src/challenges/index.ts')), { ARCHETYPES } = await bundle(join(here, '../../packages/sim/src/archetypes.ts')), CONFIG = await bundle(join(here, '../../packages/sim/src/config.ts')), SPRINT = Object.values(CONFIG).find((v) => v?.run?.swarmer), L = json('library.json'), M = json('measured.json'), FILMS = json('films.json');
+
+/** The small ones as one: goblins, skeletons and goblins with grabbers among them. */
+const SMALL = ['goblins', 'skeletons', 'grabbers'];
+/** One cell in one run: tries, mean, squared error of the mean, won. */
+const one = (run, g, c) => (c === 'small' ? SMALL : [c]).map((k) => M[`${g}:${k}`][run]).reduce((a, [n, mean, sd, won], _, all) => ({ n: a.n + n, mean: a.mean + mean / all.length, se2: a.se2 + sd * sd / n / all.length ** 2, won: a.won + won }), { n: 0, mean: 0, se2: 0, won: 0 });
+/** Against open ground. `clear` only where both runs say so and the two together are beyond luck. */
+const cell = (g, c) => {
+  const a = [0, 1].map((r) => one(r, g, c)), b = [0, 1].map((r) => one(r, 'open', c)), d = [0, 1].map((r) => a[r].mean - b[r].mean);
+  const lost = (a[0].mean + a[1].mean) / 2, open = (b[0].mean + b[1].mean) / 2, se = Math.sqrt([...a, ...b].reduce((s, q) => s + q.se2, 0)) / 2;
+  const clear = g !== 'open' && d[0] * d[1] > 0 && Math.abs(lost - open) > Math.max(0.1, 2 * se);
+  return { lost: +lost.toFixed(2), open: +open.toFixed(2), times: lost / open, clear, won: a[0].won + a[1].won, n: a[0].n + a[1].n };
+};
+const CELLS = Object.fromEntries(L.rows.map(([g]) => [g, Object.fromEntries(L.cols.map(([c]) => [c, cell(g, c)]))]));
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const tag = (k) => `<span class="tag ${k}">${L.sure[k][0]}</span>`;
-const mean = (run, layout) => { const c = STURDY.map((k) => M[run]?.[layout]?.[k]).filter(Boolean); return c.length ? { lost: c.reduce((a, q) => a + q.lost, 0) / c.length, won: c.reduce((a, q) => a + q.won, 0), n: c.reduce((a, q) => a + q.n, 0) } : null; };
+const IMG = {}, img = (n) => (IMG[n] ??= existsSync(join(pics, `${n}.webp`)) ? `data:image/webp;base64,${readFileSync(join(pics, `${n}.webp`)).toString('base64')}` : '');
+const face = (id, name = '') => `<img class="face" data-p="${id}" alt="${esc(name)}">`;
+const SURE = { played: 'You played it', near: 'You played something like it', measured: 'Scripts only', idea: 'An idea' }, sure = (k) => `<span class="sure ${k}">${SURE[k]}</span>`;
+/** Every made fight named in the words leads to it. */
+const PLAY = (at) => `https://magnevan.github.io/wizard-sim/?at=${at}#challenge`, NAMES = [...CHALLENGES].filter((c) => c.name.includes(' ') || c.name === 'Volleys').sort((a, b) => b.name.length - a.name.length);
+const fights = (s) => esc(s).replace(new RegExp(NAMES.map((c) => esc(c.name)).join('|'), 'g'), (n) => `<a href="${PLAY(NAMES.find((c) => esc(c.name) === n).id)}">${n}</a>`);
+const play = (ids) => (ids?.length ? `<dt>Play it</dt><dd>${ids.map((id) => fights(CHALLENGES.find((c) => c.id === id).name)).join(', ')}</dd>` : '');
+const row = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
 
-/** A plan from above, as the camera sees it: up is where they come from. */
-function plan(id) {
-  const l = LAYOUTS[id], from = (dx, dy) => [-6, -2, 2, 6].map((x, k) => `<circle class="foe" cx="${x + dx}" cy="${-12.5 + dy - (k % 2) * 2}" r="1"/>`).join('');
-  const other = l.other && (id === 'doors' ? [[16, 1], [17.5, 3.5], [16.5, 6]] : [[18, -11], [20, -9], [20.5, -12]]).map(([x, y]) => `<circle class="foe" cx="${x}" cy="${y}" r="1"/>`).join('');
-  return `<svg viewBox="-24 -18 48 36" role="img" aria-label="Plan: ${esc(l.says)}"><rect class="floor" x="-24" y="-18" width="48" height="36"/>${(l.rocks ?? []).map(([x, y, u, v]) => `<line class="wall" x1="${x}" y1="${y}" x2="${u}" y2="${v}"/>`).join('')}${from(0, 0)}${other ?? ''}<circle class="you" cx="0" cy="4" r="1.3"/></svg>`;
-}
-const most = Math.max(...Object.keys(LAYOUTS).map((k) => mean('today', k)?.lost ?? 0), ...Object.keys(LAYOUTS).map((k) => mean('surround', k)?.lost ?? 0));
-const cost = (id) => {
-  const a = mean('today', id), c = mean('surround', id); if (!a) return '';
-  const bar = (q, name, cls) => q ? `<div class="bar"><span>${name}</span><i class="${cls}" style="width:${(q.lost / most * 37).toFixed(1)}%"></i><b>${q.lost.toFixed(2)}</b><em>${q.won} of ${q.n} won</em></div>` : '';
-  return `<div class="cost">${bar(a, 'Enemies now', 'a')}${bar(c, 'Surrounding', 'b')}</div>`;
-};
-const facts = (p) => [['Helps', p.helps], ['Asks of you', p.asks], ['Broken by', p.broken]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
-const layout = (p) => `<article id="l-${p.id}"><header><h3>${esc(p.name)}</h3>${tag(p.sure)}</header>${plan(p.id)}<p>${esc(p.does)}</p><dl>${facts(p)}</dl>${cost(p.id)}${p.from ? `<p class="from">${p.near ? 'Nearest you have played: ' : ''}${esc(p.from)}</p>` : ''}</article>`;
-const kinds = [...new Set(L.pieces.map((p) => p.kind))];
+const view = { flanked: [-14, -17, 38, 27], doors: [-14, -16, 36, 26], ends: [-15, -16, 30, 29], corridor: [-15, -16, 30, 27], door: [-15, -16, 30, 26], shut: [-15, -17, 30, 27], pillars: [-15, -17, 30, 27], refuge: [-15, -15, 30, 32] };
+const film = (ids, first) => `<figure class="film" data-f="${ids.join(' ')}"${first ? ' data-first' : ''}><canvas role="img" aria-label="A fight from above, played by a script"></canvas>${ids.length > 1 ? `<div class="chips">${ids.map((f, k) => `<button type="button" data-k="${k}" aria-pressed="${k === 0}">${esc(SAYS[f.split(':').pop()])}</button>`).join('')}</div>` : ''}<figcaption></figcaption></figure>`;
+const SAYS = { hold: 'Shields and bows, holding', mixed: 'Shields, bows, goblins', goblins: '16 goblins', archers: '6 archers', brutes: '2 brutes, 6 goblins', menders: 'Brutes and a healer', knights: '2 knights, 6 skeletons' };
+
+/** How hard, by what it costs there: five steps, and the last for where the script loses a third or more. */
+const heat = (q) => (q.won / q.n < 0.67 ? 5 : q.lost < 0.3 ? 1 : q.lost < 0.5 ? 2 : q.lost < 0.8 ? 3 : 4);
+const grid = `<div class="tablewrap"><table class="grid"><thead><tr><td></td>${L.cols.map(([, n, p]) => `<th scope="col"><span>${esc(n)}</span>${face(p)}</th>`).join('')}</tr></thead><tbody>${L.rows.map(([g, n]) => `<tr><th scope="row">${esc(n)}</th>${L.cols.map(([c, cn]) => {
+  const q = CELLS[g][c], up = q.clear ? (q.times > 1 ? 'more' : 'less') : '';
+  return `<td><button type="button" class="h${heat(q)}" data-g="${g}" data-c="${c}" aria-label="${esc(cn)}, ${esc(n)}: ${q.lost.toFixed(1)} health bars${up ? `, ${up} than in the open` : ''}">${q.lost.toFixed(1)}${up ? `<i>${up === 'more' ? '▲' : '▼'}</i>` : ''}</button></td>`;
+}).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+/** A ground as a small still: its walls, where you begin, where they come from. */
+const plan = (id) => { const [vx, vy, vw, vh] = view[id] ?? [-16, -16, 32, 28], l = LAYOUTS[id], s = Math.max(vw, vh), x0 = vx - (s - vw) / 2, y0 = vy - (s - vh) / 2, foe = (dx, dy) => [-6, -2, 2, 6].map((x) => `<circle cx="${x + dx}" cy="${-12 + dy}" r="1.25"/>`).join(''); return `<svg class="plan${l.indoors ? ' in-doors' : ''}" viewBox="${x0} ${y0} ${s} ${s}" aria-hidden="true"><g class="w">${(l.rocks ?? []).map(([a, b, c, d]) => `<path d="M${a} ${b}L${c} ${d}"/>`).join('')}</g><g class="f">${foe(0, 0)}${l.other ? foe(...l.other) : ''}</g><circle class="y" cx="0" cy="4" r="1.7"/></svg>`; };
+/** A set piece that has no picture in the game, drawn the same way. */
+const sketch = (id) => `<svg class="plan${id === 'motes' || id === 'boon' ? '' : ' in-doors'}" viewBox="-12 -12 24 24" aria-hidden="true">${{
+  roof: `<path d="M-12 -4H1M5 -4H12M-12 4H12M1 -4V-12M5 -4V-12" fill="none" stroke="#4b3f5c" stroke-width="1.2"/>${[[-10, -1, 2.2], [-7, 2, 1.8], [-9, 2.6, 1.5], [-6, -1.6, 1.6], [-4, 1, 1.1]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#8a7f78" stroke="#4b3f5c" stroke-width=".4"/>`).join('')}<path d="M5 0H10M8 -2L10 0L8 2" fill="none" stroke="#fff" stroke-width="1"/><circle cx="1.5" cy="0" r="1.5" fill="#e8302f" stroke="#fff" stroke-width=".5"/>`,
+  opens: `<path d="M-10 -10H10V-4M10 4V10H-10V-10M0 -10V-4M0 4V10" fill="none" stroke="#4b3f5c" stroke-width="1.2"/><path d="M0 -3V-1M0 1V3" stroke="#4b3f5c" stroke-width="1.2" stroke-dasharray="1 1"/>${[[1.8, -2.6], [2.4, 1], [1.4, 3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".8" fill="#8a7f78"/>`).join('')}${[[6, -4], [7, 0], [6, 4]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#2d5a27"/>`).join('')}<circle cx="-5.5" cy="0" r="1.5" fill="#e8302f" stroke="#fff" stroke-width=".5"/>`,
+  boon: `<circle cx="4" cy="-4" r="4.5" fill="#ffd34d55"/><path d="M4 -7.2L6.6 -4L4 -.8L1.4 -4Z" fill="#ffd34d" stroke="#8a5a10" stroke-width=".5"/><path d="M-5 6Q-3 0 0 -1.6" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="1.4 1.1"/>${[[8, -9], [10, -6], [9, 0]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1" fill="#2d5a27"/>`).join('')}<circle cx="-5.5" cy="7" r="1.5" fill="#e8302f" stroke="#fff" stroke-width=".5"/>`,
+  motes: ['#ff7a2e', '#4aa8ff', '#7ee07a', '#d17bff', '#ffe65c'].map((c, k) => `<circle cx="${[-7, 5, -2, 8, -6][k]}" cy="${[-6, -7, -2, 2, 5][k]}" r="1.5" style="fill:${c};stroke:#fff;stroke-width:.6"/>`).join('') + '<circle class="y" cx="2" cy="6" r="2"/>',
+  gate: '<g class="w"><path d="M-12 -3H-4M4 -3H12"/></g><path d="M-4 -3H4" style="stroke:#a5652a;stroke-width:2"/><path d="M0 4V-8M-3 -5L0 -8.500L3 -5" style="fill:none;stroke:#fff;stroke-width:1.300;stroke-linecap:round"/><circle class="y" cx="0" cy="7" r="2"/>',
+  load: '<g class="w"><path d="M-12 -5H-4M4 -5H12"/></g><circle cx="0" cy="-5" r="5.500" style="fill:#ff7a2e;opacity:.5"/><g style="fill:#a5652a;stroke:#5c3513;stroke-width:.6"><rect x="-4" y="-7" width="3.500" height="4.500" rx="1"/><rect x="1" y="-7" width="3.500" height="4.500" rx="1"/></g><g class="f"><circle cx="-3" cy="-10" r="1.400"/><circle cx="3" cy="-10" r="1.400"/></g><circle class="y" cx="0" cy="7" r="2"/>',
+}[id] ?? ''}</svg>`;
+const card = (group, id, thumb, name, says, k, body, open) => `<details class="card" name="${group}" id="${id}"${open ? ' open' : ''}><summary>${thumb}<span><b>${esc(name)}</b><span>${esc(says)}</span>${sure(k)}</span></summary><div class="body">${body}</div></details>`;
+const ground = L.ground.map((g, k) => card('ground', `g-${g.id}`, plan(g.id), g.name, g.says, g.sure, `${film(g.films)}<dl>${row('Good with', g.with)}${row('Does little', g.bad)}${row('Too much with', g.much)}${row('Watch out', g.cost)}${row('You said', g.played)}${play(g.play)}${row('Size', g.size)}</dl>`)).join('');
+const pieces = L.families.map((f, i) => `<section class="family"><h3>${esc(f.name)}</h3><p>${esc(f.says)}</p><div class="cards">${f.pieces.map((p, k) => card('pieces', `p-${p.id}`, img(p.id) ? `<img data-p="${p.id}" alt="">` : sketch(p.id), p.name, p.does, p.sure, `${img(p.id) ? `<img class="shot" data-p="${p.id}" alt="${esc(p.name)}, in the game">` : ''}<dl>${row('Good with', p.with)}${row('Watch out', p.tradeoff)}${row('You said', p.said)}${(p.sure === 'idea' ? row('To build', p.fights) : `<dt>Play it</dt><dd>${fights(p.fights)}</dd>`)}</dl>${p.link ? `<p><a href="${p.link}">Open the indoor scenarios</a></p>` : ''}`)).join('')}</div></section>`).join('');
+const enemies = L.enemies.map((e) => { const a = ARCHETYPES.find((q) => q.id === e.kind), run = SPRINT.run[e.kind] || a.speed; return `<details class="card enemy" name="enemies" id="e-${e.id}"><summary>${face(e.id)}<span><b>${esc(e.name)}</b><em>${esc(e.job)}</em><span>${esc(e.asks)}</span></span></summary><div class="body"><dl>${row('Use', e.use)}${row('You said', e.said)}${row('Body', `${a.hp} health, ${run} steps a second. You have 100, and walk 5.5.`)}</dl></div></details>`; }).join('');
 
 const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fight pieces</title>
+<meta name="claude:search" content="A library of the pieces a fight in Wizard Sim is made of: ground, enemies, set pieces and arrivals, with a table of which enemies get harder on which ground, small replays of fights seen from above, pictures from the game, and proposals for fights to build.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#25211c;--soft:#6a6257;--line:#ddd5c7;--you:#c8352b;--foe:#4b7a2b;--wall:#6b5f52;--floor:#e6e2cf;--a:#8b7f70;--b:#b0612a;--link:#8a3c12}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1815;--card:#24211d;--ink:#eee8dd;--soft:#aaa092;--line:#3b362f;--you:#ff7a68;--foe:#9ccb70;--wall:#b9ab98;--floor:#2f2e25;--a:#9a8e7e;--b:#e0935a;--link:#f0a878}}
-:root[data-theme=dark]{--bg:#1a1815;--card:#24211d;--ink:#eee8dd;--soft:#aaa092;--line:#3b362f;--you:#ff7a68;--foe:#9ccb70;--wall:#b9ab98;--floor:#2f2e25;--a:#9a8e7e;--b:#e0935a;--link:#f0a878}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Georgia,"Iowan Old Style",serif}
-main{max-width:1080px;margin:0 auto;padding:28px 16px 64px}h1{font-size:34px;line-height:1.1;margin:0 0 12px}h2{font-size:25px;line-height:1.2;margin:52px 0 8px}h3{font-size:19px;line-height:1.25;margin:0}h4{font-size:17px;margin:24px 0 8px}
-p{margin:8px 0;max-width:66ch}a{color:var(--link)}.soft,.from{color:var(--soft)}.from{font-size:15.5px;border-top:1px solid var(--line);padding-top:8px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
-article,.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}article header{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:8px}
-svg{display:block;width:100%;height:auto;border-radius:6px}.floor{fill:var(--floor)}.wall{stroke:var(--wall);stroke-width:1.1;stroke-linecap:round}.foe{fill:var(--foe)}.you{fill:var(--you)}
-dl{margin:10px 0;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:15.5px}dt{color:var(--soft)}dd{margin:0}
-.tag{flex:none;font:600 13px/1 system-ui,sans-serif;padding:5px 8px;border-radius:5px;border:1.5px solid var(--ink)}.tag.played{background:var(--ink);color:var(--bg)}.tag.idea{border-style:dashed;border-color:var(--soft);color:var(--soft)}
-.key{display:flex;flex-wrap:wrap;gap:10px 20px;margin:16px 0;font-size:15.5px}.key span:not(.tag){margin-left:6px}
-.cost{font:14px/1.3 system-ui,sans-serif;margin-top:10px}.bar{display:flex;align-items:center;gap:6px;margin:5px 0}.bar span{width:88px;flex:none;color:var(--soft)}.bar i{height:12px;border-radius:0 3px 3px 0;flex:none}.bar i.a{background:var(--a)}.bar i.b{background:var(--b)}.bar em{font-style:normal;font-size:13px;color:var(--soft);margin-left:auto;white-space:nowrap}
-.fig text{font:600 15px system-ui,sans-serif;fill:var(--ink)}.fig .num{fill:var(--card);text-anchor:middle;font-size:15px}.fig .dot{fill:var(--ink)}.burst{fill:var(--b);opacity:.28}.way{fill:none;stroke:var(--foe);stroke-width:2.5;stroke-dasharray:6 5}.shot{stroke:var(--b);stroke-width:2;fill:none}
-.two{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin-top:14px}@media(min-width:820px){.two{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
-ol{padding-left:24px;margin:0}li{margin:0 0 8px}table{border-collapse:collapse;width:100%;font-size:16px}td{border-top:1px solid var(--line);padding:8px 10px 8px 0;vertical-align:top}td:first-child{font-weight:700;width:38%}
-</style></head><body><main>
-<h1>Fight pieces</h1>
-<p>What the ground, the set pieces and the start of a fight do to it, whoever the enemies are. Enemies have their own table in <a href="https://claude.ai/artifact/S1KCSGuizf1sAWhxt4FKau">How we build a fight</a>.</p>
-<div class="key">${Object.entries(L.sure).map(([k, [, v]]) => `<div>${tag(k)}<span>${esc(v)}</span></div>`).join('')}</div>
-${L.found ? `<h2>What we know so far</h2><ol>${L.found.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>` : ''}
-<h2>A chokepoint, taken apart</h2>
-<div class="two"><div class="fig"><svg viewBox="0 0 400 430" role="img" aria-label="A gap in a wall seen from above, with what each side can do there"><rect class="floor" width="400" height="430"/>
-<path d="M0 215H150M250 215H330" stroke="var(--wall)" stroke-width="14"/><circle class="burst" cx="200" cy="165" r="52"/>
-${[[175, 185], [200, 175], [225, 187], [183, 155], [214, 150], [200, 128]].map(([x, y]) => `<circle class="foe" cx="${x}" cy="${y}" r="9"/>`).join('')}
-<path class="way" d="M110 120Q130 250 172 290"/><circle class="foe" cx="110" cy="112" r="9"/><path class="shot" d="M262 62L206 300"/><circle class="foe" cx="264" cy="52" r="9"/><circle class="foe" cx="140" cy="48" r="9"/><path class="shot" d="M148 56L178 120" stroke-dasharray="3 4"/>
-<path class="way" d="M330 110Q385 200 345 260Q310 300 250 310"/><circle class="foe" cx="326" cy="100" r="9"/><circle class="you" cx="200" cy="318" r="12"/><path d="M168 246Q200 262 232 246" fill="none" stroke="var(--you)" stroke-width="5"/>
-${[[1, 250, 250], [2, 262, 150], [3, 290, 52], [4, 84, 130], [5, 112, 48], [6, 372, 160], [7, 200, 372]].map(([n, x, y]) => `<circle class="dot" cx="${x}" cy="${y}" r="13"/><text class="num" x="${x}" y="${y + 5}">${n}</text>`).join('')}</svg></div>
-<ol><li><b>Block it</b> with your body, a wall or a shield. Few reach you, and you stand still for it.</li><li><b>Let them bunch up</b> and burst the heap. The further back you stand, the more come through.</li><li><b>Bows shoot through it</b>, so its middle line is the worst place to stand.</li><li><b>Skeletons leap past</b> whoever blocks it.</li><li><b>Casters behind</b> mend the front, so waiting costs you.</li><li><b>A way round</b> puts a clock on holding it.</li><li><b>Room behind you</b> decides what happens when it breaks: run, or fight where you are.</li></ol></div>
-<h4>Who answers a gap you hold</h4><table>${L.breach.map(([a, c]) => `<tr><td>${esc(a)}</td><td>${esc(c)}</td></tr>`).join('')}</table>
-<h2>Layouts</h2><p>Red is you, green are they. The bars are health bars a scripted wizard of about your level loses, over three groups: two brutes with goblins, two dead knights with skeletons, and goblins with shields and bows. "Surrounding" is with the new moves from the test page, where they get round you and charges turn. Both are by the trial rules for Blink: walls and big enemies stop it, and long ones cost more.</p>
-<div class="grid">${L.layouts.map(layout).join('')}</div>
-<h2>Set pieces</h2>${kinds.map((k) => `<h4>${esc(k)}</h4><div class="grid">${L.pieces.filter((p) => p.kind === k).map((p) => `<article><header><h3>${esc(p.name)}</h3>${tag(p.sure)}</header><p>${esc(p.does)}</p>${p.from ? `<p class="from">${esc(p.from)}</p>` : ''}</article>`).join('')}</div>`).join('')}
-<h2>How it starts</h2><p>The same room is another fight when you had time to make ready.</p><div class="grid">${L.starts.map((p) => `<article><header><h3>${esc(p.name)}</h3>${tag(p.sure)}</header><p>${esc(p.does)}</p><dl><dt>Suits</dt><dd>${esc(p.suits)}</dd></dl></article>`).join('')}</div>
-${L.next ? `<h2>Next</h2><ol>${L.next.map((f) => `<li>${esc(f)}</li>`).join('')}</ol>` : ''}
-</main></body></html>`;
-const out = resolve(at < 0 ? join(here, '../../shots/tmp/fight-pieces.html') : process.argv[at + 1]);
-mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, html); console.log(out);
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17121f);--ink:light-dark(#241a33,#f0ebf7);--soft:light-dark(#655b75,#b3a8c4);--line:light-dark(#ddd6e6,#3a3049);--card:light-dark(#f5f2f9,#221a2e);--gold:#ffca45;--plum:#2c1d42;--red:light-dark(#c62f2c,#ff8a7d);--link:light-dark(#6a34b8,#c9a6ff);--h2:light-dark(#e0403a,#d8443e);--h1:light-dark(#f9b9ab,#7a3a3c);--e:light-dark(#9fd3ee,#23607f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px;-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:500 18px/1.45 "Alegreya Sans","Gill Sans","Trebuchet MS",sans-serif;overflow-x:clip}
+.band{padding:0 max(5vw,16px)}.in{max-width:1120px;margin:0 auto}h1,h2,h3,h4{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}h2{font-size:clamp(30px,4.4vw,42px);margin-bottom:10px}h3{font-size:24px}h4{font-size:21px}p{margin:8px 0;max-width:64ch}img{max-width:100%;display:block}
+.top{background:var(--plum);color:#fff}.hero{position:relative}.hero img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:50% 30%;max-height:520px}.hero h1{font-size:clamp(46px,9vw,84px)}.head{padding-top:18px;padding-bottom:8px}.head p{font-size:20px;color:#e3d9f2;margin:6px 0 0}
+.short{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px 34px;padding:16px 0 30px;list-style:none;margin:0}.short b{display:block;font-weight:800;font-size:21px;line-height:1.15;color:var(--gold);margin-bottom:3px}.short li{color:#efe8f8}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}nav div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}nav a{flex:none;padding:12px 10px;color:var(--ink);text-decoration:none;font-weight:700;font-size:17px;border-bottom:3px solid transparent}nav a[aria-current]{border-color:var(--h2)}
+section.part{padding-top:clamp(36px,6vw,64px)}section.part:last-of-type{padding-bottom:60px}.lede{color:var(--soft)}
+.face{width:100%;aspect-ratio:1;border-radius:24%;object-fit:cover;background:var(--card)}
+.tablewrap{margin:14px 0 0;max-width:820px}.grid{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed}.grid td:first-child,.grid tbody th{width:29%;text-align:left;font-weight:700;font-size:15px;line-height:1.1;padding-right:4px}.grid thead th{padding:0 1px 4px;vertical-align:bottom}.grid thead span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:15px;line-height:1;font-weight:700;margin:0 auto 6px;display:block;white-space:nowrap}.grid thead .face{max-width:58px;margin:0 auto}
+.grid td{padding:0}.grid button{width:100%;height:38px;border:0;border-radius:5px;padding:0;font:700 15px/1 "Alegreya Sans",sans-serif;color:var(--ink);background:var(--card);cursor:pointer;font-variant-numeric:tabular-nums}.grid i{font-style:normal;font-size:9px;vertical-align:2px;margin-left:1px}.grid .h1{background:light-dark(#f4f0f8,#241b31)}.grid .h2{background:light-dark(#fbe3da,#442733)}.grid .h3{background:light-dark(#f7bba9,#6d3438)}.grid .h4{background:light-dark(#ee8672,#a1403a)}.grid .h5{background:light-dark(#b3201f,#ee5a4c);color:light-dark(#fff,#1a0d12)}.grid [aria-pressed=true]{outline:3px solid var(--link);outline-offset:-1px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:16px;color:var(--soft);margin:10px 0}.key i{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:5px}
+.pick{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;background:var(--card);border-radius:10px;padding:12px;position:sticky;bottom:8px;z-index:2;box-shadow:0 2px 14px #0004}.pick p{margin:0}.pick a,.body a,.part a{color:var(--link)}.pick .small{font-size:16px;color:var(--soft)}.who{display:grid;gap:12px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:22px 40px;align-items:start;margin-top:16px}.list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:10px}.list li{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;line-height:1.3}.list.plain li{display:block}.list b{font-weight:800}
+.cards>.card[open]{grid-column:1/-1}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:0 36px;margin-top:16px;align-items:start}article header{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.sure{flex:none;font-size:15px;color:var(--soft)}.sure::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;border:2px solid var(--link)}.sure.near::before{background:linear-gradient(90deg,var(--link) 50%,transparent 50%)}.sure.played::before{background:var(--link)}.sure.idea::before{border-style:dotted}
+.says{font-size:19px;line-height:1.32;margin:6px 0 10px}dl{display:grid;grid-template-columns:88px 1fr;gap:6px 10px;margin:10px 0 0;font-size:17px;line-height:1.34}dt{color:var(--soft)}dd{margin:0}
+.film{margin:0}.film canvas{display:block;width:100%;border-radius:10px;background:#a9b765;touch-action:manipulation;cursor:pointer}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips button{font:700 15px/1 "Alegreya Sans",sans-serif;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:0 13px;min-height:38px;cursor:pointer}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}figcaption{font-size:15.5px;color:var(--soft);margin-top:6px;min-height:1.4em}
+.family{margin-top:34px}.family>h3{font-size:27px;color:var(--red)}.family>p{margin:4px 0 0}.family .cards{margin-top:14px}.shot{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;margin-bottom:10px}
+.card{border-top:1px solid var(--line);align-self:start}summary{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:center;padding:12px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary>span:last-child{display:block}summary b{display:block;font-weight:800;font-size:22px;line-height:1.1}summary span span{display:block;line-height:1.3;margin-top:3px}summary .sure{color:var(--soft)}summary img,.plan{width:96px;height:96px;border-radius:10px;object-fit:cover;display:block}summary{position:relative;padding-right:22px}summary::after{content:"";position:absolute;right:4px;top:calc(50% - 7px);width:9px;height:9px;border:solid var(--soft);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.card[open] summary::after{transform:rotate(-135deg);top:calc(50% - 2px)}.card[open]:not(.enemy) summary>img{display:none}.card[open]:not(.enemy) summary:has(>img){grid-template-columns:1fr}.body{padding:2px 0 22px}
+.plan{background:#a3b462}.plan.in-doors{background:#c4bbd0}.plan .w{stroke:#4a4057;stroke-width:1.5;stroke-linecap:round}.plan .f{fill:#2f5a24}.plan .y{fill:#e8342f;stroke:#fff;stroke-width:.7}
+.enemy summary .face{width:96px}.enemy em{display:block;font-style:normal;color:var(--red);font-weight:700}
+.bars{display:grid;gap:12px;max-width:760px;margin:16px 0 8px}.bars b{font-weight:800}.bars i{display:block;height:20px;border-radius:5px;background:var(--h2);margin:4px 0}.bars span{color:var(--soft);font-size:16.5px}
+.fight{border-top:1px solid var(--line);padding:14px 0}.fight p{margin:3px 0}.score{font-weight:700;color:var(--soft)}.fight.good .score{color:var(--link)}.cast{display:flex;gap:6px;margin:10px 0}.cast .face{width:46px}
+.ask{counter-reset:a}.links a{color:var(--link)}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+@media(min-width:760px){.card .body:has(>.film,>.shot){display:grid;grid-template-columns:1fr 1fr;gap:4px 36px;align-items:start}.who{grid-template-columns:minmax(0,800px) minmax(200px,1fr);gap:28px;align-items:start}.who .pick{order:2;grid-template-columns:1fr;position:sticky;top:76px;bottom:auto;box-shadow:none}.who .pick .face{width:110px}.hero{display:grid;grid-template-columns:1.25fr 1fr;align-items:end}.hero img{grid-column:1/3;grid-row:1}.grid button{font-size:17px}.grid td:first-child,.grid tbody th{font-size:17px}.grid thead span{font-size:13px;writing-mode:initial;transform:none;white-space:normal}}
+</style></head><body>
+<div class="top"><div class="hero">${img('hero') ? '<img data-p="hero" alt="A wizard holds a doorway against a brute and goblins, in the game">' : ''}</div><div class="band"><div class="in head"><h1>Fight pieces</h1><p>${esc(L.lead)}</p><ul class="short">${L.short.map(([a, b]) => `<li><b>${esc(a)}</b>${esc(b)}</li>`).join('')}</ul></div></div></div>
+<nav aria-label="Parts of the page"><div class="band">${[['who', 'Who × where'], ['gap', 'Holding a gap'], ['ground', 'Ground'], ['pieces', 'Set pieces'], ['enemies', 'Enemies'], ['arrive', 'Arrivals'], ['many', 'How many'], ['fights', 'Whole fights'], ['ask', 'Still open']].map(([i, n]) => `<a href="#${i}">${n}</a>`).join('')}</div></nav>
+<main class="band"><div class="in">
+<section class="part" id="who"><h2>Who gets harder where</h2><p>The same enemies on every kind of ground. The number is how many health bars they cost a scripted wizard at about your level: 0.5 is half your health, and above 1 it healed on the way and lost more than a full bar in all. Tap one.</p><div class="who">${grid}<div class="pick" aria-live="polite"></div></div>
+<p class="key"><span><i style="background:light-dark(#b3201f,#ee5a4c)"></i>the script loses a third of these or more</span><span>▲▼ clearly more or less than in the open</span></p>
+<p class="lede">Each was played ${CELLS.open.archers.n} times on ${new Date(M.on).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Enemies change often, and then it has to be played again. <a href="#how" style="color:var(--link)">How far to trust it</a></p></section>
+<section class="part" id="gap"><h2>Holding a narrow way</h2><p>${esc(L.holdsays)}</p><div class="two"><div>${film(['gap3:mixed:hold'], true)}</div><div><h3>What makes it worth holding</h3><ul class="list plain">${L.hold.map(([a, b]) => `<li><b>${esc(a)}.</b> ${esc(b)}</li>`).join('')}</ul></div></div>
+<h3 style="margin-top:28px">Who gets past it, and how</h3><ul class="list" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));column-gap:32px">${L.breach.map(([p, a, b]) => `<li>${face(p)}<span><b>${esc(a)}</b> ${esc(b)}</span></li>`).join('')}</ul></section>
+<section class="part" id="ground"><h2>Ground</h2><p>Tap one for a real try by the script, replayed from above. The red hat is the wizard.</p><div class="cards">${ground}</div><p class="lede">${esc(L.groundless)}</p></section>
+<section class="part" id="pieces"><h2>Set pieces</h2><p>${esc(L.piecesays)}</p>${pieces}</section>
+<section class="part" id="enemies"><h2>Enemies</h2><p>What each is for. A mix works when they want different things from you.</p><div class="cards">${enemies}</div><p class="lede">${esc(L.others)}</p></section>
+<section class="part" id="arrive"><h2>How they arrive</h2><p>${esc(L.arrivesays)}</p><div class="bars">${L.arrive.map(([n, v, t]) => `<div><b>${esc(n)}</b><i style="width:${v / 1.9 * 100}%"></i><span>${v}×. ${esc(t)}</span></div>`).join('')}</div><div class="two">${L.arrivals.map(([a, b]) => `<div><h4>${esc(a)}</h4><p>${esc(b)}</p></div>`).join('')}</div></section>
+<section class="part" id="many"><h2>How many, and for how many</h2><div class="two"><div><h3>What made which difficulty</h3><p>${esc(L.manysays)}</p>${L.many.map(([a, b, c]) => `<div class="fight"><h4>${esc(a)}</h4><p><b>${esc(b)}.</b> ${esc(c)}</p></div>`).join('')}</div><div><h3>For two players</h3>${L.two.map(([a, b]) => `<div class="fight"><h4>${esc(a)}</h4><p>${esc(b)}</p></div>`).join('')}</div></div></section>
+<section class="part" id="fights"><h2>Whole fights</h2><div class="two"><div><h3>What worked, and what didn't</h3>${L.worked.map((w) => `<div class="fight${w.good ? ' good' : ''}"><h4>${fights(w.name)}</h4><p class="score">${esc(w.score)}</p><p>${esc(w.parts)}</p><p>${esc(w.why)}</p></div>`).join('')}</div>
+<div><h3>Three to build next</h3><p>${esc(L.nextsays)}</p>${L.next.map((w) => `<div class="fight"><h4>${fights(w.name)}</h4><p class="score">Should feel: ${esc(w.feel.toLowerCase())}</p><div class="cast">${w.who.map((p) => face(p)).join('')}</div><dl>${row('Ground', w.ground)}${row('Set piece', w.piece)}${row('Plays as', w.how)}${row('Not by', w.no)}${row('Risk', w.risk)}${row('Our guess', w.guess)}</dl></div>`).join('')}</div></div></section>
+<section class="part" id="ask"><h2>What only playing can settle</h2><div class="two">${L.ask.map(([a, b]) => `<div><h3>${esc(a)}</h3><p>${fights(b)}</p></div>`).join('')}</div><p>All of them are in the hall of doors.</p><h3 id="how" style="margin-top:36px">How far to trust this</h3>${L.how.map((h) => `<p>${esc(h.replace('{n}', CELLS.open.archers.n))}</p>`).join('')}</section>
+</div></main>
+<script>{
+const P=${JSON.stringify(IMG_ALL())},F=${JSON.stringify(FILMS)},WALLS=${JSON.stringify(Object.fromEntries(L.ground.map((g) => [g.id, [LAYOUTS[g.id].rocks ?? [], LAYOUTS[g.id].indoors ? 1 : 0, view[g.id] ?? [-16, -16, 32, 28]]])))},CELL=${JSON.stringify(CELLS, (k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))},WHY=${JSON.stringify(L.why ?? {})},ROWN=${JSON.stringify(Object.fromEntries(L.rows))},COLN=${JSON.stringify(Object.fromEntries(L.cols.map(([c, n, p]) => [c, [n, p]])))},COMPANY=${JSON.stringify(L.company)};
+${CLIENT()}
+}</script></body></html>`;
+function IMG_ALL() { for (const n of ['hero', 'wizard', 'cultist', ...L.enemies.map((e) => e.id), 'keg', ...L.families.flatMap((f) => f.pieces.map((p) => p.id))]) img(n); return Object.fromEntries(Object.entries(IMG).filter(([, v]) => v)); }
+function CLIENT() { return readFileSync(join(here, 'page-client.js'), 'utf8'); }
+const out = resolve(at > 0 ? argv[at + 1] : 'shots/tmp/fight-pieces.html'); mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, html); console.log(out, Math.round(html.length / 1024), 'KB');

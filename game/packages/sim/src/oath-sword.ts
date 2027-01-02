@@ -12,7 +12,7 @@
  */
 import { bulldozes } from './auras';
 import { solidWall } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { FORM, formNow, heaveOver, insideRing, ringR } from './doors';
 import { EL } from './elements';
 import { strike } from './enemies';
@@ -152,10 +152,10 @@ export function kingFights(w: World, king: number, o: { loose: boolean; rests: b
     }
     // he turns to them, until a blow is about to fall
     const sets = how && n[K.t] >= T(how.winds - SWORD.sets), after = how && n[K.t] >= T(how.winds);
-    if (!sets) { const d = angleDiff(aim, at[KA.face]), most = SWORD.turns / 60; at[KA.face] += Math.max(-most, Math.min(most, d)); at[KA.face] -= Math.floor(at[KA.face]); }
+    if (!sets) { const d = angleDiff(aim, at[KA.face]), most = (SWORD.turns * BODY.pace) / 60; at[KA.face] += Math.max(-most, Math.min(most, d)); at[KA.face] -= Math.floor(at[KA.face]); }
     // and goes to them, in his ring no further than its clear ground
     if (!n[K.move] || (o.loose && how && !sets && !after)) {
-      const u = Math.min(((o.loose ? SWORD.comes : inside ? SWORD.turnsOn : SWORD.walks) / 60) * (n[K.move] ? 0.5 : 1) * (1 - chillSlowOf(b.chill[king])), Math.max(0, l - b.r[king] - b.r[who] - SWORD.keeps));
+      const u = Math.min(((o.loose ? SWORD.comes : inside ? SWORD.turnsOn : SWORD.walks) * BODY.pace / 60) * (n[K.move] ? 0.5 : 1) * (1 - chillSlowOf(b.chill[king])), Math.max(0, l - b.r[king] - b.r[who] - SWORD.keeps));
       const nx = x + (tx / l) * u, ny = y + (ty / l) * u, k = u > 1e-6 ? wallBetween(w, x, y, nx + (tx / l) * b.r[king], ny + (ty / l) * b.r[king]) : -1;
       if (k < 0) { x = nx; y = ny; } else if (!n[K.move] && !n[K.rest]) begin(w, king, o.loose ? MOVE.cut : MOVE.over);
     }
@@ -172,7 +172,7 @@ export function kingFights(w: World, king: number, o: { loose: boolean; rests: b
     if (n[K.t] >= T(HANDS.blast)) { begin(w, king, MOVE.none); n[K.hands] = T(HANDS.rests); n[K.rest] = T(0.4); }
   }
   // where he may be: in his ring, or with it broken on the hollow's floor
-  const step = (o.loose ? SWORD.comes : SWORD.walks) / 60, clear = ringR(f.n) - SWORD.clear, had = len(at[KA.x], at[KA.y]);
+  const step = ((o.loose ? SWORD.comes : SWORD.walks) * BODY.pace) / 60, clear = ringR(f.n) - SWORD.clear, had = len(at[KA.x], at[KA.y]);
   const [cx, cy, most] = o.loose ? [o.mx, o.my, Math.max(o.far, len(f.x + at[KA.x] - o.mx, f.y + at[KA.y] - o.my) - step)] : [f.x, f.y, Math.min(clear, Math.max(o.near, had - step))], dx = x - cx, dy = y - cy, d = len(dx, dy);
   if (d > most) { x = cx + (dx / d) * most; y = cy + (dy / d) * most; }
   at[KA.x] = x - f.x; at[KA.y] = y - f.y;

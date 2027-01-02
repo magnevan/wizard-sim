@@ -22,7 +22,7 @@ import { siteOf } from './battery';
 import { glassFront } from './battery-glass';
 import { BSTEP } from './battery-waves';
 import { BS } from './bout';
-import { T } from './config';
+import { BODY, T } from './config';
 import { DS, drumOver } from './drum';
 import { EL } from './elements';
 import { inFight } from './encounter';
@@ -210,7 +210,7 @@ function leaveYard(w: World): void {
 export function stride(w: World, her: number, x: number, y: number, near: number, speed: number, seat = -1): boolean {
   const b = w.bodies, dx = x - b.x[her], dy = y - b.y[her], d = len(dx, dy);
   if (d <= near + 0.05) return true;
-  const [ux, uy] = steer(w, her, x, y, seat), step = Math.min(speed / 60, d - near);
+  const [ux, uy] = steer(w, her, x, y, seat), step = Math.min((speed * BODY.pace) / 60, d - near);
   b.x[her] += ux * step; b.y[her] += uy * step;
   b.face[her] = atan2Turns(dy, dx);
   return false;

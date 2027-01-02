@@ -116,7 +116,7 @@ function carries(c: Cast, by: TallyHit, bare: boolean): boolean {
 }
 
 /** Shapes that only help, or only stand in the way (but for a coat's bite: harm() sees that). */
-const HARMLESS: readonly string[] = ['self', 'ward', 'guard', 'ring', 'arcwall', 'drawnwall', 'motes', 'swing', 'none', 'todo'];
+const HARMLESS: readonly string[] = ['self', 'ward', 'guard', 'ring', 'arcwall', 'drawnwall', 'motes', 'swing', 'light', 'none', 'todo'];
 /** What stands by itself: with Life for its element it only heals, whatever else is in it. */
 const DEVICES: readonly string[] = ['turret', 'glyph', 'lineglyph', 'orbitals'];
 const WALLS: readonly string[] = ['ring', 'arcwall', 'drawnwall'];

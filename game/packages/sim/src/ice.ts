@@ -16,7 +16,7 @@
  * tick ages only the lit ones. Unlike SURF.ice they chill nobody. why: code/2026-12-23-bay-surface
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { CELL, STATUS, T } from './config';
+import { BODY, CELL, STATUS, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { castOnFloes, rides } from './floes';
@@ -425,7 +425,7 @@ function tickWater(w: World): void {
     ice.wetT[i]++;
     drench(w, i); douse(w, i);
     if (i >= MAX_SEATS) {
-      const v = len(b.vx[i], b.vy[i]), back = v > ICE.swim ? (1 - ICE.swim / v) * DT : 0;
+      const v = len(b.vx[i], b.vy[i]), back = v > ICE.swim * BODY.pace ? (1 - (ICE.swim * BODY.pace) / v) * DT : 0;
       b.x[i] -= b.vx[i] * back; b.y[i] -= b.vy[i] * back;
     }
   }

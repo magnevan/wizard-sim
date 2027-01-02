@@ -67,7 +67,7 @@ export class GroundPicture {
   /** Squares drawn. */
   get squares(): number { return this.count; }
 
-  private blank(n: number): void {
+  protected blank(n: number): void {
     const tk = this.tk, X = (n % this.side) * tk, Z = Math.floor(n / this.side) * tk;
     for (let j = 0; j < tk; j++) this.px.fill(0, ((Z + j) * this.tn + X) * this.ch, ((Z + j) * this.tn + X + tk) * this.ch);
   }
@@ -94,6 +94,9 @@ export class GroundPicture {
     }
     this.count++; this.mesh.geometry.setDrawRange(0, k);
   }
+
+  /** Square `n` of the picture has changed. */
+  protected touch(n: number): void { this.changed.add(n); }
 
   /** Blank the squares further than `far` u from (x, z), along either way: what else reads the picture (a bush, at its own place) would find them a whole picture on. */
   protected drop(x: number, z: number, far: number): void {

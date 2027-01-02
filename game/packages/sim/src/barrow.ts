@@ -2,7 +2,8 @@
  * A barrow in plain blocks (?room=barrow), to try fights indoors: a first chamber, a gallery whose dead climb out of the wall behind
  * you, a side tomb nobody has to enter, a hall that shuts until its necromancer and his dead are beaten, and the way out. A room is empty
  * and dark (the view asks roomSeen) until a wizard sees into it, and who is in it waits until one comes in. When everybody has fallen the party
- * starts again at the last fight's door, whole. why: design/2026-12-28-a-barrow-in-plain-blocks,
+ * starts again at the last fight's door, whole. Its checkpoint `light` is no fight: a room to try the light in (inLightRoom).
+ * why: design/2026-12-28-a-barrow-in-plain-blocks,
  * design/2027-01-02-see-into-a-room-before-you-step-in
  *
  * All of its state is in enc.state: [1] the bits of BIT, [2] ticks since the hall shut, [3] ticks everybody has been down or, at the
@@ -27,6 +28,8 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, n
 export const BARROW = {
   /** R there: runes per second. */
   regen: 0.5,
+  /** The same where the light is tried. */
+  freely: 4,
   /** The share of its first count that each friend adds to a fight's skeletons. */
   perFriend: 0.4,
   /** u at which those who wait in a room notice a wizard. */
@@ -60,7 +63,7 @@ const LET_IN = [16, -2.5] as const;
 export const TOMB_GOODS = [31, 10] as const, BARROW_STAIRS = [-24, -8] as const;
 
 /** Bits 0 to 4: the rooms somebody has been in; 13 to 17: those somebody has seen into. */
-const BIT = { woke: 1 << 5, climbed: 1 << 6, shut: 1 << 7, won: 1 << 8, goods: 1 << 9, knight: 1 << 10, wave: 1 << 11, met: 1 << 12, stirred: 1 << 18 } as const;
+const BIT = { woke: 1 << 5, climbed: 1 << 6, shut: 1 << 7, won: 1 << 8, goods: 1 << 9, knight: 1 << 10, wave: 1 << 11, met: 1 << 12, stirred: 1 << 18, calm: 1 << 19 } as const;
 const has = (w: World, bit: number): boolean => (w.enc.state[1] & bit) !== 0;
 const bitOf = (r: BarrowRoom): number => 1 << ROOMS.indexOf(r), seenBit = (r: BarrowRoom): number => bitOf(r) << 13;
 
@@ -72,10 +75,14 @@ export const roomEntered = (w: World, r: BarrowRoom): boolean => has(w, bitOf(r)
 /** Have the dead of niche k climbed out? */
 export const nicheOpen = (w: World, k: number): boolean => has(w, NICHES[k].hall ? BIT.wave : BIT.climbed);
 export const doorShut = (w: World, d: keyof typeof BARROW_DOORS): boolean => !has(w, BIT.won) && (d === 'west' || has(w, BIT.shut));
+/** Is this the place as it stands to try its light in: every room open, and nobody who fights? */
+export const inLightRoom = (w: World): boolean => inBarrow(w) && has(w, BIT.calm);
+/** Shuts both of the hall's doors there, or opens them. */
+export function shutLightRoom(w: World, shut: boolean): void { if (inLightRoom(w)) w.enc.state[1] = shut ? (w.enc.state[1] & ~BIT.won) | BIT.shut : w.enc.state[1] | BIT.won; }
 export const goodsTaken = (w: World): boolean => has(w, BIT.goods);
 /** The hall's fight as the HUD tells it: `waits` for friends still outside, `out` once it is won. */
 export function barrowNow(w: World): 'waits' | 'out' | undefined {
-  if (!inBarrow(w)) return undefined;
+  if (!inBarrow(w) || inLightRoom(w)) return undefined;
   if (roomEntered(w, 'last')) return 'out';
   return roomEntered(w, 'hall') && !has(w, BIT.shut) && !has(w, BIT.won) && stands(w).some((s) => through(w, s)) ? 'waits' : undefined;
 }
@@ -181,10 +188,28 @@ export function startBarrow(w: World, stage: BarrowStage): void {
   tickDoors(w);
 }
 
+/** The light room: every room seen, the hall's doors up, and some of the dead standing about to be lit. */
+function startLight(w: World): void {
+  startBarrow(w, 'hall');
+  w.enc.state[1] |= BIT.calm | BIT.won;
+  for (const r of ROOMS) w.enc.state[1] |= bitOf(r) | seenBit(r);
+  dead(w, 5, LIT_DEAD, 0.25);
+  const b = w.bodies;
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard) [b.x[i], b.y[i]] = [LIGHT_START[0] + 1.6 * i, LIGHT_START[1]];
+  tickDoors(w);
+}
+const LIGHT_START = [5, -5] as const, LIT_DEAD = [[-4, -13], [3, -13], [10, -12.5], [16, -9], [8, 9]] as const;
+
 function director(w: World): void {
   const st = w.enc.state, b = w.bodies;
   st[0] = 1;
   tickSink(w);
+  if (has(w, BIT.calm)) {
+    // (somebody can still burn themselves: they get up, whole)
+    st[3] = allDown(w) ? st[3] + 1 : 0;
+    if (st[3] >= T(BARROW.again)) { st[3] = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, 1); forgetFalls(w); }
+    tickDoors(w); return;
+  }
   if (allDown(w)) {
     if (++st[3] < T(BARROW.again)) return;
     // (once the hall is won there is nothing to start over: they get up)
@@ -252,7 +277,7 @@ function takeGoods(w: World): void {
 
 /** Until they notice anybody, each keeps to where they are. */
 function waits(w: World, i: number): Rest | undefined {
-  const b = w.bodies, still = b.arch[i] === ARCH.deadKnight ? !has(w, BIT.knight) : inRoom(w, i, 'chamber') ? !has(w, BIT.woke) : inRoom(w, i, 'gallery') ? !has(w, BIT.stirred) : !has(w, BIT.met) && inRoom(w, i, 'hall');
+  const b = w.bodies, still = has(w, BIT.calm) || (b.arch[i] === ARCH.deadKnight ? !has(w, BIT.knight) : inRoom(w, i, 'chamber') ? !has(w, BIT.woke) : inRoom(w, i, 'gallery') ? !has(w, BIT.stirred) : !has(w, BIT.met) && inRoom(w, i, 'hall'));
   return still ? [b.x[i], b.y[i]] : undefined;
 }
 
@@ -265,7 +290,7 @@ export const BARROW_MODE: Mode = withEnemyMagic({
   state: (w) => { w.wilds = newSinks(); },
   setup: (w) => startBarrow(w, 'chamber'),
   director,
-  regen: () => BARROW.regen,
+  regen: (w) => (has(w, BIT.calm) ? BARROW.freely : BARROW.regen),
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   pools: (w) => [w.wilds!],
   enemies: { restAt: waits },
@@ -273,5 +298,6 @@ export const BARROW_MODE: Mode = withEnemyMagic({
     { id: 'start', name: 'The way in', apply: () => {} },
     { id: 'gallery', name: 'The gallery', apply: (w) => startBarrow(w, 'gallery') },
     { id: 'hall', name: 'The hall that shuts', apply: (w) => startBarrow(w, 'hall') },
+    { id: 'light', name: 'A room to try the light in', apply: startLight },
   ],
 });

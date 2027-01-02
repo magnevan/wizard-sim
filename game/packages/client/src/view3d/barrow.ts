@@ -6,11 +6,15 @@
 import * as THREE from 'three';
 import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { MOOD, moodLitAll } from '../world/mood';
+import type { FloorLamp } from './floor-light';
 import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 
 /** s a room takes to come out of the dark, a door to fall and to sink, a slab to fall over. */
 const LIGHTS = 0.6, FALLS = 0.28, SINKS = 1.1, TOPPLES = 0.45;
 const ROOMS = Object.keys(BARROW_ROOMS) as BarrowRoom[];
+/** What a lamp gives to the floor plan. */
+const LAMPLIGHT = { color: 0xffb070, k: 17 };
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** The room a point is in, or nearest to. */
@@ -31,6 +35,9 @@ export class BarrowView {
   private readonly light = flame();
   private last = -1;
   private made = false;
+  private readonly flames: { of: BarrowRoom; x: number; y: number }[] = [];
+  /** The painted light of its lamps, in place of the floor plan's. */
+  private readonly painted: THREE.Mesh[] = [];
 
   constructor(private readonly parent: THREE.Object3D) { this.group.name = 'barrow'; }
 
@@ -41,10 +48,11 @@ export class BarrowView {
     return m;
   }
   /** Light lying on something, `size` u across. */
-  private pool(mat: THREE.Material, size: number, x: number, up: number, y: number, flat: boolean): void {
+  private pool(mat: THREE.Material, size: number, x: number, up: number, y: number, flat: boolean): THREE.Mesh {
     const m = this.still(new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat));
     if (flat) m.rotation.x = -Math.PI / 2;
     m.position.set(x, up, y); m.renderOrder = 3; m.receiveShadow = false;
+    return m;
   }
 
   private build(w: World): void {
@@ -66,7 +74,8 @@ export class BarrowView {
         // (none in a niche's mouth, and none where a passage goes on)
         if (NICHES.some((q) => Math.abs(q.x - x) < 1.6 && Math.abs(q.y - y0) < 2) || !high(Math.floor((x + def.w / 2) / CELL), Math.floor((y0 - 0.8 + def.h / 2) / CELL))) continue;
         this.box(0.35, 0.3, 0.35, slab, x, y0 + 0.2, 1.9);
-        this.pool(glow, 1.1, x, 2.45, y0 + 0.42, false); this.pool(glow, 5, x, 2.3, y0 + 0.08, false); this.pool(glow, 9, x, 0.08, y0 + 2.2, true);
+        this.pool(glow, 1.1, x, 2.45, y0 + 0.42, false); this.flames.push({ of, x, y: y0 + 0.75 });
+        this.painted.push(this.pool(glow, 5, x, 2.3, y0 + 0.08, false), this.pool(glow, 9, x, 0.08, y0 + 2.2, true));
       }
     }
     const lit = (r: BarrowRoom): Lit => this.rooms.find((q) => q.of === r)!;
@@ -90,7 +99,13 @@ export class BarrowView {
     for (let k = 0; k < 5; k++) this.box(0.8, 0.35 * (k + 1), 3, lit('last').slab, sx + 0.8 - k * 0.8, sy);
     const day = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, map: this.light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.pool(day, 7, sx, 1.9, sy, true); this.day = day;
+    moodLitAll(this.group);
   }
+  /** For the light on the floor plan (indoor-light.ts): the drawn place of the map's corner, and the lamps and shut doors, u from that corner. */
+  corner(w: World): [number, number] { return [this.group.position.x - w.def.w / 2, this.group.position.z - w.def.h / 2]; }
+  lamps(w: World): FloorLamp[] { return this.flames.flatMap((f) => { const k = this.rooms.find((r) => r.of === f.of)!.k; return k > 0 ? [{ x: f.x + w.def.w / 2, y: f.y + w.def.h / 2, r: 0.3, color: new THREE.Color(LAMPLIGHT.color).multiplyScalar(LAMPLIGHT.k * k) }] : []; }); }
+  /** Each as its middle and half its size. */
+  shutDoors(w: World): [number, number, number, number][] { return (['south', 'west'] as const).filter((d) => doorShut(w, d)).map((d) => { const [x1, y1, x2, y2] = BARROW_DOORS[d]; return [(x1 + x2 + w.def.w) / 2, (y1 + y2 + w.def.h) / 2, Math.max(0.3, (x2 - x1) / 2), Math.max(0.3, (y2 - y1) / 2)]; }); }
   private day: THREE.MeshBasicMaterial | null = null;
 
   sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
@@ -105,6 +120,7 @@ export class BarrowView {
       r.stone.color.setHex(STONE).multiplyScalar(r.k); r.slab.color.setHex(SLAB).multiplyScalar(r.k); r.slab.emissive.copy(r.slab.color).multiplyScalar(GLOW); r.stone.emissive.copy(r.stone.color).multiplyScalar(GLOW * 0.4); r.dark.opacity = 1 - r.k; r.cover.visible = r.k < 1;
       r.glow.opacity = r.k * (0.3 + 0.03 * Math.sin(t * 7 + r.of.length) + 0.02 * Math.sin(t * 17.3));
     });
+    for (const m of this.painted) m.visible = MOOD.name !== 'lamplit';
     if (this.day) this.day.opacity = 0.35 * this.rooms[4].k;
     this.slabs.forEach((s, k) => {
       s.k = go(s.k, nicheOpen(w, k), TOPPLES, 0.01);

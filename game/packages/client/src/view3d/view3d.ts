@@ -92,6 +92,7 @@ import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
+import { IndoorLight, indoorWay, type IndoorWay } from './indoor-light';
 import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
 import { lordAt } from './lord-moves';
@@ -192,6 +193,8 @@ function glowTex(): THREE.CanvasTexture {
 /** A wizard's drawn height (u): bodies.ts, 17/16 of the model's 2.54 u. */
 const WIZ_H = 2.7;
 
+/** How much of the night's strength (lights.ts NIGHT_LIGHT) a spell's light has in a place indoors that is dark but for its lamps. */
+const INDOOR_DARK = 0.65;
 const SNAP_X = new THREE.Vector3(), SNAP_Y = new THREE.Vector3(), SNAP_Z = new THREE.Vector3(), SNAP_T = new THREE.Vector3();
 /** The yard's young one, while he is the guard who fetches you (guide.ts). */
 const YOUNG_SOLDIER = 'young-soldier', SLING_SOLDIER = 'sling-soldier';
@@ -287,6 +290,9 @@ export class View3D implements GameView {
   private foesAsked = -1e6;
   private oldGate: OldGateView | null = null;
   private barrow: BarrowView | null = null;
+  private indoorLight: IndoorLight | null = null;
+  /** The way of ?indoorlight= the drawn world is lit by, if it is. */
+  private indoors: IndoorWay | undefined;
   private lobby: LobbyView | null = null;
   /** The land stories, each with what it draws (view3d/stories/). */
   private readonly stories: Stories;
@@ -684,7 +690,7 @@ export class View3D implements GameView {
   private setLight(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
-    const m = (this.mood = applyMood(opt('mood') ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    const m = (this.mood = applyMood((this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.hour = undefined; this.under = false;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }
@@ -700,10 +706,19 @@ export class View3D implements GameView {
     if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
   }
 
+  /** The light on trial in the barrow (indoor-light.ts), or its own. One way to the other changes no material; on and off does. */
+  private goIndoors(w: World): void {
+    if (!this.kit.ready || this.kit.name !== sceneOf(w.def.id)) return;
+    const way = indoorWay(w), other = !way !== !this.indoors;
+    this.indoors = way;
+    if (other) { this.setMood(); this.spells.stage.rewarm(); }
+  }
+
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
   private follow(w: World): void {
     this.goUnder(w);
-    this.spells.lights.dark = nightK(this.mood);
+    this.goIndoors(w);
+    this.spells.lights.dark = nightK(this.mood) * (this.mood === MOODS.lamplit ? INDOOR_DARK : 1);
     const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? SCENE_HOUR[this.kit.name] ?? HOUR.gold) : undefined;
     if (at === undefined || at === this.hour) return;
     this.hour = at;
@@ -1081,7 +1096,7 @@ export class View3D implements GameView {
     // the light each wizard carries at night, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
-      l.intensity = on ? this.mood.carry * MOOD.carryK : 0;
+      l.intensity = on && this.indoors !== 'cascades' ? this.mood.carry * MOOD.carryK : 0;
       if (on) { const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y); l.position.set(p.x, p.y + WIZ_H + 0.4, p.z); }
     }
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)
@@ -1203,6 +1218,7 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
+      if (this.barrow && this.indoors) (this.indoorLight ??= new IndoorLight(this.scene, this.spells.stage, this.spells.lights)).sync(w, (w.clock[0] + alpha) / 60, this.barrow, ground, (s) => this.drawnAt(w, s, alpha)); else this.indoorLight?.off();
       this.bodies.dummyLight = inLobby(w) ? 1.9 : 1;
       if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });

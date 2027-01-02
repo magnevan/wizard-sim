@@ -13,8 +13,8 @@ export const POST_1: Round = {
         [-6.5, -7, 7.5, -7], [7.5, -7, 18.5, -7], [18.5, -7, 28.5, -7], [-6.5, 7, 7.5, 7], [7.5, 7, 18.5, 7], [18.5, 7, 28.5, 7], [28.5, -7, 28.5, 7],
         [-6.5, -7, -6.5, -2.5], [-6.5, 2.5, -6.5, 7], [7.5, -7, 7.5, 0.8], [7.5, 3.8, 7.5, 7], [18.5, -7, 18.5, -3.6], [18.5, -0.6, 18.5, 7],
       ],
-      post: { help: 135, doors: [[7.5, 0.8, 7.5, 3.8, 9.1, -0.3], [18.5, -3.6, 18.5, -0.6, 20.1, 0.5]], hatch: [16, -5.2], bell: [23.5, -6] },
-      rule: 'You have 45 seconds before they come, by the gate. The bell has been rung: hold out until help arrives. Stand by the bar behind a door to shut it, and again to open it. Small ones hardly mark a door, brutes break it. Listen to the cellar hatch.',
+      post: { help: 135, doors: [[7.5, 0.8, 7.5, 3.8, 9.5, 2.3], [18.5, -3.6, 18.5, -0.6, 20.5, -2.1]], hatch: [16, -5.2], bell: [23.5, -6] },
+      rule: 'You have 45 seconds before they come, by the gate. The bell has been rung: hold out until help arrives. You needn\'t hold one room all the way: walk back through the door behind you, and nobody can follow until they have broken it. There is no way back out, and no spell goes through. Listen to the cellar hatch.',
       groups: [
         { who: [...file('goblin', 5, -15, 0, 1.5), ...file('shieldbearer', 2, -13, 0, 3)] },
         { at: 16, who: [...file('goblin', 5, -26, 0, 1.5), ...file('archer', 2, -28, 0, 3)] },
@@ -28,8 +28,8 @@ export const POST_1: Round = {
       ],
       aim: { feel: 'Stretched', most: 'room', beside: 'grows' },
       guess: {
-        looks: 2, hard: 3, fun: 4, choice: 'Which door to hold and for how long: fight on where you stand, or give the room up and bar the next door while nobody is in it.',
-        why: "The scripted wizard at the player's level won 11 of 32 for 1.6 health bars, whichever room it held. But it prepares nothing in the 45 seconds, and the stone it also won a third of was a 2 to the player: so a 3. Who only hides behind both doors is beaten after 75 s, and a rock wall in the doorway stands for a few seconds. Fun 4 if you fall back at least once, and less if the first door does it all.",
+        looks: 2, hard: 3, fun: 4, choice: 'Which room to hold and for how long: fight on where you stand, or walk back through the next door, with no way to return.',
+        why: "The scripted wizard at the player's level won 7 of 24 by falling back, 6 by holding the gate hall and 5 by holding the bell room, for 1.5 to 1.7 health bars. But it prepares nothing in the 45 seconds, and the stone it also won a third of was a 2 to the player: so a 3. Who only hides is beaten after 43 s. Fun 4 if a door saves you at least once, and less if the gate hall does it all.",
       },
     },
   ],

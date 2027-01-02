@@ -1,0 +1,31 @@
+<!doctype html>
+<html data-land="0" data-home="../" lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fights that come in waves</title>
+  <meta name="claude:search" content="Playable recordings of Wizard Sim fights: watch, pause, slow down and move through a fight">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;--ink:#ece6d8;--dim:#a59f92;--line:#3a3946;--bg:#17161d;--gold:#e8b95a}*{box-sizing:border-box}html,body{background:var(--bg);height:100%;color:var(--ink);margin:0;font:15px/1.35 system-ui,sans-serif;overflow:hidden}#app{flex-direction:column;display:flex;position:fixed;inset:0}#home{width:44px;height:44px;color:inherit;justify-content:center;align-items:center;margin:0 -8px 0 -10px;display:flex}#home svg{width:20px;height:20px}#land{white-space:nowrap}[hidden]{display:none!important}#head{align-items:center;gap:12px;padding:8px 14px;display:flex}#pick{min-width:0;max-width:520px;height:44px;color:inherit;border:1px solid var(--line);font:inherit;text-overflow:ellipsis;background:#22212b;border-radius:8px;flex:1;padding:0 10px;font-size:16px}#pick:disabled{opacity:1;appearance:none;background:0 0;border-color:#0000;padding:0}#view{touch-action:none;background:#1d2027;flex:1;min-height:0;position:relative;overflow:hidden}#view>#wait,#view>#who{opacity:1!important}#view canvas{width:100%;height:100%;display:block;position:absolute;inset:0}#wait{z-index:5;text-align:center;background:var(--bg);flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;display:flex;position:absolute;inset:0}#wait[hidden]{display:none}#wait i{background:var(--line);border-radius:2px;width:min(260px,70vw);height:4px;display:block;overflow:hidden}#wait i:after{content:"";height:100%;width:calc(var(--k,0) * 100%);background:var(--gold);display:block}#who{z-index:4;flex-wrap:wrap;gap:6px;display:flex;position:absolute;top:8px;left:8px}#who button{height:44px;color:inherit;border:1px solid var(--line);border-bottom:3px solid var(--robe);font:inherit;opacity:.8;background:#17161dcc;border-radius:8px;padding:0 12px}#who button[aria-pressed=true]{background:var(--robe);color:#17161d;border-color:var(--robe);opacity:1;font-weight:600}#foot{-webkit-user-select:none;user-select:none;padding:4px 14px 10px}#bar{cursor:pointer;touch-action:none;height:44px;position:relative}#bar canvas{width:100%;height:100%;position:absolute;inset:0}#bar:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px}#keys{align-items:center;gap:6px;display:flex}#keys button,#land{min-width:44px;height:44px;color:inherit;border:1px solid var(--line);font:inherit;background:#22212b;border-radius:8px;padding:0 10px}#keys button svg{fill:currentColor;width:18px;height:18px;margin:auto;display:block}#play{background:var(--gold)!important;color:#221a08!important;border-color:#0000!important;min-width:60px!important}#time{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap;margin-left:auto}#about{min-height:1.35em;color:var(--dim);margin:8px 0 0;font-size:13px}@media (height<=480px){#head{padding:4px 14px}#about{display:none}#foot{flex-direction:row-reverse;align-items:center;gap:14px;padding:4px 14px;display:flex}#bar{flex:1}}</style>
+  <script type="module" crossorigin src="./assets/recording-_T5MVoSn.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three.core-BWDn-gMB.js">
+  <link rel="modulepreload" crossorigin href="./assets/preload-CRzLMJPS.js">
+</head>
+<body>
+  <div id="app">
+    <header id="head"><a id="home" hidden aria-label="All clips"><svg viewBox="0 0 18 18"><path d="M12 2 5 9l7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></a><select id="pick" aria-label="Recording"></select><button id="land" hidden>Landscape</button></header>
+    <main id="view"><div id="who" role="group" aria-label="Whose fight to follow" hidden></div><div id="wait" role="status"><span id="told">Loading</span><i></i></div></main>
+    <footer id="foot">
+      <div id="bar" role="slider" tabindex="0" aria-label="Time in the recording" aria-valuemin="0"><canvas></canvas></div>
+      <div id="keys">
+        <button id="play" aria-label="Play"></button>
+        <button id="prev" aria-label="Previous spell"><svg viewBox="0 0 18 18"><path d="M2 2h3v14H2zM16 2v14L6 9z"/></svg></button>
+        <button id="next" aria-label="Next spell"><svg viewBox="0 0 18 18"><path d="M13 2h3v14h-3zM2 2v14l10-7z"/></svg></button>
+        <button id="speed" aria-label="Speed">1×</button>
+        <button id="loud" aria-label="Sound" aria-pressed="true"></button>
+        <span id="time"></span>
+      </div>
+      <p id="about"></p>
+    </footer>
+  </div>
+</body>
+</html>

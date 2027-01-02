@@ -1,0 +1,1 @@
+import{ROOM as e}from"./trip.gen-Cq72Adjr.js";var t={...e,id:`challenge`,starts:[[244,-54],[245.6,-54],[242.4,-54],[247.2,-54]]};export{t as ROOM};

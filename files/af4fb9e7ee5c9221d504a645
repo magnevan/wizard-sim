@@ -1,0 +1,506 @@
+import{A as e,Fr as t,G as n,Ir as r,J as i,Lr as a,Mt as o,Nt as s,Pt as c,Qt as l,Xn as u,Z as d,ar as f,at as p,bt as m,cr as h,d as g,en as _,fn as v,in as y,it as b,j as x,jt as S,or as C,pr as w,rt as T,sr as E,xt as D,z as O}from"./three.core-BWDn-gMB.js";import{$l as k,$o as A,B_ as j,Dl as M,Il as N,Nl as ee,Ny as P,Ov as F,Q_ as I,Vl as L,Xl as R,Y_ as te,Zo as z,_h as ne,bh as re,bl as ie,dh as B,fa as ae,fh as V,gh as oe,gl as se,hh as ce,la as H,ma as le,ns as ue,pa as de,ph as fe,ql as pe,ua as me,uh as he,vh as ge,xh as _e,xy as ve,yh as ye,yl as be,zl as xe}from"./src-CUH18JQV.js";import{d as Se,f as Ce,o as we}from"./load-timing-DE99jqkL.js";import{l as Te}from"./indoor-walls-D0yRh0iX.js";import{l as U,t as Ee,u as W}from"./stage-CwJe41hV.js";import{O as De,k as Oe}from"./stone-styles-Bz9LdgnB.js";var ke=[.78/Math.hypot(.78,.62),.62/Math.hypot(.78,.62)];function Ae(e,t,n,r,i,a,o){for(let a=1,o=0;a<i;a++){let s=i>>1;for(;o&s;s>>=1)o^=s;if(o^=s,a<o){let i=n+a*r,s=n+o*r,c=e[i];e[i]=e[s],e[s]=c,c=t[i],t[i]=t[s],t[s]=c}}for(let s=2;s<=i;s<<=1){let c=s>>1,l=i/s;for(let u=0;u<i;u+=s)for(let i=0;i<c;i++){let s=a[i*l],d=o[i*l],f=n+(u+i)*r,p=f+c*r,m=e[p]*s-t[p]*d,h=e[p]*d+t[p]*s;e[p]=e[f]-m,t[p]=t[f]-h,e[f]+=m,t[f]+=h}}}function je({n:e=128,size:t,frames:n,loop:r,short:i,long:a,peak:o,go:s,spread:c,rms:l,chop:u,fold:d,fade:f,seed:p}){let m=p,h=()=>(m=m*48271%2147483647)/2147483647,g=()=>Math.sqrt(-2*Math.log(h()+1e-9))*Math.cos(6.28318*h()),_=e*e,v=new Float32Array(_),y=new Float32Array(_),b=new Float32Array(_),x=new Float32Array(_),S=new Float32Array(_),C=new Float32Array(_),w=2*Math.PI/r,T=0;for(let n=0;n<e;n++)for(let r=0;r<e;r++){let l=n*e+r,u=(r<e/2?r:r-e)*2*Math.PI/t,d=(n<e/2?n:n-e)*2*Math.PI/t,f=Math.hypot(u,d),p=g(),m=g();if(b[l]=u,x[l]=d,S[l]=f,!f)continue;let h=2*Math.PI/f;if(C[l]=Math.max(1,Math.round(Math.sqrt(9.8*f)/w))*w,h<i||h>a)continue;let _=(u*s[0]+d*s[1])/f,E=2*Math.PI/o,D=Math.sqrt(Math.exp(-1.25*(E/f)**2)/f**4)*Math.max(0,.5+.5*_)**(c/2);v[l]=p*D,y[l]=m*D,T+=(p*p+m*m)*D*D}let E=l/Math.sqrt(T/2),D=new Float32Array(e),O=new Float32Array(e);for(let t=0;t<e;t++)D[t]=Math.cos(2*Math.PI*t/e),O[t]=Math.sin(2*Math.PI*t/e);let k=new Float32Array(_),A=new Float32Array(_),j=new Float32Array(_),M=new Float32Array(_),N=new Float32Array(_),ee=new Float32Array(_),P=l*4.5,F=2*t/e,I=new Uint8Array(_*4*n),L=new Uint8Array(_*4*n),R=e=>e<0?0:e>1?255:e*255+.5,te=[];for(let e=0;e<_;e++)(v[e]||y[e])&&te.push(e);let z=(t,n,r,i)=>{n.fill(0),r.fill(0);for(let e of te){let a=Math.cos(C[e]*t),o=-Math.sin(C[e]*t),s=i?i[e]/S[e]*E:E;n[e]=(v[e]*a-y[e]*o)*s,r[e]=(v[e]*o+y[e]*a)*s}for(let t=0;t<e;t++)Ae(n,r,t*e,1,e,D,O);for(let t=0;t<e;t++)Ae(n,r,t,e,e,D,O)};for(let t=0;t<n;t++){let i=t/n*r,a=t*_*4;z(i,N,j,b),z(i,N,M,x),z(i,k,A);for(let t=0;t<e;t++)for(let n=0;n<e;n++){let r=t*e+n,i=a+r*4,o=t*e+(n+e-1)%e,s=t*e+(n+1)%e,c=(t+e-1)%e*e+n,l=(t+1)%e*e+n,d=-u*(j[s]-j[o])/F,f=-u*(M[l]-M[c])/F,p=-u*(j[l]-j[c])/F;I[i]=R(.5-.5*u*j[r]/P),I[i+1]=R(.5+.5*k[r]/P),I[i+2]=R(.5-.5*u*M[r]/P),I[i+3]=255,L[i]=R(.5+.5*(k[s]-k[o])/F/2),L[i+1]=R(.5+.5*(k[l]-k[c])/F/2),L[i+2]=R(((1+d)*(1+f)-p*p+.5)/2)}}let ne=Math.exp(-r/n/f);for(let e=0;e<n*2;e++){let t=e%n*_*4;for(let e=0;e<_;e++){let n=t+e*4,r=Math.min(1,Math.max(0,(d-(L[n+2]/127.5-.5))/.35));ee[e]=Math.max(ee[e]*ne,r),L[n+3]=ee[e]*255}}return{move:I,skin:L,moveBy:P,n:e,frames:n,size:t,loop:r}}function Me(e=512,t=21){let n=t,r=()=>(n=n*48271%2147483647)/2147483647,i=e*e,a=new Float32Array(i),o=new Float32Array(i),s=2*Math.PI,c=[[13,.44],[30,.33],[71,.23]].map(([e,t])=>({c:e,w:t,x:Float32Array.from({length:e*e},r),y:Float32Array.from({length:e*e},r),r:Float32Array.from({length:e*e},()=>.62+.75*r())})),l=Array.from({length:8},()=>r()*s);for(let t=0;t<e;t++)for(let n=0;n<e;n++){let r=n/e*s,i=t/e*s,u=t*e+n,d=n/e+.018*Math.sin(2*i+l[0])+.012*Math.sin(5*i+2*r+l[1])+.006*Math.sin(11*r-7*i+l[2]),f=t/e+.018*Math.sin(3*r+l[3])+.012*Math.sin(4*r-3*i+l[4])+.006*Math.sin(9*i+8*r+l[5]),p=0;for(let{c:e,w:t,x:n,y:r,r:i}of c){let a=d*e,s=f*e,c=Math.floor(a),l=Math.floor(s),m=9;for(let t=-1;t<=1;t++)for(let o=-1;o<=1;o++){let u=((l+t)%e+e)%e*e+((c+o)%e+e)%e,d=c+o+n[u]-a,f=l+t+r[u]-s,p=(d*d+f*f)/(i[u]*i[u]);p<m&&(m=p)}let h=Math.min(1.2,Math.sqrt(m));p+=t*h,e>13&&(o[u]+=(e>30?.5:1)*Math.sqrt(Math.max(0,1-h*h))/1.45)}a[u]=p}let u=new Uint8Array(i*4),d=new Float32Array(4097),f=e=>Math.min(4095,e/1.2*4096|0);for(let e of a)d[f(e)+1]++;for(let e=1;e<=4096;e++)d[e]+=d[e-1];for(let e=0;e<i;e++)u[e*4]=(d[f(a[e])]+d[f(a[e])+1])/2/i*255;for(let t=0;t<e;t++)for(let n=0;n<e;n++){let r=t*e+n,i=o[t*e+(n+e-1)%e]-o[t*e+(n+1)%e],a=o[(t+e-1)%e*e+n]-o[(t+1)%e*e+n];u[r*4+1]=Math.max(0,Math.min(255,128+640*(i*.9-a*.5)))}return u}function Ne(){let e=99,t=()=>(e=e*48271%2147483647)/2147483647,n=[0,1,2,3].map(()=>Float32Array.from({length:65536},t)),r=(e,t,n,r)=>{let i=Math.floor(t),a=Math.floor(n),o=t-i,s=n-a;o=o*o*(3-2*o),s=s*s*(3-2*s);let c=i%r,l=(i+1)%r,u=a%r*256,d=(a+1)%r*256;return(e[u+c]*(1-o)+e[u+l]*o)*(1-s)+(e[d+c]*(1-o)+e[d+l]*o)*s},i=new Uint8Array(1048576);for(let e=0;e<512;e++)for(let t=0;t<512;t++){let a=t/8,o=e/8,s=(e*512+t)*4;i[s]=255*(.6*r(n[0],a,o,64)+.27*r(n[1],a*2,o*2,128)+.13*r(n[1],a*4%256,o*4%256,256)),i[s+1]=255*r(n[2],a,o,64),i[s+2]=255*r(n[3],a,o,64)}return i}function Pe(){let e={n:128,frames:48,go:ke};return{a:je({...e,size:46,loop:9.6,short:2.6,long:22,peak:11,spread:9,rms:.52,chop:.75,fold:.6,fade:2.6,seed:11}),b:je({...e,size:13,loop:5.2,short:.5,long:2.6,peak:2.4,spread:3,rms:.075,chop:1,fold:.5,fade:.7,seed:5}),foam:Me(),noise:Ne()}}var G=.25,Fe=.05,Ie=6,Le=2,Re=7,ze=.2,Be=2,Ve=26,He=[{edge:`quay`},{edge:`saddle`},{edge:`shore`,points:10,aslant:!0}],Ue=()=>({wWave:{value:new a(0,30,0,0)},wRun:{value:new r(1,1,1)},wPace:{value:B.pace},wEdge:{value:He.map(()=>new a)}}),We=He.length,Ge=`
+uniform vec4 wWave; uniform vec3 wRun; uniform float wPace;`,Ke=`
+uniform sampler2D wNoise;
+float fb(vec2 p) { return texture2D(wNoise, p / 64.0).r; }
+float tn(vec2 p) { return texture2D(wNoise, p / 64.0).g; }
+vec2 tn2(vec2 p) { return texture2D(wNoise, p / 64.0).gb; }`,K=`
+uniform float wExposure; uniform mat3 wUnfilmA, wUnfilmB;
+vec3 unfilm(vec3 c) {
+  vec3 y = clamp(wUnfilmA * c, 0.0, 0.98), k = 1.0 - 0.983729 * y, b = 0.0245786 - 0.4329510 * y, e = 0.000090537 + 0.238081 * y;
+  return max(wUnfilmB * ((-b + sqrt(max(b * b + 4.0 * k * e, 0.0))) / (2.0 * k)), 0.0) * 0.6 / wExposure;
+}
+vec3 painted(vec3 c) { return unfilm(pow(clamp(c, 0.0, 1.0), vec3(2.2))); }`,qe=`
+attribute vec3 aIn; uniform float wLevel; varying vec3 vIn; varying vec2 vP; varying float vUp;
+void main() { vIn = aIn; vP = position.xz; vUp = position.y - wLevel; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,Je=`
+varying vec3 vIn; varying vec2 vP; varying float vUp; uniform vec2 wGo; uniform sampler2D wFoam; uniform float wFoamLod;   // vIn: u the water comes to get here, where along wGo it came over the edge, and how many times wRun.x it takes to run in there
+${Ke}${K}${Ge}
+void main() {
+  float c = dot(vP, vec2(-wGo.y, wGo.x)), gone = wWave.x - vIn.y, back = max(0.0, ceil(-gone / wWave.y)), nth = wWave.z - back;
+  if (nth < -0.5) discard;   // (that wave never was)
+  float age = (gone + back * wWave.y) / wPace;                                  // s since the wave came over the edge here
+  // the sim's waveRun; its edge is ragged by up to 0.9 u, always outward, so that nobody gets wet outside the drawn water
+  float a = min(1.0, age / (wRun.x * vIn.z)), ebb = clamp((age - wRun.x * vIn.z - wRun.y) / wRun.z, 0.0, 1.0), run = 1.0 - (1.0 - a) * (1.0 - a);
+  float R = wWave.w, front = R * run * (1.0 - ebb * ebb), inside = front - vIn.x;
+  // how far that is on the ground, to the nearest side of the water as well as to its front: over its slope there
+  vec2 px = dFdx(vP), py = dFdy(vP); float ix = dFdx(inside), iy = dFdy(inside), det = px.x * py.y - px.y * py.x;
+  float slope = length(vec2(ix * py.y - iy * px.y, iy * px.x - ix * py.x)) / max(abs(det), 1e-9);
+  float ragged = smoothstep(0.2, 0.8, tn(vP * 0.42 + nth * 3.7)) * 0.50 + smoothstep(0.25, 0.75, tn(vP * 1.1 + nth * 1.7)) * 0.40;
+  inside = inside / clamp(slope, 0.3, 4.0) + ragged * smoothstep(0.0, 1.0, front);
+  // it runs in as a front; it drains by thinning out where it lies, so its edge going back is soft (left: 0 as it runs in, 1 once it drains)
+  float left = smoothstep(0.0, 0.2, ebb), on = smoothstep(0.0, mix(0.06, 1.5, left), inside), thick = smoothstep(0.0, mix(0.7, 2.8, left), inside);   // (it thins out to torn foam)
+  // the foam rides in with the water, and stays where that leaves it but for a slow slide back, here more and there less, that draws it out into strings
+  vec2 q = vP - wGo * R * (0.8 * run - 0.28 * ebb * ebb * (0.3 + 1.4 * tn(vP * 0.13)));
+  float s = dot(q, wGo), t = dot(q, vec2(-wGo.y, wGo.x)), lump = tn(vec2(t * 0.8, s * 1.1) + nth * 2.3);
+  vec2 bub = textureLod(wFoam, (vec2(t * 0.80, s * 1.15) + 0.9 * (tn2(q * 0.35) - 0.5)) / 8.0, wFoamLod).rg;
+  // how much foam: a thick torn front, 0.5 to 1 u deep, milky water behind it that thins as it drains, and the burst where it came over
+  float deep = mix(0.5, 1.0, lump), lead = (1.0 - smoothstep(0.35 * deep, deep, inside)) * (1.0 - left);
+  float trail = exp(-max(inside - deep, 0.0) / 1.7) * (0.35 + 0.45 * lump), burst = (1.0 - smoothstep(0.0, 0.7, age)) * (1.0 - smoothstep(0.4, 2.8, vIn.x + 1.6 * tn(vP * 1.4)));
+  float much = clamp(max(max(lead, burst), max(trail, 0.22 + 0.30 * lump) * (1.0 - 0.75 * ebb)), 0.0, 0.97) * mix(0.62, 1.0, thick), foam = smoothstep(0.93 - much, 1.13 - much, bub.x) * on;
+  // what the draining water leaves behind: foam that lies still and goes out bubble by bubble, from when the edge has passed
+  float since = age - wRun.x * vIn.z - wRun.y - wRun.z * sqrt(clamp(1.0 - vIn.x / max(R * run, 0.01), 0.0, 1.0)), rest = (0.24 + 0.32 * lump) * left * exp(-max(since, 0.0) / 0.8) * smoothstep(0.0, 0.5, R * run - vIn.x + ragged);
+  foam = max(foam, smoothstep(0.93 - rest, 1.13 - rest, bub.x) * smoothstep(0.02, 0.12, rest));
+  // where it has been, the stone stays dark and wet a while
+  float dry = wWave.y / wPace, wet = smoothstep(0.0, 0.35, R * run - vIn.x) * (1.0 - smoothstep(min(3.4, dry - 1.0), dry, age));
+  float body = 1.0 - smoothstep(0.0, max(R, 0.01), vIn.x), milk = clamp(lead + trail, 0.0, 1.0), alpha = on * thick * mix(mix(0.42, 0.80, body), 0.82, milk) * mix(1.0, 0.22, ebb);
+  alpha *= 1.0 - 0.75 * left * (1.0 - smoothstep(0.3, 0.62, tn(vec2(t * 1.5, s * 0.22) + 5.0)));   // (the last of it runs off in strands)
+  vec3 col = mix(mix(vec3(0.20, 0.52, 0.74), vec3(0.04, 0.36, 0.60), body), vec3(0.52, 0.72, 0.90), 0.75 * milk);
+  float dark = 0.40 * wet * (1.0 - alpha);
+  col = mix(col, vec3(0.05, 0.05, 0.12), dark / max(dark + alpha, 0.001)); alpha += dark;
+  col = mix(col, mix(vec3(0.62, 0.76, 0.97), vec3(0.88, 0.92, 1.0), clamp(0.55 + 1.6 * (bub.y - 0.5) + 0.4 * lead, 0.0, 1.0)), foam); alpha = max(alpha, foam * 0.96);
+  alpha *= smoothstep(-0.3, 0.3, vUp + 0.5 * (tn(vP * 1.7) - 0.5));               // at the sea's own height it's lost in the sea, also over a trough
+  if (alpha < 0.004) discard;
+  gl_FragColor = vec4(painted(col), alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,Ye=`
+attribute vec4 aAt, aRnd;                              // x, z and height on the edge, and where that is along wGo
+uniform vec2 wGo; uniform float wPx, wHigh; varying vec3 vA;
+${Ge}
+void main() {
+  float big = step(0.55, aRnd.w), late = aRnd.x * mix(0.14, 0.28, big);         // big 1: a small drop, 0: a puff
+  float gone = wWave.x - aAt.w + 0.9, back = max(0.0, ceil(-gone / wWave.y)), age = (gone + back * wWave.y) / wPace - late;
+  float life = mix(0.85, 1.15, big) * (0.7 + 0.5 * aRnd.y), a = age / life;
+  float up = mix(7.4, 12.0, big) * (0.22 + 0.95 * aRnd.z) * 1.25 * sqrt(wHigh), falls = mix(9.5, 15.0, big);
+  vec3 p = vec3(aAt.x, aAt.z + up * age - 0.5 * falls * age * age, aAt.y);
+  p.xz += (wGo * mix(1.3, 2.0, aRnd.y) + vec2(-wGo.y, wGo.x) * (aRnd.x - 0.5) * 1.6) * max(age, 0.0);
+  float keep = step(0.0, a) * step(a, 1.0) * step(back, wWave.z + 0.5) * step(0.5, wWave.w);   // (none while the waves hold back)
+  vA = vec3(a, big, aRnd.z * 31.0);
+  vec4 m = viewMatrix * vec4(p, 1.0);
+  gl_Position = keep > 0.5 ? projectionMatrix * m : vec4(0.0, 0.0, -2.0, 1.0);
+  gl_PointSize = mix((0.75 + 1.35 * aRnd.y * aRnd.y) * (0.25 + 1.45 * sqrt(max(a, 0.0))), 0.08 + 0.15 * aRnd.y * aRnd.y, big) * wPx / -m.z;
+}`,Xe=`
+varying vec3 vA;   // its age (0 to 1), drop or puff, its own number
+${Ke}${K}
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0; float r = length(p);
+  if (r > 1.0) discard;
+  vec4 c = vec4(0.88, 0.92, 1.0, 1.0 - smoothstep(0.7, 1.0, vA.x));
+  if (vA.y < 0.5) {
+    // torn water: streaks thrown upward, thin at the rim, all lit alike so that many read as one sheet of spray
+    float n = fb(vec2(p.x * 2.7, p.y * 1.1 + vA.x * 1.6) + vA.z), m = tn(p * vec2(6.0, 2.6) + vA.z * 1.7), body = 1.0 - r * r * 1.05 - 1.55 * (1.0 - n) * (0.30 + 0.8 * vA.x) - 0.35 * (1.0 - m) - 0.45 * vA.x * vA.x;
+    c = vec4(mix(vec3(0.55, 0.72, 0.92), vec3(0.88, 0.92, 1.0), smoothstep(0.0, 0.34, body + 0.22 * (n - 0.5))), smoothstep(0.0, 0.26, body) * 0.88);
+    if (c.a < 0.02) discard;
+  }
+  gl_FragColor = vec4(painted(c.rgb), c.a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,Ze=class{u;group=we(new d,`water`);px={value:1};shift;half=[];edges=[];constructor(e,t,n){this.u=n;let[r,i]=R(t,[0,0]);this.shift=U(r)*V[0]+W(i)*V[1],He.forEach(({edge:e,points:t,aslant:a},o)=>{let s=he[e].at.slice(0,t),c=s.map(([e,t])=>e*V[0]+t*V[1]),l=s.map(([e,t])=>(W(i)+t)*V[0]-(U(r)+e)*V[1]);n.wEdge.value[o].set(this.shift+c.reduce((e,t)=>e+t,0)/c.length,(Math.min(...l)+Math.max(...l))/2,(Math.max(...l)-Math.min(...l))/2,a?(c[c.length-1]-c[0])/(l[l.length-1]-l[0]):0),this.half.push(n.wEdge.value[o].z)}),this.group.visible=!1,e.add(this.group)}place(e,t,r){for(let e of this.group.children)e.geometry.dispose(),e.material.dispose();this.group.clear(),this.edges=[];let[i,a]=R(e,[0,0]),{bay:o}=M(e),c={...this.u,wPx:this.px,wLevel:{value:r}},l=7,u=()=>(l=Math.imul(l,1103515245)+12345&2147483647)/2147483647;for(let l of Object.values(he)){let d=[],f=[],p=[],m=[],h=[],v=l.at.map(e=>e[0]),y=l.at.map(e=>e[1]),b=B.most/2,x=Math.min(...v)-b,S=Math.min(...y)-b,w=Math.ceil((Math.max(...v)+B.most-x)/G),T=Math.ceil((Math.max(...y)+B.most-S)/G),E=new Int32Array((w+1)*(T+1)).fill(-1);for(let n=0;n<=T;n++)for(let o=0;o<=w;o++){let s=i+x+o*G,c=a+S+n*G,u=ne(e,s,c,l);if(!u)continue;let p=t(s,c);E[n*(w+1)+o]=d.length/3,d.push(p.x,Math.max(p.y,r-.4)+Fe,p.z),f.push(u.in,u.edge+this.shift,l.takes)}let D=d.slice();for(let e=0;e<E.length;e++)if(E[e]>=0)for(let t=-7;t<=Re;t++)for(let n=-7;n<=Re;n++){let r=e%(w+1)+n,i=Math.floor(e/(w+1))+t,a=r<0||i<0||r>w||i>T?-1:E[i*(w+1)+r];a>=0&&D[a*3+1]<D[E[e]*3+1]+Be&&(d[E[e]*3+1]=Math.max(d[E[e]*3+1],D[a*3+1]-ze*Math.max(0,Math.hypot(n,t)-Le)))}let O=new Set,k=[];for(let e=0;e<E.length;e++)E[e]>=0&&k.push(e);for(let n=1;n<=Ie;n++){let s=new Map;for(let t of k)for(let[n,r]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){let c=t%(w+1)+n,l=Math.floor(t/(w+1))+r,u=l*(w+1)+c;if(c<0||l<0||c>w||l>T||E[u]>=0||s.has(u))continue;let d=se(e,i+x+c*G,a+S+l*G);d>=0&&o[d]&&s.set(u,E[t])}k=[];for(let[e,o]of s){let s=d[o*3+1],c=t(i+x+e%(w+1)*G,a+S+Math.floor(e/(w+1))*G).y,u=!O.has(o)&&c>r+.1&&c<s+.3;E[e]=d.length/3,k.push(e),u||O.add(E[e]),d.push(U(i+x+e%(w+1)*G),u?c+Fe:O.has(o)||n===Ie?s+(r-.4-s)/(7-n):s,W(a+S+Math.floor(e/(w+1))*G)),f.push(f[o*3],f[o*3+1],l.takes)}}for(let e=0;e<T;e++)for(let t=0;t<w;t++){let n=E[e*(w+1)+t],r=E[(e+1)*(w+1)+t],i=E[e*(w+1)+t+1],a=E[(e+1)*(w+1)+t+1];Math.min(n,r,i,a)>=0&&p.push(n,r,i,i,r,a)}let A=new g;A.setAttribute(`position`,new n(d,3)),A.setAttribute(`aIn`,new n(f,3)),A.setIndex(p);let j=new s(A,new C({name:`storm wash`,uniforms:c,vertexShader:qe,fragmentShader:Je,transparent:!0,depthWrite:!1}));j.renderOrder=1;for(let e=1;e<l.at.length;e++){let[t,n]=l.at[e-1],[o,s]=l.at[e],c=Math.hypot(o-t,s-n);for(let e=Math.round(c*Ve);e>0;e--){let e=u(),c=t+(o-t)*e,l=n+(s-n)*e;m.push(U(i+c),W(a+l),r+.5,this.shift+c*V[0]+l*V[1]),h.push(u(),u(),u(),u())}}let M=new g;M.setAttribute(`position`,new n(new Float32Array(m.length/4*3),3)),M.setAttribute(`aAt`,new n(m,4)),M.setAttribute(`aRnd`,new n(h,4));let N=new _(M,new C({name:`storm spray`,uniforms:c,vertexShader:Ye,fragmentShader:Xe,transparent:!0,depthWrite:!1}));N.frustumCulled=!1,N.renderOrder=4,j.raycast=N.raycast=()=>void 0,this.group.add(j,N),this.edges.push(l,l)}this.group.updateMatrixWorld(!0),Te(this.group)}sync(e,t,n,r,i){let a=re();this.u.wWave.value.set(this.shift+ge(e,t),B.pace*ye()/60,e.ice.state[ie.waves],_e(e)),this.u.wRun.value.set(B.in*a,B.stands*a,B.out*a),this.u.wHigh.value=P.high,this.px.value=r/(2*Math.tan(n.fov*Math.PI/360)),this.group.visible=i>0&&_e(e)>0,this.group.children.forEach((t,n)=>{t.visible=fe(e,this.edges[n])}),He.forEach(({edge:t},n)=>{this.u.wEdge.value[n].z=t!==`shore`||fe(e,he[t])?this.half[n]:-1})}hide(){this.group.visible=!1}},q=[-180,60,-21,170],Qe=15,$e=[6,13],et=[3.5,7],tt=[.4,3],nt=[-14,58,18,62],rt=[3,14],it=1.18,at=.27,ot=220,st=.7,J=4,Y=12,ct=80,lt=3,ut=`
+precision highp sampler2DArray;
+uniform sampler2D wSdf; uniform vec4 wBox;
+uniform sampler2DArray wMoveA, wMoveB, wSkinA, wSkinB;   // the baked sea: A the big waves, B the chop
+uniform vec4 wFilmA, wFilmB;                             // 1 / size (u), frames, 1 / loop (s), how far a texel moves it (u)
+uniform float wTime, wHigh; uniform vec2 wGo;
+${Se}
+${Ke}${Ge}
+/** u to the shore (under 0: past it). */
+float shoreD(vec2 p) { return textureLod(wSdf, (p - wBox.xy) / wBox.zw, 0.0).r * 8.0 - 4.0; }
+vec4 film(sampler2DArray t, vec2 uv, vec4 f) { float at = fract(wTime * f.z) * f.y, i = floor(at); return mix(texture(t, vec3(uv, i)), texture(t, vec3(uv, mod(i + 1.0, f.y))), at - i); }
+const mat2 TURN = mat2(0.921, -0.390, 0.390, 0.921);     // the chop is turned, so that the two never repeat together
+vec2 uvA(vec2 p) { return p * wFilmA.x; }
+vec2 uvB(vec2 p) { return TURN * p * wFilmB.x; }
+/** How much of the baked waves' height there is where the sea is so wild, and so free of ice (seaAt). */
+float tall(vec2 sea) { return max(${it.toFixed(2)} * wHigh * sea.x, ${at.toFixed(2)} * sea.y); }
+uniform vec4 wEdge[${We}];
+/**
+ * The wave that hits (sim storm.ts): one more swell, that stands up out of the sea on its way to an edge, tallest in front of
+ * its middle, and is gone past it. x its height, y u ahead of its crest (under 0: behind), z how much of it is here, w the hush ahead of it.
+ */
+vec4 hitter(vec2 p) {
+  vec4 most = vec4(0.0);
+  for (int k = 0; k < ${We}; k++) {
+    vec4 e = wEdge[k]; if (e.z < 0.0) continue;
+    float s = dot(p, wGo), c = dot(p, vec2(-wGo.y, wGo.x)) - e.y, far = abs(c) - e.z; e.x += e.w * clamp(c, -e.z, e.z);
+    if (far > 14.0 || s < e.x - 19.0 || s > e.x + 16.0 || wWave.w <= 0.0) continue;
+    float turn = ceil((s - wWave.x - 0.4 * wWave.y) / wWave.y), nth = wWave.z - turn;    // which of the waves this bit of sea belongs to: each keeps its own shape
+    if (nth < -0.5) continue;
+    float bend = (0.3 + 0.7 * smoothstep(1.0, 9.0, abs(c))) * (3.4 * (tn(vec2(c * 0.085 + nth * 3.7, 2.5)) - 0.5) + 1.5 * (tn(vec2(c * 0.27 + nth * 5.1, 7.5)) - 0.5)) - 0.012 * c * c;
+    float off = s - bend - wWave.x - turn * wWave.y;
+    float g = smoothstep(e.x - 19.0, e.x - 6.0, s) * (1.0 - smoothstep(e.x + 6.0, e.x + 16.0, s)) * (1.0 - smoothstep(2.0, 13.0, far + 2.0 * tn(vec2(c * 0.2, nth))));
+    float end = min(10.5, 0.4 * wWave.y - 2.6), x = clamp(off > 0.0 ? off / 3.4 : -off / 6.5, 0.0, 1.0), h = 0.5 + 0.5 * cos(3.14159 * x), gone = 1.0 - smoothstep(0.55 * end, end, abs(off));
+    vec4 w = vec4(g * 2.25 * wHigh * (0.72 + 0.5 * tn(vec2(c * 0.21 + nth * 7.3, 4.5))) * (pow(max(h, 0.0), 1.55) - 0.12 * gone), off, g, g * smoothstep(0.0, 2.0, off) * gone);
+    if (w.z > most.z) most = w;
+  }
+  return most;
+}`,dt=`
+varying vec2 vP; varying vec4 vH;     // the water's height here (u), how wild and how free it is, and how near the bay's ice
+varying vec4 vHit;                    // the wave that hits: its slope along x and z, its height, u ahead of its crest
+attribute vec2 aBlock;                // its block's corner (scene x, z)
+uniform vec2 wSheet;                  // a cell (u), the calm sea's height
+${ut}
+void main() {
+  vec2 p = aBlock + position.xz * wSheet.x; float d = shoreD(p);
+  vP = p; vH = vHit = vec4(0.0);
+  if (d < -2.5) { gl_Position = vec4(0.0); return; }   // (its triangles shrink to nothing)
+  vec4 sea = seaAt(p); vH = vec4(0.0, sea.xy, sea.w);
+  vec3 a = (film(wMoveA, uvA(p), wFilmA).xyz * 2.0 - 1.0) * wFilmA.w, b = (film(wMoveB, uvB(p), wFilmB).xyz * 2.0 - 1.0) * wFilmB.w;
+  b.xz = b.xz * TURN;
+  float open = smoothstep(0.15, 0.6, sea.x); vec4 w = hitter(p) * vec4(open, 1.0, 1.0, open);
+  vHit = w.z > 0.0 ? vec4((hitter(p + vec2(0.3, 0.0)).x * open - w.x) / 0.3, (hitter(p + vec2(0.0, 0.3)).x * open - w.x) / 0.3, w.x, w.y) : vec4(0.0);
+  // (the sea is lower just ahead of it, so that the eye finds it)
+  vec3 m = (a + b) * tall(sea.xy) * (1.0 - 0.55 * w.w);
+  m.xz *= smoothstep(0.0, 2.5, d); m.y += w.x; m.xz += wGo * 0.30 * w.x * smoothstep(0.4, 1.8, w.x) * smoothstep(0.0, 2.0, d);
+  // lower at the shore, so it stays under a quay's floor
+  m.y = min(m.y, mix(1.45, 1.0 + 2.4 * max(wHigh, 1.0), smoothstep(0.0, 1.6, d))) * smoothstep(-1.2, 0.5, d);
+  // and lower still at the outer landing, whose steps go down into it: only their outer side is climbed
+  m.y = min(m.y, mix(4.0, mix(0.05, 2.6, smoothstep(1.0, 4.5, d)), smoothstep(0.02, 0.25, sea.z)));
+  // at the ice it stays under that
+  m.y = min(m.y, mix(4.0, 0.03, smoothstep(0.1, 0.6, sea.w)));
+  // and no deep trough there: it would bare the ground that a wall stands on
+  m.y = max(m.y, mix(-0.05, -3.0, smoothstep(0.2, 3.5, d)));
+  vH.x = m.y;
+  // (the storm's middle level lies lower, so that its crests stay under a quay's floor; under the ice it lies just below that)
+  gl_Position = projectionMatrix * viewMatrix * vec4(p.x + m.x, wSheet.y + m.y - mix(0.04, 0.28, sea.x * smoothstep(0.0, 3.0, d)), p.y + m.z, 1.0);
+}`,ft=`
+uniform vec3 wSun; uniform sampler2D wFoam; uniform float wFoamLod;
+varying vec2 vP; varying vec4 vH, vHit;
+${ut}${K}
+/** The bubbles, lying on the water and pulled long the way the crests lie; bent by a slow noise so the picture's repeat doesn't show. */
+vec2 bubbles(float s, float c) { return textureLod(wFoam, (vec2(c * 0.80, s * 1.15) + 1.1 * (tn2(vP * 0.22 + 4.0) - 0.5) + 0.25 * (tn2(vP * 1.1) - 0.5)) / 8.0, wFoamLod).rg; }
+void main() {
+  float d = shoreD(vP), s = dot(vP, wGo), c = dot(vP, vec2(-wGo.y, wGo.x)), full = vH.y;
+  if (d < -0.24) discard;   // (as today's water: walls cover the rest)
+  vec2 drift = wTime * vec2(0.10, 0.07);
+  // the surface here: the big waves and the chop are one slope, one height and one foam from now on
+  vec4 a = film(wSkinA, uvA(vP), wFilmA), b = film(wSkinB, uvB(vP), wFilmB); float t = max(tall(vH.yz), 0.15);
+  vec2 slope = (a.xy * 4.0 - 2.0 + (b.xy * 4.0 - 2.0) * TURN * 0.9) * t + vHit.xy;
+  vec3 n = normalize(vec3(-slope.x, mix(1.0, clamp(a.z * 2.0 - 0.5, 0.35, 1.5), full), -slope.y));
+  float lit = dot(n, wSun), fall = -dot(slope, wGo), h = vH.x;             // fall: over 0 on the side that faces where it is going
+  float fine = fb(vec2(c * 2.6, s * 0.9) - drift * 1.7), brush = fb(vec2(c * 1.1, s * 0.34) + drift);
+  float up = clamp(mix(0.50, 0.40, full) + h * mix(0.8, 0.36, full) + mix(0.42, 0.26, full) * (brush - 0.5), 0.0, 1.0), face = smoothstep(0.05, 0.85, fall + 0.25 * (fine - 0.5));
+  vec3 storm = mix(vec3(0.014, 0.150, 0.265), vec3(0.024, 0.340, 0.450), smoothstep(0.08, 0.50, up));
+  storm = mix(storm, vec3(0.070, 0.580, 0.590), smoothstep(0.38, 0.85, up) * (0.30 + 0.70 * face));
+  storm = mix(storm, vec3(0.27, 0.80, 0.42), smoothstep(0.58, 1.02, up + 0.24 * (fine - 0.5)) * face * 0.95);   // light through the thin top
+  float shade = 0.62 + 0.62 * clamp(lit, 0.0, 1.0);
+  storm *= shade;
+  storm += vec3(0.16, 0.25, 0.30) * smoothstep(0.50, 1.05, n.y) * smoothstep(-0.05, 0.65, -fall) * 0.75;        // the sky on the backs
+  storm += vec3(1.0, 0.80, 0.50) * smoothstep(0.955, 0.995, dot(n, normalize(wSun + vec3(0.0, 0.72, 0.69)))) * 0.14;   // the low sun, on what leans right
+  vec3 col = storm;
+  // (the foam's whites are bluer than they should look: the opening's golden grade turns plain white to cream)
+  // foam, one amount for all of it: folded water and the chop's own. One pattern then tears it
+  float old = tn(vec2(c * 0.13, s * 0.24) - drift * 0.3), foam = 0.0, fresh = 1.0; vec2 bub = vec2(0.5);
+  float much = (max(a.w * 0.95, 0.46 * smoothstep(0.38, 0.80, old + 0.25 * a.w)) + b.w * 0.30 * smoothstep(0.05, 0.5, a.w + 0.35 * up)) * (0.62 + 0.62 * tn(vec2(c * 0.55, s * 0.8) + 31.0));
+  // the wave that hits breaks along its top and trails foam behind it
+  float ragged = tn(vec2(c * 1.3, s * 0.5)), top = smoothstep(0.9, 1.7, vHit.z + 0.5 * ragged);
+  much = max(much, top * (vHit.w > 0.0 ? 1.0 - smoothstep(0.15, 0.55 + ragged * ragged, vHit.w) : exp(vHit.w / (1.6 + 2.2 * ragged))));
+  much = clamp(much * mix(0.78, 1.0, smoothstep(0.3, 0.9, much)) * mix(0.42, 1.0, smoothstep(0.0, 0.85, full)), 0.0, 0.97);
+  if (much > 0.03) {
+    bub = bubbles(s, c);
+    // how fresh it is: 1 where a crest is folding now, 0 for old drifts. Fresh foam is thick and lit, old foam a pale web
+    fresh = min(1.0, max(smoothstep(0.35, 0.95, a.w) * 0.85, top * 1.1));
+    float soft = mix(0.16, 0.07, fresh);
+    foam = smoothstep(1.0 - much - soft, 1.0 - much + soft, bub.x) * smoothstep(0.03, 0.20, much) * mix(0.50, 1.0, smoothstep(0.15, 0.85, much));
+  }
+  // round stone and posts, wider as a wave stands against them, and a thin line along the ice
+  float ice = (1.0 - vH.w) * ${2 .toFixed(1)} - 0.55, edge = min(d, max(ice, 0.0));
+  if (edge < 2.6 && vH.w < 0.98) {
+    float wide = ice < d ? 0.10 + 0.45 * tn(vP * 1.3 + drift * 3.0) : (0.16 + 0.26 * full + 0.30 * full * smoothstep(0.2, 1.2, h)) * (0.25 + 2.6 * tn(vP * 1.7 + drift * 5.0) * tn(vP * 0.7 - drift * 3.0 + 4.0)), rim = clamp(1.0 - edge / max(wide, 0.02), 0.0, 0.85);
+    if (rim > 0.0) {
+      bub = bubbles(s, c);
+      rim = smoothstep(1.0 - rim - 0.08, 1.0 - rim + 0.08, bub.x) * mix(0.75, 0.95, full);
+      fresh = max(fresh * step(0.01, foam), 0.8 * rim); foam = max(foam, rim);
+    }
+  }
+  vec3 white = mix(vec3(0.46, 0.64, 0.95), vec3(0.86, 0.90, 1.0), clamp(0.30 + 0.75 * lit + 1.5 * (bub.y - 0.5) + 0.25 * (fine - 0.45), 0.0, 1.0));
+  white = mix(mix(col, vec3(0.48, 0.70, 0.96), 0.72), white, 0.35 + 0.65 * fresh);                             // the water shows through old foam
+  col = mix(col, white, foam);
+  gl_FragColor = vec4(painted(col), smoothstep(-0.24, -0.10, d));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,pt=new S().set(.59719,.35458,.04823,.076,.90834,.01566,.0284,.13383,.83777).invert(),mt=new S().set(1.60475,-.53108,-.07367,-.10208,1.10813,-.00605,-.00327,-.07276,1.07602).invert(),X=(e,t,n)=>{let r=Math.max(0,Math.min(1,(n-e)/(t-e)));return r*r*(3-2*r)},ht=null;function gt(){return ht??=new Promise(e=>{let t=()=>e(Pe());try{let n=new Worker(new URL(new URL(`sea-bake.worker-BoIjvWTJ.js`,import.meta.url).href,``+import.meta.url),{type:`module`});n.onmessage=t=>{e(t.data),n.terminate()},n.onerror=()=>{n.terminate(),t()}}catch{t()}})}function _t(e,t=!1){return e.wrapS=e.wrapT=u,e.magFilter=m,e.minFilter=t?D:m,e.generateMipmaps=t,e.needsUpdate=!0,e}var vt=e=>new a(1/e.size,e.frames,1/e.loop,e.moveBy),yt=class{mesh;wave;u={...Ce,...Ue(),wSdf:{value:null},wBox:{value:new a(0,0,1,1)},wNoise:{value:null},wFoam:{value:null},wMoveA:{value:null},wMoveB:{value:null},wSkinA:{value:null},wSkinB:{value:null},wFilmA:{value:new a},wFilmB:{value:new a},wTime:{value:0},wHigh:{value:1},wGo:{value:new t(...ke)},wSheet:{value:new t},wSun:{value:new r(-.72,.56,.42).normalize()},wFoamLod:{value:0},wExposure:{value:1},wUnfilmA:{value:mt},wUnfilmB:{value:pt}};map;nx;ny;x0;y0;iced;risen=0;want;easing=[];floes=0;last=-1;wet;bx;by;blocks;frustum=new i;ball=new w;eye=new o;toUpload=[];asked=!1;ready=!1;placed=-1;level=0;ray=new r;constructor(e,t){let[r,i]=R(t,[0,0]);this.x0=Math.floor(r+q[0])-1,this.y0=Math.floor(i+q[2])-1,this.nx=Math.ceil(q[1]-q[0])+3,this.ny=Math.ceil(q[3]-q[2])+3,this.want=new Uint8Array(this.nx*this.ny),this.bx=Math.ceil(this.nx/J),this.by=Math.ceil(this.ny/J),this.wet=new Uint8Array(this.bx*this.by),this.map=new x(this.chart(t),this.nx,this.ny,v),this.map.magFilter=this.map.minFilter=m,this.map.needsUpdate=!0,Ce.stMap.value=this.map,Ce.stBox.value.set(U(this.x0)-.5,W(this.y0)-.5,1/this.nx,1/this.ny);let a=[],o=[];for(let e=0;e<=Y;e++)for(let t=0;t<=Y;t++)a.push(t,0,e);for(let e=0;e<Y;e++)for(let t=0;t<Y;t++){let n=e*13+t,r=n+Y+1;o.push(n,r,n+1,n+1,r,r+1)}let c=new b;c.setAttribute(`position`,new n(a,3)),c.setIndex(o),this.blocks=new T(new Float32Array(this.wet.length*2),2),this.blocks.setUsage(O),c.setAttribute(`aBlock`,this.blocks),c.instanceCount=0,this.mesh=we(new s(c,new C({name:`storm sea`,uniforms:this.u,vertexShader:dt,fragmentShader:ft,transparent:!0,side:2})),`water`),this.mesh.renderOrder=-3.5,this.mesh.frustumCulled=!1,this.mesh.matrixAutoUpdate=!1,this.mesh.visible=!1,this.mesh.raycast=()=>void 0,e.add(this.mesh),this.wave=new Ze(e,t,this.u)}take(t){let n=this.u,r=(t,n)=>_t(new e(n,t.n,t.n,t.frames)),i=e=>{let t=Math.sqrt(e.length/4);return new x(e,t,t)};n.wMoveA.value=r(t.a,t.a.move),n.wSkinA.value=r(t.a,t.a.skin),n.wMoveB.value=r(t.b,t.b.move),n.wSkinB.value=r(t.b,t.b.skin),n.wFilmA.value.copy(vt(t.a)),n.wFilmB.value.copy(vt(t.b)),n.wFoam.value=_t(i(t.foam),!0),n.wNoise.value=_t(i(t.noise)),this.toUpload=[n.wMoveA.value,n.wSkinA.value,n.wMoveB.value,n.wSkinB.value,n.wFoam.value,n.wNoise.value],this.ready=!0}chart(e){let{nx:t,ny:n}=this,r=new Uint8Array(t*n*4);this.iced=new Uint8Array(t*n);let{bay:i}=M(e),{gw:a,gh:o,w:s,h:c}=e.dims,[l,u]=R(e,[0,0]),d=new Float32Array(t*n).fill(999),f=new Uint8Array(t*n);for(let e=0;e<n;e++)for(let n=0;n<t;n++){let r=Math.floor((this.x0+n+s/2)/ve),l=Math.floor((this.y0+e+c/2)/ve);r<0||l<0||r>=a||l>=o||(i[l*a+r]===1?d[e*t+n]=0:i[l*a+r]||(f[e*t+n]=1))}let p=(e,r,i,a)=>{let o=e+i,s=r+a;o>=0&&s>=0&&o<t&&s<n&&(d[r*t+e]=Math.min(d[r*t+e],d[s*t+o]+(i&&a?Math.SQRT2:1)))};for(let e=0;e<n;e++)for(let n=0;n<t;n++)p(n,e,-1,0),p(n,e,-1,-1),p(n,e,0,-1),p(n,e,1,-1);for(let e=n-1;e>=0;e--)for(let n=t-1;n>=0;n--)p(n,e,1,0),p(n,e,1,1),p(n,e,0,1),p(n,e,-1,1);let[m,h,,g]=pe.land[1];for(let e=0;e<n;e++)for(let n=0;n<t;n++){let i=this.x0+n-l,a=this.y0+e-u,o=(e*t+n)*4,s=Math.max(0,d[e*t+n]-(f[e*t+n]?4:0)),c=1-X(rt[0],rt[1],Math.hypot(i-Math.max(nt[0],Math.min(nt[2],i)),a-Math.max(nt[1],Math.min(nt[3],a))));r[o]=this.iced[o/4]=Math.round(255*X(0,Qe,s*(1+2*c))),r[o+3]=Math.round(255*Math.max(0,1-s/2)),r[o+1]=Math.round(255*(1-X($e[0],$e[1],Math.hypot(i-m,a-(h+g)/2))))}return r}rise(e,t){let n=k(e)===be.over?Math.round(24*X(1,9,(e.ice.state[ie.since]+t)/60)):0;if(n===this.risen)return;this.risen=n;let r=this.map.image.data,i=n/24;for(let e=0;e<this.iced.length;e++)r[e*4]=Math.round(this.iced[e]+(255-this.iced[e])*i);this.map.needsUpdate=!0}settle(e,t){let{nx:n,ny:r,want:i}=this,{gw:a,w:o,h:s}=e.dims,c=e.surf,l=this.map.image.data,u=e.live,d=0;for(let e=0;e<u.n;e++)c.kind[u.cells[e]]===te.floe&&(d=d+Math.imul(u.cells[e]+1,2654435761)|0);F(`storm floe cells`,u.n);let f=[],[p,m]=R(e,[0,0]);if(L(e))for(let t=0;t<ee.lands.length;t++)for(let n of[0,st*60]){let r=N(e,t,n);r&&(f.push([Math.round(p+r[0]-this.x0),Math.round(m+r[1]-this.y0),xe(e,t)]),d=d+Math.imul(f[f.length-1][0]*509+f[f.length-1][1]+1,2246822507)|0)}if(d!==this.floes){this.floes=d,i.fill(0);for(let[e,t,a]of f)for(let o=Math.max(1,t-7);o<=Math.min(r-2,t+7);o++)for(let r=Math.max(1,e-7);r<=Math.min(n-2,e+7);r++)i[o*n+r]=Math.max(i[o*n+r],Math.round(255*(1-X(a+tt[0],a+tt[1],Math.hypot(r-e,o-t)))));let e=new Set,t=Math.ceil(et[1]);for(let t=0;t<u.n;t++){let i=u.cells[t];if(c.kind[i]!==te.floe)continue;let l=Math.round((i%a+.5)*ve-o/2-this.x0),d=Math.round((Math.floor(i/a)+.5)*ve-s/2-this.y0);l>0&&d>0&&l<n-1&&d<r-1&&e.add(d*n+l)}F(`storm floe texels`,e.size*(2*t+1)**2);for(let a of e)for(let e=-t;e<=t;e++)for(let o=-t;o<=t;o++){let t=a%n+o,s=Math.floor(a/n)+e;if(t<1||s<1||t>=n-1||s>=r-1)continue;let c=Math.round(255*(1-X(et[0],et[1],Math.hypot(o,e))));c>i[s*n+t]&&(i[s*n+t]=c)}this.easing.length=0;for(let e=0;e<i.length;e++)l[e*4+2]!==i[e]&&this.easing.push(e)}if(!this.easing.length)return;let h=Math.max(1,Math.round(255*t/st)),g=0;for(let e of this.easing){let t=l[e*4+2],n=i[e],r=t<n?Math.min(n,t+h):Math.max(n,t-h);l[e*4+2]=r,r!==n&&(this.easing[g++]=e)}this.easing.length=g,this.map.needsUpdate=!0}place(e,t){let n=new r;this.level=t,this.u.wSdf.value=null,this.wet.fill(0),e.traverse(e=>{let r=e,i=r.material?.userData?.shore;if(!r.isMesh||!i||Math.abs(r.getWorldPosition(n).y-t)>.5)return;this.u.wSdf.value=i.sdf,this.u.wBox.value.set(...i.box);let{data:a,width:o,height:s}=i.sdf.image,[c,l,u,d]=i.box;for(let e=0;e<this.ny;e++)for(let t=0;t<this.nx;t++){let n=Math.floor((U(this.x0+t)-c)/u*o),r=Math.floor((W(this.y0+e)-l)/d*s);if(a[(Math.max(0,Math.min(s-1,r))*o+Math.max(0,Math.min(o-1,n)))*2]>112)for(let n=0;n<4;n++)this.wet[Math.floor(Math.max(0,e-(n>>1))/J)*this.bx+Math.floor(Math.max(0,t-(n&1))/J)]=1}})}sync(e,t,n,r,i,a,o){let s=(e.clock[0]+t)/60,c=De(`storm`),l=k(e),u=(e.ice.state[ie.since]+t)/60;this.placed!==i&&(this.place(r,n(...R(e,[-28,30])).y),this.wave.place(e,n,this.level),this.placed=i),this.toUpload.length&&a.initTexture(this.toUpload.pop()),!this.asked&&Math.hypot(o.position.x-U(this.x0-q[0]),o.position.z-W(this.y0-q[2]))<ot&&(this.asked=!0,gt().then(e=>this.take(e)));let d=this.ready&&!this.toUpload.length&&!!this.u.wSdf.value,f=c?Oe(`storm`,1):oe(e);if(Ce.stK.value.set(f,ce(e,t),l<be.swim?1:l===be.swim?1-X(0,3,u):0,+!!d),this.mesh.visible=d&&this.cover(o),!this.mesh.visible){this.wave.hide();return}this.wave.sync(e,t,o,a.domElement.height,f),this.rise(e,t),this.settle(e,Math.max(0,Math.min(.1,s-this.last))),this.last=s,this.u.wTime.value=s,this.u.wExposure.value=a.toneMappingExposure;let p=a.domElement.height,m=o.position.distanceTo(this.ray.set(...this.middle));this.u.wFoamLod.value=Math.max(0,Math.log2(64*m*2*Math.tan(o.fov*Math.PI/360)/p))}middle=[0,0,0];cover(e){let t=1/0,n=1/0,r=-1/0,i=-1/0;for(let a of[this.level,this.level+lt*Math.max(1,P.high)])for(let[o,s]of[[-1,-1],[1,-1],[-1,1],[1,1]]){let c=this.ray.set(o,s,.5).unproject(e).sub(e.position);if(c.y>-.001)return!1;let l=(a-e.position.y)/c.y,u=e.position.x+c.x*l,d=e.position.z+c.z*l;t=Math.min(t,u),r=Math.max(r,u),n=Math.min(n,d),i=Math.max(i,d)}this.middle=[(t+r)/2,this.level,(n+i)/2];let a=r-t>ct,o=U(this.x0),s=W(this.y0);if(t=Math.max(t-2,o),n=Math.max(n-2,s),r=Math.min(r+2,o+this.nx),i=Math.min(i+2,s+this.ny),t>=r||n>=i)return!1;let c=a?2:1,l=J*c,u=this.blocks.array,{bx:d}=this;this.frustum.setFromProjectionMatrix(this.eye.multiplyMatrices(e.projectionMatrix,e.matrixWorldInverse)),this.ball.radius=l*.71+lt*Math.max(1,P.high);let f=0;for(let e=Math.floor((n-s)/l)*c;e<this.by&&s+e*J<i;e+=c)for(let n=Math.floor((t-o)/l)*c;n<d&&o+n*J<r;n+=c){let t=this.wet[e*d+n];if(a&&!t&&(t=(n+1<d?this.wet[e*d+n+1]:0)||(e+1<this.by?this.wet[(e+1)*d+n]||(n+1<d?this.wet[(e+1)*d+n+1]:0):0)),!t)continue;let r=o+n*J,i=s+e*J;this.ball.center.set(r+l/2,this.level,i+l/2),this.frustum.intersectsSphere(this.ball)&&(u[f*2]=r,u[f*2+1]=i,f++)}return this.mesh.geometry.instanceCount=f,this.blocks.clearUpdateRanges(),this.blocks.addUpdateRange(0,f*2),this.blocks.needsUpdate=!0,this.u.wSheet.value.set(l/Y,this.level),f>0}hide(){this.mesh.visible=!1,this.wave.hide(),Ce.stK.value.w=0}},Z=256,bt=16;function xt(){let e=7,t=()=>(e=e*1664525+1013904223>>>0,e/2**32),[n,r,i,a]=[8,16,32,64].map(e=>{let n=Float32Array.from({length:e*e},t),r=e=>e*e*(3-2*e);return(t,i)=>{let a=t*e,o=i*e,s=Math.floor(a),c=Math.floor(o),l=r(a-s),u=r(o-c),d=(t,r)=>n[t%e+r%e*e];return(d(s,c)*(1-l)+d(s+1,c)*l)*(1-u)+(d(s,c+1)*(1-l)+d(s+1,c+1)*l)*u}}),o=Float32Array.from({length:162},t),s=new Uint8Array(Z*Z*4);for(let e=0;e<Z;e++)for(let t=0;t<Z;t++){let c=t/Z,l=e/Z,u=(c+(r(c,l)-.5)*.035)*9,d=(l+(r(l,c)-.5)*.035)*9,f=9,p=9;for(let e=-1;e<=1;e++)for(let t=-1;t<=1;t++){let n=Math.floor(u)+t,r=Math.floor(d)+e,i=((n%9+9)%9+(r%9+9)%9*9)*2,a=Math.hypot(n+o[i]-u,r+o[i+1]-d);a<f?(p=f,f=a):a<p&&(p=a)}let m=(t+e*Z)*4;s[m]=255*(.5*n(c,l)+.3*r(c,l)+.2*i(c,l)),s[m+1]=255*(.55*i(c,l)+.45*a(c,l)),s[m+2]=255*Math.exp(-(p-f)*9),s[m+3]=255}let c=new x(s,Z,Z);return c.wrapS=c.wrapT=u,c.magFilter=m,c.minFilter=D,c.generateMipmaps=!0,c.anisotropy=4,c.needsUpdate=!0,c}var St=.45,Ct=1.6,wt=6,Tt=4.6,Q=`
+// lA: where it starts and the way it goes; lB: 1 a box, 2 a disc; half as wide as it is open; how long; u torn open so far
+// lC: s since it slammed shut (under 0: it hasn't); u/s its walls draw apart (under 0: together); rad/s it is swung round; how far its walls have been let go and slump (0 to 1)
+uniform vec4 lA[9], lB[9], lC[9], lHigh[${H.high.length}]; uniform vec2 lMid; uniform float lTop, lFloor, lTime; uniform sampler2D lNoise;
+vec3 nz(vec2 p) { return texture2D(lNoise, p / ${bt.toFixed(1)}).rgb; }
+float within(vec2 v) { return v.x >= 0.0 || v.y >= 0.0 ? min(v.x, v.y) : -length(v); }
+float tipOf(vec4 b, float along) { return b.w < b.z ? clamp((b.w - along) / ${H.tears.tip.toFixed(1)}, 0.0, 1.0) : 1.0; }
+// (water that is let go doesn't come in like a ruler: here it is ahead, there behind)
+float ragged(float slumps, float s) { return slumps < 0.01 ? 1.0 : 1.0 - 0.55 * slumps * texture2D(lNoise, vec2(s / 21.0, 0.37)).r; }
+float outline(int k, vec2 p) {
+  vec4 a = lA[k], b = lB[k]; float slumps = lC[k].w;
+  vec2 d = p - a.xy; if (b.x > 1.5) return b.y * ragged(slumps, atan(d.y, d.x) * 8.0) - length(d);
+  float along = dot(d, a.zw), L = min(b.z, b.w), h = b.y * tipOf(b, along) * ragged(slumps, along), R = min(${Ct.toFixed(1)}, h);
+  vec2 q = abs(vec2(along - L * 0.5, d.y * a.z - d.x * a.w)) - vec2(L * 0.5, h) + R;
+  return R - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
+}
+float inShape(int k, vec2 p) { return lB[k].y < 0.05 ? -1000.0 : outline(k, p); }
+// where along it (u) a point of the outline is
+float alongOf(vec4 a, vec4 b, vec2 p) { return b.x > 1.5 ? atan(p.y - a.y, p.x - a.x) * 8.0 : dot(p - a.xy, a.zw); }
+// u that the slope of water let go reaches back over the lake there: here more, there less, so that it has no ruler's edge
+float reach(vec4 a, vec4 b, vec4 c, vec2 p) { return c.w < 0.01 ? 0.0 : ${6 .toFixed(1)} * c.w * (0.65 + 0.7 * texture2D(lNoise, vec2(alongOf(a, b, p) / 17.0, 0.83)).r); }
+// How high water that was let go stands (1: as the lake) at x of the way from its front to where the lake is whole: as when a dam breaks,
+// a rolling front and a long hollow slope; once both fronts have met (c.x, s ago), it fills from there.
+float slope(float x, vec4 c) { float full = c.x >= 0.0 ? 1.0 - exp(-c.x * 5.0) : 0.0; return full + (1.0 - full) * (0.15 * smoothstep(0.0, 0.05, x) + 0.85 * pow(clamp(x, 0.0, 1.0), 1.7)); }
+// the height of the water at p, where shapes other than me slump
+float level(int me, vec2 p) {
+  float y = 1.0;
+  for (int k = 0; k < 9; k++) { float far = reach(lA[k], lB[k], lC[k], p) * smoothstep(0.02, 0.35, lC[k].w) - 0.35; if (k == me || far < 0.05) continue; float s = -outline(k, p); if (s < far) y = min(y, slope(max(s, 0.0) / far, lC[k])); }
+  return lFloor + (lTop - lFloor) * y;
+}
+// u that p is out on the shore: under 0, in the lake (sim lake.ts)
+float shore(vec2 p) { vec2 q = (p - lMid) / vec2(${H.a.toFixed(1)}, ${H.b.toFixed(1)}); q *= q; return (sqrt(sqrt(dot(q, q))) - 1.0) * ${(H.b*.9).toFixed(1)}; }
+float onHigh(vec2 p) { float d = -1000.0; for (int n = 0; n < ${H.high.length}; n++) d = max(d, within(min(p - lHigh[n].xy, lHigh[n].zw - p))); return d; }
+float dryBut(int me, vec2 p) { float d = -1000.0; for (int k = 0; k < 9; k++) if (k != me) d = max(d, inShape(k, p)); return d; }
+float air(vec2 p) { return dryBut(-1, p); }
+// how far the wall leans into the dry here
+float wob(vec2 p) { return ${St.toFixed(2)} * (texture2D(lNoise, p / 23.0 + lTime * vec2(0.031, 0.023)).r - 0.15) + 0.22 * (texture2D(lNoise, p / 9.0 - lTime * vec2(0.09, 0.06)).r - 0.5); }
+// foam as it is up close: torn patches full of holes
+float froth(vec2 q, float much) { float lump = nz(q * vec2(0.9, 0.55)).g * 0.6 + nz(q * 2.3 + 7.0).g * 0.4, holes = nz(q * 1.7 + 3.0).b; return smoothstep(1.0 - much, 1.18 - much, lump + 0.12 * holes); }
+const vec3 DEEP = vec3(0.010, 0.250, 0.205), MID = vec3(0.030, 0.425, 0.330), PALE = vec3(0.360, 0.770, 0.560), FOAM = vec3(0.930, 0.980, 0.955);
+`,Et=14,Dt=`
+// how much of each colour is left after a u of water, and the light that water throws back by itself, near and deep
+const vec3 DIMS = vec3(0.42, 0.062, 0.098);
+uniform vec4 lWho[${Et}];
+// How much of the water at P stands before somebody on dry ground (lWho: their middle, and u round it), who is to be seen: 0 to 1
+float window(vec3 P, vec3 V) { float k = 0.0; for (int n = 0; n < ${Et}; n++) { vec3 to = lWho[n].xyz - P; float r = lWho[n].w, along = dot(to, V); if (r > 0.0 && along > 0.0) k = max(k, 1.0 - smoothstep(r, r * 1.9, length(to - V * along))); } return k; }
+uniform sampler2D uScene, uDepth; uniform vec2 uRes; uniform mat4 lSee, lSeen;
+vec2 onPicture(vec3 p) { vec4 q = lSee * vec4(p, 1.0); return q.xy / q.w * 0.5 + 0.5; }
+vec3 stands(vec2 uv) { vec4 q = lSeen * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0); return q.xyz / q.w; }
+// the sun's light bent together on the ground under moving water: thin bright lines that wander
+float caustic(vec2 p) {
+  vec2 a = p * 0.55 + lTime * vec2(0.11, 0.07), b = p.yx * 0.47 + lTime * vec2(-0.08, 0.10) + 5.0; a += (nz(b * 0.7).rg - 0.5) * 1.6;
+  float x = nz(a).r - nz(b).r, y = nz(a * 1.7 + 3.0).r - nz(b * 1.6 + 9.0).r;
+  return 0.75 * pow(1.0 - min(1.0, abs(x) * 5.0), 3.0) + 0.45 * pow(1.0 - min(1.0, abs(y) * 5.0), 3.0);
+}
+// What the eye sees from P on the water (scene) along V, bent at a surface that looks along N: the ground and whoever stands on it, dimmer and
+// greener with each u of water that their light comes through, down to them and up to the eye. wet: u of it on the way to the eye; ends: whether it comes out over dry ground.
+vec3 looks(vec3 P, vec3 V, vec3 N, out float wet, out float ends) {
+  vec3 R = refract(V, N, 0.752); if (dot(R, R) < 0.1) R = V; R.y = min(R.y, -0.10); R = normalize(R);
+  float all = (P.y - lFloor) / -R.y, t = all; vec2 uv; vec3 S;
+  for (int n = 0; n < 3; n++) { uv = onPicture(P + R * t); S = stands(uv); t = clamp(dot(S - P, R), 0.05, all); }
+  uv = onPicture(P + R * t); S = stands(uv);
+  // (whoever stands before the water or out of it isn't seen through it:
+  // then it is the ground that is seen, from beside them if they hide the place)
+  if (dot(S - P, V) < 0.0 || S.y > lTop + 0.05 || distance(S, P + R * t) > 1.2 + 0.2 * t) {
+    t = all; S = P + R * t; uv = onPicture(S);
+    for (int n = 0; n < 4; n++) if (stands(uv).y > lTop - 1.0) uv = mix(uv, gl_FragCoord.xy / uRes, 0.34);
+  }
+  // (the drawn walls lean out over the dry: there the water goes on to them)
+  float lean = max(0.0, air(P.xz) + 0.35);
+  float st = t / 10.0, dry = 0.0, over = 0.0; wet = 0.0; ends = 0.0;
+  for (int n = 0; n < 10; n++) {
+    float d = st * (float(n) + 0.5), w = 1.0 - smoothstep(-0.25, 0.25, air(P.xz + R.xz * d) - lean * exp(-0.35 * d));
+    if (over < 0.5) { if (dry > 0.5 && w > 0.5) { over = 1.0; uv = onPicture(P + R * d); } else { wet += w * st; dry = max(dry, 1.0 - w); } }
+  }
+  ends = dry;
+  vec3 c = texture2D(uScene, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+  float under = (1.0 - smoothstep(-0.3, 0.1, air(S.xz) - lean * exp(-0.35 * t))) * (1.0 - over), down = max(0.0, lTop - S.y) * under;
+  c *= mix(vec3(1.0), (0.62 + 2.1 * caustic(S.xz + S.y * 0.5) * exp(-0.10 * down) * smoothstep(0.1, 1.0, down)) * exp(-DIMS * 0.85 * down), under);
+  return c * exp(-DIMS * wet);
+}
+// its own light: bright and green in the shallows, dark where it is deep
+vec3 glows(float wet, float broad, float ends) { return painted(mix(vec3(0.10, 0.60, 0.44), vec3(0.015, 0.300, 0.250), smoothstep(1.0, 8.0, wet + 3.0 * (broad - 0.5)))) * (1.0 - exp(-0.155 * wet)) * mix(1.0, 0.55, ends); }
+// the sky in it, and the sun's glints
+vec3 mirrors(vec3 V, vec3 N, float broad) {
+  float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0); vec3 M = reflect(V, N), sun = normalize(vec3(-0.55, 0.62, -0.56));
+  vec3 sky = painted(mix(vec3(0.98, 0.86, 0.66), vec3(0.45, 0.72, 0.86), smoothstep(0.05, 0.85, M.y + 0.35 * (broad - 0.5))));
+  return sky * f * 1.6 + painted(vec3(1.0, 0.93, 0.74)) * (1.1 * pow(max(0.0, dot(M, sun)), 900.0) + 0.05 * pow(max(0.0, dot(M, sun)), 40.0));
+}
+`,Ot=`
+attribute vec3 aAt; uniform int lMe;
+float edge(vec4 a, vec4 b, vec4 c, float x, float part, out vec2 p, out vec2 n) {
+  vec2 u = a.zw, v = vec2(-u.y, u.x);
+  if (b.x > 1.5) { float t = x * 6.2831853 + 1.5707963; n = -vec2(cos(t), sin(t)); p = a.xy - n * b.y * ragged(c.w, atan(-n.y, -n.x) * 8.0); return t * max(b.y, 8.0); }
+  float L = min(b.z, b.w), h = max(b.y, c.x >= 0.0 ? 0.06 : 0.0), R = min(${Ct.toFixed(1)}, min(h, L * 0.5)), far = 0.0, up = 0.0, s; vec2 m;
+  if (part < 1.5) { s = part * 2.0 - 1.0; far = mix(R, L - R, x); up = s * h; m = vec2(0.0, -s); s = far + part * 37.0; }
+  else if (part < 3.5) { float e = part - 2.0; far = L * e; up = (h - R) * (x * 2.0 - 1.0); m = vec2(1.0 - 2.0 * e, 0.0); s = up; }
+  else { float q = part - 4.0, e = q > 1.5 ? 1.0 : 0.0, w = mod(q, 2.0) * 2.0 - 1.0, t = x * 1.5707963; m = -vec2((e * 2.0 - 1.0) * cos(t), w * sin(t)); far = mix(R, L - R, e) - m.x * R; up = w * (h - R) - m.y * R; s = far + up + t * 6.0; }
+  up *= tipOf(b, far) * ragged(c.w, far); p = a.xy + u * far + v * up; n = u * m.x + v * m.y; return s;
+}
+// how wild the water is at a point of the edge: where a lane is being torn open, where it widens, where it is swung into the lake
+float wild(vec4 a, vec4 b, vec4 c, vec2 p, vec2 n) {
+  float along = dot(p - a.xy, a.zw), k = b.w < b.z + 12.0 && b.x < 1.5 ? exp(-max(0.0, b.w - along) / 7.0) : 0.0;
+  k += clamp(c.y * 0.05, 0.0, 0.45);
+  k += clamp(-dot(vec2(-(p - a.xy).y, (p - a.xy).x) * c.z, n) * 0.12, 0.0, 0.8);
+  return k;
+}
+`,kt=`
+varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`,At=`
+varying vec3 vP;
+${K}${Q}${Dt}
+void main() {
+  vec2 p = vP.xz; float a = air(p) - wob(p);
+  if (a > 0.0 || shore(p) > 0.8 || level(-1, p) < lTop - 0.04) discard;
+  vec3 V = normalize(vP - cameraPosition);
+  // small waves over long ones; they tilt what is mirrored in it and bend what lies under it
+  vec2 e = vec2(0.22, 0.0), q1 = p * 0.42 + lTime * vec2(0.17, 0.11), q2 = p.yx * 0.95 + lTime * vec2(-0.21, 0.16) + 3.1; float broad = nz(p * 0.21 + lTime * 0.06).r;
+  vec2 tilt = vec2(nz(q1 - e.xy).r - nz(q1 + e.xy).r, nz(q1 - e.yx).r - nz(q1 + e.yx).r) * 0.55 + vec2(nz(q2 - e.yx).g - nz(q2 + e.yx).g, nz(q2 - e.xy).g - nz(q2 + e.xy).g) * 0.20;
+  // where a lane has shut, rings run out from it and its foam drifts apart
+  float after = 0.0;
+  for (int k = 0; k < 9; k++) if (lC[k].x >= 0.0) {
+    float ago = lC[k].x, s = -outline(k, p), d = s - 4.5 * ago; vec2 g = vec2(outline(k, p - e.xy) - outline(k, p + e.xy), outline(k, p - e.yx) - outline(k, p + e.yx)) / 0.44;
+    tilt += g * 0.42 * exp(-0.75 * ago) * cos(d * 1.7) * exp(-d * d / 14.0);
+    after = max(after, exp(-0.6 * ago) * (1.0 - smoothstep(0.4 + 2.0 * sqrt(ago), 1.6 + 3.4 * sqrt(ago), s)));
+  }
+  vec3 N = normalize(vec3(tilt.x, 1.0, tilt.y)); float wet, ends;
+  vec3 col = looks(vP, V, N, wet, ends);
+  col += glows(wet, broad, ends) + mirrors(V, N, broad);
+  // what the edges throw back drifts away from them as torn foam
+  float back = (1.0 - smoothstep(1.0, 8.5, -a)), lace = froth(p * 0.8 + lTime * vec2(0.1, -0.07), 0.52 * back * back);
+  float h = onHigh(p) + 1.0, lump = nz(p * 1.5 + lTime * vec2(0.10, -0.07)).g, ashore = (1.0 - smoothstep(0.1, 0.7 + 0.9 * lump, -h)) * froth(p * 0.9 + lTime * 0.05, 0.44);
+  float foam = clamp(max(max(lace * 0.75 * back, ashore * 0.55), after > 0.02 ? froth(p * 0.75 + lTime * vec2(0.12, 0.05), 0.68 * after) * 0.8 : 0.0), 0.0, 1.0);
+  // in front of a dry lane there is less of it, and hardly any before somebody who stands there
+  float who = window(vP, V); foam *= mix(1.0, 0.6, ends) * (1.0 - 0.9 * who);
+  col = mix(col, texture2D(uScene, gl_FragCoord.xy / uRes + tilt * 0.006).rgb * exp(-DIMS * 0.9) + painted(MID) * 0.05, 0.85 * who);
+  gl_FragColor = vec4(mix(col, painted(FOAM), foam * 0.92), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,jt=`
+varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild, vIn, vLoose;
+${Q}${Ot}
+void main() {
+  vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; vec2 p, n; float s = edge(a, b, c, aAt.x, aAt.y, p, n), h = aAt.z, deep = lTop - lFloor;
+  float w = wild(a, b, c, p, n), loose = smoothstep(0.02, 0.35, c.w), far = reach(a, b, c, p);
+  vec2 P0 = p; float y;
+  p += n * wob(p);
+  // surges run along it and up it, one behind the other
+  float surge = texture2D(lNoise, vec2(s / 26.0 + lTime * 0.03, lTime * 0.14)).r, burst = smoothstep(0.50, 0.85, texture2D(lNoise, vec2(s / 11.0 - lTime * 0.05, lTime * 0.24)).g);
+  // (a disc's strip begins and ends at its south, where its two ends must be alike)
+  float seam = b.x > 1.5 ? smoothstep(0.0, 0.02, min(aAt.x, 1.0 - aAt.x)) : 1.0; surge = mix(0.45, surge, seam); burst *= seam;
+  float crest = 0.5 + 1.3 * surge * surge + 0.9 * burst + 2.1 * w; crest *= (1.0 - 0.9 * loose) * (1.0 - 0.85 * smoothstep(-6.0, 0.0, shore(p)));
+  if (h <= 1.0) {
+    y = lFloor + deep * h;
+    // it leans in below and bellies as it climbs; as the walls fall together their brims come first
+    p += n * (0.5 * (1.0 - h) * (1.0 - h) + 0.30 * seam * sin(h * 7.0 - lTime * 4.5 + s * 0.35) * h * (1.0 - h) * 2.0);
+    vQ = deep * h;
+    // let go: its foot runs in and the rest sinks after it, and where two fronts meet a ridge is thrown up
+    float x = 1.12 * pow(h, 1.5), off = far * x, met = c.x >= 0.0 ? smoothstep(0.02, 0.24, c.x) * exp(-pow(max(0.0, c.x - 0.24) / 0.42, 2.0)) : 0.0, at = alongOf(a, b, P0), heap = texture2D(lNoise, vec2(at / 15.0, 0.61)).g;
+    float ys = lFloor + deep * slope(x, c) + 0.25 * sin(off * 2.6 + lTime * 9.0 + heap * 9.0) * x * max(0.0, 1.0 - x) * 4.0 * (1.0 - met) + met * (0.8 + 4.4 * heap * heap) * exp(-off * off / 0.9);
+    p = mix(p, P0 + n * (wob(P0) * (1.0 - step(0.0, c.x)) + (0.9 * heap - 0.45 * smoothstep(0.5, 2.0, b.y) + 0.35 * (1.0 - smoothstep(0.0, 0.8, b.y))) * (1.0 - x)) - n * off, loose); y = mix(y, ys, loose); vQ = mix(vQ, off + 1.2 * deep * slope(x, c), loose);
+  } else {
+    float k = h - 1.0, fold = ${Tt.toFixed(1)} * (0.55 + 0.35 * crest / 2.0);
+    p += n * 0.35 * sin(k * 3.14159) * step(k, 0.35) - n * (fold * pow(k, 1.35) + far);
+    y = lTop + 0.03 * min(1.0, k * 12.0) + crest * 6.75 * k * (1.0 - k) * (1.0 - k);
+    vQ = deep + k * (fold + crest);
+  }
+  vIn = max(0.0, dot(p - P0, n)); vS = s; vH = h; vN = n; vWild = w; vLoose = loose; vP = vec3(p.x, y, p.y);
+  // (one that isn't there)
+  bool gone = (b.y < 0.05 && (c.x < 0.0 || c.w < 0.03 || h > 1.0)) || (b.x > 1.5 && aAt.y > 0.5);
+  gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
+}`,Mt=`
+uniform int lMe; varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild, vIn, vLoose;
+${K}${Q}${Dt}
+void main() {
+  vec3 V = normalize(vP - cameraPosition); bool lip = vH > 1.0;
+  if (!lip && vLoose < 0.5 && dot(vN, V.xz) > 0.22) discard;                       // (from behind, it is the face that is seen)
+  if (shore(vP.xz) > 0.4) discard;
+  vec2 back = vP.xz - vN * 0.45;
+  // (where two shapes meet, each wall goes on until the other's, which leans in as far as this one does)
+  if (dryBut(lMe, vP.xz) > vIn + (lip ? 0.25 : 0.12 + 0.9 * vLoose) || onHigh(back) > -0.9 || vP.y > level(lMe, vP.xz) + (lip ? 2.5 : 0.25 + 6.0 * step(0.0, lC[lMe].x))) discard;
+  // (what is thrown up is torn, the higher the more)
+  float thrown = vP.y - lTop - 0.15;
+  if (vLoose > 0.3 && !lip && thrown > 0.0 && texture2D(lNoise, vec2(vS * 0.16, thrown * 0.05 - lTime * 0.22)).g * 0.6 + texture2D(lNoise, vec2(vS * 0.45, thrown * 0.16 - lTime * 0.5)).g * 0.4 < 0.30 + 0.34 * smoothstep(0.0, 2.6, thrown)) discard;
+  float deep = lTop - lFloor, k = max(0.0, vH - 1.0), t = lTime * ${wt.toFixed(1)} * (1.0 - 2.3 * step(0.5, vLoose));
+  // everything on it runs the way the water goes: up the wall, over the brim and back over the lake
+  vec2 q = vec2(vS, vQ - t), q2 = vec2(vS * 1.0 + 4.0, vQ - t * 1.45);
+  float s1 = nz(vec2(q.x * 1.7, q.y * 0.20)).g, s2 = nz(vec2(q2.x * 3.1, q2.y * 0.30)).g, broad = nz(vec2(q.x * 0.6, q.y * 0.11) + 5.0).r;
+  float e = 0.25, lit = (s1 - nz(vec2((q.x + e) * 1.7, q.y * 0.20)).g) * 1.6 + (s2 - nz(vec2((q2.x + e * 0.5) * 3.1, q2.y * 0.30)).g) * 0.9;
+  float up = clamp(vQ / deep, 0.0, 1.0);
+  vec3 col = mix(DEEP * 0.80, MID * 1.15, smoothstep(0.0, 1.0, up * 0.8 + (broad - 0.5) * 1.1));
+  col = mix(col, PALE, clamp(smoothstep(0.50, 0.80, s1) * (0.18 + 0.45 * up) + smoothstep(0.55, 0.85, s2) * 0.30 * up, 0.0, 0.85));
+  col *= 1.0 + clamp(lit, -0.45, 0.6);
+  // white water: threads that are torn upward, thicker the higher they are, a solid brim, and lace where it falls back
+  float much = lip ? mix(0.44, 0.34, k) + 0.34 * exp(-pow((k - 0.30) / 0.13, 2.0)) : 0.10 + 0.40 * up * up * up;
+  much += 0.10 * clamp(vWild, 0.0, 1.0);
+  // let go, it is white where it rolls over the ground and where it is thrown up, and clear on the slope behind
+  vec4 c = lC[lMe]; float high = (vP.y - lFloor) / deep, churn = c.x >= 0.0 ? 0.80 * exp(-0.9 * c.x) : 0.66;
+  much = mix(much, churn * (1.0 - 0.75 * smoothstep(0.10, 0.75, vH)) + 0.35 * smoothstep(1.02, 1.35, high), vLoose);
+  float fine = nz(vec2(q2.x * 6.5, q2.y * 0.75) + 9.0).g, grain = nz(vec2(q.x * 5.0, q.y * 2.4)).g, bub = nz(vec2(q.x * 2.8, q.y * 1.6) + 2.0).b;
+  float threads = smoothstep(1.02 - much, 1.16 - much, s1 * 0.50 + s2 * 0.36 + fine * 0.26) * (1.0 - 0.55 * bub * smoothstep(0.75, 0.35, much)), lump = froth(vec2(q.x * 1.2, q.y * 0.6), much) * (0.45 + 0.75 * nz(vec2(q.x * 4.0, q.y * 1.5)).g);
+  float flung = lip ? clamp(vWild, 0.0, 1.0) : 0.0; threads *= (1.0 - 0.8 * vLoose) * (1.0 - 0.75 * flung); lump = max(lump, max(vLoose, flung) * froth(vec2(q.x * 0.9, q.y * 0.8), much));
+  float foam = clamp(max(threads, lump * (lip ? 1.0 : 0.65 + 0.35 * vLoose)), 0.0, 1.0);
+  foam = max(foam, (1.0 - smoothstep(0.0, 0.55 + 0.6 * s2, vQ)) * 0.75);          // (where it leaves the floor)
+  // (its own grain, and the green of the water in its hollows)
+  float body = clamp(0.62 + 0.75 * (grain - 0.35) + 0.45 * (fine - 0.45) + 0.18 * lit, 0.0, 1.0);
+  vec3 white = painted(mix(mix(PALE, FOAM, 0.35), FOAM, body));
+  if (lip) {
+    // thin water with the sun behind it is bright green where it folds
+    col = mix(PALE, MID, 0.6 * k) * (0.85 + 0.5 * s1) * (1.0 + clamp(lit, -0.4, 0.5));
+    vec2 bent = clamp(gl_FragCoord.xy / uRes + vec2(lit, s2 - 0.5) * 0.030, vec2(0.001), vec2(0.999));
+    vec3 clear = texture2D(uScene, bent).rgb * exp(-DIMS * 1.6) + painted(col) * 0.42;
+    float alpha = max(foam, (1.0 - k) * 0.90) * (1.0 - smoothstep(0.50, 1.0, k + 0.45 * (s1 - 0.5))) * (1.0 - 0.92 * vLoose);
+    // (where it is thrown up it is torn, not a sheet)
+    alpha *= 1.0 - clamp(vWild, 0.0, 1.0) * smoothstep(0.70, 0.50, nz(vec2(q.x * 0.9, q.y * 0.45)).g * 0.6 + nz(vec2(q.x * 2.4, q.y * 1.3) + 3.0).g * 0.4 + 0.12 * (1.0 - k));
+    // (and the sides of a lane that is torn open fray out before its tip, where they would end in a cut)
+    vec4 a = lA[lMe], b = lB[lMe]; float ends = b.w < b.z + 12.0 && b.x < 1.5 && abs(dot(vN, a.zw)) < 0.5 ? min(b.z, b.w) - alongOf(a, b, vP.xz) : 99.0;
+    alpha *= smoothstep(0.0, 1.0, (ends - 1.0) / 4.0 + 1.2 * nz(vec2(q.x * 1.3, q.y * 0.35)).g - 0.7);
+    alpha *= 1.0 - 0.93 * window(vP, V);
+    if (alpha < 0.02) discard;
+    gl_FragColor = vec4(mix(clear, white, foam), alpha);
+  } else {
+    // the wall is a window into the lake: what stands in there is bent by every rope of water that runs up it
+    vec3 N = normalize(vec3(vN.x, 0.12, vN.y) + vec3(-vN.y, 0.0, vN.x) * clamp(lit, -0.6, 0.6) * 0.7);
+    if (vLoose > 0.02) { vec3 M = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(M, V) > 0.0) M = -M; N = normalize(mix(N, normalize(M + vec3(s1 - 0.5, 0.0, s2 - 0.5) * 0.7), vLoose)); }
+    float wet, ends;
+    vec3 inside = looks(vP - vec3(vN.x, 0.0, vN.y) * 0.05, V, N, wet, ends) + glows(wet, broad, ends) * mix(0.45 + 1.0 * up, 1.0, vLoose) + mirrors(V, N, broad) * 0.12;
+    float ropes = clamp(smoothstep(0.50, 0.80, s1) * (0.18 + 0.45 * up) + smoothstep(0.55, 0.85, s2) * 0.30 * up, 0.0, 0.85);
+    gl_FragColor = vec4(mix(mix(inside, painted(col), (0.22 + 0.55 * ropes) * (1.0 - vLoose * (0.8 + 0.2 * smoothstep(0.35, 0.85, vH)))), white, foam), 1.0);
+  }
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,Nt=1400,Pt=`
+uniform float lPx; varying float vSee, vMist;
+${Q}${Ot}
+float dice(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; float id = aAt.z * 977.0, life = 1.0 + 0.7 * aAt.x, turn = lTime / life + aAt.z * 7.0, age = fract(turn) * life, go = floor(turn), d1 = dice(vec2(id, go)), d2 = dice(vec2(go, id + 3.0)), d3 = dice(vec2(id + 9.0, go + 5.0));
+  vec2 p, n; float x = d1, part = b.x > 1.5 ? 0.0 : d2 > 0.5 ? 1.0 : 0.0;
+  bool shut = b.y < 0.05;
+  // while a lane is torn open most of them fly where the tear is
+  float L = min(b.z, b.w); if (b.x < 1.5 && b.w < b.z + 12.0 && d3 < 0.8) x = clamp(1.0 - d1 * d1 * 16.0 / max(L, 1.0), 0.0, 1.0);
+  edge(a, b, c, x, part, p, n);
+  float w = wild(a, b, c, p, n) + (shut ? 1.6 : 0.0), vy = (3.0 + 4.5 * d3) * (1.0 + 0.9 * w), out2 = (1.2 + 3.6 * d2) * (1.0 + 0.6 * w);
+  p += -n * out2 * age + vec2(-n.y, n.x) * (d1 - 0.5) * 3.0 * age;
+  // (off the front that runs in over the ground, before it meets the other)
+  bool front = c.w > 0.25 && !shut; if (front) { p += n * (out2 * 2.2 * age - 0.6); vy *= 0.75; }
+  float y = (front ? lFloor + 0.5 : lTop + 0.4) + vy * age - 6.5 * age * age, floorAt = front ? lFloor : lTop;
+  vMist = step(0.90, fract(aAt.z * 41.7)) * (shut ? 1.0 : 0.0);
+  bool gone = (shut && (c.x < 0.0 || c.x > 1.2 || age > c.x + 0.05)) || y < floorAt - 0.1 || (!front && dryBut(lMe, p) > -0.3) || onHigh(p) > -0.8 || shore(p) > -0.5 || (w < 0.3 && d3 > 0.6 && !front);
+  vSee = 1.0 - smoothstep(life * 0.7, life, age);
+  vec4 at = viewMatrix * vec4(p.x, y, p.y, 1.0);
+  gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * at;
+  gl_PointSize = (0.035 + 0.085 * d2 * d2 + 0.07 * w * d1 * d1 + vMist * (1.2 + 2.0 * age)) * lPx * projectionMatrix[1][1] / max(1.0, -at.z);
+}`,Ft=`
+varying float vSee, vMist; ${K}
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q); if (r > 1.0) discard;
+  gl_FragColor = vec4(painted(mix(vec3(0.93, 0.98, 0.955), vec3(0.50, 0.82, 0.66), smoothstep(-0.2, 0.9, q.y))), vSee * mix((1.0 - smoothstep(0.5, 1.0, r)) * 0.95, (1.0 - r) * (1.0 - r) * 0.07, vMist));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,It=4.6,Lt=.5,Rt=`
+attribute vec3 aAt; uniform vec4 lWave; uniform vec3 lGo; uniform float lParts[${z.wave.parts}]; varying vec3 vP, vW; varying float vQ;   // lWave: where it starts and the way it goes; lGo: u it has come, how far it has piled up, half as wide
+${Q}
+void main() {
+  float x = aAt.x, v = aAt.y, off = (x * 2.0 - 1.0) * lGo.z, part = x * ${z.wave.parts.toFixed(1)} - 0.5, last = ${(z.wave.parts-1).toFixed(1)};
+  float stands = mix(lParts[int(clamp(floor(part), 0.0, last))], lParts[int(clamp(floor(part) + 1.0, 0.0, last))], smoothstep(0.3, 0.7, fract(part)));
+  float side = 1.0 - pow(abs(x * 2.0 - 1.0), 2.6), l = texture2D(lNoise, vec2(x * 0.8, lTime * 0.35)).r, spikes = smoothstep(0.45, 0.8, texture2D(lNoise, vec2(x * 2.3 + 0.3, lTime * 0.8)).g);
+  float high = ${It.toFixed(1)} * lGo.y * stands * (0.30 + 0.70 * side) * (0.80 + 0.40 * l), f, y;
+  if (v < ${Lt.toFixed(2)}) { float k = v / ${Lt.toFixed(2)}; f = -8.5 * (1.0 - k) * (0.35 + 0.65 * lGo.y); y = pow(k, 3.2); vQ = (k - 1.0) * 8.0 + 4.0; }
+  else { float k = (v - ${Lt.toFixed(2)}) / ${.5.toFixed(2)}, a = (k - 0.18) / 0.15, b = (k - 0.66) / 0.22; f = (1.35 * exp(-a * a) - 0.75 * exp(-b * b) + 0.8 * k * k * k * k) * (0.3 + 0.7 * lGo.y); y = 1.0 - pow(k, 1.4) + 0.22 * spikes * exp(-k * k * 60.0); vQ = 4.0 + k * 5.0; }
+  float lag = (1.0 - side) * 2.2;
+  vec2 u = lWave.zw, n = vec2(-u.y, u.x), p = lWave.xy + u * (lGo.x + f - lag) + n * off * (1.0 + 0.08 * (1.0 - y));
+  vP = vec3(p.x, lFloor + 0.05 + y * high, p.y); vW = vec3(off, v, high);
+  gl_Position = lGo.y < 0.01 ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
+}`,zt=`
+varying vec3 vP, vW; varying float vQ; uniform vec3 lGo;
+${K}${Q}${Dt}
+void main() {
+  float v = vW.y, tall = smoothstep(0.1, 1.2, vW.z), k = (v - ${Lt.toFixed(2)}) / ${.5.toFixed(2)}, front = step(0.0, k), b = clamp(v / ${Lt.toFixed(2)}, 0.0, 1.0);
+  // in front the water is drawn up the face to the brim; behind it runs after
+  vec2 q = vec2(vW.x + 20.0, (front > 0.5 ? 9.0 - vQ : vQ) - lTime * 6.0);
+  float s1 = nz(vec2(q.x * 1.7, q.y * 0.22)).g, s2 = nz(vec2(q.x * 3.1 + 4.0, q.y * 0.34)).g, fine = nz(vec2(q.x * 6.5, q.y * 0.8) + 9.0).g, grain = nz(vec2(q.x * 5.0, q.y * 2.4)).g;
+  float up = front > 0.5 ? 1.0 - k : b;
+  vec3 V = normalize(vP - cameraPosition), col = mix(DEEP * 0.9, MID * 1.25, clamp(up * 0.9 + (s1 - 0.5) * 0.8, 0.0, 1.0));
+  col = mix(col, PALE, clamp(smoothstep(0.5, 0.8, s1) * (0.2 + 0.5 * up) + 0.35 * smoothstep(0.55, 0.95, up), 0.0, 0.9));
+  float brim = exp(-pow((k - 0.10) / 0.16, 2.0)), foot = smoothstep(0.80, 0.97, k), much = 0.22 + 0.62 * brim + 0.70 * foot + (front < 0.5 ? 0.16 * b + 0.10 : 0.0);
+  float foam = clamp(max(smoothstep(1.02 - much, 1.18 - much, s1 * 0.50 + s2 * 0.36 + fine * 0.26), froth(vec2(q.x, q.y * 0.6), much * 0.9)), 0.0, 1.0);
+  float ends = 1.0 - smoothstep(0.78, 1.0, abs(vW.x) / lGo.z + 0.25 * (s1 - 0.5));
+  float alpha = max(foam * 0.96, front > 0.5 ? 0.90 : mix(0.0, 0.88, smoothstep(0.25, 0.85, b))) * smoothstep(0.0, 0.25, b + 0.3 * (s1 - 0.5)) * tall * ends;
+  if (alpha < 0.02) discard;
+  float body = clamp(0.62 + 0.75 * (grain - 0.35) + 0.45 * (fine - 0.45), 0.0, 1.0);
+  // (it stands on dry ground: what is behind it is seen through a u or two of it, bent by its ropes)
+  vec2 bent = clamp(gl_FragCoord.xy / uRes + vec2(s1 - 0.5, s2 - 0.5) * 0.05, vec2(0.001), vec2(0.999));
+  vec3 inside = texture2D(uScene, bent).rgb * exp(-DIMS * (1.0 + 2.5 * (1.0 - up))) + glows(3.0, s1, 0.0);
+  gl_FragColor = vec4(mix(mix(inside, painted(col), 0.62), painted(mix(mix(PALE, FOAM, 0.35), FOAM, body)), foam), alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,Bt=200,Vt=8,Ht=6,Ut=240,Wt=16,Gt=12;function Kt(e,t,n){let r=[],i=[];for(let[a,o]of e){let e=r.length/3;for(let e=0;e<=o;e++)for(let i=0;i<=n;i++)r.push(e/o,a,t+Math.max(i/n,t?1e-4:0));for(let t=0;t<o;t++)for(let r=0;r<n;r++){let a=e+t*(n+1)+r,o=a+n+1;i.push(a,o,a+1,o,o+1,a+1)}}return qt(r,i)}function qt(e,t){let r=new g;return r.setAttribute(`aAt`,new n(e,3)),r.setAttribute(`position`,new n(new Float32Array(e.length),3)),t&&r.setIndex(t),r}var Jt=5,Yt=14,$={n:46,long:.95,deep:[.6,2.6],speed:.9,room:1.1},Xt=class{group=we(new d,`ground`);through=[0,1].map(()=>{let e=new f;return e.name=`lake-water`,e});u={lA:{value:Array.from({length:9},()=>new a)},lB:{value:Array.from({length:9},()=>new a)},lC:{value:Array.from({length:9},()=>new a(-1,0,0,0))},lPx:{value:720},lHigh:{value:H.high.map(()=>new a)},lMid:{value:new t},lTop:{value:0},lFloor:{value:0},lTime:{value:0},lNoise:{value:xt()},wExposure:{value:1},wUnfilmA:{value:mt},wUnfilmB:{value:pt},uScene:Ee.uScene,uDepth:Ee.uDepth,uRes:Ee.uRes,lSee:{value:new o},lSeen:{value:new o},lWave:{value:new a},lGo:{value:new r},lParts:{value:Array.from({length:z.wave.parts},()=>0)},lWho:{value:Array.from({length:Et},()=>new a)}};face;walls;lips;drops;strips;was=Array.from({length:9},()=>({half:0,rate:0,a:0,spin:0,slumps:0,shut:-9,t:0}));wave;fish;m=new o;q=new y;p=new r;s=new r;up=new r(0,1,0);constructor(){let e=(e,t,n={},r=2)=>new C({uniforms:{...this.u,...n},vertexShader:e,fragmentShader:t,transparent:!0,depthWrite:!1,side:r});this.group.name=`lake-water`,this.face=new s(new l(H.a*2+8,H.b*2+8).rotateX(-Math.PI/2),e(kt,At));let t=e=>[[e,Bt],[1-e,Bt],[2,Vt],[3,Vt],[4,Ht],[5,Ht],[6,Ht],[7,Ht]],n=[[0,Ut]],r=[Kt(t(0),0,Wt),Kt(t(1),0,Wt),Kt(t(0),1,Gt),Kt(t(1),1,Gt)],i=[Kt(n,0,Wt),Kt(n,1,Gt)],a=qt(Array.from({length:Nt},(e,t)=>[t*.618%1,0,(t*.3819+.11)%1]).flat()),o=e=>Array.from({length:9},(t,n)=>e(n)),u=o(t=>e(jt,Mt,{lMe:{value:t}})),[d,f]=[0,1].map(e=>o(t=>new s(r[e*2],u[t])));this.strips={box:r,ring:i},this.walls=d,this.lips=f,this.drops=o(t=>new _(a,e(Pt,Ft,{lMe:{value:t}})));let m=[],g=[];for(let e=0;e<=56;e++)for(let t=0;t<=36;t++)m.push(e/56,t/36,0);for(let e=0;e<56;e++)for(let t=0;t<36;t++){let n=e*37+t,r=n+36+1;g.push(n,r,n+1,r,r+1,n+1)}this.wave=new s(qt(m,g),e(Rt,zt));let v=new E;v.moveTo(.5,0),v.quadraticCurveTo(.12,.17,-.3,.02),v.lineTo(-.5,.14),v.lineTo(-.44,0),v.lineTo(-.5,-.14),v.lineTo(-.3,-.02),v.quadraticCurveTo(.12,-.17,.5,0),this.fish=new p(new h(v,5).rotateX(-Math.PI/2),new c({color:13226944,side:2}),$.n),this.face.renderOrder=2,this.wave.renderOrder=5;for(let e of this.walls)e.renderOrder=1;for(let e of this.lips)e.renderOrder=4;for(let e of this.drops)e.renderOrder=6;for(let e of[this.face,...this.walls,...this.lips,...this.drops,this.wave,this.fish])e.frustumCulled=e===this.face,e.raycast=()=>{},e===this.fish?this.group.add(e):(e.onBeforeRender=(e,t,n)=>{this.u.lSee.value.multiplyMatrices(n.projectionMatrix,n.matrixWorldInverse),this.u.lSeen.value.copy(this.u.lSee.value).invert()},this.through[+!this.walls.includes(e)].add(e))}edge(e,t,n,r,i){let a=ae(e,t),o=this.was[t],s=n-o.t,c=this.u.lA.value[t],l=this.u.lB.value[t],u=this.u.lC.value[t],d=Math.atan2(a.uy,a.ux),f=s<0||s>.25;o.t=n;let p=a.kind===2&&!f?o.half+Math.max(-14*s,Math.min(Yt*s,a.half-o.half)):a.half;if(s>1e-5){let e=f?1:1-Math.exp(-s*14),t=(d-o.a+Math.PI*3)%(Math.PI*2)-Math.PI;o.rate+=((f?0:(p-o.half)/s)-o.rate)*e,o.spin+=((f||o.half<.05?0:t/s)-o.spin)*e;let r=f?0:p<.05&&o.half>=.05?1:Math.min(1,Math.max(0,-o.rate/1.2));o.slumps+=(r-o.slumps)*(f?1:1-Math.exp(-s*(r>o.slumps?7:n-o.shut<.5?0:2.4)))}!f&&o.half>=.05&&p<.05?o.shut=n:(p>=.05||n<o.shut)&&(o.shut=-9);let m=n-o.shut<Jt?n-o.shut:-1;p>=.05||m<0?(c.set(a.x+r,a.y+i,a.ux,a.uy),l.set(a.kind,p,a.long,a.run)):l.y=p,u.set(m,o.rate,o.spin,o.slumps),o.half=p,o.a=d,this.walls[t].geometry=a.kind===2?this.strips.ring[0]:this.strips.box[c.z>0?0:1],this.lips[t].geometry=a.kind===2?this.strips.ring[1]:this.strips.box[c.z>0?2:3];let h=p>=.05;this.walls[t].visible=h||m>=0&&o.slumps>.03,this.lips[t].visible=h,this.drops[t].visible=h||m>=0&&m<1.8}sync(e,t,n,r,i,a){let o=this.u,s=(e.clock[0]+t)/60,c=n(0,0),l=c.x,u=c.z,d=de(e,0),f=le(e,0),p=l+d,m=u+f;o.lMid.value.set(p,m),o.lFloor.value=r,o.lTop.value=r+H.deep,o.lTime.value=s,o.wExposure.value=i,o.lPx.value=a/2,H.high.forEach(([e,t,n,r],i)=>o.lHigh.value[i].set(e+p,t+m,n+p,r+m));for(let t=0;t<9;t++)this.edge(e,t,s,l,u);let h=0,g=e.bodies;for(let t=0;t<g.kind.length&&h<Et;t++)g.kind[t]!==j.none&&I(e,t)&&!A(e,t)&&Math.abs(g.x[t]-d)<H.a+4&&Math.abs(g.y[t]-f)<H.b+4&&me(e,g.x[t],g.y[t])>0&&o.lWho.value[h++].set(g.x[t]+l,n(g.x[t],g.y[t]).y+1.5,g.y[t]+u,1.5+g.r[t]*.7);for(;h<Et;h++)o.lWho.value[h].w=0;this.face.position.set(p,r+H.deep,m);let _=ue(e);if(this.wave.visible=!!_,_){o.lWave.value.set(_.x+l,_.y+u,_.ux,_.uy),o.lGo.value.set(_.gone+(_.gone?z.wave.speed*t/60:0),_.piled*_.piled*(3-2*_.piled),z.wave.half+.6);for(let e=0;e<z.wave.parts;e++){let t=o.lParts.value;t[e]+=((_.parts&1<<e?1:0)-t[e])*.3}}else o.lParts.value.fill(1);for(let t=0;t<$.n;t++){let n=t*2.399,i=.2+.75*Math.sqrt((t+.5)/$.n),a=t%2?1:-1,o=s*$.speed*(.7+.5*(t*.37%1))*a,c=2+t%5,p=d+Math.cos(n)*H.a*i*.92,m=f+Math.sin(n)*H.b*i*.92,h=p+Math.cos(o/c+n)*c*1.7,g=m+Math.sin(o/c+n)*c,_=-Math.sin(o/c+n)*1.7*a,v=Math.cos(o/c+n)*a,y=-me(e,h,g),b=Math.max(0,Math.min(1,(y-.3)/$.room));this.p.set(h+l,r+H.deep-$.deep[0]-($.deep[1]-$.deep[0])*(t*.71%1),g+u),this.q.setFromAxisAngle(this.up,-Math.atan2(v,_)+.22*Math.sin(s*9+t)),this.s.setScalar($.long*b*(.75+.5*(t*.61%1))),this.fish.setMatrixAt(t,this.m.compose(this.p,this.q,this.s))}this.fish.instanceMatrix.needsUpdate=!0}};export{mt as a,pt as i,xt as n,K as o,yt as r,Xt as t};

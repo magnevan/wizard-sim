@@ -1,0 +1,1 @@
+var e={modillion:{pts:[[0,0],[.05,0],[.12,.23],[.32,.4],[.32,.49],[0,.49]]}},t={profiles:e};export{t as default,e as profiles};

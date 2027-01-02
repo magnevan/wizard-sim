@@ -7,7 +7,9 @@ import type { RoomDef } from '../src';
 import { currentOf } from '../src/flow';
 import { createTerrain } from '../src/terrain';
 
-const land = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/landb1046f2f.json.gz'))).toString()).room as RoomDef;
+const kept = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/landb1046f2f.json.gz'))).toString()).room as RoomDef;
+/** A land whose water is open to its end. */
+const land: RoomDef = { ...kept, terrain: kept.terrain.map((r) => r.replaceAll('=', '~')) };
 /** The land with its rivers shut from a third of the way out to its rim. */
 const shut = (as: string): RoomDef => {
   const gh = land.terrain.length, gw = land.terrain[0].length, out = (x: number, y: number) => Math.max(Math.abs(x / gw - 0.5), Math.abs(y / gh - 0.5)) > 0.33;

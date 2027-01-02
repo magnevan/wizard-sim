@@ -19,12 +19,14 @@ export const UNSEEN = 1.6, GHOST = 0.9;
 /** u a body is pushed aside by the edge of a thing, and slides on round it, without anybody minding. */
 const GRAZE = 0.35;
 /** The share of the ways beside roads and places that may end so on a land. Lands had 1.4 to 12 % of them while only 9 u in a row with nothing by them were asked about. */
-const MOST = 0.007;
+export const MOST = 0.007;
 /** The slab of a model that a walker meets, u over the ground. */
 const SLAB = [0.45, 2.2];
 /** u over the ground: what stays under it is stepped over as readily as it stops somebody, so it is no ghost. */
 const WAIST = 1;
 const M = 1 / 0.6;
+/** m of a drop that shows as a bank or a cliff where no ground slopes. */
+const BANK = 0.5;
 
 /** The stems of what is grown in code (client world/foliage.ts), m; a bush is as wide as its footprint. */
 const STEM = { 'setpiece.tree-pine': 0.3, 'setpiece.tree-oak': 0.42, 'setpiece.tree-birch': 0.16, 'setpiece.tree-thorn': 0.35, 'setpiece.tree-snowpine': 0.75, 'setpiece.tree-cherry': 0.33 };
@@ -100,11 +102,14 @@ export function walls(room, kit, terrain) {
   const feet = grid(kit.instances.filter((i) => KIT[i.p]?.footprint && !(i.up > 0)).map((i) => { const k = KIT[i.p], r = Math.max(Math.hypot(...k.footprint) / 2, ...(k.stem ?? []), k.roots ? 8 : 0) * Math.max(1, i.scale ?? 1); return { it: i, box: [i.x - ox - r, i.y - oy - r, i.x - ox + r, i.y - oy + r] }; }));
   const owner = (x, y) => feet(x, y).map(({ it }) => { const [fw, fd] = KIT[it.p].roots ? [15, 15] : KIT[it.p].footprint, k = Math.max(1, it.scale ?? 1), dx = x - it.x + ox, dy = y - it.y + oy, v = dx * Math.cos(it.rot) + dy * Math.sin(it.rot), u = dx * Math.sin(it.rot) - dy * Math.cos(it.rot); return [Math.max(Math.abs(u) / (fw * k / 2), Math.abs(v) / (fd * k / 2)), it]; }).filter((q) => q[0] < 1.05 && !KIT[q[1].p].walked && KIT[q[1].p].height >= 0.3).sort((a, b) => a[0] - b[0])[0]?.[1];
   const fences = kit.instances.filter((i) => i.p === 'fence.run').flatMap((i) => (i.spans ?? []).map((v) => [v[0] - ox, v[1] - oy, v[3] - ox, v[4] - oy, i]));
+  const tier = room.height?.rows, high = (x, y) => room.height?.metres['0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(tier?.[Math.floor((y + room.h / 2) * 2)]?.[Math.floor((x + room.w / 2) * 2)])] ?? 0;
   for (let k = 0; k < terrain.n; k++) {
     if (terrain.bank[k]) continue;
-    const s = [terrain.x1[k], terrain.y1[k], terrain.x2[k], terrain.y2[k]], mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2, it = k >= rocks ? owner(mx, my) : null;
+    const s = [terrain.x1[k], terrain.y1[k], terrain.x2[k], terrain.y2[k]], mx = (s[0] + s[2]) / 2, my = (s[1] + s[3]) / 2, len = Math.hypot(s[2] - s[0], s[3] - s[1]) || 1, it = k >= rocks ? owner(mx, my) : null;
+    // (a bank or a cliff shows itself by how far it drops: client world/kit-meadow-bank.ts)
+    const rise = k < rocks ? Math.abs(high(mx + (s[3] - s[1]) * 0.6 / len, my - (s[2] - s[0]) * 0.6 / len) - high(mx - (s[3] - s[1]) * 0.6 / len, my + (s[2] - s[0]) * 0.6 / len)) : 0;
     const fence = k >= rocks && !it ? fences.find((f) => segD(mx, my, f[0], f[1], f[2], f[3]) < 0.1) : null;
-    out.push(line(...s, WALL, { p: k < firstCliff ? 'ground ends' : k < rocks ? 'step' : it?.p ?? (fence ? `fence ${fence[4].style}` : 'building'), it: it ?? fence?.[4] }));
+    out.push(line(...s, WALL, { p: k < firstCliff ? 'ground ends' : k < rocks ? 'step' : it?.p ?? (fence ? `fence ${fence[4].style}` : 'building'), it: it ?? fence?.[4], shows: !kit.slopes && rise >= BANK }));
   }
   return out;
 }
@@ -120,7 +125,8 @@ export function stopsOf(room, kit, terrain, wilds = true) {
   const reached = (x, y) => open.has(key(Math.round((x - sx) / S), Math.round((y - sy) / S)));
   // the spots: along the roads and tracks and to both sides of them, round the places, and a net over the open ground
   const at = new Map(room.markers.map((m) => [m.id, m])), from = [], roads = [];
-  for (const what of ['road', 'lane']) for (let r = 0; at.has(`${what}-${r}-0`); r++) for (let n = 1; at.has(`${what}-${r}-${n}`); n++) { const a = at.get(`${what}-${r}-${n - 1}`), b = at.get(`${what}-${r}-${n}`), l = Math.hypot(b.x - a.x, b.y - a.y) || 1; for (let u = 0; u < l; u += 4) { const x = a.x + ((b.x - a.x) * u) / l, y = a.y + ((b.y - a.y) * u) / l; roads.push([x, y]); for (const o of [0, 5, -5, 10, -10]) from.push([x - ((b.y - a.y) / l) * o, y + ((b.x - a.x) / l) * o, 'road']); } }
+  // (a land with one road names it `way`)
+  for (const line of [...['road', 'lane'].flatMap((what) => { const all = []; for (let r = 0; at.has(`${what}-${r}-0`); r++) all.push(`${what}-${r}`); return all; }), ...(at.has('road-0-0') ? [] : ['way'])]) for (let n = 1; at.has(`${line}-${n}`); n++) { const a = at.get(`${line}-${n - 1}`), b = at.get(`${line}-${n}`); if (!a) continue; const l = Math.hypot(b.x - a.x, b.y - a.y) || 1; for (let u = 0; u < l; u += 4) { const x = a.x + ((b.x - a.x) * u) / l, y = a.y + ((b.y - a.y) * u) / l; roads.push([x, y]); for (const o of [0, 5, -5, 10, -10]) from.push([x - ((b.y - a.y) / l) * o, y + ((b.x - a.x) / l) * o, 'road']); } }
   for (const m of room.markers) if (/^glade-\d+$/.test(m.id) || (m.id.startsWith('before-') && at.has(m.id.slice(7)))) { const c = m.id.startsWith('before-') ? at.get(m.id.slice(7)) : m; for (const r of [0, 8, 16]) for (let q = 0; q < (r ? 8 : 1); q++) from.push([c.x + Math.cos(q * 0.785) * r, c.y + Math.sin(q * 0.785) * r, 'place']); }
   const byRoad = grid(roads.map(([x, y]) => spot(x, y, 18)));
   if (wilds) for (let x = -w; x < w; x += 9) for (let y = -h; y < h; y += 9) if (!byRoad(x, y).some((t) => away(t, x, y) < 0)) from.push([x, y, 'open']);
@@ -139,6 +145,7 @@ export function stopsOf(room, kit, terrain, wilds = true) {
     if (into && (stop ? d : WAY.far) - into.d > GHOST) out.push({ kind: 'ghost', p: `${into.t.p}${into.t.loose ? ' (loose)' : ''}`, x: x + ux * into.d, y: y + uy * into.d, ux, uy, more: d - into.d, zone });
     if (!stop) continue;
     stopped[zone]++;
+    if (stop.shows) continue;
     let more = 0; const wide = stop.p === 'ground ends' ? BODY : BODY + GRAZE;
     for (; more < 6; more += WAY.step) if (hit(seen, x + ux * (d + more), y + uy * (d + more), wide, (v) => !v.walked || v.it === stop.it)) break;
     if (more > UNSEEN && !rim(x + ux * d, y + uy * d) && Math.abs(x + ux * d) < w - 2 && Math.abs(y + uy * d) < h - 2) out.push({ kind: 'unseen', p: stop.p, x: x + ux * d, y: y + uy * d, ux, uy, more, zone });
@@ -146,11 +153,14 @@ export function stopsOf(room, kit, terrain, wilds = true) {
   return { ways, stopped, out };
 }
 
+/** The share of the ways along a land's roads and round its places that end at nothing one sees. */
+export function unseenShare({ room, kit }, terrain) { const { ways, out } = stopsOf(room, kit, terrain, false); return out.filter((s) => s.kind === 'unseen').length / (ways.road + ways.place); }
+
 /** What a wide land is thrown away for: too many of the ways along its roads and round its places end at nothing one sees. `kit`: with the scene it is drawn from. */
-export function stopFaults({ room, kit }, terrain) {
+export function stopFaults({ room, kit }, terrain, most = MOST) {
   const { ways, out } = stopsOf(room, kit, terrain, false), bad = out.filter((s) => s.kind === 'unseen'), all = ways.road + ways.place, share = bad.length / all;
   if (!all) return ['no road or place on it that one gets to from the start, so nothing could be asked about what stops one'];
-  return share > MOST ? [`${(share * 100).toFixed(1)} % of the ways by its roads end at nothing one sees, as at ${Math.round(bad[0].x)}, ${Math.round(bad[0].y)}`] : [];
+  return share > most ? [`${(share * 100).toFixed(1)} % of the ways by its roads end at nothing one sees, as at ${Math.round(bad[0].x)}, ${Math.round(bad[0].y)}`] : [];
 }
 
 async function main() {

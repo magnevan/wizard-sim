@@ -14,7 +14,7 @@ const RAIL_OFF = 0.7;
 
 const inRing = (ring, x, y) => { let on = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [ax, ay] = ring[i], [bx, by] = ring[j]; if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) on = !on; } return on; };
 /** Asks the kit's floors which one lies on top at a point of the scene (u): its height in m and its material. */
-function floorsOf(kit) {
+export function floorsOf(kit) {
   const polys = kit.floors.flatMap((f) => f.polys.map((rings) => { const xs = rings[0].map((p) => p[0]), ys = rings[0].map((p) => p[1]); return { h: f.h, mat: f.mat, rings, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; })).sort((a, b) => b.h - a.h);
   return (x, y) => polys.find((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && inRing(p.rings[0], x, y) && !p.rings.slice(1).some((r) => inRing(r, x, y)));
 }

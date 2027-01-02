@@ -56,11 +56,12 @@ describe('the end of open ground', () => {
     expect(cornerOf([5, 7, 3, 3], 0.9, 0.45)).toBe(0); expect(cornerOf([5, 7, 3, 3], 0.9, 0.55)).toBe(2);
   });
   it('gets a land thrown away where much of it is shown by nothing', () => {
-    const { room, kit } = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/landb1046f2f.json.gz'))).toString());
+    const { room, kit } = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/land4c4a7cea.json.gz'))).toString());
+    kit.instances = kit.instances.filter((i: { src?: string }) => !i.src?.startsWith('hem-'));
     expect(stopFaults({ room, kit }, createTerrain(room, true))[0]).toMatch(/end at nothing one sees/);
   }, 60_000);
   it('gets a land thrown away where nothing could be asked', () => {
-    const { room, kit } = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/landb1046f2f.json.gz'))).toString());
+    const { room, kit } = JSON.parse(gunzipSync(readFileSync(join(__dirname, '../../../kept-lands/land4c4a7cea.json.gz'))).toString());
     expect(stopFaults({ room: { ...room, markers: [] }, kit }, createTerrain(room, true))[0]).toMatch(/nothing could be asked/);
   }, 60_000);
 });

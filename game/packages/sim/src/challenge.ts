@@ -78,7 +78,7 @@ function waysIn(w: World, who: readonly Foes[], sx: number, sy: number): [x: num
     if (!ill(x, y)) return [x, y];
     let to: [number, number] = [x, y], d = Infinity;
     for (let r = 0; r < 5; r++) for (let k = 0; k < 32; k++) {
-      const qx = mx + cosTurns(k / 32) * (c.side + 2 + 3 * r), qy = my + sinTurns(k / 32) * (c.side + 2 + 3 * r), l = len(qx - x, qy - y);
+      const down = sinTurns(k / 32), out = 2 + 3 * r, qx = mx + cosTurns(k / 32) * (c.side + out), qy = my + down * ((down < 0 ? c.up : c.down) + out), l = len(qx - x, qy - y);
       if (l < d && !ill(qx, qy) && set.every(([a, e]) => len(a - qx, e - qy) > 0.9)) { d = l; to = [qx, qy]; }
     }
     set.push(to);

@@ -111,7 +111,7 @@ describe('the fights to rate', () => {
     w.enc.state[2] = T(every) - 1; b.x[0] = -148; b.y[0] = -47; step(w, still);
     const came = foes(w).filter((i) => b.arch[i] !== ARCH.deadKnight);
     expect(came.length).toBeGreaterThan(3);
-    expect(came.filter((i) => !clearWay(w, b.x[i], b.y[i], b.x[0], b.y[0]) || Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 18)).toEqual([]);
+    expect(came.filter((i) => !clearWay(w, b.x[i], b.y[i], b.x[0], b.y[0]) || (Math.abs(b.x[i] - b.x[0]) < 22 && Math.abs(b.y[i] - b.y[0]) < 12))).toEqual([]);
   });
 
   it('leave a camp in peace until a wizard is near or hurts somebody', () => {

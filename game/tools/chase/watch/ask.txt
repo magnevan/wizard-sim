@@ -1,0 +1,11 @@
+Read film.png in this folder. It is a film strip of a fight seen from straight above, one picture a second, read left to right and then down. Every picture is centred on one person, the light blue dot with the dark edge, who is being attacked (the dot turns white while that person is held and cannot move). All the other dots are against that person; the same colour means the same kind of fighter (red, green, purple, dark teal, gold). The thin line behind a dot is the way it went during the last second. Grey outlines are solid and cannot be walked through. A thick dark purple bar is an upright board. A brown line between two dots is a rope. A grey dot has been knocked down. Small dark dots are flying bolts.
+Look carefully, picture by picture, before you answer. Describe what you see, not what you would expect. Be blunt: if something looks aimless or accidental, say so.
+Then answer in this form, one short line each:
+RED: what they seem to be trying to do, and how well it works / how sure you are (0-10) that it is on purpose
+GREEN: same
+PURPLE: same
+TEAL: same
+GOLD: same
+TOGETHER: is there a shared plan you can name? At which seconds does it start, change and end? / how sure 0-10
+ESCAPE: how easily can the blue one get away, and who if anyone is in the way?
+WORST: the three things that look most wrong or silly to somebody watching

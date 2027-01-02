@@ -38,6 +38,8 @@ import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
+import { carriedBlow, shoveOff } from './gear-blows';
+import { CHAINED, carries } from './gear';
 import { siphon, siphonTarget } from './held';
 import { DT, GUARD, KIND, MAX_SEATS, PF, ZONE, alive, anyRunes, hopSafe, inWay, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialArm, type World } from './world';
 import { helped } from './worn';
@@ -74,10 +76,9 @@ const freeMiss = (w: World, i: number): boolean => held(w, i) === EL.sigil;
 /** A weapon that takes runes (world.ts trialArm): what its blade does on top of its element, and the lane a paid Heavy sends out. */
 /**
  * A chain of Strikes with the sword or the maul (FRONT.chain): seat i's place in it, 0 to 2. Kept in linkT, which only the healing hands'
- * Link counts in otherwise: the place times CHAINED and the ticks left to go on.
+ * Link counts in otherwise: the place times CHAINED and the ticks left to go on. The bow counts its own shots (gear.ts).
  */
-const CHAINED = 1024;
-export const chainAt = (w: World, i: number): number => (FRONT.chain && trialArm(w, i) ? Math.floor(w.seats.linkT[i] / CHAINED) : 0);
+export const chainAt = (w: World, i: number): number => (FRONT.chain && trialArm(w, i) && w.seats.weapon[i] !== EL.ice ? Math.floor(w.seats.linkT[i] / CHAINED) : 0);
 /** A Strike begins: the next of the chain, or its first. */
 export function chainOn(w: World, i: number): void {
   const t = w.seats.linkT;
@@ -87,9 +88,13 @@ export function chainOn(w: World, i: number): void {
 export function chainWanes(w: World, i: number): void { const t = w.seats.linkT; if (t[i] % CHAINED && --t[i] % CHAINED === 0) t[i] = 0; }
 export const chainEnds = (w: World, i: number): void => { if (FRONT.chain) w.seats.linkT[i] = 0; };
 
-const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; rest: number; kind: number; text: string }> = {
+export const TAKES: Record<number, { dmg: number; knock: number; heavyKnock: number; rest: number; kind: number; text: string }> = {
   [EL.fire]: { dmg: 7, knock: 4, heavyKnock: 9, rest: 0.62, kind: FRONT_KIND.crescent, text: 'firewave' },
   [EL.earth]: { dmg: 14, knock: 6, heavyKnock: 12, rest: 1.1, kind: FRONT_KIND.fissure, text: 'fissure' },
+  // (carried ones alone, which send no wave: gear-blows.ts)
+  [EL.cold]: { dmg: 6, knock: 2, heavyKnock: 9, rest: 0.68, kind: 0, text: '' },
+  [EL.lightning]: { dmg: 4, knock: 2, heavyKnock: 5, rest: 0.72, kind: 0, text: '' },
+  [EL.ice]: { dmg: 0, knock: 1, heavyKnock: 2, rest: 0.75, kind: 0, text: '' },
 };
 
 /**
@@ -102,7 +107,7 @@ export const SHAPED: Record<number, { half?: number; reach?: number; knock?: num
 const EARTH_DOWN = 0.8, JUMPS = 3;
 
 /** The blow's spell leaps on from one it harmed who has somebody near, past all the others it did. */
-function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload, scale: number): void {
+export function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload, scale: number): void {
   const b = w.bodies, visited = [i, ...harmed, ...sparedBy(w, i)];
   let cur = harmed.find((j) => jumpTarget(w, b.x[j], b.y[j], ARMS.lashJump, visited, 0) >= 0) ?? harmed[0];
   for (let n = 0; n < JUMPS; n++) {
@@ -115,7 +120,7 @@ function jumpOn(w: World, i: number, harmed: readonly number[], p: Payload, scal
 const halves = (id: number): number[] => (id === EL.ice ? [EL.water, EL.cold] : id === EL.steam ? [EL.water, EL.fire] : [id]);
 
 /** The runes seat i's weapon was made with that it can pay a share of now (FRONT.infuse x `scale`), as the spell a blow carries, and what each pool owes once it lands. */
-function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: [number, number][] } | null {
+export function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: [number, number][] } | null {
   const s = w.seats, els = new Uint8Array(N_EL), costs: [number, number][] = [];
   for (let id = 1; id <= N_EL; id++) {
     const n = s.weaponEls[i * N_EL + id - 1];
@@ -129,10 +134,10 @@ function infused(w: World, i: number, scale: number): { spec: SpellSpec; costs: 
 }
 
 /** How far such a blow reaches (u): runes make a Strike longer, a Heavy a travelling wave, and the lead rune `lead` of its own or queued ones may make a cut longer. */
-function armReach(w: World, i: number, charge: number | null, spell: SpellSpec | null, lead: number): number {
+export function armReach(w: World, i: number, charge: number | null, spell: SpellSpec | null, lead: number): number {
   const el = w.seats.weapon[i], more = spell ? Math.sqrt(spell.power) : 0;
   if (spell && charge !== null) return (el === EL.earth ? ARMS.quakeRange : ARMS.fireRange) + 2 * charge + more - 1;
-  return (blowOf(blowKey(el)).reach * (charge !== null ? ARMS.heavyReach : 1) + more) * ((anyRunes() === 2 && SHAPED[lead]?.reach) || 1);
+  return (blowOf(blowKey(el)).reach * (charge !== null ? ARMS.heavyReach : 1) + more) * ((anyRunes() === 2 && FRONT.gear < 3 && SHAPED[lead]?.reach) || 1);
 }
 
 /**
@@ -140,6 +145,7 @@ function armReach(w: World, i: number, charge: number | null, spell: SpellSpec |
  * Heavy a travelling wave. Any blow of the sword and the maul breaks a goblin's wind-up; one of the maul's with runes breaks anybody's.
  */
 export function armBlow(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): void {
+  if (carries(w)) { carriedBlow(w, i, face, charge); return; }
   const el = w.seats.weapon[i], a = TAKES[el], blade = blowOf(blowKey(el)), heavy = charge !== null, quake = el === EL.earth;
   if (spell && heavy) {
     const range = armReach(w, i, charge, spell, 0);
@@ -181,7 +187,7 @@ export const steppingIn = (w: World, i: number): boolean => FRONT.step > 0 && i 
  */
 export function stepIn(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): number {
   const b = w.bodies, s = w.seats;
-  if (b.heldBy[i] >= 0 || b.root[i] > 0 || blocking(w, i)) return 0; // (a raised shield holds its ground)
+  if (b.heldBy[i] >= 0 || b.root[i] > 0 || blocking(w, i) || s.weapon[i] === EL.ice) return 0; // (a raised shield holds its ground)
   const made = spell ?? (FRONT.infuse ? infused(w, i, charge === null ? CHAIN.scale[chainAt(w, i)] : 1.4 + charge)?.spec : undefined);
   const reach = armReach(w, i, charge, spell, made && anyRunes() ? formOf(made.counts) : 0);
   let at = -1, gap = Infinity;
@@ -362,7 +368,8 @@ export function holdTick(w: World, i: number): void {
 
 export function special(w: World, i: number, face: number, tx: number, ty: number): void {
   const b = w.bodies, el = held(w, i);
-  if (el === EL.cold) { // the spear's javelin: an ice copy splits off and flies; the spear stays in your hand
+  if (carries(w) && el === EL.ice) { shoveOff(w, i, face); return; }
+  if (el === EL.cold && !carries(w)) { // the spear's javelin: an ice copy splits off and flies; the spear stays in your hand
     const dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy);
     const ux = d > 1e-6 ? dx / d : cosTurns(face), uy = d > 1e-6 ? dy / d : sinTurns(face);
     const m = spawnMissile(w, i, weaponPayload(w.seats.weaponEls, i), ux, uy, 2, 1, 0, 0);
@@ -466,7 +473,7 @@ export function hopLanding(w: World, i: number): [number, number] {
 /** Shift+RMB with nothing queued: your guard's Retreat, or a quick hop backwards without one. False when the shield's hop still rests (FRONT.leapRest): refused, at no cost. */
 export function retreat(w: World, i: number, face: number): boolean {
   const s = w.seats;
-  if (s.guard[i] && !guardDown(w, i)) {
+  if (s.guard[i] && !guardDown(w, i) && !(carries(w) && s.guard[i] === GUARD.prism)) {
     if (FRONT.leapBack && s.guard[i] === GUARD.bulwark && s.retreatT[i] > 0) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'rest', refused: 1 }); return false; }
     if (!s.guardCd[i]) guardRetreat(w, i, face);
   }

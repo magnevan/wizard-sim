@@ -21,6 +21,7 @@ import type { Mode, Rest } from './mode';
 import { MADE, checkpointOf, madeFight } from './made';
 import { clearWay } from './nav';
 import { PIECE, beginPiece, boon, hasPiece, newPiece, piecePending, pieceShare, tickPiece, wonByAct } from './set-piece';
+import { forgetGear, handsGear, newGear, pressGear } from './gear';
 import { takeGear } from './guards';
 import { getUp } from './rally';
 import { ROUTE } from './route';
@@ -38,6 +39,8 @@ import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type Wo
 /** Where groups that have come start in enc.state[1]. */
 const CAME = 8;
 const NONE = (1 << CAME) - 1;
+/** s from the start in which a choice of weapons is taken though a fight begins at once: what each player chose comes with their first inputs. */
+const LATE_CHOICE = 2;
 /** None on an empty field. */
 const fightOf = (w: World): Challenge | undefined => { const n = w.enc.state[1] & NONE; return n === MADE ? w.made ?? undefined : CHALLENGES[n]; };
 const cameOf = (w: World): number => w.enc.state[1] >> CAME;
@@ -203,14 +206,16 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   shaping: true,
   hunts: true,
   indoors: (w) => { const f = fightOf(w); return !!(f?.indoors || f?.rooms); },
-  state: (w, opts) => { w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f && hasPiece(f)) w.piece = newPiece(); },
+  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f && hasPiece(f)) w.piece = newPiece(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = w.made ? MADE : CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
-  pools: (w) => [w.wilds!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.piece ? [w.piece] : [])],
+  press: (w, inputs) => pressGear(w, inputs, !w.enc.state[2] || w.clock[0] < T(LATE_CHOICE)),
+  hands: handsGear,
+  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.piece ? [w.piece] : [])],
   passes: aloft,
-  onSpawn: (w, i) => { forgetHurl(w, i); forgetTwist(w, i); },
+  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetTwist(w, i); },
   share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),
   regen: (w, i) => { const own = w.enc.state[2] ? twistRegen(w, i) : undefined, k = boon(w, i, 'runes'); return k === 1 ? own : (own ?? RUNES.regen) * k; },
   enemies: { restAt: waits },

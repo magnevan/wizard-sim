@@ -1104,7 +1104,8 @@ export function sprayShape(n: number, base: number = SHAPES.sprayRange, perRune:
  * `chain`: 1 = Strikes one after another are a cut, a cut back and a heavier finisher (CHAIN).
  * `pays`: the Bulwark is a shield of your own Concentration, this much of it for each point it holds off (0 = off; below are its other numbers, SHIELD).
  * `gear`: with `arms`, each fight to rate begins with a sword of Fire and Lightning in hand (1), and a Bulwark too (2), as if found before it (guards.ts takeGear).
- * why: design/2027-01-01-runes-through-the-weapon, design/2027-01-02-a-shield-for-who-stays, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
+ * 3 = two weapons and an off hand of your choice, all five weapons and each with its own trick, a Prism you hold up as the Bulwark, and no guards to conjure (gear.ts, gear-blows.ts; numbers in LOADOUT).
+ * why: design/2027-01-02-weapons-you-carry, design/2027-01-01-runes-through-the-weapon, design/2027-01-02-a-shield-for-who-stays, design/2027-01-01-step-in-and-heavier-hits, design/2027-01-01-a-chain-of-three-swings
  */
 export const FRONT = { any: 0, arms: 0, floors: 1.5, swing: 0, back: 0, mend: 0, infuse: 0, step: 0, leapBack: 0, leapRest: 12, feel: 0, chain: 0, pays: 0, gear: 0 };
 /**
@@ -1119,3 +1120,20 @@ export const SHIELD = { blows: 1, shots: 1, half: 0.33, walk: 0.8, gives: 8, fal
  * it is until the next, and how hard it hits, which is also how much of its runes it spends. It goes on for a Strike begun within `gap` s of being free to.
  */
 export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 1, 1.6], knock: [1, 1, 1.8], gap: 0.6 } as const;
+/**
+ * What you carry by choice (FRONT.gear 3). `swap`: s before you can do anything with the other weapon.
+ * `power`: what a weapon's runes land at, as a share of the sword's. `burst`, `burstR`: the burst a chain's third swing ends in, as a share of that
+ * swing's runes, and how wide (u).
+ * Sword: `blinkHit` s after a Blink next to an enemy the next swing is the third one, and if it lands gives `blinkGives` of the Blink's Concentration back.
+ * Maul: its third throws down everyone within `slamR` u for `slamDown` s, a big one (or whose wind-up it breaks) at most every `slamAgain` s.
+ * Spear: its third pushes at `spearPush` u/s. Whip: its third jumps on to `whipJumps` more within ARMS.lashJump.
+ * Bow: an arrow flies at `shotSpeed` u/s over everybody, `shotFar` u at most, and lands on the enemy within `shotPick` u of the cursor. Shots in a row at
+ * the same one without a step, each within `shotGap` s of the last, land at `shots` of the runes' harm and `shotSteel` of its own; the last goes on.
+ * Hourglass: `glassGives` times the regen for `glassCosts` Concentration a second, from `glassNeeds` on, only in a fight.
+ */
+export const LOADOUT = {
+  swap: 0.25, burst: 0.4, burstR: 1.5, blinkHit: 1.5, blinkGives: 0.7, slamR: 2.6, slamDown: 1.2, slamAgain: 4, spearPush: 15, whipJumps: 3,
+  shotSpeed: 20, shotFar: 15, shotPick: 1.8, shotGap: 2.5, glassGives: 2, glassCosts: 12, glassNeeds: 10,
+  power: { fire: 1, earth: 1, cold: 0.85, lightning: 0.6, ice: 1 } as Partial<Record<string, number>>,
+  shots: [1, 1.6, 2.6], shotSteel: [3, 5, 9],
+};

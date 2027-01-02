@@ -163,6 +163,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
+      else if (FRONT.arms && FRONT.gear >= 3) { if (has('life')) spec.shape = 'none'; else { spec.shape = 'weapon'; spec.sub = EL.fire; spec.title = d.sub ? 'Infused weapon' : 'Plain weapon'; } } // the runes go into the weapon you carry (structures.ts)
       else { spec.shape = 'weapon'; spec.sub = d.sub ? madeInto(has, spec.sub) : EL.sigil; if (FRONT.arms && FRONT.infuse && (spec.sub === EL.fire || spec.sub === EL.earth)) spec.title = spec.sub === EL.fire ? 'Runed sword' : 'Runed maul'; } // Sigil alone: the plain blade
       return spec;
     case 'shield':
@@ -171,7 +172,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (cast === 'force') spec.shape = 'blink';
       else if (cast === 'area') spec.shape = 'ring';
       else if (cast === 'place') spec.shape = d.drag ? 'drawnwall' : 'arcwall';
-      else if (cast === 'conjure') spec.shape = 'guard'; // Bulwark (with Earth) or Buckler
+      else if (cast === 'conjure') spec.shape = FRONT.arms && FRONT.gear >= 3 ? 'none' : 'guard'; // (a shield you carry is none you conjure) Bulwark (with Earth) or Buckler
       return spec;
     default:
       return spec;

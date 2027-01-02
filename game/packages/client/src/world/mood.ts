@@ -113,6 +113,9 @@ export const MOODS: Record<string, Mood> = {
   // under a roof: an even light from above so that every fight reads, no weather, and the light the wizards carry on the walls round them
   indoors: { sun: 1.5, sunCol: 0xffd9ae, sunAt: [-14, 40, 20], sky: 0x9aa4c8, ground: 0x4a3c30, hemi: 0.55, env: 0, bg: 0x141218, exposure: 1.05,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 3, carryRange: 7 },
+  // the same dark but for its lamps, whose light lies on the floor plan (view3d/indoor-light.ts): a cool light from above, so that pale bodies stand out from a warm floor
+  lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
   // a hall people like to be in: the same roof, and far more lamps
   hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },
@@ -314,6 +317,8 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 `;
 
 const patched = new WeakSet<THREE.Material>();
+/** The shader changes made here: a shared material that was let go of keeps its own, and isn't changed twice when it is used again. */
+const litBy = new WeakSet<THREE.Material['onBeforeCompile']>();
 /** The same materials, to go through: held weakly, since the shader change of a building's material keeps the whole scene it stood in. */
 let patchedRefs: WeakRef<THREE.Material>[] = [];
 const patch = (m: THREE.Material): void => { patched.add(m); patchedRefs.push(new WeakRef(m)); m.addEventListener('dispose', () => patched.delete(m)); };
@@ -340,6 +345,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
   patch(m);
+  if (litBy.has(m.onBeforeCompile)) { m.needsUpdate = true; return; }
   const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
@@ -347,12 +353,14 @@ export function moodLit(m: THREE.Material, own = false): void {
     if (!MOOD.local && !MOOD.hours) return;
     if (!MOOD.local) Object.assign(sh.uniforms, HEIGHT_U);
     const pars = MOOD.local ? LOCAL_PARS : HOURS_PARS;
+    if ((own ? sh.vertexShader : sh.fragmentShader).includes(pars)) return;   // (changed here before, and by another over that)
     if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${pars}`); return; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${pars}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
         reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
   };
+  litBy.add(m.onBeforeCompile);
   m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : MOOD.hours ? 2 : 0}`;
   m.needsUpdate = true;
 }

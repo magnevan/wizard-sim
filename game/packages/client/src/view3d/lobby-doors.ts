@@ -5,7 +5,7 @@
 import type { V3 } from '../world/building/model';
 import { dice, type Rnd } from '../world/building/dress';
 import type { Seen } from '../fight-doors';
-import type { Masonry, Stuff } from './lobby-hall';
+import type { Masonry, Stuff } from './masonry';
 import { HALL } from './lobby-hall';
 
 /** The opening of a door, u wide and high and how high its sill lies; the great one's first. */

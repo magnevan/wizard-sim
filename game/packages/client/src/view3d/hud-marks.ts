@@ -44,6 +44,7 @@ export function bodyHeight(w: World, i: number): number {
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
+  if (a === ARCH.rival) return 2.7;
   if (a === ARCH.king && onTop(w)) return FOE_H[a]! + PERCH;
   if (onLoad(w, i)) return 1.8 + LOAD_TOP;
   return a === ARCH.brute || a === ARCH.chief ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;

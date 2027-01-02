@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, landsOn, specOf, wardsOn, wearersAbout, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, landsOn, specOf, wardsOn, wearersAbout, windupOf, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -54,7 +54,7 @@ function threats(w: World, i: number): Threat[] {
     if (ticks <= Math.min(60, m.life[j])) list.push({ angle: Math.atan2(vz * travel - dz, vx * travel - dx), ticks });
   }
   for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === i || !s.active[j] || s.phase[j] !== PHASE.channel) continue;
+    if (j === i || !inSeat(w, j) || s.phase[j] !== PHASE.channel) continue;
     const spec = specOf(w, j);
     if (spec.heal || spec.counts[EL.arcane - 1] || (spec.shape !== 'beam' && spec.shape !== 'spray')) continue;
     const dx = x - b.x[j], dz = z - b.y[j], vx = s.chanEndX[j] - b.x[j], vz = s.chanEndY[j] - b.y[j];
@@ -187,7 +187,7 @@ export class StoneArmour {
       if (!log) this.history.set(i, log = []);
       while (log.length > 1 && log[1].tick < tick - 1800) log.shift();
       const prev = log[log.length - 1];
-      const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || (i < MAX_SEATS && !s.active[i]) || !b.kind[i]; // the armour being worn down
+      const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || (i < MAX_SEATS && !inSeat(w, i)) || !b.kind[i]; // the armour being worn down
       if (ended && (!prev || prev.ended)) continue;
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>

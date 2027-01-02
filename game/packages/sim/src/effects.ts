@@ -19,7 +19,7 @@ import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch,
 import { grounded, throughFriend } from './guards';
 import { ARCHETYPES } from './archetypes';
 import { behindWheel, coverFor } from './jobs';
-import { DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
+import { isRival, inSeat, DT, KIND, MAX_SEATS, PF, SURF, ZONE, alive, mendable, lingerLife, lingerSize, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, spellPayload } from './payload';
 import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
@@ -141,7 +141,7 @@ export function closePower(spec: SpellSpec, burst: boolean, share?: number): num
 }
 
 /** How far src's burst stretches, 0..1: aimed further out it grows longer and narrower (a seat's own aim; anything else casts it unstretched). */
-const stretchOf = (w: World, src: number): number => (src < MAX_SEATS && w.seats.active[src] ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0);
+const stretchOf = (w: World, src: number): number => (src < MAX_SEATS && inSeat(w, src) ? imbueStretch(len(w.seats.aimX[src], w.seats.aimY[src])) : 0);
 
 /** src's imbued burst: how far it reaches (u) at the `share` it was charged to, and its half-angle (turns). A fixture's has its own shape, whatever the aim's distance. */
 export function burstShape(w: World, src: number, spec: SpellSpec, share = 1): { reach: number; half: number } {
@@ -573,7 +573,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
 /** Fire that rides on bolts reaches the harbor's floes where they strike. */
 function boltsOnFloes(w: World, spec: SpellSpec, struck: readonly number[], share = 1): void {
   if (!w.floes || !spec.counts[EL.fire - 1]) return;
-  const b = w.bodies, hit = struck.filter((i) => i >= MAX_SEATS);
+  const b = w.bodies, hit = struck.filter((i) => i >= MAX_SEATS || isRival(w, i));
   castOnFloes(w, spec.counts, 0, (px, py) => hit.some((i) => len(px - b.x[i], py - b.y[i]) <= 0.6), share);
 }
 
@@ -636,7 +636,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   if (spec.shape === 'beam') {
     // A wizard's Life beam passes by the other side untouched, on to the friend behind; a goblin's mending beam stops at whoever steps in.
     // why: design/2026-12-29-life-beam-through-enemies
-    const passesFoes = spec.heal && b.kind[src] === KIND.wizard;
+    const passesFoes = spec.heal && (b.kind[src] === KIND.wizard || isRival(w, src));
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0) || (!spec.heal && throughFriend(w, src, i, spec.counts, 0, dx, dy))) continue;

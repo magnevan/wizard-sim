@@ -24,7 +24,7 @@ import { spawnEnemy } from './spawn';
 import { THORNS, putThorns } from './thorns';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { walkOf } from './walls';
-import { KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from './world';
+import { firstFoe, KIND, MAX_BODIES, MAX_SEATS, WILD, alive, runeMax, type World } from './world';
 
 export const TWISTS = ['kegs', 'bones', 'stone', 'hedge', 'motes', 'volleys', 'push', 'might'] as const;
 export type TwistKind = (typeof TWISTS)[number];
@@ -282,7 +282,7 @@ type Strike = (w: World, src: number, t: number, dmg: number, knock: number, dx:
 /** Once a tick, before anybody else acts; before the fight is `on` it only sees who falls. `stays`: s a ring of might stays at a place. True: the fight is won, whoever still stands. */
 export function tickTwist(w: World, on: boolean, strike: Strike, stays = 0): boolean {
   const q = w.twist!, b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) {
     const here = b.kind[i] === KIND.enemy && b.hp[i] > 0;
     if (q.was[i] && !here) fell(w, i, q.was[i], q.px[i], q.py[i]);
     q.was[i] = here ? b.arch[i] : 0; q.px[i] = b.x[i]; q.py[i] = b.y[i];
@@ -348,7 +348,7 @@ function tickStone(w: World): boolean {
   const q = w.twist!, b = w.bodies, o = TWIST.stone;
   for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s) && len(b.x[s] - q.mid[0], b.y[s] - q.mid[1]) <= o.near) { q.n[N.charge]++; break; }
   if (q.n[N.charge] < q.n[N.needs]) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: 0, x: q.mid[0], y: q.mid[1], amount: 12, look: EL.arcane });
   return true;
 }
@@ -440,7 +440,7 @@ export function twistWants(w: World, s: number): { x: number; y: number; near: n
   if (w.post && !w.piece) return postWants(w, s);
   if (q && hasTwist(w, 'push')) { // (on to the next light that isn't behind him, or the stone, when not too many are after him; a great one no more than 25 u off)
     let about = 0, at = len(q.mid[0] - b.x[s], q.mid[1] - b.y[s]), best = -1;
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;
+    for (let i = firstFoe(w); i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 16) about++;
     if (about > 4 && at > TWIST.stone.near) return null;
     for (let k = 0; k < SPOTS; k++) {
       const d = len(q.x[k] - b.x[s], q.y[k] - b.y[s]);

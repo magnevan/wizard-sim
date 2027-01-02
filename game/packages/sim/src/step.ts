@@ -31,9 +31,27 @@ import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
 import { tickMoment, unmuted } from './moment';
 import { possessed } from './possess';
-import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
+import { DT, KIND, MAX_SEATS, PHASE, isRival, joinSeat, type World } from './world';
+import { giveUpSeat, tickRivals } from './rivals';
 
 export { elementId, elementName } from './elements';
+
+/** One tick of seat i's walk. */
+function walk(w: World, i: number, inp: PlayerInput): void {
+  const b = w.bodies, s = w.seats;
+  // Toward the stick, slowed by chill, by casting, and not at all while stunned, frozen or down.
+  let mx = inp.moveX / 127, my = inp.moveY / 127;
+  const m = Math.sqrt(mx * mx + my * my);
+  if (m > 1) { mx /= m; my /= m; }
+  let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * (blinkSlowed(w, i) ? CASTING.blinkLockPace : hasteOf(w, i)) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
+  const ph = s.phase[i];
+  if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
+  if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i) || callingSky(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
+  if (s.hopT[i] > 0 || steppingIn(w, i)) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
+  const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
+  b.vx[i] += (mx * speed - b.vx[i]) * grip;
+  b.vy[i] += (my * speed - b.vy[i]) * grip;
+}
 
 export function step(w: World, given: readonly PlayerInput[]): void {
   w.events.length = 0;
@@ -50,23 +68,13 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     const given = inputs[i];
     if (!given) continue;
     const inp = mode.hands?.(w, i, given) ?? given;
-    if (!s.active[i] && inp.buttons & BTN.join) joinSeat(w, i);
+    if (!s.active[i] && inp.buttons & BTN.join) { if (isRival(w, i)) giveUpSeat(w, i); joinSeat(w, i); }
     if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
     tickSeat(w, i, inp);
 
-    // Walking: toward the stick, slowed by chill, by casting, and not at all while stunned, frozen or down.
-    let mx = inp.moveX / 127, my = inp.moveY / 127;
-    const m = Math.sqrt(mx * mx + my * my);
-    if (m > 1) { mx /= m; my /= m; }
-    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * (blinkSlowed(w, i) ? CASTING.blinkLockPace : hasteOf(w, i)) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
-    const ph = s.phase[i];
-    if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
-    if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i) || callingSky(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
-    if (s.hopT[i] > 0 || steppingIn(w, i)) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
-    const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
-    b.vx[i] += (mx * speed - b.vx[i]) * grip;
-    b.vy[i] += (my * speed - b.vy[i]) * grip;
+    walk(w, i, inp);
   }
+  tickRivals(w, (i, inp) => walk(w, i, inp));
 
   tickDirector(w);
   mode.director(w);

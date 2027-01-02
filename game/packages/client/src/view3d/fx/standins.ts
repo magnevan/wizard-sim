@@ -37,8 +37,7 @@ import { charging, slamRolling, windupOf,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
   isVidar,
-  pieceWall,
-} from '@wizard-sim/sim';
+  pieceWall, isRival, inSeat } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
 import { beamLook } from './arcane';
@@ -428,7 +427,7 @@ export class Standins {
   private channels(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, b = w.bodies, B = this.batch, t = f.t;
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i] || !b.kind[i]) continue;
+      if (!inSeat(w, i) || !b.kind[i]) continue;
       if (s.phase[i] === PHASE.charge) {
         // Earth's Force charging: a rock growing at the staff (plain Earth's is fx/earth.ts's)
         const cs = specOf(w, i);
@@ -521,7 +520,7 @@ export class Standins {
   private onBodies(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, b = w.bodies, B = this.batch, t = f.t;
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i] || !b.kind[i]) continue;
+      if (!inSeat(w, i) || !b.kind[i]) continue;
       const [x, y] = at(i), g = this.ground(x, y), r = b.r[i];
       if (s.ward[i] && this.standin.shield) {
         const kind = s.ward[i], P = kind === WARD.stone ? palOf(EL.earth) : palOf(leadOf(s.wardEls, i, EL.shield) || EL.shield);
@@ -553,7 +552,7 @@ export class Standins {
       if (!b.kind[i]) continue;
       const frost = this.standin.cold && (b.frozen[i] > 0 || b.chill[i] > 0.05);
       if (!frost && !b.burn[i] && !b.wet[i] && !b.stun[i]) continue;
-      const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
+      const [x, y] = at(i), g = this.ground(x, y), r = b.r[i], h = b.kind[i] === KIND.wizard || isRival(w, i) ? 2.7 : Math.max(1.6, Math.min(3.8, r * 6));
       if (frost && b.frozen[i] > 0) { const P = palOf(EL.ice); B.band(B.tintBuf, x, g, y, r + 0.25, g + h * 0.95, P.mid, 0.55, 0.4, r + 0.15); B.band(B.glowBuf, x, g, y, r + 0.26, g + h * 0.95, P.light, 0.15, 0.35, r + 0.16); }
       else if (frost) B.circle(B.tintBuf, x, y, r + 0.2, 0.1, palOf(EL.cold).mid, 0.4 + 0.5 * Math.min(1, b.chill[i]));
       if (flames(w, i)) {
@@ -645,7 +644,7 @@ export class Standins {
     markTime(f.t, hourK(0.4));
     // every seat's held imbued burst (Shift+RMB held): its ring on yourself, else its cone or line toward the aim
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
+      if (!inSeat(w, i) || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
       // (a fixture in a wall: its half-ring over the field, wherever you aim)
       const walled = possessed(w, i) && !w.mode.possession!.open;
       const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = walled || (possessed(w, i) ? onFixture(w, i) : d <= SHAPES.selfBurst);
@@ -667,7 +666,7 @@ export class Standins {
       const half = (palm ? palmHalf(st, spec.power) : fan.half) * TAU;
       markFan(B, x, y, reach, face, half, el, a);
     }
-    for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.charge) this.splashMark(w, i, i === f.localSeat);
+    for (let i = 0; i < MAX_SEATS; i++) if (inSeat(w, i) && s.phase[i] === PHASE.charge) this.splashMark(w, i, i === f.localSeat);
     aimedAt.clear();
     this.wearerMark(w, f.localSeat, at);
     // the local seat's Place (Area held) or turret (Force held) preview

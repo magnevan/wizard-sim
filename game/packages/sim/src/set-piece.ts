@@ -15,7 +15,7 @@ import { indoorsClip } from './indoors';
 import { burstFlash } from './jobs';
 import { DOOR, POST_DOORS, beginPost, setDoor, type PostDoor } from './post';
 import { segLen, wallAt } from './walls';
-import { KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, runeMax, type World } from './world';
+import { firstFoe, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, runeMax, type World } from './world';
 
 /** How many acts, things on the ground, doors, and what is about to happen there can be at once. */
 export const PIECE = { acts: 40, kinds: 30, things: 64, doors: 12, soon: 24,
@@ -217,7 +217,7 @@ function happen(w: World, f: Challenge, k: number, by: number, x: number, y: num
   a.does.forEach((e, n) => {
     const at = 'at' in e && e.at ? [px + e.at[0], py + e.at[1]] : [x, y];
     switch (e.do) {
-      case 'heal': for (const r of rows(w, e.to ?? 'taker', by)) if (r < FOES) heal(w, r, e.health, true); else for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i)) heal(w, i, e.health, true); break;
+      case 'heal': for (const r of rows(w, e.to ?? 'taker', by)) if (r < FOES) heal(w, r, e.health, true); else for (let i = firstFoe(w); i < MAX_BODIES; i++) if (foe(w, i)) heal(w, i, e.health, true); break;
       case 'refill': for (const r of rows(w, e.to ?? 'taker', by)) if (r < FOES) for (let id = 1; id <= N_EL; id++) if (!e.runes || e.runes.some((q) => EL[q] === id)) { const q = r * N_EL + id - 1; w.seats.runes[q] = Math.max(w.seats.runes[q], runeMax(w, r, id)); } break;
       case 'boon': for (const r of rows(w, e.to ?? 'taker', by)) { const q = r * KINDS + BOONS.indexOf(e.kind); p.by[q] = e.by; p.left[q] = p.whole[q] = T(e.secs); } break;
       case 'put': lay(w, f, f.things!.findIndex((t) => t.id === e.thing), at[0], at[1]); break;
@@ -254,7 +254,7 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
   const p = w.piece!, b = w.bodies, acts = f.acts ?? [];
   const go = (k: number, by: number, x: number, y: number): void => happen(w, f, k, by, x, y, px, py);
   // who has fallen
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) {
     const here = b.kind[i] === KIND.enemy && b.hp[i] > 0, arch = p.was[i];
     if (arch && !here) acts.forEach((a, k) => {
       if (!('falls' in a.when) || (a.when.falls === 'any' ? standsBy(arch) : FOE_ARCH[a.when.falls] !== arch)) return;
@@ -313,7 +313,7 @@ export function tickPiece(w: World, f: Challenge, on: boolean, px: number, py: n
   tickDoors(w, f, px, py);
   if (p.n[N.saidT] > 0) p.n[N.saidT]--;
   if (!p.n[N.won]) return false;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.hp[i] = 0;
   return true;
 }
 /** How many are on their way up out of the ground, with one for each act that waits on another and brings more. */
@@ -421,7 +421,7 @@ export function pieceWants(w: World, f: Challenge, s: number, far = 14): { x: nu
   }
   if (best >= 0) return go(p.x[best], p.y[best], (f.things![p.what[best] - 1].near ?? PIECE.near) * 0.7);
   if (!f.rooms) return null;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const d = len(b.x[i] - b.x[s], b.y[i] - b.y[s]); if (foe(w, i) && d < least) { least = d; best = i; } }
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) { const d = len(b.x[i] - b.x[s], b.y[i] - b.y[s]); if (foe(w, i) && d < least) { least = d; best = i; } }
   return best < 0 || !roomsApart(f, b.x[s] - px, b.y[s] - py, b.x[best] - px, b.y[best] - py) ? null : go(b.x[best], b.y[best], 7);
 }
 /** Are two places in no room together? */

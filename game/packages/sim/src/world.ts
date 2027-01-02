@@ -49,6 +49,7 @@ import type { Piece } from './set-piece';
 import type { Trades } from './trades';
 import type { Gear } from './gear';
 import type { Twist } from './twists';
+import { RIVAL, type Rivals } from './rival-tiers';
 import type { Wolves } from './wolves';
 
 export const SIM_HZ = 60;
@@ -1064,6 +1065,8 @@ export interface World {
   hurls: Hurls | null;
   /** What a rated fight with a rule of its own keeps (twists.ts). */
   twist: Twist | null;
+  /** The enemy wizards of a fight that has some, each in a seat nobody plays (rivals.ts), else null. */
+  rivals: Rivals | null;
   /** The fight that is in no list (made.ts): the one that is on, or in the lobby the one the great door can be turned to. Fixed while it is on, so no part of a snapshot. */
   made: Challenge | null;
   /** A guard post's doors, hatch and time (post.ts): rated fights that have one only, else null. */
@@ -1252,7 +1255,7 @@ export function wearers(w: World): number[] {
   return out;
 }
 /** Those of them who are in the match just now, for whoever draws or sounds what they wear. */
-export const wearersAbout = (w: World): number[] => wearers(w).filter((i) => w.bodies.kind[i] && (i >= MAX_SEATS || w.seats.active[i]));
+export const wearersAbout = (w: World): number[] => wearers(w).filter((i) => w.bodies.kind[i] && (i >= MAX_SEATS || inSeat(w, i)));
 /** Is body i an allied fighter, who can be warded and buffed: one who strikes, and can be hurt? Whoever only stands, lies or walks along is not. why: design/2026-12-29-ward-the-soldiers-beside-you */
 export function fightsBeside(w: World, i: number): boolean {
   if (w.bodies.kind[i] !== KIND.ally || w.bodies.hp[i] <= 0) return false;
@@ -1329,6 +1332,7 @@ export const fullRunes = (id: number): number =>
  * `usual`: without the cheat.
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
+  if (isRival(w, i)) return RIVAL[w.rivals!.tier[i]].pools[id - 1];
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
   const driving = !!w.battery && w.battery.drive[i] >= 0; // a driver holds the defence's runes, not their own
   const cheat = w.cheats.runes[i * N_EL + id - 1], more = (w.mode.runeGift?.(w, i, id) ?? 0) + (driving ? 0 : itemRunes(w, i, id));
@@ -1354,7 +1358,7 @@ export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
 /** Seat `i`'s total regen R, runes per second shared among its pools: the mode's (Survive's Wellspring, a defence's well), else the config's, less for whoever is tired. */
-export const regenOf = (w: World, i: number): number => (w.mode.regen?.(w, i) ?? RUNES.regen) * tiredRegen(w, i);
+export const regenOf = (w: World, i: number): number => isRival(w, i) ? RIVAL[w.rivals!.tier[i]].regen : (w.mode.regen?.(w, i) ?? RUNES.regen) * tiredRegen(w, i);
 
 /**
  * The shared regen budget: seat `i`'s runes per second into element `id`, given `full`, a bitmask (1 << id) of the pools
@@ -1428,7 +1432,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, made: null, post: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, twist: null, rivals: null, made: null, post: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],
@@ -1505,6 +1509,12 @@ export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.leng
 
 /** The step the world is at, for whoever counts steps (the netcode): its own time, w.clock[0], stands still in a moment (moment.ts), and in part of the steps under the Stillness (weather.ts). */
 export const tickOf = (w: World): number => w.clock[0] + (w.moment ? w.moment.n[HELD] : 0) + w.weather.held[0];
+/** Is body i an enemy wizard, who casts from a seat that nobody plays (rivals.ts)? */
+export const isRival = (w: World, i: number): boolean => !!w.rivals && i >= 0 && i < MAX_SEATS && w.bodies.kind[i] === KIND.enemy;
+/** Does somebody cast from seat i: a player, or an enemy wizard? */
+export const inSeat = (w: World, i: number): boolean => w.seats.active[i] === 1 || isRival(w, i);
+/** The first body slot an enemy can be in: in a fight with enemy wizards, the seats' too. */
+export const firstFoe = (w: World): number => (w.rivals ? 0 : MAX_SEATS);
 /** Is body i no part of any fight (Archetype.apart)? */
 export const isApart = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ally && !!ARCHETYPES[w.bodies.arch[i]].apart;
 /** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */

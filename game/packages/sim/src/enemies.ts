@@ -51,9 +51,10 @@ import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, wal
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { shunsFire } from './trades';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
+import { isRival, firstFoe, EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
+import { clearSeat } from './rivals';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
@@ -802,7 +803,7 @@ function release(w: World, i: number, why?: string): void {
 /** Removes dead enemies and allies. */
 export function tickDeaths(w: World): void {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+  for (let i = firstFoe(w); i < b.kind.length; i++) {
     if ((b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) || b.hp[i] > 0) continue;
     if (w.mode.spares?.(w, i)) { b.hp[i] = 1; b.burn[i] = 0; continue; }
     if (b.holding[i] >= 0) release(w, i);
@@ -810,6 +811,7 @@ export function tickDeaths(w: World): void {
     // look = archetype; el, status and the blow's direction (x2, y2) let the view pick a death that fits.
     w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.death, text: 'dies', look: b.arch[i], el: b.lastEl[i], mix: b.lastMix[i], shape: b.lastKind[i], status, x2: b.lastDX[i], y2: b.lastDY[i], amount: -b.hp[i] });
     if (b.arch[i] === ARCH.rootwalker) dropPods(w, i); // (while its slot is still its own: the mode knows whose they are by it)
+    if (isRival(w, i)) clearSeat(w, i);
     b.kind[i] = KIND.none;
     // a fire pot goblin killed by fire: his pots go off at his feet
     if (ARCHETYPES[b.arch[i]].lob && (b.burn[i] > 0 || b.lastEl[i] === EL.fire)) burstPot(w, b.burnSrc[i], b.x[i], b.y[i], JOBS.potsBurst, JOBS.potsHarm);

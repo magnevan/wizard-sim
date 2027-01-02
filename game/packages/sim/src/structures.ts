@@ -45,7 +45,7 @@ import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from '
 import { conjureGuard, wardPoints } from './guards';
 import { chainEnds } from './hands';
 import { carries } from './gear';
-import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
+import { inSeat, AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -399,7 +399,7 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
   }
   // an aura you gave a friend holds your Binding, so it is yours to take back
   for (const j of wearers(w)) {
-    if (j === seat || (j < MAX_SEATS && !s.active[j]) || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
+    if (j === seat || (j < MAX_SEATS && !inSeat(w, j)) || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
     const d = nearWearer(w, j, x, y);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
@@ -420,7 +420,7 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
 /** Seat `seat` ends what `by` keeps on `on` (one of the two is `seat`: WARD_CLICK): the ward of that `kind` (WARD.ward or WARD.stone), or without one both. True if there was any. */
 export function dismissWard(w: World, seat: number, on: number, by: number, kind = 0): boolean {
   const b = w.bodies;
-  if (on < 0 || wearPlace(w, on) < 0 || by < 0 || by >= MAX_SEATS || (on < MAX_SEATS && !w.seats.active[on])) return false;
+  if (on < 0 || wearPlace(w, on) < 0 || by < 0 || by >= MAX_SEATS || (on < MAX_SEATS && !inSeat(w, on))) return false;
   if (!endFrom(w, on, by, kind)) return false;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
   return true;
@@ -605,7 +605,7 @@ export function tickStructures(w: World): void {
 
   // Model A: energy drains Concentration; at the reserve floor the oldest energy structure breaks.
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i]) continue;
+    if (!inSeat(w, i)) continue;
     tickBindings(w, i);
     const load = energyLoad(w, i);
     if (!load) continue;
@@ -787,7 +787,7 @@ export function tickStructures(w: World): void {
 
   // Auras: every half second, those around you get the aura's elements.
   for (const i of wearers(w)) {
-    if ((i < MAX_SEATS && !s.active[i]) || !aurasOn(w, i).length) continue;
+    if ((i < MAX_SEATS && !inSeat(w, i)) || !aurasOn(w, i).length) continue;
     tickOpenings(w, i);
     let hastes = 0;
     for (const at of aurasOn(w, i)) {

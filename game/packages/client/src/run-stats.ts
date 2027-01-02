@@ -11,7 +11,7 @@
  * A burn is its lighter's; one caught from burning ground or an aura goes to their newest Fire cast.
  * why: code/2026-12-30-run-statistics
  */
-import { ARCHETYPES, BURN, EL, EV, HIT_KIND, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, WARD, drillBody, poolCost, standsBy, wardsOn, type SpellSpec, type Tally, type Protection, type TallyHit, type World } from '@wizard-sim/sim';
+import { ARCH, ARCHETYPES, BURN, EL, EV, HIT_KIND, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, WARD, drillBody, poolCost, standsBy, wardsOn, type SpellSpec, type Tally, type Protection, type TallyHit, type World, isRival } from '@wizard-sim/sim';
 
 /** One spell's row, by its name. */
 export interface SpellStat {
@@ -185,7 +185,7 @@ export class RunStats implements Tally {
   }
 
   cast(w: World, i: number, spec: SpellSpec): void {
-    if (i >= MAX_SEATS || !spec.power) return;
+    if (!this.player(i) || !spec.power) return;
     const tick = w.clock[0];
     this.count(() => this.addCast(tick, i, spec));
   }
@@ -230,16 +230,19 @@ export class RunStats implements Tally {
     return all.find((c) => c.spec.counts.every((n, k) => n > 0 || !by.els[by.at * N_EL + k])) ?? null;
   }
 
+  /** Is i a player's slot, and no enemy wizard's (sim rivals.ts)? */
+  private player(i: number): boolean { return i >= 0 && i < MAX_SEATS && this.arch[i] !== ARCH.rival; }
+
   harm(w: World, t: number, src: number, amount: number, kind: number, by: TallyHit | null): void {
     const b = w.bodies, tick = w.clock[0], real = Math.max(0, Math.min(amount, b.hp[t])), is = b.kind[t], from = src >= 0 ? b.kind[src] : 0, arch = b.arch[t], big = b.maxHp[t] >= BIG, hit = kept(by);
     this.count(() => this.addHarm(tick, t, is, arch, big, src, from, real, kind, hit));
   }
   private addHarm(tick: number, t: number, is: number, arch: number, big: boolean, src: number, from: number, real: number, kind: number, by: TallyHit | null): void {
-    if (t < MAX_SEATS) {
+    if (this.player(t)) {
       if (is !== KIND.wizard) return;
       const s = this.seat(t);
       if (src === t) { s.fromSelf += real; return; }
-      if (src >= 0 && src < MAX_SEATS) { s.fromFriends[src] += real; return; }
+      if (this.player(src)) { s.fromFriends[src] += real; return; }
       const foe = src >= 0 && from !== KIND.ally ? this.arch[src] : 0;
       this.hurts[t].push({ tick, arch: foe, amount: real });
       if (!foe) { s.fromWorld += real; return; }
@@ -249,7 +252,7 @@ export class RunStats implements Tally {
       return;
     }
     if (is !== KIND.enemy) return;
-    if (src < 0 || src >= MAX_SEATS) { if (real > 0) this.last[t] = null; return; }
+    if (!this.player(src)) { if (real > 0) this.last[t] = null; return; }
     if (drillBody(arch) || standsBy(arch)) return;
     const s = this.seat(src), cast = kind === BURN ? (this.lit[t]?.seat === src && this.lit[t]!.cast || this.casts[src].find((c) => c.spec.counts[EL.fire - 1] > 0) || null) : by && this.from(src, kind, by);
     if (kind !== BURN && by && by.els[by.at * N_EL + EL.fire - 1]) this.lit[t] = { seat: src, cast };
@@ -289,7 +292,7 @@ export class RunStats implements Tally {
 
   heal(w: World, t: number, src: number, amount: number, by: TallyHit | null, shape?: 'ward' | 'aura' | 'guard'): void {
     const b = w.bodies, foe = b.kind[t] === KIND.enemy, down = !!b.downed[t], hit = kept(by);
-    if (src >= MAX_SEATS) { if (foe && b.kind[src] === KIND.enemy) this.count(() => { this.data.foesHealed += amount; }); return; }
+    if (src >= MAX_SEATS || isRival(w, src)) { if (foe && b.kind[src] === KIND.enemy) this.count(() => { this.data.foesHealed += amount; }); return; }
     if (src < 0 || amount <= 0 || foe) return;
     this.count(() => this.addHeal(t, down, src, amount, hit, shape));
   }
@@ -302,16 +305,16 @@ export class RunStats implements Tally {
 
   held(_w: World, on: number, by: number, amount: number, how: Protection, src: number): void { if (amount > 0) this.count(() => this.addHeld(on, by, amount, how, src)); }
   private addHeld(on: number, by: number, amount: number, how: Protection, src: number): void {
-    const friendly = src >= 0 && src < MAX_SEATS;
-    if (on >= 0 && on < MAX_SEATS && !friendly) {
+    const friendly = this.player(src);
+    if (this.player(on) && !friendly) {
       this.seat(on).keptOn += amount;
       // (one blow is told an element at a time)
       const x = this.spared[on].at(-1);
       if (x && x.step === this.data.ticks && x.how === how && x.src === src) x.amount += amount; else this.spared[on].push({ step: this.data.ticks, amount, how, src });
     }
-    if (by < 0 || by >= MAX_SEATS || (friendly && how === 'wall')) return;
+    if (!this.player(by) || (friendly && how === 'wall')) return;
     const s = this.seat(by);
-    if (on >= 0 && on < MAX_SEATS) s.heldFor[on] += amount;
+    if (this.player(on)) s.heldFor[on] += amount;
     const c = this.casts[by].find((x) => x.spec.shape === (how === 'guard' || how === 'parry' ? 'guard' : how === 'wall' ? WALLS.find((q) => q === x.spec.shape) : 'ward'));
     if (c) c.stat.held += amount;
     if (friendly) return;
@@ -320,13 +323,13 @@ export class RunStats implements Tally {
     const l = this.met[by], same = l && l.step === this.data.ticks && l.on === on && l.how === how && l.src === src ? l : null, was = same?.amount ?? 0, all = was + amount;
     this.met[by] = { step: this.data.ticks, on, how, src, amount: all };
     if (was < BLOW && all >= BLOW) k.blows++;
-    if (all > k.best) { k.best = all; k.bestFrom = src >= MAX_SEATS ? this.arch[src] : 0; }
+    if (all > k.best) { k.best = all; k.bestFrom = src >= 0 ? this.arch[src] : 0; }
   }
 
   /** After every step of the world. */
   after(w: World): void {
     const b = w.bodies, tick = w.clock[0], arch: [number, number][] = [], all: Stood[] = [];
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) arch.push([i, b.arch[i]]);
+    for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) arch.push([i, b.arch[i]]); else if (i < MAX_SEATS && w.seats.active[i]) arch.push([i, 0]);
     const said = w.events.filter((e) => e.kind === 'freeze' || e.kind === 'shatter' || (e.kind === 'fizzle' && (e.ev === EV.death || e.ev === EV.downed)));
     for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && b.kind[i] === KIND.wizard) all.push({ i, x: b.x[i], y: b.y[i], hp: b.hp[i], max: b.maxHp[i], down: b.downed[i], on: b.downed[i] ? [] : this.coverOf(w, i), els: this.wornEls(w, i) });
     this.count(() => this.addStep(tick, arch, said, all));
@@ -342,9 +345,9 @@ export class RunStats implements Tally {
     } else this.early = this.early.filter((c) => tick - c.tick < NEAR_S * SIM_HZ);
     for (const [i, a] of arch) this.arch[i] = a;
     for (const e of said) {
-      if (e.kind === 'freeze' && e.who >= MAX_SEATS) d.frozen++;
-      else if (e.kind === 'shatter' && e.who >= MAX_SEATS) d.shattered++;
-      else if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= MAX_SEATS) this.died(e.who, e.look ?? 0, tick);
+      if (e.kind === 'freeze' && !this.player(e.who)) d.frozen++;
+      else if (e.kind === 'shatter' && !this.player(e.who)) d.shattered++;
+      else if (e.kind === 'fizzle' && e.ev === EV.death && !this.player(e.who)) this.died(e.who, e.look ?? 0, tick);
       else if (e.kind === 'fizzle' && e.ev === EV.downed && e.who >= 0 && e.who < MAX_SEATS) this.fell(e.who, tick);
     }
     for (const { i, x, y, hp: health, max, down, on, els } of all) {
@@ -401,7 +404,7 @@ export class RunStats implements Tally {
     this.safeTill[i] = tick + SAVE_S * SIM_HZ;
     if (s.bestSave && s.bestSave.hp <= hp) return;
     const most = sp.reduce((p, x) => (x.amount > p.amount ? x : p));
-    s.bestSave = { amount, hp, how: most.how, from: most.src >= MAX_SEATS ? this.arch[most.src] : 0, tick };
+    s.bestSave = { amount, hp, how: most.how, from: most.src >= 0 ? this.arch[most.src] : 0, tick };
   }
 
   /** What there is so far, the unfinished stretch of the line too; the count goes on. */

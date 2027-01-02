@@ -6,7 +6,7 @@
  * alone. why: code/2026-12-26-fluid-by-default, code/2026-12-26-splashes-on-the-fluid
  */
 import * as THREE from 'three';
-import { ARCH, MAX_SEATS, alive, guardUp, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, alive, guardUp, inSeat, workAdd, type World } from '@wizard-sim/sim';
 import { FluidFlame, type Body, type Ground, type JetIn, type Kind } from './fluid';
 import { nozzle } from './foe-casts';
 import { thinned, type SprayIn, type SprayKind } from './from-sim';
@@ -163,7 +163,7 @@ export class FluidCasts {
       }
       s.bodies.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z));
     }
-    this.spare = 1; for (let i = 0; i < MAX_SEATS; i++) this.spare += w.seats.active[i];
+    this.spare = 1; for (let i = 0; i < MAX_SEATS; i++) this.spare += +inSeat(w, i);
     // (the one let go last goes out first, so the others grow old; the last few stay, for the next cast)
     for (;;) {
       const full = this.free.filter((f) => f.flame.size === 'full').length + [...this.casts.values()].filter((c) => c.flame?.size === 'full').length;

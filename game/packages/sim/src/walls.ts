@@ -25,7 +25,7 @@ import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
+import { inSeat, DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -450,7 +450,7 @@ export function heldBindings(w: World, seat: number): number {
 export function settleWardLife(w: World, i: number): void {
   const b = w.bodies, s = w.seats, normal = normalHp(w, i), at = wearPlace(w, i), seat = i < MAX_SEATS;
   if (at < 0) return;
-  const extra = (seat ? s.active[i] : b.kind[i]) && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (seat ? w.mode.extraLife?.(w, i) ?? 0 : 0)) : 0;
+  const extra = (seat ? inSeat(w, i) : b.kind[i]) && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (seat ? w.mode.extraLife?.(w, i) ?? 0 : 0)) : 0;
   if (Math.abs(extra - s.lifeHp[at]) < 1e-6) return;
   b.maxHp[i] = normal + extra; s.lifeHp[at] = extra;
   b.hp[i] = Math.min(b.hp[i], b.maxHp[i]);

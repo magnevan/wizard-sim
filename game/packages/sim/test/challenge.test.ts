@@ -3,6 +3,7 @@ import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, GUARD, KIND, MAX_BODIES, MAX_SEA
 import { ARMS, CASTING, FRONT } from '../src/config';
 import { disruptSeat } from '../src/held';
 import { thornsClip } from '../src/thorns';
+import { dismissAt, dismissShieldAt } from '../src/structures';
 import { damageWall, landAlong, wallAt } from '../src/walls';
 import { AI, WILD } from '../src/world';
 
@@ -195,6 +196,8 @@ it('a fight begins with the sword and the shield in hand, as often as it is trie
         expect([s.weapon[0], s.guard[0]]).toEqual([gear ? EL.fire : 0, guard]);
         if (gear) expect(els(s.weaponEls).sort()).toEqual([EL.fire, EL.lightning].sort());
         run(w, 1); disruptSeat(w, 0, 500);
+        const { x, y } = w.bodies;
+        expect([dismissAt(w, 0, x[0], y[0]), dismissShieldAt(w, 0, x[0], y[0])]).toEqual([false, false]); // (and Sigil or Shield twice on yourself leaves them)
         expect([s.weapon[0], s.guard[0], w.bodies.hp[0]]).toEqual([gear ? EL.fire : 0, guard, w.bodies.maxHp[0]]);
       }
     }

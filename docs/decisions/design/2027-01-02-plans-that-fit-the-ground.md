@@ -26,7 +26,7 @@ Measured, they were right: while a plan was on, the scripted wizard lost 1.5 hea
 
 **Leaving.**
 - **Draw off** (new), once a fight: half of them are down, so they gather on other ground with the rope behind them, for whoever follows.
-- **The captain runs** (new), once a fight: under 35% health he breaks off whatever is on and makes for the edge. Reach him first, or the fight is over with him away.
+- **The captain runs** (new), once a fight: under 35% health he breaks off whatever is on and makes for the edge. Reach him first, or after four seconds at the least the fight is over with him away, once he is far from every wizard.
 
 **The trade-off.** More plans mean more to learn, and five of the ten have no wind-up to break, as they are reactions. They show by what everybody does, and by a shout.
 
@@ -34,6 +34,6 @@ Measured, they were right: while a plan was on, the scripted wizard lost 1.5 hea
 - *A rope that waits for you in the open:* you walk round it. Nearly all the catches came of the rope being run.
 - *Cover at every big hit:* they spent the fight hiding, and it got easier (14 of 16 won with a third less health lost).
 
-**Measured** (scripted wizard at the user's level, New combat, 8 tries a fight). Wins 26 of 32 and loses 0.92 of a health bar in 61 s; 4 of 8 against the captain. The rope catches them 16 times in 65, and is mostly broken by shooting a roper first. Shut in, they lose 2.9 health a second against 1.3 without a plan; whistled at, 5.5. Most other plans are about even with none in harm: what they buy is time and places.
+**Measured** (scripted wizard at the user's level, New combat). It wins 6 of 6 across the road, 5 of 6 behind the door, 6 of 6 in the street and 10 of 16 against the captain, and loses about one health bar in about a minute, so the fights are about as hard as before. The rope catches it about one time in five, and is mostly broken by shooting a roper first. Shut in, it loses some 3 health a second against 1.3 to 1.6 without a plan; whistled at, over 5. Most other plans do no more harm than having none: what they buy is time and places.
 
 **Record.** [What they see of the ground](../code/2027-01-02-a-gang-reads-the-ground.md).

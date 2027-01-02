@@ -101,9 +101,14 @@ export function tickPlans(w: World, band: Band): void {
   n[NOW.saidT]++;
   if (n[NOW.gap] > 0) n[NOW.gap]--;
   if (n[NOW.plan]) {
-    const p = band.plans[n[NOW.plan]]!, who = n[NOW.caller], t = n[NOW.seat];
+    const p = band.plans[n[NOW.plan]]!, who = n[NOW.caller]; let t = n[NOW.seat];
     n[NOW.t]++;
-    if (b.kind[t] !== KIND.wizard || b.downed[t]) return ends(w, band, false);
+    if (b.kind[t] !== KIND.wizard || b.downed[t]) { // it goes on against a friend of theirs who still stands, the one nearest to where they fell
+      let to = -1, near = Infinity;
+      for (let s = 0; s < MAX_SEATS; s++) { const d = w.seats.active[s] && b.kind[s] === KIND.wizard && !b.downed[s] ? len(b.x[s] - b.x[t], b.y[s] - b.y[t]) : Infinity; if (d < near) { near = d; to = s; } }
+      if (to < 0) return ends(w, band, false);
+      n[NOW.seat] = t = to;
+    }
     if (!n[NOW.told]) {
       if (!band.ours(w, who) || !band.able(w, who)) { shouts(c, SAID.no, -1); return ends(w, band, true); }
       if (n[NOW.t] >= T(p.calls) * (n[NOW.quick] ? 0.5 : 1)) tell(w, band);

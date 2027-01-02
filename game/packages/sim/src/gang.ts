@@ -78,14 +78,14 @@ export const GANG = {
   drive: { wide: 0.3, near: 5.5, pace: 3.4 },
   /** They run: × their own run, until so far from every wizard, u, or for so many s; and the share of the most who were up at once at which a gang with no captain gives up. */
   flee: { pace: 1.1, gone: 24, secs: 8, few: 0.3 },
-  /** PIN: how much round you has to be shut by rock, 0 to 1, and how much less lets you out again; how near the door and the fencers stand at first, u, and s until the fencers go in. */
   /** ROPE: how near to their places the ropers have to be, u, and s at most until the others come; till then these stand so far off, u. */
   ready: { near: 1.2, secs: 3.2, off: 7, /** How good a place has to be (gang-ground.ts) for the rope to lie there and wait for somebody who walks; in a gap from rock to rock. */ worth: 1.6, gap: 1.1 },
+  /** PIN: how much round you has to be shut by rock, 0 to 1, and how much less lets you out again; how near the door and the fencers stand at first, u, and s until the fencers go in. */
   pin: { shut: 0.38, out: 0.22, near: 5, waits: 1.5 },
   /** COVER: the share of all their health that they lost in the last seconds, and s they stay down, the crossbows and the others. */
   cover: { harm: 0.2, bows: 1.3, secs: 2.8 },
-  /** GUARD: how near you have to be to the captain, u. ESCAPE: what share of his health he has left, how far he has to get, u, and × his run. */
-  guard: { near: 6 }, escape: { left: 0.35, gone: 20, pace: 1.2 },
+  /** GUARD: how near you have to be to the captain, u. ESCAPE: what share of his health he has left, how far from every wizard he has to get, u, after s at the least, and × his run. */
+  guard: { near: 6 }, escape: { left: 0.35, gone: 20, secs: 4, pace: 1.2 },
   /** BACK: the share of the most who were up at once, how few are too few for it, and how far off they gather, u. */
   back: { left: 0.5, least: 3, far: 15 },
   /** s they look about them when a plan has failed. */
@@ -734,9 +734,9 @@ const PLANS: readonly (Plan | null)[] = [null,
     calls: 0, lasts: 9, again: 60, hears: P.hears.led, cuts: true,
     worth: (w) => { const c = captainOf(w), b = w.bodies; return c >= 0 && !w.gang!.st[ST.saved] && b.hp[c] < b.maxHp[c] * GANG.escape.left && hasGang(w, c) ? 8 : 0; },
     caller: (w) => { const c = captainOf(w); return c >= 0 && able(w, c) ? c : -1; },
-    goes: (w, t, s) => {
+    goes: (w, _, s) => {
       const c = captainOf(w), b = w.bodies;
-      if (s < 1 || c < 0 || len(b.x[c] - b.x[t], b.y[c] - b.y[t]) < GANG.escape.gone) return GOES.on;
+      if (s < GANG.escape.secs || c < 0 || nearestWizard(w, b.x[c], b.y[c])[1] < GANG.escape.gone) return GOES.on;
       w.gang!.st[ST.beat] = 1; loseHeart(w); // (he is away, and that is the end of it for the others too)
       return GOES.done;
     },
@@ -772,7 +772,9 @@ function runsFrom(w: World, i: number, walk: Walk, pace: number): void {
 /** What body i does in the plans that send it off: true when that is all it does. */
 function sentOff(w: World, i: number, turn: Turn, walk: Walk): boolean {
   const g = w.gang!, b = w.bodies, plan = planOf(w, i), arch = b.arch[i], s = g.now[NOW.t] / T(1), run = Math.max(ARCHETYPES[arch].speed, runOf(w, i));
+  if (b.ai[i] === AI.cooldown && b.aiT[i] >= T(ARCHETYPES[arch].cooldown)) { b.ai[i] = AI.approach; b.aiT[i] = 0; }
   if (b.ai[i] !== AI.approach && b.ai[i] !== AI.cooldown) return false; // (in the middle of a blow or a shot)
+  if (g.does[i] === GANGS.braces || g.does[i] === GANGS.steps || g.does[i] === GANGS.sets || g.does[i] === GANGS.lifts) return false; // (or of a step, or of setting down the door)
   const go = (x: number, y: number, near: number): void => { const [t] = nearestWizard(w, b.x[i], b.y[i]); if (len(x - b.x[i], y - b.y[i]) > near) walk(x, y, run); else if (t >= 0) turn(atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i])); };
   if (plan === PLAN.cover && g.does[i] !== GANGS.down) {
     if (arch === ARCH.crossbow && s > GANG.cover.bows && b.ai[i] === AI.approach) return false;

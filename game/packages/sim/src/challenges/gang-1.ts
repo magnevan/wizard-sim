@@ -40,8 +40,8 @@ export const GANG_1: Round = {
       id: 'the-captains-whistle', name: "The captain's whistle", place: 'crossroads', start: [0, 3], sudden: true, roams: true, rocks: HOLLOW,
       rule: 'The captain points and shouts what they all do next. When he whistles they all come at once for a few seconds. Floor him, freeze him or stun him before the word is out and nothing comes of it. Beat him and the others run. Badly hurt he runs for it himself, and if he gets away it is over too.',
       groups: [
-        { who: [['captain', 0, -14], ['door woman', 0, -10], ...row('crossbowman', 3, 0, -12, 6), ...row('roper', 2, 0, -9, 6), ['fencer', -5, -8], ['fencer', 5, -8]] },
-        { at: 14, who: [...row('roper', 2, 25, 2, 4, true), ['crossbowman', 26, -3], ['fencer', -24, 2]] },
+        { who: [['captain', 0, -14], ['door woman', 0, -10], ...row('crossbowman', 2, 0, -12, 9), ...row('roper', 2, 0, -9, 6), ['fencer', -5, -8], ['fencer', 5, -8]] },
+        { at: 18, who: [...row('roper', 2, 25, 2, 4, true), ['crossbowman', 26, -3], ['fencer', -24, 2]] },
       ],
       aim: { feel: 'Clever', most: 'react', beside: 'helped' },
       guess: { looks: 4, hard: 4, fun: 4, choice: 'Cut through the gang to the captain and end it, or thin them out first and bear the whistles.', why: 'The whole gang at once, with a way to end it early that lies behind all of them.' },

@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AI, ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, challengeNow, createWorld, doorOf, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, restore, snapshot, step, type World } from '../src/index';
 import { damageWall } from '../src/walls';
+import { LAND } from '../src/gang';
 import { NOW, SAID } from '../src/plans';
 import { cornered, coverFrom, hidden, ropeSite } from '../src/gang-ground';
 import { createTerrain } from '../src/terrain';
@@ -219,6 +220,35 @@ describe('the ground under their plans', () => {
     expect(until(w, 1.5, () => now(w, 'plan') !== PLAN.pin)).toBe(true);
   });
 
+  it('the captain is not away while a friend of the wizard stands by him, and goes on running when the one he ran from falls', () => {
+    const w = createWorld(7, 2, { room: 'challenge', checkpoint: 'the-captains-whistle' }), b = w.bodies, c = all(w, ARCH.captain)[0];
+    b.hp[0] = b.maxHp[0] = b.hp[1] = b.maxHp[1] = 9000;
+    until(w, 2, () => false);
+    b.hp[c] = b.maxHp[c] * 0.3;
+    expect(until(w, 3, () => now(w, 'plan') === PLAN.escape)).toBe(true);
+    const seat = now(w, 'seat'), other = 1 - seat, beside = (): void => { b.x[other] = b.x[c] + 2; b.y[other] = b.y[c]; };
+    until(w, 6, () => false, beside);
+    expect(flees(w, c)).toBe(false);
+    b.hp[c] = b.maxHp[c] * 0.3;
+    b.downed[seat] = 1;
+    step(w, still);
+    expect([now(w, 'plan'), now(w, 'seat')]).toEqual([PLAN.escape, other]);
+  });
+
+  it('crossbows who were reloading come out of cover again, and a fencer ends his step first', () => {
+    const w = fight('the-captains-whistle'), b = w.bodies, g = w.gang!;
+    until(w, 3, () => false);
+    g.harm[0] = 1; w.gang!.again.fill(0); g.now[NOW.plan] = 0; g.now[NOW.told] = 0;
+    expect(until(w, 1, () => now(w, 'plan') === PLAN.cover)).toBe(true);
+    const bows = all(w, ARCH.crossbow), f = all(w, ARCH.fencer)[0];
+    for (const i of bows) { b.ai[i] = AI.cooldown; b.aiT[i] = T(1.5); }
+    b.ai[f] = AI.approach; g.does[f] = GANGS.steps; g.t[f] = 0;
+    const out = new Set<number>();
+    until(w, 2.7, () => now(w, 'plan') !== PLAN.cover, () => { for (const i of bows) if (b.ai[i] !== AI.cooldown) out.add(i); });
+    expect(out.size).toBe(bows.length);
+    expect(g.does[f]).not.toBe(GANGS.steps);
+  });
+
   it('a captain who is badly hurt runs for it, and away he is away', () => {
     const w = fight('the-captains-whistle'), c = all(w, ARCH.captain)[0], b = w.bodies;
     until(w, 2, () => false);
@@ -227,13 +257,21 @@ describe('the ground under their plans', () => {
     const far = (): number => Math.hypot(b.x[c] - b.x[0], b.y[c] - b.y[0]), was = far();
     expect(until(w, 12, () => flees(w, c) || b.kind[c] === KIND.none)).toBe(true);
     expect(far()).toBeGreaterThan(was);
+    expect(until(w, 25, () => challengeNow(w)?.over === 'won')).toBe(true); // (and nobody comes after that)
   });
 
   it('they draw off once, when half of them are down', () => {
-    const w = fight('held-up-in-the-street'); let times = 0, was = 0;
-    until(w, 3, () => false);
-    const up = all(w); for (const i of up.slice(0, Math.floor(up.length / 2))) w.bodies.hp[i] = 0;
-    for (let k = 0; k < T(8); k++) { step(w, still); const p = now(w, 'plan'); if (p === PLAN.back && was !== p) times++; was = p; }
-    expect(times).toBeLessThan(2);
+    const w = fight('the-captains-whistle'), b = w.bodies; let times = 0, was = 0, off = Infinity;
+    until(w, 20, () => false);
+    for (const i of all(w).filter((q) => b.arch[q] !== ARCH.captain).slice(0, 7)) b.hp[i] = 0;
+    for (let k = 0; k < T(40); k++) {
+      step(w, still);
+      const p = now(w, 'plan'), L = w.gang!.land, they = all(w).filter((i) => planOf(w, i) === PLAN.back && b.arch[i] !== ARCH.roper);
+      if (p === PLAN.back && was !== p) times++;
+      if (they.length > 1) off = Math.min(off, Math.max(...they.map((i) => Math.hypot(b.x[i] - L[LAND.rx], b.y[i] - L[LAND.ry]))));
+      was = p;
+    }
+    expect(times).toBe(1);
+    expect(off).toBeLessThan(5); // (all of them about the one place)
   });
 });

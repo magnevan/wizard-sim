@@ -37,13 +37,15 @@ function freeTo(w: World, x: number, y: number, ux: number, uy: number): { far: 
 export function ropeSite(w: World, t: number, ix: number, iy: number, jx: number, jy: number, run: number, px: number, py: number, only?: readonly [number, number]): Site | null {
   const b = w.bodies, G = GROUND, x = b.x[t], y = b.y[t], v = len(b.vx[t], b.vy[t]), pd = len(x - px, y - py) || 1;
   let best: Site | null = null;
-  workAdd('gang ground', G.ways * G.far.length);
+  let rays = 0;
   for (let k = 0; k < G.ways; k++) {
     const ux = cosTurns(k / G.ways), uy = sinTurns(k / G.ways);
     if (only && ux * only[0] + uy * only[1] < 0.6) continue;
     for (const r of G.far) {
       const cx = x + ux * r, cy = y + uy * r;
+      rays++;
       if (!clearWay(w, x, y, cx, cy)) break;
+      rays += 8;
       const one = freeTo(w, cx, cy, -uy, ux), two = freeTo(w, cx, cy, uy, -ux), gap = one.rock && two.rock;
       if (one.far + two.far < G.least * 2 || (!gap && one.far + two.far < 4)) continue;
       const l = Math.min(one.far, one.rock ? G.half : 3.3) - (one.rock ? G.short : 0), m = Math.min(two.far, two.rock ? G.half : 3.3) - (two.rock ? G.short : 0);
@@ -54,6 +56,7 @@ export function ropeSite(w: World, t: number, ix: number, iy: number, jx: number
       if (!best || score > best.score + 1e-9) { const turned = other < straight; best = { score, x: cx, y: cy, ax: turned ? bx : ax, ay: turned ? by : ay, bx: turned ? ax : bx, by: turned ? ay : by, gap }; }
     }
   }
+  workAdd('gang ground', rays);
   return best;
 }
 
@@ -77,14 +80,14 @@ export function hidden(w: World, x: number, y: number): boolean {
   return true;
 }
 
-/** The nearest place to body i that wizard t can't see, or null. Never one past the wizard. */
+/** The nearest place to body i that wizard t can't see, or null. Never one near the wizard, or past them. */
 export function coverFrom(w: World, i: number, t: number): [number, number] | null {
   const b = w.bodies, x = b.x[i], y = b.y[i];
   if (hidden(w, x, y)) return [x, y];
-  workAdd('gang ground', GROUND.cover.length * GROUND.ways);
+  workAdd('gang ground', GROUND.cover.length * GROUND.ways * 2);
   for (const r of GROUND.cover) for (let k = 0; k < GROUND.ways; k++) {
     const cx = x + cosTurns(k / GROUND.ways) * r, cy = y + sinTurns(k / GROUND.ways) * r;
-    if (len(cx - b.x[t], cy - b.y[t]) < 4 || !clearWay(w, x, y, cx, cy) || !hidden(w, cx, cy)) continue;
+    if (len(cx - b.x[t], cy - b.y[t]) < 4 || (cx - x) * (b.x[t] - x) + (cy - y) * (b.y[t] - y) > len(b.x[t] - x, b.y[t] - y) * r * 0.7 || !clearWay(w, x, y, cx, cy) || !hidden(w, cx, cy)) continue;
     return [cx, cy];
   }
   return null;

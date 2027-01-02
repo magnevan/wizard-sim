@@ -18,6 +18,7 @@ import { WardChips } from './ward-chips';
 import { WornChips } from './worn-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
+import { GEAR, GearChips } from './gear-chips';
 
 /** A rune key's size (base px), the air between two, and how far the lower row is shifted. */
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
@@ -31,6 +32,8 @@ const ROW = { x: KEYS.x - 4, y: 8, w: ROOT_W - 2 * KEYS.x };
 const WORN = { x: KEYS.x + KEYS_W + 36, y: KEYS.y + 6 }, BELT = { x: WORN.x, y: WORN.y + 72 };
 /** Left of the keys: your health's number beside the upper row and Concentration's beside the lower. */
 const NUMS = { x: KEYS.x - 14 - NUMBERS.w, y: KEYS.y + 20 };
+/** Left of the numbers: the weapons and the off hand you chose, where you carry any. */
+const ARMS = { x: NUMS.x - 12 - GEAR.w, y: NUMS.y - 8 };
 /** The width of the HUD's wide pieces' own px (a prompt's, a device's bar) and what those are drawn at on a 1080p screen. */
 const WIDE = 1130, KIT = 1080 * 0.25 / 243;
 /** The box's share of the window: `KIT` px for each of a 1080p screen's, the wide pieces at most this share of its width, and never below the least. */
@@ -78,6 +81,8 @@ export class PaintedHud {
   readonly bindings = new BindingRings();
   /** What you wear, beside the keys. */
   readonly worn = new WornChips();
+  /** The weapons you carry, left of the numbers. */
+  readonly gear = new GearChips();
   private readonly numbers = new VitalNumbers();
   private shown = false; private openOn = false;
   private keysVer = -1;
@@ -93,6 +98,8 @@ export class PaintedHud {
   private lastT = -1;
   /** Opens the rebind screen (set by the page that owns the menu). */
   onRebind: (() => void) | null = null;
+  /** Opens the choice of weapons. */
+  onGear: (() => void) | null = null;
   /** The 3D view's canvas, which gets the pointer over the HUD unless a panel lies there. */
   field: HTMLElement | null = null;
   /** True while another screen (the Esc menu, the report) is up: the keyboard's click is theirs then. */
@@ -123,13 +130,13 @@ export class PaintedHud {
         board.append(c.root);
       });
     });
-    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y); place(this.numbers.root, NUMS.x, NUMS.y);
-    r.append(this.bindings.root, this.wards.root, this.worn.root, this.worn.belt, this.numbers.root);
+    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y); place(this.numbers.root, NUMS.x, NUMS.y); place(this.gear.root, ARMS.x, ARMS.y);
+    r.append(this.bindings.root, this.wards.root, this.worn.root, this.worn.belt, this.numbers.root, this.gear.root);
     r.append(this.hint, this.toast);
     for (const e of [this.hint, this.toast]) { place(e, KEYS.x + KEYS_W / 2, ROW.y - 40); e.style.transform = 'translateX(-50%)'; }
     host.append(r);
     addEventListener('pointermove', (e) => this.hover(e), { passive: true });
-    document.documentElement.addEventListener('pointerleave', () => { this.pointer = null; this.worn.hover(0); });
+    document.documentElement.addEventListener('pointerleave', () => { this.pointer = null; this.worn.hover(0); this.gear.hover(-1); });
     // the press goes on to the game (it walks): only its quick release opens the screen
     addEventListener('pointerdown', (e) => this.down(e), true);
     addEventListener('pointerup', (e) => this.up(e), true);
@@ -148,6 +155,8 @@ export class PaintedHud {
     const [px, py] = this.base(e);
     return px >= KEYS.x && px <= KEYS.x + KEYS_W && py >= KEYS.y && py <= KEYS.y + KEYS_H;
   }
+
+  private overGear(e: MouseEvent): boolean { return this.shown && !!this.onGear && !this.blocked?.() && this.gear.at(e.clientX, e.clientY) >= 0; }
 
   /** Whether nothing is cast or queued and no enemy is engaged (straw and vine knots are not). */
   private calm(): boolean {
@@ -177,11 +186,14 @@ export class PaintedHud {
   }
 
   /** What of the worn and the carried lies under the pointer, which then says what it is (WornChips.over). */
-  private overThing(): void { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.at(p[0], p[1]) : 0; this.worn.hover(k, this.lastT); if (k) this.worn.free = this.calm(); }
+  private overThing(): void { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.at(p[0], p[1]) : 0; this.worn.hover(k, this.lastT); if (k) this.worn.free = this.calm(); const g = p && this.shown && !this.blocked?.() ? this.gear.at(p[0], p[1]) : -1; this.gear.hover(g, this.lastT); if (g >= 0) this.gear.free = this.calm(); }
   /** A number key: a thing under the pointer is on it from now on, while it is calm. Otherwise the key uses what is on it, wherever you aim. */
   number(n: number): boolean { this.stillOver(); const moved = this.worn.number(n); if (moved) this.overThing(); return moved; }
   /** With the pointer lying still: whether a panel has come over the view, and whether it is calm. (No hit test, so no layout in a frame.) */
-  private stillOver(): void { if (!this.worn.pointed) return; if (this.blocked?.()) this.worn.hover(0); else this.worn.free = this.calm(); }
+  private stillOver(): void {
+    if (this.gear.pointed) { if (this.blocked?.()) this.gear.hover(-1); else this.gear.free = this.calm(); }
+    if (!this.worn.pointed) return; if (this.blocked?.()) this.worn.hover(0); else this.worn.free = this.calm();
+  }
 
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
@@ -193,14 +205,16 @@ export class PaintedHud {
 
   private down(e: PointerEvent): void {
     this.pointer = null; this.overThing();
-    this.press = e.button === 0 && e.buttons === 1 && !e.shiftKey && this.overKeys(e) && this.quiet() ? { x: e.clientX, y: e.clientY, ms: e.timeStamp } : null;
+    this.press = e.button === 0 && e.buttons === 1 && !e.shiftKey && (this.overKeys(e) || this.overGear(e)) && this.quiet() ? { x: e.clientX, y: e.clientY, ms: e.timeStamp } : null;
   }
 
   private up(e: PointerEvent): void {
     const p = this.press;
     this.press = null;
     if (e.buttons === 0 && e.target === this.field) { this.pointer = [e.clientX, e.clientY]; this.overThing(); }
-    if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e) || !this.calm()) return;
+    if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.calm()) return;
+    if (this.overGear(e)) { this.gear.hover(-1); this.onGear!(); return; }
+    if (!this.overKeys(e)) return;
     this.hintOn = false; this.hint.classList.remove('on');
     this.onRebind!();
   }
@@ -216,6 +230,7 @@ export class PaintedHud {
       this.toastUntil = seen ? -1 : t + TIP_SECONDS;
       if (!seen) this.toast.classList.add('on');
     } else if (this.toastUntil > 0 && t > this.toastUntil) { this.toastUntil = -1; this.toast.classList.remove('on'); }
+    if (this.toastUntil > 0) this.toast.classList.toggle('on', !this.gear.pointed); // (the weapon's words come up there)
   }
 
   /** Where the tip lies while it shows, CSS px in the view (measured once a size). */
@@ -227,19 +242,21 @@ export class PaintedHud {
 
   /** Scales the box to the window; returns where it lies with the numbers left of it (CSS px), and `k`, what the wide pieces about it (a prompt, a device's bar) are drawn at. */
   resize(sw: number, sh: number): HudBox {
-    const all = ROOT_W - NUMS.x, upright = this.watched && sw < sh;
+    const left = this.armed ? ARMS.x : NUMS.x, all = ROOT_W - left, upright = this.watched && sw < sh;
     const k = upright ? (sw * SHARE_W * KIT) / all : Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / WIDE, (sh / 1080) * KIT)), s = k / KIT;
-    const w = ROOT_W * s, h = (ROOT_H + this.under) * s, x = Math.round(sw / 2 - (upright ? NUMS.x + all / 2 : KEYS.x + KEYS_W / 2) * s); // (the keyboard is what stands in the middle)
+    const w = ROOT_W * s, h = (ROOT_H + this.under) * s, x = Math.round(sw / 2 - (upright ? left + all / 2 : KEYS.x + KEYS_W / 2) * s); // (the keyboard is what stands in the middle)
     this.root.style.transform = `translate(${x}px, ${-this.under * s}px) scale(${s})`;
     this.tipLies = null;
     this.box = { x, y: sh - h, w, h, k };
-    return { ...this.box, x: x + NUMS.x * s, w: w - NUMS.x * s };
+    return { ...this.box, x: x + left * s, w: w - left * s };
   }
 
   /** It is only watched, in a recording (src/recording/): no tip about rearranging runes, and on a screen held upright it takes the whole width. */
   watched = false;
   /** Base px kept free under the HUD for the bar of how rested you are (rest-bar.ts); it counts as part of the HUD's box. */
   under = 0;
+  /** You carry weapons you chose: they count as part of the HUD's box. */
+  armed = false;
 
   /** Where the HUD lies on the window (CSS px) and whether it shows. */
   get rect(): HudBox & { shown: boolean } { return { ...this.box, shown: this.shown }; }
@@ -247,7 +264,7 @@ export class PaintedHud {
   /** What the HUD covers now (CSS px): the numbers and the keys, and the row over them and what you wear and carry while there are any. */
   get covers(): Cover {
     const { x, y, w, h } = this.box, k = w / ROOT_W, row = this.bindings.width + this.wards.width;
-    return { x0: x + NUMS.x * k, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.any ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
+    return { x0: x + (this.armed ? ARMS.x : NUMS.x) * k, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.any ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
   }
 
   /** The middle of element `id`'s cap on the window (CSS px), or null while the HUD is hidden. */
@@ -313,7 +330,7 @@ export class PaintedHud {
       else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }
-    this.stillOver(); this.bindings.update(w, i); this.worn.update(w, i, t); this.numbers.update(w, i, t);
+    this.stillOver(); this.bindings.update(w, i); this.worn.update(w, i, t); this.numbers.update(w, i, t); this.gear.update(w, i, t);
     const from = ROW.x + this.bindings.width;
     if (from !== this.wardsX) { this.wardsX = from; this.wards.root.style.left = `${from}px`; }
     this.wards.update(w, i, ROW.x + ROW.w - from, this.bindings.width > 0);

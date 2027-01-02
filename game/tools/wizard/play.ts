@@ -15,8 +15,11 @@ import { Camera, rockOf } from '../fights/film';
 import { plainInput } from '../../packages/client/src/match-log';
 import { taper } from './tape';
 import { watcher, type Seen } from './watch';
+import { ARM_ELS, OFF_HAND, sayGear } from '../../packages/sim/src/gear';
 
-const o = JSON.parse(process.argv[2]) as { fights: string[]; skills: string[]; n: number; /** How many times each player plays each fight, keeping what it has found out. */ again?: number; /** When to give a fight up as unfinished. */ secs?: number; rules?: Record<string, number>; shard: number; of: number; set?: Partial<Skill>; packs?: boolean; /** A folder to write each fight's film to (tools/fights/film.ts). */ film?: string; /** A folder to write each fight's recording to, as a match log's leg: replayLeg (packages/client/src/match-replay.ts) plays it again on the same build. */ tape?: string; /** Fights in no list, as JSON, in place of `fights`. */ made?: string[]; /** How many wizards fight together; a made fight's own number if left out. */ players?: number; /** The trial whose rules they go by. */ trial?: string };
+/** --gear spear,sword,bulwark: what each has in hand, on the back and in the off hand, said as the fight begins (a trial with FRONT.gear 3). */
+const ARMS_BY = ['sword', 'maul', 'spear', 'bow', 'whip'];
+const o = JSON.parse(process.argv[2]) as { gear?: string; fights: string[]; skills: string[]; n: number; /** How many times each player plays each fight, keeping what it has found out. */ again?: number; /** When to give a fight up as unfinished. */ secs?: number; rules?: Record<string, number>; shard: number; of: number; set?: Partial<Skill>; packs?: boolean; /** A folder to write each fight's film to (tools/fights/film.ts). */ film?: string; /** A folder to write each fight's recording to, as a match log's leg: replayLeg (packages/client/src/match-replay.ts) plays it again on the same build. */ tape?: string; /** Fights in no list, as JSON, in place of `fights`. */ made?: string[]; /** How many wizards fight together; a made fight's own number if left out. */ players?: number; /** The trial whose rules they go by. */ trial?: string };
 if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial}`); playBy(t); }
 // other rules for this run: any number of config.ts or TWIST by its path, how many runes of each element the wizard has, how tough everybody is
 const { runes, tough, ...numbers } = o.rules ?? {};
@@ -65,6 +68,7 @@ for (let k = 0; k < o.n; k++) for (const id of o.fights) for (const who of o.ski
     const f: number[] = []; for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) f.push(q);
     // (as a player's page and a recording have it: no -0, which the sim's sums would keep)
     const all = Array.from({ length: MAX_SEATS }, (_, s) => { const h = hands[s]; if (!h) return NO_INPUT; if (P > 1 && b.downed[s]) return { ...NO_INPUT, aimX: 32 }; return plainInput(h.mind ? h.mind.next() : f.length && !b.downed[s] ? pilot(w, p, f, h.mem) : NO_INPUT); });
+    if (o.gear && !t) { const [a, c, off] = o.gear.split(','), [press0, n, aimX] = sayGear({ arm: ARM_ELS[ARMS_BY.indexOf(a)], other: ARM_ELS[ARMS_BY.indexOf(c)], off: OFF_HAND[(off ?? 'none') as keyof typeof OFF_HAND] }); for (let s = 0; s < P; s++) all[s] = { ...NO_INPUT, press0, press1: n + 1, aimX }; }
     const input = all[0]; tape?.put(all); step(w, all); seen.forEach((q, s) => q.tick(all[s])); cam?.tick(w, [input.aimX, input.aimY]); if (!challengeNow(w)!.secs) began = t / 60;
   }
   if (tape) writeFileSync(`${o.tape}/${id}-${who}-${seed}.json`, JSON.stringify({ v: 1, legs: [await tape.leg()], who, began: Math.round(began * 60) }));

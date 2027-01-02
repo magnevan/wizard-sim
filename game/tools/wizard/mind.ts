@@ -9,6 +9,7 @@ import {
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import { takesRunes } from '../../packages/sim/src/world';
+import { OFF_HAND, carries } from '../../packages/sim/src/gear';
 import { guardDown } from '../../packages/sim/src/guards';
 import { elementName } from '../../packages/sim/src/elements';
 import { rules } from '@wizard-sim/rules';
@@ -155,7 +156,7 @@ export class Mind {
   /** What it was told to keep up and hasn't got, if it can pay for it. */
   private due(): Act | null {
     const s = this.w.seats, me = this.me, n = me * N_EL;
-    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', s.weapon[me] || s.wand[me], this.k.weapon], ['shield', s.guard[me], this.k.shield], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
+    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', carries(this.w) ? s.weaponEls.subarray(n, n + N_EL).some((c) => c > 0) : s.weapon[me] || s.wand[me], this.k.weapon], ['shield', s.guard[me], this.k.shield], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
       // (stone armour holds a Binding too; the trial's sword and maul hold none)
       if ((name === 'ward' && !els.includes(earth) || (name === 'weapon' && els.some((e) => takesRunes(this.w, e))) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
@@ -198,6 +199,8 @@ export class Mind {
       else if (s.hold > 0) { s.late = 1; buttons = a.name === 'blows' && s.hold % 12 > 3 ? 0 : a.button; s.hold--; } else { s.act = null; s.late = 0; s.key = 0; s.blows = a.name === 'blows'; s.rest = s.blows && k.swing !== undefined ? k.swing : a.button === BTN.self || a.name === 'blink' ? k.pause >> 1 : k.pause; }
     } else if (s.rest > 0) s.rest--;
     if (front >= 0) buttons |= BTN.self;
+    // the hourglass: with nothing else to do and nobody close, it stands and lets its runes come back
+    if (!a && carries(w) && w.gear!.off[me] === OFF_HAND.hourglass && !w.seats.queueLen[me] && w.seats.conc[me] > 45 && this.runes(w) < 5 && foes.length && foes.every((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) > 4.5)) { buttons |= BTN.self; walks = false; }
     const far = Math.hypot(s.cx, s.cy); if ((points || front >= 0) && walks) walks = (mx * s.cx + my * s.cy) > 0.7 * go * far; if (far < 0.3) walks = false;
     return quantize({ ...NO_INPUT, buttons, press0, moveX: walks ? s.cx / far * 127 : 0, moveY: walks ? s.cy / far * 127 : 0, aimX: s.cx * 32, aimY: s.cy * 32 });
   }
@@ -267,8 +270,9 @@ export class Mind {
     }
     if (near.length && off(near[0]) < 5) for (const els of this.k.mix ? MIXES : [[lightning, arcane, fire], [arcane, fire, earth], [cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
     // its hands: the staff's blows, or those of what it has conjured
-    const arm = s.weapon[me] || s.wand[me], reach = arm === arcane || arm === EL.ice || arm === cold ? 14 : 4;
-    if (near.length && off(near[0]) < reach) add('blows', [], BTN.force, 60, near[0]);
+    const arm = s.weapon[me] || s.wand[me], mine = carries(w), reach = arm === arcane || arm === EL.ice || (arm === cold && !mine) ? 14 : mine && (arm === cold || arm === lightning) ? 5.5 : 4;
+    // (the bow you carry is for one of them, near or far)
+    if (near.length && off(near[0]) < reach) for (const t of mine && arm === EL.ice ? targets : [near[0]]) add('blows', [], BTN.force, mine && arm === EL.ice ? 180 : 60, t);
     if (!arm) for (const els of [[sigil], [sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, water], [sigil, water, cold]]) add('weapon', els, BTN.weapon, 3, -1, 0, 3);
     if (near.length && off(near[0]) < 14 && !this.turrets(w)) { const d = off(near[0]) || 1; for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, water]]) add('turret', els, BTN.force, 12, -1, (b.x[near[0]] - x) / d * 3, (b.y[near[0]] - y) / d * 3); }
     if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);

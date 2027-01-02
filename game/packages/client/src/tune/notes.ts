@@ -709,10 +709,10 @@ add('front', {
   leapBack: { text: 'How far (u) the Bulwark\'s Retreat hops back. 0 = its own short step.', reach: 'guard', works: 'front.leapRest' },
   leapRest: { text: 'How long (s) until the Bulwark can hop back again. A blow of yours that lands makes it ready at once.', reach: 'guard', works: 'front.leapBack' },
   feel: { text: '1 = blows of the Flame sword and the maul look and sound heavier. Changes no damage.', reach: 'weapon', works: 'front.arms' },
-  chain: { text: '1 = swings of the Flame sword and the maul one after another make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
+  chain: { text: '1 = swings of the Flame sword and the maul one after another (at Front gear 3, of every weapon you carry) make a chain: a cut, a cut back, then a slower and harder finisher that spends more of the weapon\'s runes. Casting a spell in between doesn\'t break it.', reach: 'weapon', works: 'front.arms' },
   mend: { text: 'How much a blow of yours mends your guard for each enemy it strikes. 0 = nothing.', reach: 'guard', works: 'front.back' },
   pays: { text: 'The Bulwark costs Concentration in place of breaking: this much for each point it holds off. Nothing while carried. Raised, it covers your front and sides, you can swing but not cast, and Concentration doesn\'t come back by itself. 0 = off.', reach: 'guard', works: 'front.swing' },
-  gear: { text: 'What you have in hand as a fight in the fights room begins: 1 = a sword of Fire and Lightning, 2 = a Bulwark too. 0 = nothing. You get them from the next go on. At 2 a Bulwark holds no Binding.', reach: 'you', works: 'front.arms' },
+  gear: { text: 'What you have in hand as a fight in the fights room begins: 1 = a sword of Fire and Lightning, 2 = a Bulwark too, 3 = the two weapons and the off hand you chose (I), with no runes in them. 0 = nothing. You get them from the next go on. From 2 on a Bulwark holds no Binding.', reach: 'you', works: 'front.arms' },
 });
 add('shield', {
   blows: { text: 'How much of a blow the raised Bulwark stops while it is paid with Concentration: 1 = all of it.', reach: 'guard', works: 'front.pays' },

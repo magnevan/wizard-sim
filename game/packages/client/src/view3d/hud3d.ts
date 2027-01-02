@@ -15,6 +15,7 @@ import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
 import { HudCore, queueIds } from '../hud-core';
+import { gearNow } from '../gear-look';
 import { PaintedHud, type HudBox } from '../painted-hud';
 import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
@@ -177,7 +178,8 @@ export class Hud3D {
     const t = this.simTime(w, alpha), ct = now / 1000, c = this.art.x, k = this.base;
     this.drawNight(Math.max(w.night?.dark[0] ?? 0, onwardDark(w)));
     const under = w.tired ? REST_ROOM : 0;
-    if (this.paint.under !== under) { this.paint.under = under; this.resize(this.sw, this.sh); }
+    const armed = !!gearNow(w, this.seat);
+    if (this.paint.under !== under || this.paint.armed !== armed) { this.paint.under = under; this.paint.armed = armed; this.resize(this.sw, this.sh); }
     c.clearRect(0, 0, this.hudW, this.hudH); c._fs = null;
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => {
       const g = ground(x, y), p = this.project(cam, g.x, g.y + h, g.z, false);

@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  byBook, checkpointOf, inLobby, isMade, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  byBook, byRack, checkpointOf, inLobby, isMade, SAY_SWAP, carriesGear, turnBook, TAP, queueOf, armMatches, trialArm, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Challenge, type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
@@ -34,7 +34,9 @@ import { HeatSlot, InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, T
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
-import { dropTrial, rulesIn } from './trial-rules';
+import { dropTrial, rulesIn, rulesOn } from './trial-rules';
+import { GearPanel } from './gear-panel';
+import { gearChoice } from './gear-look';
 import { TuningSaid } from './net/tuning-said';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
@@ -515,7 +517,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), rules: (t) => { if (net?.state !== 'playing') return false; net.pickRules(t); return true; }, tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, weapons: () => arms.show(), toLobby: () => switchScenario(scenarioById('lobby')!), rules: (t) => { if (net?.state !== 'playing') return false; net.pickRules(t); return true; }, tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };
@@ -603,15 +605,25 @@ async function boot(): Promise<void> {
   packs.onBuy = (k) => keyboard.clickHud(MERCHANT_CLICK, k);
   // the camp's choices (camp-panel.ts); Esc puts away what you were about to put down there, and gets you up from its fire
   view.hud.camp.onPick = (say, word) => keyboard.clickHud(CAMP_PRESS, say - 1, word);
+  // the weapons you chose: said to every world that carries them, and changed on a panel of their own (I, the HUD's block, the fights' card)
+  const arms = new GearPanel();
+  const armsFrame = (): void => {
+    if (net?.waiting || ally || fights?.watching) return;
+    const seat = net?.state === 'playing' ? net.seat : 0;
+    gearChoice.sync(world, seat, (kind, n, word) => keyboard.clickHud(kind, n, word)); arms.update(world, seat);
+  };
+  view.hud.paint.onGear = () => arms.show();
   const items = new ItemsStore((kept) => { keyboard.clickHud(CAMP_PRESS, CAMP_SAY.wear - 1, CARRY_WORD | ((kept.once ?? 0) << 16)); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.owns - 1, ownsWord(kept)); });
   const campBusy = (): boolean => { const n = world.night, s = net?.state === 'playing' ? net.seat : 0; return !!n && (n.hold[s] > 0 || (n.sit[s] > 0 && nightPhase(world) === NIGHT_PHASE.lit)); };
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey || menu?.open || report?.open || mapView?.open) return;
-    if (e.code === 'KeyI') packs.toggle();
-    else if (e.code === 'KeyX' && inLobby(world)) { if (!fights?.shutBook() && byBook(world, net?.state === 'playing' ? net.seat : 0)) fights?.openBook(); }
+    if (e.code === 'KeyI' && (arms.open || carriesGear(world) || (rulesOn()?.set['front.gear'] ?? 0) >= 3)) { if (!arms.shut()) arms.show(); }
+    else if (e.code === 'KeyI') packs.toggle();
+    else if (e.code === 'Tab' && carriesGear(world) && !fights?.holds) { e.preventDefault(); keyboard.clickHud(...SAY_SWAP); }
+    else if (e.code === 'KeyX' && inLobby(world)) { if (carriesGear(world) && (arms.shut() || (byRack(world, net?.state === 'playing' ? net.seat : 0) && (arms.show(), true)))) return; if (!fights?.shutBook() && byBook(world, net?.state === 'playing' ? net.seat : 0)) fights?.openBook(); }
     else if (e.code === 'KeyX') packs.talk();
-    else if (e.code === 'Escape' && (packs.shut() || fights?.shutBook())) { e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (e.code === 'Escape' && (arms.shut() || packs.shut() || fights?.shutBook())) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }
   }, true);
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
@@ -779,6 +791,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
+    if (!headless) armsFrame();
     if (!headless && !ally) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing' && net.company, now);
     if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);

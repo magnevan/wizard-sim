@@ -1,6 +1,6 @@
 /** A trial's rules with friends: whoever leads picks them, every page runs them, also one that comes later or comes back, and the match's own tuning comes back outside the fights. */
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BTN, CHALLENGES, NO_INPUT, challengeNow, checkpointOf, createWorld, findTunable, inLobby, loadRoom, overrides, quantize, readMade, resetTuning, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
+import { BTN, CHALLENGES, NO_INPUT, challengeNow, checkpointOf, createWorld, findTunable, inLobby, loadRoom, overrides, quantize, readMade, resetTuning, sayGear, loadoutOf, packGear, EL, SAY_SWAP, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
 import { subscribe, type Bus } from '../src/net/bus';
 import type { NetPlay } from '../src/net/netplay';
 import { TODAY, TRIALS, dropTrial, playBy, rulesIn, trialNamed, type Trial } from '../src/trial-rules';
@@ -116,6 +116,17 @@ describe('a trial\'s rules in a match', () => {
     a.net.leave(); frames([c], 300, fights); expect(c.net.isHost).toBe(true);
     goOn(c, CROWD); frames([c], 40); expect(rulesIn(c.on)?.id).toBe(HOLDS.id);
     goOn(c, 'lobby', NEW); frames([c], 40); expect(rulesIn(c.on)?.id).toBe(NEW.id);
+  });
+
+  it('hand each page the weapons its own player chose, in step through swaps and into the fight', { timeout: 60000 }, async () => {
+    const { a, b, frames } = await match(), CARRY = trialNamed('carried-new-combat')!;
+    const chose = [{ arm: EL.cold, other: EL.lightning, off: 1 }, { arm: EL.arcane, other: EL.earth, off: 3 }], say = ([kind, n, word = 0]: readonly number[]): PlayerInput => ({ ...NO_INPUT, press0: kind, press1: n + 1, aimX: word });
+    const plays = (p: Page, f: number): PlayerInput => (f === 30 ? say(sayGear(chose[p.net.seat])) : f > 120 && f % 90 === 40 + p.net.seat * 20 ? say(SAY_SWAP) : f < 60 ? NO_INPUT : fights(p, f));
+    goOn(a, 'lobby', CARRY); frames([a, b], 200, plays);
+    goOn(a, CROWD); frames([a, b], 500, plays); frames([a, b], 30);
+    for (const p of [a, b]) expect([0, 1].map((i) => packGear(loadoutOf(p.w, i)))).toEqual(chose.map(packGear));
+    expect(rulesIn(b.on)?.id).toBe(CARRY.id); expect(apart(a, b)).toEqual([]); expect(a.net.session!.replayed).toBeGreaterThan(0);
+    expect([...a.w.seats.weapon.slice(0, 2)]).toEqual([...b.w.seats.weapon.slice(0, 2)]);
   });
 
   // (one of each kind: enemies and casters, gear in hand, a slower pace)

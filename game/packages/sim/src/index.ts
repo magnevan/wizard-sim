@@ -1,6 +1,7 @@
 export * from './world';
 export { loadRoom, loadRooms, useLands } from './rooms/load';
 export { createWorld } from './create';
+export { ARM_ELS, LOADOUT_FIRST, OFF_HAND, SAY_SWAP, carries as carriesGear, newGear, putOn as putOnGear, loadoutOf, packGear, sayGear, standsStill, unpackGear, type Loadout } from './gear';
 export { ARRIVE, arrivalOf, arrivalSpots, arriveCheckpoint, hereCheckpoint, hereOf, hereSpots } from './arrive';
 export { MODES, modeOf } from './modes';
 export type { Checkpoint, EnemyRules, Leave, Mode, ModeId, Possession, WorldOpts } from './mode';

@@ -111,6 +111,8 @@ export interface FightsHost {
   play(checkpoint: string): void;
   /** In the lobby: the book is turned to this fight, for everybody. */
   turn(f: Challenge): void;
+  /** Opens the choice of weapons (gear-panel.ts). */
+  weapons(): void;
   /** In a match: the rules for the next room it goes on to. False out of one, also where several play on this machine. */
   rules(t: Trial): boolean;
   /** Everybody goes to the lobby, or it begins anew. */
@@ -490,6 +492,7 @@ export class ChallengePanel {
     }));
     row.append(this.button(this.allRules ? 'Fewer' : `Other rules (${every.length - all.length})`, () => again(!this.allRules)));
     box.append(row, h('p', 'dim', on?.says ?? 'The Tune panel has these knobs set some other way.'));
+    if ((on?.set['front.gear'] ?? 0) >= 3) { const arms = h('div', 'row'); arms.append(this.button('Choose your weapons (I)', () => this.host.weapons())); box.append(arms); }
     return [box];
   }
 

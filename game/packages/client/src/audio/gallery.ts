@@ -16,7 +16,7 @@ import {
   composeFrostFog, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeSustain, composeTelegraph, composeUi, runesOf, type ElementName, type Plan,
 } from './recipes';
 import { composeBlow, type BlowWeapon } from './blows';
-import { vary } from './vary';
+import { takeOf, vary } from './vary';
 import { CENTRE, ENVS, Limiter, occlusion, seeded, type EnvName, type Place, type Rand } from './variation';
 
 export interface Step { plan: Plan; at: number; place?: Partial<Place>; gain?: number }
@@ -161,6 +161,9 @@ export const ITEMS: readonly Item[] = [
   { id: 'chain-sword-fire', group: 'weapons', title: 'The same with Fire', blurb: 'The sword spends Fire on each hit.', steps: (r) => chained('sword', 'fire', r) },
   { id: 'chain-sword-lightning', group: 'weapons', title: 'The same with Lightning', blurb: 'The sword spends Lightning on each hit.', steps: (r) => chained('sword', 'lightning', r) },
   { id: 'chain-maul-earth', group: 'weapons', title: 'Three blows of the maul', blurb: 'Smash, swing across, bigger smash, with Earth, twice over; the last one kills.', steps: (r) => chained('maul', 'earth', r) },
+  { id: 'chain-spear', group: 'weapons', title: 'Three blows of the spear', blurb: 'Thrust, quick thrust, long lunge, twice over, in plain steel.', steps: (r) => chained('spear', null, r) },
+  { id: 'chain-whip', group: 'weapons', title: 'Three lashes of the whip', blurb: 'A crack, a lighter one from the side, the biggest, twice over, with no runes in it.', steps: (r) => chained('whip', null, r) },
+  { id: 'arm-swap', group: 'weapons', title: 'Changing weapons', blurb: 'One put up and the other to hand.', steps: (r) => [0, 0.6, 1.2].map((t) => once({ name: 'move:swap', wet: 0, layers: [{ clip: takeOf('arm-swap', r), gain: 0.5, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.06 }] }, t)) },
   { id: 'move-strike', group: 'weapons', title: 'Strike', blurb: 'A quick swing.', steps: (r) => [once(composeMove('strike', null, r))] },
   { id: 'move-sweep', group: 'weapons', title: 'Sweep', blurb: 'A full circle.', steps: (r) => [once(composeMove('sweep', null, r))] },
   { id: 'move-heavy', group: 'weapons', title: 'Heavy', blurb: 'A big committed blow.', steps: (r) => [once(composeMove('heavy', null, r))] },

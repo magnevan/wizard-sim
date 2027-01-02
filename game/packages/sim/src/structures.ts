@@ -44,6 +44,7 @@ import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, 
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from './wards';
 import { conjureGuard, wardPoints } from './guards';
 import { chainEnds } from './hands';
+import { carries } from './gear';
 import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -296,6 +297,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'weapon': {
+      if (carries(w)) { if (!s.weapon[src]) break; s.weaponEls.set(restCounts(spec), src * N_EL); chainEnds(w, src); w.gear!.shots[src] = 0; break; }
       // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
       s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;

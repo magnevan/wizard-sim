@@ -25,6 +25,7 @@ import { castOnBay } from './ice';
 import { floorDisc } from './surfaces';
 import { coolSteam } from './zones';
 import { arcTurn } from './stream-lanes';
+import { shotLands, shotSteers } from './gear-blows';
 
 export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: number, type: number, scale: number, tx: number, ty: number, ox?: number, oy?: number): number {
   const m = w.missiles, b = w.bodies;
@@ -73,6 +74,10 @@ export function tickMissiles(w: World): void {
     if (m.type[j] === MISSILE.ham) { if (--m.life[j] <= 0 || out) { m.alive[j] = 0; hamLands(w, m.owner[j], m.x[j], m.y[j], m.scale[j]); } continue; }
     if (m.type[j] === MISSILE.pot) { // over everything, to where it lands
       if (--m.life[j] <= 0 || out) { m.alive[j] = 0; burstPot(w, m.owner[j], m.x[j], m.y[j], ARCHETYPES[ARCH.firepot].lob!.radius, m.scale[j]); }
+      continue;
+    }
+    if (m.type[j] === MISSILE.shot) { // a wizard's arrow, over everything, onto the one it was loosed at
+      if (--m.life[j] <= 0 || out) { m.alive[j] = 0; shotLands(w, j); } else shotSteers(w, j);
       continue;
     }
     let dead = out || --m.life[j] <= 0;

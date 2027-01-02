@@ -10,7 +10,7 @@
  */
 import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
-import { deal, takeOf, type Family } from './vary';
+import { deal, NEW_ARM_SOUNDS, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { castLayers, clipLayer, clipPlan, heldLayers, stopLayers } from './spell-clips';
 import type { Underfoot } from '../world/kit-ground';
@@ -618,7 +618,7 @@ export function composeCry(who: keyof typeof CRIES, n: number, rate = 1, wait = 
   return p;
 }
 
-export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash', 'miss', 'knock'] as const;
+export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retreat', 'dash', 'miss', 'knock', 'swap'] as const;
 export type WeaponMove = typeof WEAPON_MOVES[number];
 
 /** A weapon move in the hands, tinted by what the weapon is made of. An element with a `tick` tints with that: its `hit` is too long to hear every swing. */
@@ -647,6 +647,8 @@ function moveOf(move: WeaponMove, tint: [string, number, number][], rand: Rand):
     // a swing that meets nobody: the air alone. One that meets somebody and does them no harm: a dull thud on top of the swing
     case 'miss': return many('move:miss', 0, [takeOf('sword-swing', rand), 0.24, 0.9]);
     case 'knock': return many('move:knock', 0, ['punch-1', 0.6, 0.8], ['chop-1', 0.35, 0.7]);
+    // one weapon put up and another to hand
+    case 'swap': return many('move:swap', 0, NEW_ARM_SOUNDS ? [takeOf('arm-swap', rand), 0.5] : [takeOf('sleeve', rand), 0.3]);
   }
 }
 

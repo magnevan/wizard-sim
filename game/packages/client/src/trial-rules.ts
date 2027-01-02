@@ -41,6 +41,8 @@ const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25, 'front.step
 /** The same, and the Bulwark is held up with Concentration. why: design/2027-01-02-a-shield-for-who-stays */
 const PAID = { ...BUILT, 'front.pays': 0.5, 'front.gear': 2 };
 
+/** Weapons and off hands you choose, each with a trick of its own. why: design/2027-01-02-weapons-you-carry */
+const CARRIED = { ...PAID, 'front.gear': 3 };
 type Tuning = Readonly<Record<string, number>>;
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
@@ -65,6 +67,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'sword-new-combat', name: 'New combat, with runes built into the sword', says: `As ${NEW_COMBAT.name}, casters as before, and as Runes built into the sword.`, set: { ...NEW_COMBAT_1, ...BUILT } },
   { id: 'shield-holds', name: 'A sword of your runes, and a shield you hold up', says: 'As Runes built into the sword, and you begin with a shield too, the Bulwark, which runs on your Concentration. Hold Space to raise it. It takes no Binding. It stops blows and arrows from the front and the sides, for half as much Concentration as a ward would take, and does nothing from behind or while lowered. While it is up you hold your ground, so a swing doesn\'t carry you up to anybody, you walk a little slower, and you can swing but not cast or Blink, and Concentration comes back only from swings that land, 8 each (not from a Sweep). It falls when you run out, and can be raised again once you have 30. It has no parry.', set: PAID },
   { id: 'holds-new-combat', name: 'New combat, with a sword of your runes and a shield you hold up', says: `As ${NEW_COMBAT.name}, casters as before, and as A sword of your runes, and a shield you hold up.`, set: { ...NEW_COMBAT_1, ...PAID } },
+  { id: 'carried-new-combat', name: 'New combat, with weapons you choose', says: `As ${NEW_COMBAT.name}, casters as before, and you carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. No weapon or shield takes a Binding, and none is conjured.`, set: { ...NEW_COMBAT_1, ...CARRIED } },
+  { id: 'carried', name: 'Weapons you choose', says: 'You carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. Otherwise today\'s rules.', set: CARRIED },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

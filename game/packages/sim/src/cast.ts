@@ -18,7 +18,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import { compile, WALL, type SpellSpec } from './compile';
-import { ARMS, CASTING, FRONT, CHARGE, OPENING, RHYTHM, SHAPES, SHIELD, STRUCT, T, WEATHER } from './config';
+import { ARMS, CASTING, FRONT, CHARGE, LOADOUT, OPENING, RHYTHM, SHAPES, SHIELD, STRUCT, T, WEATHER } from './config';
 import { EL, KEYED_EL, N_EL, PARTS, countsOf, elementName, poolCost, queueFromCounts } from './elements';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { channelTick, chargeShare, fireSpell, blinkLands, freeSpot, ringReach, type FireExtra } from './effects';
@@ -39,6 +39,7 @@ import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
+import { blinkedIn, carries, tickGlass } from './gear';
 import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
 
 /** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do; FRONT.infuse: none, since the blade has its own). Life lends resistance, Shield and Sigil keep their casts. */
@@ -645,12 +646,13 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
     w.seats.castCharge[i] = charge;
     if (!spec.charge) ex.share = share; // the Rock's strength reads the charge itself (effects.ts)
   }
-  const b = w.bodies, x = b.x[i], y = b.y[i], told = w.events.length;
+  const b = w.bodies, x = b.x[i], y = b.y[i], told = w.events.length, had = w.seats.conc[i];
   fireSpell(w, i, spec, aimFace(w, i), tx, ty, charge, ex);
   if (spec.shape === 'blink') {
     const far = blinkFar(len(b.x[i] - x, b.y[i] - y)); // (for the way it went, which rock or thorns may have cut short)
     const foes = foesHit(w, i, spec, told);
     w.seats.conc[i] = Math.max(0, w.seats.conc[i] - far) + Math.min(blinkCost(w, i) + far, CASTING.blinkBack * foes);
+    blinkedIn(w, i, blinkCost(w, i) + had - w.seats.conc[i]);
     if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = Math.max(w.seats.noBlink[i], w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes)));
   }
   if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
@@ -800,7 +802,9 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
   standing(w, i, !!(inp.moveX || inp.moveY));
-  if (!behindShield(w, i)) s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (fighting(w, i) ? CASTING.concRegen : Math.max(CASTING.concRegen, CASTING.concQuiet))) / 60);
+  const glass = tickGlass(w, i, held, s.phase[i] === PHASE.idle && !s.blowT[i] && !s.handT[i] && canAct(w, i));
+  if (glass) { pressed &= ~BTN.self; for (let e = 1; e <= N_EL; e++) { const k = rune(w, i, e); s.runes[k] = Math.min(Math.max(s.runes[k], poolCap(w, i, e)), s.runes[k] + (runeRate(w, i, e, full) * mult * (LOADOUT.glassGives - 1)) / 60); } }
+  if (!glass && !behindShield(w, i)) s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (fighting(w, i) ? CASTING.concRegen : Math.max(CASTING.concRegen, CASTING.concQuiet))) / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).
@@ -926,7 +930,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c === CAST_ID.area || c === CAST_ID.place) {
       const ch = s.specT[i] > 0; s.specT[i] = 0; chainEnds(w, i);
       // a held Special (Siphon, Mend) ended on release; a Sweep recovers as a Strike does
-      const sweeps = !ch && !channelsSpecial(w, i) && w.seats.weapon[i] !== EL.cold, r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
+      const sweeps = !ch && !channelsSpecial(w, i) && (w.seats.weapon[i] !== EL.cold || carries(w)), r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
       // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
       if (!ch && sweeps && sweepSpin(w, i) > 0) {
         const st = Math.round(T(strikeStartup(w, i)) / hasteOf(w, i));

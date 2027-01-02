@@ -165,7 +165,7 @@ const many = (): THREE.Vector4[] => Array.from({ length: MAX }, () => new THREE.
 export function placeProp(name: string, x: number, y: number, turn = 0, size = 1, up = 0): THREE.Object3D | null {
   const o = kitModel(name);
   if (!o) return null;
-  o.userData.kit = true; o.traverse((c) => { c.raycast = () => {}; c.castShadow = c.receiveShadow = true; });
+  o.traverse((c) => { c.userData.kit = true; c.raycast = () => {}; c.castShadow = c.receiveShadow = true; });
   const g = new THREE.Group(); g.position.set(x, up, y); g.rotation.y = turn; g.scale.setScalar(size); g.add(o);
   return g;
 }
@@ -183,7 +183,7 @@ function disposeAll(root: THREE.Object3D): void {
   const go = (o: THREE.Object3D): void => {
     if (o.userData.kit) return;
     const m = o as THREE.Mesh;
-    if (m.isMesh) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); for (const q of [m.material].flat()) { const t = (q as THREE.MeshStandardMaterial).map; if (t && !t.userData.kit) t.dispose(); q.dispose(); } }
+    if (m.isMesh) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); if (!o.userData.shared) for (const q of [m.material].flat()) { const t = (q as THREE.MeshStandardMaterial).map; if (t && !t.userData.kit) t.dispose(); q.dispose(); } }
     o.children.forEach(go);
   };
   go(root);

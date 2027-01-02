@@ -6,7 +6,7 @@ import type { OwnPlace } from '@wizard-sim/sim';
 
 export interface PlaceArt { readonly models: readonly string[]; readonly textures: readonly string[] }
 export const PLACE_ART: Readonly<Partial<Record<OwnPlace, PlaceArt>>> = {
-  post: { models: ['barrel', 'crates', 'cracked-pot', 'small-sled', 'firewood', 'feast-table', 'cot', 'straw-bales', 'bedroll', 'snow-shovel', 'toppled-chair', 'rope-coil', 'stolen-sacks', 'cooking-pot'], textures: ['finds', 'taken', 'rocks', 'country-paving'] },
+  post: { models: ['barrel', 'crates', 'cracked-pot', 'small-sled', 'firewood', 'feast-table', 'cot', 'straw-bales', 'bedroll', 'snow-shovel', 'toppled-chair', 'stolen-sacks', 'cooking-pot'], textures: ['finds', 'taken', 'rocks', 'country-paving'] },
 };
 
 /** Its files, by path under content/generated/; `has`: is that file there? */

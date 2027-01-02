@@ -41,6 +41,7 @@ export function make(f: Challenge, effects: THREE.Object3D): Place {
     shade: wallStone({ ...violet, color: 0x5a5068, blocks: { l: 0.9, h: 0.45, joint: 0.012, shoulder: 0.04, tone: 0.35 } }),
     wood: leafless(lookMats().wood), iron: new THREE.MeshStandardMaterial({ color: 0x565464, roughness: 0.55, metalness: 0.2 }),
   };
+  for (const m of Object.values(mats)) { const t = (m as THREE.MeshStandardMaterial).map; if (t) t.userData.kit = true; } // (the buildings' own sheets, which other things use too)
   const white = new THREE.MeshStandardMaterial({ color: FALLEN, vertexColors: true, roughness: 0.92 });
   // ---- the walls: [west, north, east, south] of the floor, and the two across it
   const W = -6.5, E = 28.5, N = -7, S = 7, gate = [-2.5, 2.5] as const;

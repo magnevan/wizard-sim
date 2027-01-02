@@ -474,11 +474,11 @@
      "id": "roof",
      "name": "A roof that comes down behind you",
      "does": "Your idea: a long passage with branches that collapses from left to right, so standing still isn't a plan.",
-     "with": "Rubble you have to spend spells on, and enemies who only have to hold you up.",
-     "tradeoff": "It must fall slowly enough that a wrong turn costs health and not the fight.",
-     "sure": "idea",
-     "fights": "Worked out as a mine, with eight more places, in the indoor scenarios",
-     "link": "https://claude.ai/artifact/33c7mauiBFMtaMp1vYnsJn"
+     "with": "A wall you have to bang down while they keep coming, so you choose between the wall and the pressure. A short side path with something worth having.",
+     "tradeoff": "You have to see how far behind you the fall is, or there is nothing to decide. A few goblins at a wall you can break are no threat.",
+     "sure": "measured",
+     "fights": "The falling mine, the first try. It is being thought through again",
+     "said": "Of the first try, from its recording: \"a very bad attempt\". It should be dimly lit and shake, with things \"collapsing as you walk past them\"."
     },
     {
      "id": "opens",
@@ -542,11 +542,11 @@
     {
      "id": "gate",
      "name": "A way you can open",
-     "does": "A bar to lift or a tunnel to dig free. Seconds now, for an exit or a flank later.",
-     "with": "A room with one door, so giving it up is a plan and not a loss.",
-     "tradeoff": "Only worth it if the seconds hurt.",
-     "sure": "idea",
-     "fights": "Can be built today: stand by a thing for some seconds, and a door opens"
+     "does": "Fallen rock to shoot through, a bar to lift or a tunnel to dig free. Seconds and runes now, for a shorter way, an exit or a flank.",
+     "with": "Enemies who keep coming while you work at it.",
+     "tradeoff": "Only worth it if the seconds hurt. In the first try rock took about six seconds to break, and the script went round whenever it could.",
+     "sure": "measured",
+     "fights": "The falling mine. A door that opens when you stand by a thing can be built today"
     },
     {
      "id": "load",

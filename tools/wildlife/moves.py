@@ -39,7 +39,7 @@ def clip(beast, seconds, pose, loop=True, step=None, rate=24):
                 if foot in held: to = lie + A(held[foot][:3])
                 else: to = PR.T @ (rest[f] + A(feet.get(foot, (0, 0, 0, 0))[:3], float) - PT) - t
                 a, c = lie / np.linalg.norm(lie), to / np.linalg.norm(to); x = np.cross(a, c); K = A([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]])
-                r = np.eye(3) + K + K @ K / (1 + max(a @ c, -.98)); p[foot] = {'at': r.T @ to}
+                r = np.eye(3) + K + K @ K / (1 + max(a @ c, -.98)); p[foot] = {'at': r.T @ to, 's': (p.get(foot) or {}).get('s', 1)}
             if 'at' in v:
                 t = v['at']; r = turn(held[b][3]) if b in held else (PR.T @ turn(feet.get(b, (0, 0, 0, 0))[3]))
             R.append(r); T.append(t); Z.append(np.ones(3) * v.get('s', 1)); WR.append(PR @ r); WT.append(PT + PR @ t)
@@ -67,19 +67,19 @@ def hopper(b, ear=1., long=100., up=26., sit=58., paws=None, tail=None, quick=1.
         chew = np.sin(TAU * 8 * u); side = wave(u, 9)
         return {'Body': {'r': (5, 0, 0), 't': (0, -2, 0)}, 'Chest': (21, side * .4, 0), 'Head': {'r': (26 + 2.2 * chew, side, 0), 't': (0, -9 + .8 * chew, 5)}, **ears(-26 + 2 * chew, -26 + 6 * bump(u, .4, .45, .5, .58), 4), **tail(u)}
 
-    def up_(a, u=0.): return {'Body': {'r': (-sit * a, 0, 0), 't': (0, 5 * a, 0)}, 'Chest': (4 * a, 0, 0), 'held': {f: (s * -paws[0] * a, paws[1] * a, paws[2] * a, 62 * a) for f, s in (('FFoot.L', 1), ('FFoot.R', -1))}}
+    def up_(a, u=0.): return {'Body': {'r': (-sit * a, 0, 0), 't': (0, 5 * a, -16 * a)}, 'Chest': (4 * a, 0, 0), 'held': {f: (s * -paws[0] * a, paws[1] * a, paws[2] * a, 62 * a) for f, s in (('FFoot.L', 1), ('FFoot.R', -1))}}
 
     def alert(u):
         a = ease(u * 1.5); return {**up_(a), 'Head': {'r': (sit * .86 * a, 0, 0), 't': (0, 4 * a, 2 * a)}, **ears(15 * a + 9 * wave(u, 1) * (1 - u), None, -5 * a), **tail(u, .6 * a)}
 
     def wash(u):
         rub = np.sin(TAU * 6 * u); p = up_(.9); d = 3 + 3 * rub
-        p['held'] = {'FFoot.L': (-paws[0] - 3, paws[1] + 14 + 5 * rub, paws[2] + 12, 20), 'FFoot.R': (paws[0] + 3, paws[1] + 14 - 5 * rub, paws[2] + 12, 20)}
+        p['held'] = {'FFoot.L': (-paws[0] - 3, paws[1] + 20 + 7 * rub, paws[2] + 26, 20), 'FFoot.R': (paws[0] + 3, paws[1] + 20 - 7 * rub, paws[2] + 26, 20)}
         return {**p, 'Head': ((sit + 12) * .9 + d, 7 * wave(u, 1), 6 * rub), **ears(-12 + 5 * rub, -12 - 5 * rub), **tail(u, .5)}
 
     def eat(u):
         chew = np.sin(TAU * 9 * u); rest_ = bump(u, .62, .68, .8, .88); p = up_(.8); y = 15 * (1 - .6 * rest_)
-        p['held'] = {f: (s * -(paws[0] + 4), paws[1] + y + chew * .8, paws[2] + 14, 30) for f, s in (('FFoot.L', 1), ('FFoot.R', -1))}
+        p['held'] = {f: (s * -(paws[0] + 4), paws[1] + y + chew * .8, paws[2] + 26, 30) for f, s in (('FFoot.L', 1), ('FFoot.R', -1))}
         return {**p, 'Head': ((sit + 9) * .85 - 9 * rest_ + 2 * chew, 20 * rest_, 0), **ears(3 * chew * .4, -14 * bump(u, .2, .23, .26, .32)), **tail(u, .5)}
 
     def lie(u):
@@ -160,16 +160,17 @@ def fox(b):
 
 
 def hedgehog(b):
+    small = {'Ball': {'s': .01}}   # (the ball's front is hidden till it curls)
     def stand(u):
         n = np.sin(TAU * 12 * u) * bump(u, .3, .36, .6, .68); look = line(u, (0, 0), (.12, 0), (.22, 24), (.42, 24), (.58, -24), (.8, -24), (.92, 0), (1, 0))
-        return {'Body': {'s': 1 + .01 * np.sin(TAU * 3 * u)}, 'Head': (-9 * bump(u, .2, .3, .7, .85) + 2.5 * n, look, 0)}
+        return {**small, 'Body': {'s': 1 + .01 * np.sin(TAU * 3 * u)}, 'Head': (-9 * bump(u, .2, .3, .7, .85) + 2.5 * n, look, 0)}
     def walk(u):
-        w = TAU * u; s = np.sin(w); return {'Body': {'r': (1.2 * np.sin(2 * w), 3 * s, 4.5 * s), 't': (0, 1.5 * np.cos(2 * w), 0)}, 'Head': (5 + 3 * np.sin(2 * w), -6 * s, 0), 'feet': feet4(u, (0, .3, .5, .8), .58, 62, 11, 0, 20)}
+        w = TAU * u; s = np.sin(w); return {**small, 'Body': {'r': (1.2 * np.sin(2 * w), 3 * s, 4.5 * s), 't': (0, 1.5 * np.cos(2 * w), 0)}, 'Head': (5 + 3 * np.sin(2 * w), -6 * s, 0), 'feet': feet4(u, (0, .3, .5, .8), .58, 62, 11, 0, 20)}
     def run(u):
-        w = TAU * u; s = np.sin(w); return {'Body': {'r': (1.5 * np.sin(2 * w), 3 * s, 6 * s), 't': (0, 3 + 3 * np.cos(2 * w), 0)}, 'Head': (-4, -5 * s, 0), 'feet': feet4(u, (0, .5, .5, 0), .5, 100, 15, 0, 26)}
+        w = TAU * u; s = np.sin(w); return {**small, 'Body': {'r': (1.5 * np.sin(2 * w), 3 * s, 6 * s), 't': (0, 3 + 3 * np.cos(2 * w), 0)}, 'Head': (-4, -5 * s, 0), 'feet': feet4(u, (0, .5, .5, 0), .5, 100, 15, 0, 26)}
     def curl(u):
-        a = ease(u * 1.15); f = lambda s, z: (-s * 12 * a, 26 * a, z * a, 0)
-        return {'Body': {'r': (16 * a, 0, 0), 't': (0, 3 * a - 4 * np.sin(np.pi * a), -4 * a), 's': 1 + .07 * a}, 'Head': {'r': (78 * a, 0, 0), 't': (0, -6 * a, -52 * a), 's': 1 - .3 * a}, 'feet': {'HFoot.L': f(1, 14), 'HFoot.R': f(-1, 14), 'FFoot.L': f(1, -24), 'FFoot.R': f(-1, -24)}}
+        a = ease(u * 1.15); f = lambda s, z: (-s * 18 * a, 44 * a, z * a, 0)
+        return {'Body': {'r': (22 * a, 0, 0), 't': (0, -7 * a - 4 * np.sin(np.pi * a), -4 * a), 's': 1 + .07 * a}, 'Head': {'r': (78 * a, 0, 0), 't': (0, -6 * a, -52 * a), 's': 1 - .9 * a}, 'Ball': {'s': max(.01, ease(u * 2 - .5))}, 'feet': {'HFoot.L': f(1, 14), 'HFoot.R': f(-1, 14), 'FFoot.L': f(1, -24), 'FFoot.R': f(-1, -24)}}
     return {'stand': clip(b, 5, stand), 'walk': clip(b, .5, walk, step=62), 'run': clip(b, .34, run, step=100, rate=36), 'curl': clip(b, .5, curl, False)}
 
 
@@ -195,15 +196,15 @@ def bird(b, hop=70., beat=.2, big=False):
         return {**AWAY, 'Body': {'r': (-2 + 2 * bump(u, .45, .5, .7, .75), 0, 0), 's': 1 + .01 * np.sin(TAU * 4 * u)}, 'Head': (-5 * bump(u, .3, .33, .45, .48), look, 12 * bump(u, .5, .53, .68, .72)), 'Tail': (-16 * flick, 0, 0)}
 
     def look(u):
-        a = line(u, (0, 0), (.1, 0), (.24, 128), (.48, 128), (.68, -95), (.88, -95), (1, 0)); return {**AWAY, 'Body': {'s': 1 + .01 * np.sin(TAU * 2 * u)}, 'Head': {'r': (0, a, 9 * bump(u, .3, .34, .42, .46)), 't': (0, 3 * np.sin(np.pi * abs(a) / 180), 0)}}
+        a = line(u, (0, 0), (.1, 0), (.24, 100), (.48, 100), (.64, -62), (.84, -62), (1, 0)); return {**AWAY, 'Body': {'s': 1 + .01 * np.sin(TAU * 2 * u)}, 'Head': {'r': (-13, a, 9 * bump(u, .3, .34, .42, .46)), 't': (0, 3 * np.sin(np.pi * abs(a) / 180), 0)}}
 
     def rest(u):
-        nod = bump(u, .35, .5, .62, .7); return {**AWAY, 'Body': {'s': 1 + .014 * np.sin(TAU * 2 * u)}, 'Head': {'r': (5 + 9 * nod, 12 * np.sin(TAU * u), 0), 't': (0, -3 * nod, 0)}}
+        nod = bump(u, .35, .5, .62, .7); return {**AWAY, 'Body': {'s': 1 + .014 * np.sin(TAU * 2 * u)}, 'Head': {'r': (-11 + 12 * nod, 12 * np.sin(TAU * u), 0), 't': (0, -3 * nod, 0)}}
 
     def peck(u):
         r = line(u, (0, .25), (.12, .3), (.18, 1), (.22, .74), (.27, 1), (.32, .72), (.37, 1), (.44, .3), (.62, .25), (.68, 1), (.73, .7), (.78, 1), (.86, .25), (1, .25))
         side = line(u, (0, 0), (.45, 0), (.5, 24), (.6, 24), (.66, 0), (1, 0))
-        return {**AWAY, 'Body': {'r': (50 * r, 0, 0), 't': (0, -5 * r, -6 * r)}, 'Head': (22 * r, side, 0), 'Tail': (-16 * r, 0, 0)}
+        return {**AWAY, 'Body': {'r': (42 * r, 0, 0), 't': (0, -5 * r, -6 * r)}, 'Head': (12 * r, side, 0), 'Tail': (-16 * r, 0, 0)}
 
     def walk(u):
         a = np.clip((u - .25) / .5, 0, 1); fly = np.sin(np.pi * a); sq = bump(u, .05, .18, .2, .28) + bump(u, .7, .78, .8, .95)
@@ -211,7 +212,7 @@ def bird(b, hop=70., beat=.2, big=False):
 
     def fly(u):
         y = -np.cos(TAU * u); up = 5. if big else 9.
-        return {**flaps(u, 8, 46 if big else 58), 'Wing.L': {'t': (-12, 0, 0), 's': .7}, 'Wing.R': {'t': (12, 0, 0), 's': .7}, 'Body': {'r': (22 if not big else 34, 0, 0), 't': (0, up * np.sin(TAU * u) + 24, 0)}, 'Head': (-18 if not big else -30, 0, 0), 'Tail': (-12 + 4 * y, 0, 0), 'held': {'Foot.L': (0, 12, -26, 60), 'Foot.R': (0, 12, -26, 60)}}
+        return {**flaps(u, 8, 46 if big else 58), 'Wing.L': {'t': (-22, -10, -20), 's': .1}, 'Wing.R': {'t': (22, -10, -20), 's': .1}, 'Body': {'r': (22 if not big else 34, 0, 0), 't': (0, up * np.sin(TAU * u) + 24, 0)}, 'Head': (-18 if not big else -30, 0, 0), 'Tail': (-12 + 4 * y, 0, 0), 'held': {'Foot.L': (0, 12, -26, 60), 'Foot.R': (0, 12, -26, 60)}}
     out = {'stand': clip(b, 4 if not big else 5, rest if big else stand, rate=24 if not big else 10), 'fly': clip(b, beat, fly, rate=60 if not big else 30)}
     if big: out['look'] = clip(b, 5, look, rate=16)
     else: out.update(peck=clip(b, 3, peck), walk=clip(b, .36, walk, step=hop, rate=36))

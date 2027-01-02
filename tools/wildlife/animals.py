@@ -91,8 +91,8 @@ def fox(sheet):
                C('Fore.L', (1131, 338, 22), 19, (1129, 384, 23), 14, k=12, both=True), C('FFoot.L', (1128, 393, 23), 13, (1149, 395, 23), 11.5, k=8, both=True),
                C('Tail', (1030, 296), 15, (985, 302), 34, k=8), C('Tail2', (985, 302), 34, (945, 334), 33, k=10), C('Tail2', (945, 334), 33, (922, 383), 5, k=6),
                E('Head', (1158, 248), (46, 44, 52), 6, k=12), E('Head', (1152, 270, 34), (40, 20, 30), 4, 12, k=12, both=True), C('Head', (1188, 268), 23, (1228, 270), 11, k=16), E('Head', (1239, 266), (7.5, 7.5, 9), k=4),
-               E('Ear.L', (1121, 212, 43), (25, 42, 8), -20, 40, -22, k=7, both=True, paint=ear((214, 84, 40), skin, dark, .7, -.05)), C('Ear.L', (1111, 186, 53), 9, (1103, 170, 58), 3, k=10, both=True, paint=lambda b, q, n, c, P: np.array(dark) + streaks(P, 4)[:, None])],
-              [{'at': (1187, 252, 40), 'r': 12, 'out': 50, 'up': 4, 'flat': .45}], .0040, side_cut=[[(1080, 160), (1180, 160), (1190, 212), (1156, 226), (1132, 254), (1106, 250)]], side_eyes=[(1191, 251, 16)], front_eyes=[(1043, 724, 17), (1109, 724, 17)], tone=.93)
+               E('Ear.L', (1121, 212, 43), (25, 42, 8), -20, 40, -22, k=7, both=True, paint=ear((214, 84, 40), skin, dark, .7, .3)), C('Ear.L', (1111, 186, 53), 9, (1103, 170, 58), 3, k=10, both=True, paint=lambda b, q, n, c, P: np.array(dark) + streaks(P, 4)[:, None])],
+              [{'at': (1187, 252, 40), 'r': 12, 'out': 50, 'up': 4, 'flat': .45}], .0052, side_cut=[[(1080, 160), (1180, 160), (1190, 212), (1156, 226), (1132, 254), (1106, 250)]], side_eyes=[(1191, 251, 16)], front_eyes=[(1043, 724, 17), (1109, 724, 17)], tone=.93)
     return b, mv.fox(b)
 
 
@@ -105,10 +105,16 @@ def hedgehog(sheet):
         mid, size = b.spot((1366, 334)), np.array([66., 62, 74]); rows = []
         for i, el in enumerate(np.radians([-12, 3, 18, 33, 48, 62, 76, 89])):
             n = max(3, round(24 * np.cos(el))); rows += [(el, 2 * np.pi * (j + .5 * (i % 2)) / n) for j in range(n)]
+        # the front of the ball, which only shows when it curls: a dark core and spines all round, on a bone kept small inside the body
+        az, el = np.meshgrid(np.linspace(0, 2 * np.pi, 13), np.linspace(-np.pi / 2, np.pi / 2, 7)); d = np.stack([np.cos(el) * np.sin(az), np.sin(el), np.cos(el) * np.cos(az)], -1).reshape(-1, 3)
+        f = [t for i in range(6) for j in range(12) for t in ([i * 13 + j, i * 13 + j + 1, i * 13 + j + 14], [i * 13 + j, i * 13 + j + 14, i * 13 + j + 13])]
+        out.append((mid + d * size * .84, d, np.tile([(x0 + 3) / ATLAS, (y0 + 2) / ATLAS], (len(d), 1)), np.array(f), 'Ball'))
+        rows += [(np.radians(-32), 2 * np.pi * j / 18) for j in range(18)]
         for el, az in rows:
             d = np.array([np.cos(el) * np.sin(az), np.sin(el), np.cos(el) * np.cos(az)]); p = mid + d * size * .86
-            if p[2] - mid[2] > 62 - .25 * (p[1] - mid[1]) or p[1] < 22: continue   # (the face stays bare)
-            way = d / size; way /= np.linalg.norm(way); way = way + np.array([0, .05, -1.15]) + rnd.normal(0, .07, 3); way /= np.linalg.norm(way)
+            ball = p[2] - mid[2] > 62 - .25 * (p[1] - mid[1]) - 9 or p[1] < 22   # (the face stays bare)
+            if ball: p = mid + d * size * .8
+            way = d / size; way /= np.linalg.norm(way); way = way * (.6 if ball else 1) + np.array([0, 1, -.3] if ball else [0, .05, -1.15]) + rnd.normal(0, .07, 3); way /= np.linalg.norm(way)
             s = np.cross(way, [0, 1, 0.3]); s /= np.linalg.norm(s); t = np.cross(s, way); L = rnd.uniform(34, 42); w = rnd.uniform(7.5, 9.5)
             v = [p, p + way * L * .5 + s * w, p + way * L * .5 + t * w * .8, p + way * L * .5 - s * w, p + way * L * .5 - t * w * .5, p + way * L]
             n = [-way * .2 + d, s + way * .3, t + way * .3, -s + way * .3, -t, way + d * .5]; n = np.array(n); n /= np.linalg.norm(n, axis=1, keepdims=True)
@@ -117,11 +123,11 @@ def hedgehog(sheet):
             for j in range(4): a, e = 1 + j, 1 + (j + 1) % 4; f += [[0, e, a], [5, a, e]]
             f = np.array(f); v = np.array(v)
             if np.cross(v[f[1][1]] - v[5], v[f[1][2]] - v[5]) @ (v[f[1]].mean(0) - v.mean(0)) < 0: f = f[:, ::-1]
-            out.append((v, n, np.array(uv) / ATLAS, f, 'Body'))
+            out.append((v, n, np.array(uv) / ATLAS, f, 'Ball' if ball else 'Body'))
         return out
     b = Beast('hedgehog', sheet, (1270, 235, 1515, 420), (1270, 700, 1490, 920), 1370, 406,
               (1380, 1.2, [(248, 713), (310, 785), (344, 830), (356, 848), (375, 877), (406, 907)]),
-              [('Root', None, (1370, 406)), ('Body', 'Root', (1368, 350)), ('Head', 'Body', (1405, 348)),
+              [('Root', None, (1370, 406)), ('Body', 'Root', (1368, 350)), ('Head', 'Body', (1405, 348)), ('Ball', 'Body', (1366, 340)),
                ('Hind.L', 'Body', (1342, 372, 30)), ('HFoot.L', 'Hind.L', (1340, 396, 32)), ('Fore.L', 'Body', (1408, 374, 28)), ('FFoot.L', 'Fore.L', (1410, 396, 29))],
               [E('Body', (1362, 342), (64, 52, 62), k=10, paint=lambda b, q, n, c, P: mix(c, np.array([104, 66, 48]) + streaks(P)[:, None], np.maximum(soft(P[:, 1], 22, 34) * soft(-P[:, 2], -42, -30), 0))), E('Head', (1418, 342), (42, 42, 52), k=12),
                C('Head', (1440, 348), 31, (1476, 357), 13, k=12), E('Head', (1491, 356), (8.5, 8.5, 10), k=4), E('Head', (1414, 320, 41), (13, 15, 7), -8, 38, -12, k=4, both=True, paint=ear((224, 178, 138), (222, 142, 112), rim=.55)),
@@ -163,43 +169,60 @@ def fan(shoulder, tip, span, chord, lift, high=30, under=.8):
     return make
 
 
-def songbird(name, dx, mid, rows, eyes, top=0, tone=1.):
+def songbird(name, dx, mid, rows, eyes, top=0, tone=1., coat=None):
     """The three small ones are one body; what differs is the painting. `dx`: how far right of the robin it is drawn; `top`: how much lower its head lies."""
-    X = lambda x: x + dx
+    X = lambda x: x + dx; coat = coat and {'paint': coat}; coat = coat or {}
     leg = lambda b, q, n, c, P: np.array([104, 74, 58.]) + streaks(P, 5)[:, None]
     bill = lambda b, q, n, c, P: np.array([82, 66, 64.]) * (1 + .18 * n[:, 1:2])
     def make(sheet):
         b = Beast(name, sheet, (X(45), 150, X(385), 462), (mid - 118, 600, mid + 118, 920), X(245), 447, (mid, 1.03, rows),
                   [('Root', None, (X(245), 447)), ('Body', 'Root', (X(240), 372)), ('Head', 'Body', (X(268), 285)), ('Tail', 'Body', (X(160), 338)), ('Wing.L', 'Body', (X(262), 300, 66)),
                    ('Fan.L', 'Body', (X(250), 285, 58)), ('FanTip.L', 'Fan.L', (X(250), 285, 118)), ('Leg.L', 'Body', (X(232), 400, 30)), ('Foot.L', 'Leg.L', (X(240), 436, 31))],
-                  [E('Body', (X(262), 332), (76, 80, 79), -16, k=12), E('Body', (X(212), 322), (64, 48, 52), -32, k=26), E('Head', (X(280), 242 + top * .6), (66, 65 - top * .2, 70), k=30), E('Body', (X(300), 300), (48, 50, 58), k=20),
+                  [E('Body', (X(262), 332), (76, 80, 79), -16, k=12, **coat), E('Body', (X(212), 322), (64, 48, 52), -32, k=26, **coat), E('Head', (X(280), 242 + top * .6), (66, 65 - top * .2, 70), k=30, **coat), E('Body', (X(300), 300), (48, 50, 58), k=20, **coat),
                    E('Wing.L', (X(206), 330, 66), (12, 33, 78), -30, 7, 0, k=5, both=True), E('Tail', (X(112), 346), (25, 8.5, 64), -19, k=10),
                    C('Head', (X(338), 241 + top * .7), 12, (X(372), 242 + top * .7), 2, k=4, paint=bill),
                    C('Leg.L', (X(230), 404, 30), 8, (X(238), 430, 31), 5.5, k=6, both=True, paint=leg), C('Foot.L', (X(222), 441, 31), 4.6, (X(272), 441, 31), 5, k=4, both=True, paint=leg), C('Foot.L', (X(240), 441, 31), 5, (X(264), 441, 44), 4.4, k=4, both=True, paint=leg), C('Foot.L', (X(240), 441, 31), 5, (X(264), 441, 18), 4.4, k=4, both=True, paint=leg)],
-                  [{'at': (X(311), 236 + top * .8, 57), 'r': 13, 'out': 56, 'up': 4, 'flat': .5}], .0019, faces=1700, spare=46, more=fan((X(272), 318), (X(122), 378), 140, 78, (52, 290, X(250))), side_eyes=[(X(317 + (-6 if dx == 380 else 0) + (1 if dx == 752 else 0)), eyes[0], 15)], front_eyes=[(x, eyes[1], 15) for x in eyes[2]], front_of=('Head', 'Body'), tone=tone)
+                  [{'at': (X(311), 236 + top * .8, 57), 'r': 13, 'out': 56, 'up': 4, 'flat': .5}], .0019, faces=1700, spare=46, more=fan((X(272), 318), (X(122), 378), 178, 100, (46, 302, X(238))), side_eyes=[(X(317 + (-6 if dx == 380 else 0) + (1 if dx == 752 else 0)), eyes[0], 15)], front_eyes=[(x, eyes[1], 15) for x in eyes[2]], front_of=('Head', 'Body'), tone=tone)
         return b, mv.bird(b)
     return make
 
 
-robin = songbird('robin', 0, 228, [(175, 626), (237, 690), (243, 703), (300, 745), (350, 800), (415, 877), (447, 907)], (236, 690, (183, 270)))
-tit = songbird('tit', 380, 596, [(171, 626), (238, 693), (248, 708), (300, 755), (350, 800), (415, 877), (447, 907)], (238, 693, (556, 634)), 2)
-finch = songbird('finch', 752, 960, [(187, 636), (243, 695), (252, 711), (300, 755), (350, 800), (415, 880), (447, 907)], (243, 695, (914, 1003)), 11, .95)
+# What the drawings don't show, painted on: how a bird looks from behind and from above. P: px, x aside, y up, z forward.
+def breast(b, q, n, c, P):
+    """The robin's back a cooler brown, and its orange up over the brow and round the sides, so that it shows from the game's height."""
+    face = np.linalg.norm((P - [0, 192, 62]) / [66, 62, 52], axis=1); chest = np.linalg.norm((P - [0, 138, 78]) / [74, 58, 62], axis=1)
+    back = np.array([112, 110, 112]) * (c.mean(1) / 105)[:, None]; grey = soft(c[:, 0] - c[:, 2], 15, 40) * (1 - soft(c[:, 0] - c[:, 2], 85, 120))
+    return mix(mix(c, back, .6 * grey), np.array([222, 104, 34]) + streaks(P)[:, None], soft(-np.minimum(face, chest), -1.04, -.94))
+def over(back, cap=None, much=1.):
+    """A plain back from the neck to the tail, and a cap."""
+    def paint(b, q, n, c, P):
+        c = mix(c, np.array(back, float) + streaks(P)[:, None], much * soft(np.maximum(n[:, 1] * 0 - b.normal(P)[:, 2], b.normal(P)[:, 1] - .15), .2, .5) * soft(b.normal(P)[:, 1], -.35, -.05) * soft(-P[:, 1], -192, -178))
+        return c if cap is None else mix(c, np.array(cap, float) + streaks(P, 4)[:, None], soft(P[:, 1] - .25 * (P[:, 2] - 35), 226, 236))
+    return paint
+
+
+robin = songbird('robin', 0, 228, [(175, 626), (237, 690), (243, 703), (300, 745), (350, 800), (415, 877), (447, 907)], (236, 690, (183, 270)), coat=breast)
+tit = songbird('tit', 380, 596, [(171, 626), (238, 693), (248, 708), (300, 755), (350, 800), (415, 877), (447, 907)], (238, 693, (556, 634)), 2, coat=over((96, 128, 146)))
+finch = songbird('finch', 752, 960, [(187, 636), (243, 695), (252, 711), (300, 755), (350, 800), (415, 880), (447, 907)], (243, 695, (914, 1003)), 11, .95, over((150, 128, 116), (104, 84, 76)))
 
 
 def owl(sheet):
+    def discs(b, q, n, c, P):
+        d = np.linalg.norm((np.abs(P) * [1, 0, 0] + P * [0, 1, 1] - [40, 234, 96]) / [50, 54, 60], axis=1)
+        return mix(c, np.array([248, 226, 190]) + streaks(P, 4)[:, None], soft(-d, -1.02, -.9))
     leg = lambda b, q, n, c, P: np.array([146, 96, 58.]) + streaks(P, 5)[:, None]
     b = Beast('owl', sheet, (1195, 105, 1490, 462), (1190, 565, 1480, 920), 1335, 447, (1334, 1., [(121, 580), (212, 676), (240, 705), (280, 748), (410, 878), (447, 907)]),
               [('Root', None, (1335, 447)), ('Body', 'Root', (1332, 380)), ('Head', 'Body', (1345, 272)), ('Tail', 'Body', (1262, 385)), ('Wing.L', 'Body', (1335, 290, 88)),
                ('Fan.L', 'Body', (1320, 290, 74)), ('FanTip.L', 'Fan.L', (1320, 290, 164)), ('Leg.L', 'Body', (1335, 405, 36)), ('Foot.L', 'Leg.L', (1342, 434, 38))],
-              [E('Body', (1346, 335), (86, 86, 96), -12, k=12), E('Body', (1300, 330), (80, 66, 66), -24, k=26), E('Head', (1352, 200), (99, 78, 95), 0, k=18), E('Head', (1392, 218), (86, 64, 68), k=20),
+              [E('Body', (1346, 335), (86, 86, 96), -12, k=12), E('Body', (1300, 330), (80, 66, 66), -24, k=26), E('Head', (1352, 200), (99, 78, 95), 0, k=18, paint=discs), E('Head', (1392, 218), (86, 64, 68), k=20, paint=discs),
                E('Wing.L', (1288, 335, 86), (15, 44, 86), -44, 5, 0, k=5, both=True), E('Tail', (1246, 405), (30, 10, 44), -42, k=8),
                C('Head', (1456, 228), 12, (1467, 244), 8, k=5, paint=leg), C('Head', (1467, 244), 8, (1468, 260), 2.5, k=3, paint=leg),
                C('Leg.L', (1335, 400, 36), 18, (1338, 426, 38), 10, k=8, both=True), C('Foot.L', (1326, 438, 38), 8, (1376, 439, 38), 7, k=5, both=True, paint=leg), C('Foot.L', (1342, 438, 38), 8, (1368, 439, 54), 6.5, k=5, both=True, paint=leg), C('Foot.L', (1342, 438, 38), 8, (1368, 439, 23), 6.5, k=5, both=True, paint=leg)],
-              [{'at': (1443, 212, 42), 'r': 20, 'out': 27, 'up': 3, 'flat': .4, 'rim': (132, 78, 40)}], .0021, faces=2000, spare=46, more=fan((1355, 300), (1225, 395), 190, 120, (70, 292, 1320), 38), side_eyes=[(1421, 212, 27)], front_eyes=[(1291, 676, 25), (1377, 676, 25)], front_of=('Head', 'Body'))
+              [{'at': (1443, 212, 42), 'r': 25, 'out': 27, 'up': 8, 'flat': .4, 'rim': (132, 78, 40)}], .0021, faces=2000, spare=46, more=fan((1355, 300), (1225, 395), 235, 150, (62, 306, 1306), 38), side_eyes=[(1421, 212, 27)], front_eyes=[(1291, 676, 25), (1377, 676, 25)], front_of=('Head', 'Body'))
     return b, mv.bird(b, beat=.5, big=True)
 
 
 TAU = 2 * np.pi
-# name: how it's made, its sheet of drawings, and how much its paint is deepened and strengthened for the game's light (and tinted: the robin's brown back goes as orange as its breast there)
+# name: how it's made, its sheet of drawings, and how much its paint is deepened and strengthened for the game's light (and tinted)
 ALL = {'rabbit': (rabbit, 'furred', (1.35, .85)), 'hare': (hare, 'furred', (1.15, 1.)), 'squirrel': (squirrel, 'furred', (1.3, .95)), 'fox': (fox, 'furred', (1.1, .74)), 'hedgehog': (hedgehog, 'furred', (1.2, 1.)),
-       'robin': (robin, 'feathered', (1.5, .95, (.8, 1., 1.1))), 'tit': (tit, 'feathered', (1.55, 1.15)), 'finch': (finch, 'feathered', (1.7, 1.15)), 'owl': (owl, 'feathered', (1.25, 1.))}
+       'robin': (robin, 'feathered', (1.4, 1., (.92, 1., 1.05))), 'tit': (tit, 'feathered', (1.55, 1.15)), 'finch': (finch, 'feathered', (1.7, 1.15)), 'owl': (owl, 'feathered', (1.1, .85, (.92, 1., 1.)))}

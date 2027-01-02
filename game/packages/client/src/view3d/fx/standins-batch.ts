@@ -326,14 +326,6 @@ export class Batch {
     this.ring(buf, x, y, Math.max(0, r - w / 2), r + w / 2, c, a, c, a, a0, a1);
   }
 
-  /** A shade on the floor out to r, thin in the middle, with a soft rim: where an enemy's blow will land. `a` 1 is as strong as a warning gets. */
-  shade(buf: Buf, x: number, y: number, r: number, c: RGB, a: number): void {
-    a *= hourK(0.45);
-    this.ring(buf, x, y, 0, r - 0.12, c, 0.06 * a, c, 0.15 * a);
-    this.ring(buf, x, y, r - 0.12, r, c, 0.15 * a, c, 0.42 * a);
-    this.ring(buf, x, y, r, r + 0.1, c, 0.42 * a, c, 0);
-  }
-
   /** The front of a wave running out over the floor, now at r: `w` wide, soft on both sides. */
   wave(buf: Buf, x: number, y: number, r: number, w: number, c: RGB, a: number): void {
     a *= hourK();

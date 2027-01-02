@@ -13,7 +13,9 @@ topic: Enemies
 - **Goblins the drum drives on wear no mark.** How they move shows it.
 - The great crossbow's line, the charge's lane and the grabber's line are about half as strong as they were.
 
-Drawn in `game/packages/client/src/view3d/fx/standins.ts` and `goblin-jobs.ts`; `shade` and `wave` in `standins-batch.ts`.
+*Replaced since by [what warns of a blow is part of the blow](2027-01-02-warnings-are-part-of-the-thing.md): the dead knight's wedge, the soft rims, the horn's dial, and the lines of the charge and the grabber.*
+
+Drawn in `game/packages/client/src/view3d/fx/standins.ts` and `goblin-jobs.ts`; `wave` in `standins-batch.ts`.
 
 **Why.** Magne, 2026-12-26, after playing: '"warning" circles for things like flame pots, brute hitting are way too strong. purple for the drummer is too heavy. it should be a very subtle effect. Maybe a sound wave that travels from the drummer. We probably don't need a dedicated effect for enemies that get buffed, it'll be obvious from the movement pattern. I think. I feel like we can remove targeting displays for small enemies.'
 

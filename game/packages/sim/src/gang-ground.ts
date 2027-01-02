@@ -50,9 +50,9 @@ export function ropeSite(w: World, t: number, ix: number, iy: number, jx: number
       if (one.far + two.far < G.least * 2 || (!gap && one.far + two.far < 4)) continue;
       const l = Math.min(one.far, one.rock ? G.half : 3.3) - (one.rock ? G.short : 0), m = Math.min(two.far, two.rock ? G.half : 3.3) - (two.rock ? G.short : 0);
       const ax = cx - uy * l, ay = cy + ux * l, bx = cx + uy * m, by = cy - ux * m;
-      const straight = Math.max(len(ax - ix, ay - iy), len(bx - jx, by - jy)), other = Math.max(len(bx - ix, by - iy), len(ax - jx, ay - jy)), secs = Math.min(straight, other) / Math.max(1, run);
+      const straight = Math.max(len(ax - ix, ay - iy), len(bx - jx, by - jy)), other = Math.max(len(bx - ix, by - iy), len(ax - jx, ay - jy)), secs = Math.min(straight, other) / Math.max(1, run * BODY.pace);
       if (secs > G.late) continue;
-      const score = (gap ? G.gap : one.rock || two.rock ? G.edge : 0) + G.across * ((ux * (x - px) + uy * (y - py)) / pd) + (v > BODY.walkSpeed * 0.4 ? G.goes * ((ux * b.vx[t] + uy * b.vy[t]) / v) : 0) - Math.max(0, secs - G.soon) * G.slow;
+      const score = (gap ? G.gap : one.rock || two.rock ? G.edge : 0) + G.across * ((ux * (x - px) + uy * (y - py)) / pd) + (v > BODY.walkSpeed * BODY.pace * 0.4 ? G.goes * ((ux * b.vx[t] + uy * b.vy[t]) / v) : 0) - Math.max(0, secs - G.soon) * G.slow;
       if (!best || score > best.score + 1e-9) { const turned = other < straight; best = { score, x: cx, y: cy, ax: turned ? bx : ax, ay: turned ? by : ay, bx: turned ? ax : bx, by: turned ? ay : by, gap }; }
     }
   }

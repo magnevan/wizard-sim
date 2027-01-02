@@ -10,7 +10,7 @@ topic: Balance and tuning
 | Follows the number | Keeps its speed |
 |---|---|
 | Walks and runs, of wizards, enemies, bosses, friends and guides | Your spells, and everything they throw or shove |
-| Charges, leaps and grabs: they reach as far and take longer | Blinks, hops and a sword's step in |
+| Charges, leaps and grabs: they reach as far and take longer | Blinks, hops, a sword's step in and a fencer's sidestep |
 | Enemies' arrows, bolts, pots, stones and thrown goblins: as far, in more time | Knockback, and how long a grabber holds you (so it drags you less far) |
 | How fast an enemy turns, behind a shield or to aim a great bow | Wind-ups, a brute's shockwave, rune regen, every other clock |
 

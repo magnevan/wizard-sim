@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { CELL, KIND, MAX_BODIES, MAX_SEATS, inBarrow, inLightRoom, type World } from '@wizard-sim/sim';
 import { optOn } from '../dev-options';
-import { MOOD, MOOD_U, skyOf, type Mood } from '../world/mood';
+import { MOOD, MOOD_U, levelOf, skyOf, type Mood } from '../world/mood';
 import { lookOf } from './places';
 import { FloorLight, type FloorLamp, type LitPlace, type Seen } from './floor-light';
 import type { FxStage } from './fx/stage';
@@ -20,9 +20,9 @@ export const hasPanel = (w: World): boolean => inLightRoom(w) || (!!lookOf(w) &&
 
 /** The light a mood has over the whole place, as the sliders have it: what comes from above with its shadows, and what is everywhere. */
 export function lightRoom(w: World, m: Mood, scene: THREE.Scene, sun: THREE.DirectionalLight): void {
-  const mine = hasPanel(w), k = mine ? TUNE.k : AS_IT_IS, sky = skyOf(scene);
-  sun.intensity = m.sun * MOOD.level * k.above; sun.shadow.intensity = mine && !TUNE.shadows ? 0 : 1 - (m.shadowLift ?? 0);
-  if (sky) sky.intensity = m.hemi * MOOD.level * k.even;
+  const mine = hasPanel(w), k = mine ? TUNE.k : AS_IT_IS, sky = skyOf(scene), level = levelOf(m);
+  sun.intensity = m.sun * level * k.above; sun.shadow.intensity = mine && !TUNE.shadows ? 0 : 1 - (m.shadowLift ?? 0);
+  if (sky) sky.intensity = m.hemi * level * k.even;
 }
 
 /** What somebody has done with the panel: lamps put down (sim u), and whether one goes round the light room's pillars. */
@@ -59,8 +59,10 @@ export function lampSpot(w: World, x: number, y: number): [number, number] | und
 const ROAM = { x: 6, y: -8.5, rx: 9.5, ry: 4.5, round: 14, color: 0xffe2b0, up: 1.5 };
 /** What a lamp somebody puts there gives to the floor plan: more than the barrow's own, which stand against a wall that throws their light back. */
 const PUT = 50;
+/** How fast lamplight on a wall fades away from the height its lamps hang at (mood.ts mdLampUp). */
+const FADES = 0.25;
 /** What is carried and cast gives to the floor plan, and the share of a spell's light that its own point light keeps then. */
-const CARRIED = 5, SPELL = 1.7, KEPT = 0.35;
+const CARRIED = 5, SPELL = 1.1, KEPT = 0.35;
 /** A body stops light with this share of its radius, and at most so much, u: what it's drawn with looks the light up 0.4 u off its middle (mood.ts), which has to lie outside. */
 const TALL = 3, STOPS = 0.8, STOPS_MOST = 0.34;
 
@@ -76,7 +78,7 @@ export class IndoorLight {
   held = false;
 
   /** `halves`: half of the work in each picture, for cards that may be weak. */
-  constructor(private readonly scene: THREE.Object3D, stage: FxStage, private readonly lights: SpellLights, private readonly halves = false) {
+  constructor(private readonly scene: THREE.Object3D, private readonly stage: FxStage, private readonly lights: SpellLights, private readonly halves = false) {
     stage.before.add(this.before);
   }
 
@@ -101,6 +103,7 @@ export class IndoorLight {
       if (this.of) TUNE.lamps.length = 0;
       this.floor?.dispose(); this.floor = new FloorLight(...place.size, place.solid); this.of = place.of;
     }
+    MOOD_U.mdLampUp.value.set(ground(w.starts[0][0], w.starts[0][1]).y + (place.hang ?? 0), place.hang ? FADES : 0);
     own = inBarrow(w) ? undefined : place;
     const [ox, oz] = (this.corner = place.corner), [fx, fy] = place.from; this.seen = seen && { ...seen, x: seen.x - ox, top: seen.top - oz, bottom: seen.bottom - oz + TALL };
     const put = (x: number, y: number, color: THREE.Color, r = 0.3): void => { this.lamps.push({ x: x - fx, y: y - fy, r, color }); };
@@ -114,7 +117,7 @@ export class IndoorLight {
       put(x, y, new THREE.Color(ROAM.color).multiplyScalar(PUT * k.put));
     }
     this.show(stand, ground);
-    for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.seats.active[s]) { const [x, y] = at(s); put(x, y, new THREE.Color(0xffc890).multiplyScalar(CARRIED * k.wizards)); }
+    for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.seats.active[s]) { const [x, y] = at(s); put(x, y, new THREE.Color(0xffc890).multiplyScalar(CARRIED * k.wizards * MOOD.carryK)); }
     // (a wizard's own light stands for them, and stops the others' as well)
     const b = w.bodies; this.bodies = [];
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.hp[i] > 0) { const [x, y] = at(i); this.bodies.push([x - fx, y - fy, Math.min(STOPS_MOST, b.r[i] * STOPS)]); }
@@ -138,6 +141,7 @@ export class IndoorLight {
     });
   }
 
+  dispose(): void { this.off(); this.stage.before.delete(this.before); this.floor?.dispose(); this.floor = null; }
   off(): void {
     if (!this.on) return;
     this.on = false; this.lights.share = this.lights.spells = 1; this.shown.removeFromParent();

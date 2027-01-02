@@ -19,6 +19,8 @@ export interface LitPlace {
   solid(x: number, y: number): boolean;
   /** Its corner in the world (sim u), and as drawn (scene x and z). */
   readonly from: readonly [number, number]; readonly corner: readonly [number, number];
+  /** How high its lamps hang, u, when their light on a wall is to fade above and below them; none: it stands as high as the wall. */
+  readonly hang?: number;
   /** Its lamps, for the asker to change, and what is shut: middle and half size. */
   lamps(): FloorLamp[]; shut(): [number, number, number, number][];
 }

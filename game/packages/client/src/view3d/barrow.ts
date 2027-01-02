@@ -14,7 +14,7 @@ import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 const LIGHTS = 0.6, FALLS = 0.28, SINKS = 1.1, TOPPLES = 0.45;
 const ROOMS = Object.keys(BARROW_ROOMS) as BarrowRoom[];
 /** What a lamp gives to the floor plan. */
-const LAMPLIGHT = { color: 0xffa058, k: 16 };
+const LAMPLIGHT = { color: 0xffa85c, k: 7 };
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** The room a point is in, or nearest to. */
@@ -102,7 +102,7 @@ export class BarrowView {
   corner(w: World): [number, number] { return [this.group.position.x - w.def.w / 2, this.group.position.z - w.def.h / 2]; }
   lit(w: World): LitPlace {
     const { w: wide, h: deep, terrain } = w.def;
-    return { of: this, size: [wide, deep], solid: (x, y) => (terrain[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? '#') === '#', from: [-wide / 2, -deep / 2], corner: this.corner(w), lamps: () => this.lamps(w), shut: () => this.shutDoors(w) };
+    return { of: this, size: [wide, deep], solid: (x, y) => (terrain[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? '#') === '#', from: [-wide / 2, -deep / 2], corner: this.corner(w), hang: 2.2, lamps: () => this.lamps(w), shut: () => this.shutDoors(w) };
   }
   lamps(w: World): FloorLamp[] { return this.flames.flatMap((f) => { const k = this.rooms.find((r) => r.of === f.of)!.k; return k > 0 ? [{ x: f.x + w.def.w / 2, y: f.y + w.def.h / 2, r: 0.3, color: new THREE.Color(LAMPLIGHT.color).multiplyScalar(LAMPLIGHT.k * k) }] : []; }); }
   /** Each as its middle and half its size. */

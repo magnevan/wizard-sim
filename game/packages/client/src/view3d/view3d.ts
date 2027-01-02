@@ -769,6 +769,7 @@ export class View3D implements GameView {
     this.barrow?.dispose();
     this.lobby?.dispose();
     this.places?.dispose();
+    this.indoorLight?.dispose();
     this.bodies.dispose();
     this.kit.dispose();
     this.ground.dispose();
@@ -1144,10 +1145,10 @@ export class View3D implements GameView {
       for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && w.seats.active[s]) on.push(ground(...this.drawnAt(w, s, alpha)).clone());
       this.spells.lights.carried(on, MOOD.carryK);
     }
-    // the same in a mood that has lights for it, a little over the head
+    // the same in a mood that has lights for it, a little over the head (under a roof it's on the floor plan: indoor-light.ts)
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
-      l.intensity = on ? this.mood.carry * MOOD.carryK : 0;
+      l.intensity = on && !underRoof(w) ? this.mood.carry * MOOD.carryK : 0;
       if (on) { const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y); l.position.set(p.x, p.y + WIZ_H + 0.4, p.z); }
     }
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)

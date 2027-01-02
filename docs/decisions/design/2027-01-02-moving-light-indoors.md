@@ -8,6 +8,8 @@ source: "project thread, 2027-01-02: the user picked \"3, radiance cascades, ind
 
 **Decision.** In the barrow and in every fight with a place of its own, light comes from what gives it: lamps, fires, spells and a small light round each wizard. Walls, pillars, shut doors and everybody stop it. A fire spray lights the near side of a pillar and leaves the far side dark, and an enemy in front of a lamp throws a shadow at you. Outdoors stays as it was.
 
+**In the barrow** the lamps are kept low and a pale light from above is strong, since bones and a floor in the same warm light run together; and lamplight on its walls fades above and below the lamp.
+
 **Why.** The user tried it beside lamplight worked out once, where "pillars and people are not casting shadows" from a light that moves, and saw that difference first. Indoors has graphics time to spare, outdoors hasn't: "We might be able to fit this type of lighting indoor but not outdoor."
 
 **What it costs.** About 2 ms a picture on the user's laptop, in a fight that takes 11 at most there, where 60 pictures a second allow 16.7.

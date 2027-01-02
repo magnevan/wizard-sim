@@ -5,7 +5,7 @@ topic: Visuals and deaths
 ---
 # Spells light the ground at night
 
-**Decision.** Magne, 2027-01-02: "when I change the time to nighttime, the lighting looks quite bad. It didn't seem like my spells shed any light, so everything was just super dark in the wild." From nightfall on, a spell's light is seven times as strong and reaches 2.6 times as far as by day, and a beam throws light along its whole length (`NIGHT_LIGHT` in `view3d/fx/lights.ts`). By day, at dusk and under a roof nothing changes. How dark the night itself is stays as it was: [the wizards carry a light](2027-01-02-wizards-carry-a-light-by-night.md) instead.
+**Decision.** Magne, 2027-01-02: "when I change the time to nighttime, the lighting looks quite bad. It didn't seem like my spells shed any light, so everything was just super dark in the wild." From nightfall on, a spell's light is seven times as strong and reaches 2.6 times as far as by day, and a beam throws light along its whole length (`NIGHT_LIGHT` in `view3d/fx/lights.ts`). By day and at dusk nothing changes; under a roof see [moving light indoors](2027-01-02-moving-light-indoors.md). How dark the night itself is stays as it was: [the wizards carry a light](2027-01-02-wizards-carry-a-light-by-night.md) instead.
 
 **What was wrong.** The lights were there, but two things hid them:
 

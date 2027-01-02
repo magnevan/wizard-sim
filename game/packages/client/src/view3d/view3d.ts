@@ -148,7 +148,7 @@ import { foeModels } from './bodies-track';
 import { foesAhead } from './foes-ahead';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
-import { type FxStage, lightsOf, setGrade } from './fx/stage';
+import { type FxStage, lightsOf, picturesIn, setGrade } from './fx/stage';
 import { WearyLook } from './weary-look';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
@@ -615,6 +615,7 @@ export class View3D implements GameView {
    * and their glows, the carried lights. Run at each scene's load; a change of mood recompiles the lit materials.
    */
   setMood(): void {
+    this.far.dress();   // (its bakes leave out what draws no colour)
     const m = this.setLight(this.kit.name);
     this.setShadowSize(this.shadowAsk);
     setWaterColours(m.water);
@@ -1338,7 +1339,8 @@ export class View3D implements GameView {
     if (stage.hold && !this.busy && this.far.working) {
       prof.begin('far shaders');
       let lights: THREE.Object3D[] | null = null;
-      this.far.frame(real, { compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= this.lightsNow())), busy: !!this.newcomers?.compiling });
+      this.far.frame(real, { compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= this.lightsNow())), busy: !!this.newcomers?.compiling,
+        pictures: (m) => picturesIn(this.renderer, m), upload: (t) => this.renderer.initTexture(t) });
       prof.end();
     }
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);

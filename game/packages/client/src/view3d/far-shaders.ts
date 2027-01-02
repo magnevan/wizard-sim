@@ -19,6 +19,10 @@ const BUDGET_MS = 2;
 export interface FarHost {
   /** Hand over the programs `mesh` will be drawn with, and give them back. */
   compile(mesh: THREE.Mesh): readonly Prog[];
+  /** The pictures it reads, once that is done. */
+  pictures(mesh: THREE.Mesh): readonly THREE.Texture[];
+  /** Send a picture to the graphics card: nothing is done for one that is there. */
+  upload(t: THREE.Texture): void;
   /** Somebody new waits for the driver: nothing more is handed over until they are through. */
   busy: boolean;
 }
@@ -54,15 +58,17 @@ export class FarShaders {
   private queue: THREE.Mesh[] = [];
   private out: { progs: readonly Prog[]; at: number }[] = [];
   private unmet = new Set<Prog>();
+  private pictures = new Set<THREE.Texture>();
+  private sent = new WeakSet<THREE.Texture>();
   /** What those in PLAIN wear otherwise. */
   private own = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   /** Meshes whose programs are still to be made, or being made. */
   get left(): number { return this.queue.length + this.out.length; }
 
   /** Whether frame() still has something to do. */
-  get working(): boolean { return this.left > 0 || this.unmet.size > 0 || this.own.size > 0; }
+  get working(): boolean { return this.left > 0 || this.unmet.size > 0 || this.pictures.size > 0 || this.own.size > 0; }
 
-  clear(): void { this.queue = []; this.out = []; this.unmet.clear(); this.dress(); }
+  clear(): void { this.queue = []; this.out = []; this.unmet.clear(); this.pictures.clear(); this.dress(); }
 
   /** Their own materials back on those in PLAIN: before the first frame anyone sees. */
   dress(): void {
@@ -104,9 +110,12 @@ export class FarShaders {
       return false;
     });
     if (host.busy) return;
+    const [t] = this.pictures;
+    if (t) { this.pictures.delete(t); this.sent.add(t); host.upload(t); return; }   // (one a frame: each may take a few ms)
     for (const until = clock() + BUDGET_MS; this.queue.length && this.out.reduce((n, j) => n + j.progs.length, 0) < AT_ONCE && clock() < until;) {
-      const made = host.compile(this.queue.shift()!), progs = made.filter((p) => !p.isReady());
+      const mesh = this.queue.shift()!, made = host.compile(mesh), progs = made.filter((p) => !p.isReady());
       for (const p of made) this.unmet.add(p);
+      for (const x of host.pictures(mesh)) if (!this.sent.has(x)) this.pictures.add(x);
       if (progs.length) this.out.push({ progs, at: now });
     }
     // three asks a program for its inputs at its first draw, which waits for all the driver has in hand: asked here, one a frame, with nothing in

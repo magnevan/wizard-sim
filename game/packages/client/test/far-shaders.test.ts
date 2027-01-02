@@ -1,5 +1,5 @@
 /** What stands far from the start gets its shaders in play (view3d/far-shaders.ts). */
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, type Material } from 'three';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Texture, type Material } from 'three';
 import { describe, expect, test } from 'vitest';
 import { batchKit } from '../src/view3d/kit-batch';
 import { FarShaders, NEAR, edgeFrom, type FarHost } from '../src/view3d/far-shaders';
@@ -8,9 +8,10 @@ const box = new BoxGeometry(2, 2, 2);
 function at(x: number, mat: Material = new MeshStandardMaterial()): Mesh { const m = new Mesh(box, mat); m.position.x = x; m.updateMatrixWorld(true); return m; }
 function rig(...meshes: Mesh[]) {
   const world = new Group().add(...meshes), far = new FarShaders(), ready = new Set<unknown>(), made: Mesh[] = [], met: Mesh[] = [];
-  const host: FarHost = { busy: false, compile: (m) => { made.push(m); return [{ isReady: () => ready.has(m.material), program: {}, getUniforms: () => met.push(m) } as never]; } };
+  const sheet = new Texture(), sent: Texture[] = [];
+  const host: FarHost = { busy: false, pictures: () => [sheet], upload: (t) => { sent.push(t); }, compile: (m) => { made.push(m); return [{ isReady: () => ready.has(m.material), program: {}, getUniforms: () => met.push(m) } as never]; } };
   let now = 0;
-  return { world, far, ready, made, met, host, frames: (n = 1, ms = 16) => { for (let i = 0; i < n; i++) far.frame(now += ms, host, () => 0); } };
+  return { world, far, ready, made, met, sent, host, frames: (n = 1, ms = 16) => { for (let i = 0; i < n; i++) far.frame(now += ms, host, () => 0); } };
 }
 
 describe('far shaders', () => {
@@ -31,7 +32,7 @@ describe('far shaders', () => {
   test('the nearest go first, four at a time, then the same materials on other shapes; their inputs are asked once none is in hand', () => {
     const shared = new MeshStandardMaterial(), ms = [at(600), at(200, shared), at(300), at(400), at(500), at(210, shared), at(220, shared)];
     (ms[5].geometry = box.clone()).deleteAttribute('uv');
-    const { world, far, ready, made, met, frames } = rig(...ms);
+    const { world, far, ready, made, met, sent, frames } = rig(...ms);
     far.split(world, [[0, 0]]); frames(3);
     expect(made).toEqual([ms[1], ms[2], ms[3], ms[4]]);
     ready.add(ms[2].material); frames(3);
@@ -42,6 +43,7 @@ describe('far shaders', () => {
     expect(made.at(-1)).toBe(ms[5]);
     expect(far.left).toBe(0);
     frames(9);
+    expect(sent).toHaveLength(1);   // (the picture they all read)
     expect(met).toHaveLength(6);
     expect(far.working).toBe(false);
   });

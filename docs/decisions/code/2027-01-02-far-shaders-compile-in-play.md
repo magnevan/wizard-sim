@@ -14,6 +14,8 @@ Three kinds of mesh need more than their distance:
 - **The fader's stand-ins** for cut pieces (`fade.ts` `warm`) are as far off as the nearest piece they stand for.
 - **Floors during the build** are handed over before there is a world on a page's first load. There the room's start spots are a guess (`main3d.ts`); for a named start or a journey gone on with, every floor goes early, as before. A wrong guess only costs time.
 
+The pictures a far piece reads go to the graphics card after its shader, one a frame.
+
 Distance goes by mesh, not by material: a near mesh gets its material's program whatever else wears it, and the same material on another shape far away may need a program of its own.
 
 Nothing is hidden meanwhile. A piece that comes into view before its turn is drawn at once and the page waits for its shader, at most as long as the loading screen would have.

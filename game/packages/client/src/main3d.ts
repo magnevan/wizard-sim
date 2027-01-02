@@ -137,7 +137,7 @@ async function boot(): Promise<void> {
   const impactOpt = () => { view.spells.arcane.impact = opt('impact') === 'b' ? 'b' : 'a'; };
   impactOpt(); onOption('impact', impactOpt);
   // (where a start of another kind puts them isn't known yet)
-  const likely = () => { const def = opt('at') || journeyIn(room) ? undefined : ROOMS[room]; return (def?.starts ?? []).map(([x, y]) => ({ x: x + def!.w / 2, y: y + def!.h / 2 })); };
+  const likely = () => { const def = opt('at') || journeyIn(room) || !roomLoaded(room) ? undefined : ROOMS[room]; return (def?.starts ?? []).map(([x, y]) => ({ x: x + def!.w / 2, y: y + def!.h / 2 })); };
   await view.load(sceneOf(room) ?? 'court', likely);
   await roomReady;
   loadTiming.enter('start');

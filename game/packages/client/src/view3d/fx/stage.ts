@@ -206,6 +206,12 @@ const HAND_OUT = 24, HAND_MS = 25, HAND_ASK = 8, HAND_WAIT = 500, HAND_MATS = 4;
 /** The program three last compiled for a material. */
 const wornProgram = (renderer: THREE.WebGLRenderer, m: THREE.Material): unknown => (renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram;
 
+/** The pictures the programs of `mesh`, already made, read: its materials' own and those put into their shaders. */
+export function picturesIn(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh): THREE.Texture[] {
+  return [mesh.material].flat().flatMap((m) => [...Object.values(m), ...Object.values((renderer.properties.get(m) as { uniforms?: Record<string, THREE.IUniform> }).uniforms ?? {}).map((u) => u?.value)])
+    .filter((v): v is THREE.Texture => !!(v as THREE.Texture | null)?.isTexture && !(v as THREE.Texture).isRenderTargetTexture && !!(v as THREE.Texture).image);
+}
+
 /** The lights that shine in a scene now. */
 export function lightsOf(scene: THREE.Object3D): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];

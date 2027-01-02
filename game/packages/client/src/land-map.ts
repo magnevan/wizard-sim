@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, crowdOwes, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, plainOver, taleEnded, taleOf, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type StopNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, crowdOwes, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, plainOver, plainTeller, taleEnded, taleOf, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type StopNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -204,7 +204,7 @@ export function placesOn(w: World): PlaceOn[] {
   // (and in the same way the wedding, once King Sverre is dead: it was all for that, and nobody had found it)
   const home = taleEnded(w) ? STOPS.findIndex((s) => (s.id === 'calm-back' || s.id === 'calm-wedding') && !!markerOf(w.def, s.at) && !crowdDone(w, s.id)) : -1;
   // (in the same way the village, on a land whose trouble has no story, once that is over: they have something for the party)
-  const thanks = plainOver(w) ? STOPS.findIndex((s) => (s.id === 'calm' || s.id === 'calm2' || HOUSES.includes(s.id)) && !!markerOf(w.def, s.at) && crowdOwes(w, s.id)) : -1;
+  const teller = plainOver(w) ? plainTeller(w) : undefined, thanks = teller && crowdOwes(w, teller) ? STOPS.findIndex((s) => s.id === teller) : -1;
   // (and no tick for those who left by themselves with the story's end, whom the party never met; a village they left is only a village again)
   const gone = (s: StopNow): boolean => s.phase === STOP_PHASE.won && !s.met && s.spot < 0 && taleEnded(w) && !!taleOf(w)?.over.includes(s.id);
   const freed = (s: StopNow): boolean => gone(s) && HOUSES.includes(s.id);

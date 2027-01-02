@@ -30,7 +30,7 @@ import { justGaveUp } from './sledge';
 import { spawnAlly } from './spawn';
 import { deerNow } from './stag';
 import { walkHush, walking } from './stag-walk';
-import { STOPS, STOP_PHASE, STOP_SLOTS, castFor, dealt } from './trip-stops';
+import { STOPS, STOP_MET, STOP_PHASE, STOP_SLOTS, castFor, dealt } from './trip-stops';
 import { GOT_AWAY, STOP_WORDS } from './stop-words';
 import { atan2Turns } from './trig';
 import { workAdd } from './work';
@@ -445,20 +445,21 @@ export const CROWDS: readonly Crowd[] = [
     words: ['It always came up before. But I never looked!', 'Should we sing? No. No singing.', "I can bake again on Monday. If there is a Monday."],
   },
 ];
-/** What a village says once its land's trouble is over, where that has no story (folk.ts plainOver), by where it came from; those freed from it only when they have been for a while. */
+/** What that village gives for it. */
 const WELL_OVER: Saying = { by: O, text: 'We all put something in. Take it, before somebody changes their mind.', secs: 4, does: D.gives, gives: [['coin', 10], ['provisions', 1]] };
+/** What the village that tells of it (plainTeller) says once its land's trouble is over, where that has no story (folk.ts plainOver), by where it came from. The land's other villages have only its words in passing. */
 const PLAIN_AFTER: Readonly<Record<string, Pick<Crowd, 'first' | 'tells' | 'gift' | 'words'>>> = {
   camp: {
     first: [[{ by: A, text: "Their camp's empty. I went and looked. They'd left the kettle on.", secs: 4.2 }, { by: O, text: "I'm going to leave my door open tonight. Only a bit.", secs: 3.6 }]],
-    tells: [], gift: [WELL_OVER], words: ["If you see one of them, he's only lost.", "I've got their kettle. It's a good kettle.", 'My sister came by. She walked. On the road!', 'I still lock the hens in. Foxes.'],
+    tells: [], gift: [WELL_OVER], words: ["If you see one of them, he's only lost.", "I've got their kettle. It's a good kettle.", 'My sister can come by now. She can walk. On the road!', 'I still lock the hens in. Foxes.'],
   },
   barrow: {
-    first: [[{ by: A, text: "There's no light at the old stones any more. I sat up to see.", secs: 4 }, { by: O, text: "They're staying down. We can stop piling stones on everybody.", secs: 4 }]],
-    tells: [], gift: [WELL_OVER], words: ["I said good night to my father. He didn't answer. That's how I like it.", "It's only dark at night now. Nothing else.", 'We can bury people there again. I suppose that is good news.', "We've put the spades away."],
+    first: [[{ by: A, text: "There's no light at the old stones any more. I can see them from my loft.", secs: 4 }, { by: O, text: "They're staying down. We can stop piling stones on everybody.", secs: 4 }]],
+    tells: [], gift: [WELL_OVER], words: ["I said hello to my father's grave. He didn't answer. That's how I like it.", 'Tonight it will only be dark. Nothing else.', 'We can bury people there again. I suppose that is good news.', "We've put the spades away."],
   },
   dig: {
     first: [[{ by: A, text: "They've stopped digging. You don't notice a noise like that until it stops.", secs: 4.4 }, { by: O, text: "Somebody will have to fill that hole in. It won't be me.", secs: 3.6 }]],
-    tells: [], gift: [WELL_OVER], words: ['They left forty spades. Do you need a spade?', "The sun came up without any help this morning.", 'I slept until it was light.', 'My brother came home. He wants to sing at supper. We said no.'],
+    tells: [], gift: [WELL_OVER], words: ['They left forty spades. Do you need a spade?', "The sun will come up without any help. It always did.", "Tomorrow I'll sleep until it's light.", "My brother is coming home. He'll want to sing at supper. We'll say no."],
   },
 };
 /** What the goblins say who stand by somebody else's gate: his words are his. */
@@ -559,10 +560,13 @@ const each = (w: World, g: number, f: (n: number, i: number) => void): void => {
 
 /** How far the land has got, as taleStage has it, also where it has no story. */
 const landStage = (w: World): number => (plainOver(w) ? 2 : taleStage(w));
-/** Crowd g as this land has it now: with its story's words for how far it has got (`stage`: landStage). `moves`: as it would be if it got that far now. */
-function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1, moves = false): Crowd {
+/** The village that tells of the end on a land without a story: one that was at peace all along, or else the one that had it worst, once it is free and has told of that. */
+const TELLERS = ['calm', 'calm2', 'village', 'besieged', 'taken'] as const;
+export const plainTeller = (w: World): string | undefined => TELLERS.find((id) => marker(w, STOPS[STOPS.findIndex((s) => s.id === id)].at));
+/** Crowd g as this land has it now: with its story's words for how far it has got (`stage`: landStage). */
+function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1): Crowd {
   const { c } = LIST[g], tale = taleOf(w);
-  if (!tale) { const over = stage === 2 && (c.calm || w.folk!.crowd[at(g, S.again)] || moves) && !c.cast && !c.leaves ? PLAIN_AFTER[plainCause(w) ?? ''] : undefined; return over ? { ...c, ...over, glad: undefined } : c; }
+  if (!tale) { const over = stage === 2 && !c.cast && !c.leaves ? PLAIN_AFTER[plainCause(w) ?? ''] : undefined; return !over ? c : plainTeller(w) === c.id ? { ...c, ...over, glad: undefined } : { ...c, words: over.words, glad: undefined }; }
   if (tale.done && c.id === tale.done.id && (barnBeaten(w) || sunRose(w))) return { ...c, ...tale.done.told };
   const told = stage === 2 ? tale.after[c.id] : (stage === 1 && tale.turns?.told[c.id]) || tale.before[c.id];
   return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.hands && { hands: { ...told.hands, does: D.gives } }), ...(told.words && { glad: undefined }) } : c;
@@ -582,8 +586,8 @@ function newsOf(w: World): string[] {
   for (let k = 0; k < STOPS.length; k++) {
     const news = STOP_WORDS[STOPS[k].id]?.news;
     if (!news || !marker(w, STOPS[k].at)) continue;
-    if (STOPS[k].id === 'carried' && haulPhase(w) === HAUL_PHASE.gone) out.push(GOT_AWAY.news); // (the slots: trip.ts SS phase and met)
-    else if (st[k * STOP_SLOTS] === STOP_PHASE.won && st[k * STOP_SLOTS + 7]) out.push(news);
+    if (STOPS[k].id === 'carried' && haulPhase(w) === HAUL_PHASE.gone) out.push(GOT_AWAY.news); // (the first slot: trip.ts SS.phase)
+    else if (st[k * STOP_SLOTS] === STOP_PHASE.won && st[k * STOP_SLOTS + STOP_MET]) out.push(news);
   }
   return out;
 }
@@ -921,9 +925,11 @@ export function tickCrowds(w: World, road: Road): void {
     f[at(g, S.t)]++;
     each(w, g, (n) => { f[of(g, n, Q.t)]++; });
     const stage = landStage(w) + 1;
-    if (ph <= P.caught) f[at(g, S.stage)] = stage;
-    else if (ph === P.lives && f[at(g, S.stage)] !== stage) { // (the story has moved on: if that gives them something new to say, they say it)
-      const was = crowdNow(w, g).first, now = crowdNow(w, g, stage - 1, true).first;
+    // (a village freed after the land's trouble is over, where that has no story, tells of its own first: as far as that, nothing has changed yet)
+    const plain = !taleOf(w) && !c.calm;
+    if (ph <= P.caught) f[at(g, S.stage)] = plain ? 1 : stage;
+    else if (ph === P.lives && f[at(g, S.stage)] !== stage && !(plain && f[at(g, S.owes)])) { // (the story has moved on: if that gives them something new to say, they say it)
+      const was = crowdNow(w, g).first, now = crowdNow(w, g, stage - 1).first;
       f[at(g, S.stage)] = stage;
       if (now !== c.first && now !== was) { if (!f[at(g, S.owes)]) f[at(g, S.again)] = 1; f[at(g, S.owes)] = 1; f[at(g, S.said)] = 0; f[at(g, S.told)] = trouble(w, k, crowdNow(w, g).tells, road); }
     }

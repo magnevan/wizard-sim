@@ -149,6 +149,22 @@ describe('running from enemies', () => {
     } finally { HUNT.block = was; }
   });
 
+  it('small ones who surround don\'t run off from a wizard who flees and then turns towards them, hasted or not', () => {
+    const was = HUNT.block, walk = BODY.walkSpeed; HUNT.block = 12;
+    try {
+      for (const pace of [walk, walk * 2]) {
+        BODY.walkSpeed = pace;
+        const w = field('foes', ARCH.swarmer, [...ring(8, 1.5), ...ring(8, 3)].map(([x, y]) => [x - 9, y])), b = w.bodies; let away = 0, n = 0;
+        for (let k = 0; k < 600; k++) { // (1.3 s off, then 0.7 s back at a slant)
+          go(w, k % 120 < 78 ? 0 : 0.3, 1);
+          if (k % 120 < 84) continue;
+          for (let q = MAX_SEATS; q < MAX_SEATS + 16; q++) { const dx = b.x[q] - b.x[0], dy = b.y[q] - b.y[0], u = Math.hypot(b.vx[q], b.vy[q]); n++; if (u > 2 && b.vx[q] * dx + b.vy[q] * dy > 0.2 * u * Math.hypot(dx, dy)) away++; }
+        }
+        expect(away / n, `share who run away at ${pace} u/s`).toBeLessThan(0.08);
+      }
+    } finally { HUNT.block = was; BODY.walkSpeed = walk; }
+  });
+
   it('a ring round a wizard with rock on one side leaves that side out', () => {
     const w = field('foes', ARCH.swarmer, [[9, 9]]); w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, [2, -8, 2, 8]] }); // (a long wall to the right of the middle)
     w.bodies.x[0] = w.bodies.y[0] = 0; lookRound(w, 0);

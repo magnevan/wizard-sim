@@ -4,7 +4,7 @@
  * prompt (prompt-panel.ts). view3d/hud3d.ts hands them on.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, EL, bindMax, blinkLocked, blinkSlowed, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardDown, guardSize, FRONT, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, EL, bindMax, blinkLocked, blinkSlowed, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardDown, guardSize, paidShield, FRONT, SHIELD, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import type { DeviceInfo } from './device-panel';
@@ -194,7 +194,7 @@ export class HudCore {
       const whole = ((ARMS.hp as Record<string, number>)[name] || 70) * guardSize(w, i);
       // one that is beaten down fills with grey up to the half it comes back with
       const down = guardDown(w, i);
-      out.guard = { el: GE, k: Math.max(0, Math.min(1, down ? 0.5 * (1 - s.guardCd[i] / T(FRONT.back)) : s.guardHp[i] / whole)), down };
+      out.guard = { el: GE, k: Math.max(0, Math.min(1, paidShield(w, i) ? (down ? s.conc[i] / SHIELD.rises : 1) : down ? 0.5 * (1 - s.guardCd[i] / T(FRONT.back)) : s.guardHp[i] / whole)), down };
     }
     if (spec || t - this.lastCastAt < 1.0) {
       out.mode = spec ? 'cast' : 'fade';

@@ -6,7 +6,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 
 | Flag | What it does |
 | --- | --- |
-| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `charge` in with a Blink that hits whoever it lands among |
+| `--skills` | Levels from `SKILLS`: `best`, `master`, `expert`, `player`, `one` (`player` with a single attack), `good`, `fair`, `new`; or a pilot of the bench, such as `person`. `master+front` is a level made to play one way (`STYLES`): `kite` from afar, `front` among them, `sword` the same and swinging on, `charge` in with a Blink that hits whoever it lands among |
 | `--secs 420` | When a fight is given up as unfinished (180 if left out). Raise it for slow wizards and long fights, or unfinished fights look like lost ones |
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--made fight.json,...` | Fights in no list, as the game master writes them ([how](../../../.claude/skills/game-master/fights.md)), instead of `--fights`. Says what is wrong with one that can't be played |
@@ -14,7 +14,7 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 | `--trial new-combat` | Plays by the rules of a trial (`packages/client/src/trial-rules.ts`) |
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |
-| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way |
+| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way, and `{"shield":"SE"}` holds a guard up before whoever is near |
 | `--rules '{"STRUCT.hasteMult":1.5}'` | Plays by other numbers for this run: any in a table of `packages/sim/src/config.ts` by its path, an enemy's as `ARCHETYPES.dead-knight.charge.damage`, `runes` for how many of each element the wizard has (Sigil and Shield stay), `tough` for times everybody's health. With `--tape` only numbers that Tune has: the recording keeps those and plays by them. |
 | `--film folder` | Writes a film of each fight ([storyboards](../fights/README.md)), and a page that plays the first try of each side by side: serve the folder and open it |
 | `--tape folder` | Writes a recording of each fight, which `npm run recording` makes into a page that draws it as the game does, and `replayLeg` (`packages/client/src/match-replay.ts`) plays again exactly on the same build |

@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CAMPING, CASTERS, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, FRONT, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
+import { ARMS, BODY, CAMPAIGN, CAMPING, CASTERS, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, FRONT, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SHIELD, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -103,6 +103,10 @@ table('front', 'Fighting up close', T(FRONT), ['any'], [0, 2, 1]);
 table('front', 'Fighting up close', T(FRONT), ['infuse'], [0, 1, 0.05]);
 table('front', 'Fighting up close', T(FRONT), ['floors', 'back', 'mend', 'step', 'leapBack', 'leapRest'], [0, 20, 0.5]);
 table('front', 'Fighting up close', T(FRONT), ['feel', 'chain'], [0, 1, 1]);
+table('front', 'Fighting up close', T(FRONT), ['pays'], [0, 2, 0.05]);
+table('shield', 'Fighting up close', T(SHIELD), ['blows', 'shots', 'walk'], [0, 1, 0.05]);
+table('shield', 'Fighting up close', T(SHIELD), ['half'], [0.05, 0.5, 0.01]);
+table('shield', 'Fighting up close', T(SHIELD), ['gives', 'falls', 'rises'], [0, 100, 0.5]);
 table('body', 'Bodies', T(BODY));
 table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate'));
 table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);

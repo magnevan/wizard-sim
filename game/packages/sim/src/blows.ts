@@ -51,6 +51,8 @@ export interface Blow {
   lead?: number;
   /** What the elements land at, in place of `scale` and the payload's own factor. */
   power?: number;
+  /** No move for the view, and nothing for the shield: a part of a blow that has told both. */
+  quiet?: boolean;
   /** Told of every enemy it harmed. */
   each?: (i: number) => void;
 }
@@ -127,12 +129,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (FRONT.mend && src < MAX_SEATS && strikes && dealt > 0 && b.team[i] !== b.team[src]) mendGuard(w, src, FRONT.mend);
     hitEvent(w, i, dealt, o.look, src);
   }
-  if (landed && src < MAX_SEATS && !o.arc) shieldGives(w, src); // (once, however many it met; a Sweep, which comes slice by slice, gives nothing)
+  if (landed && src < MAX_SEATS && !o.arc && !o.quiet) shieldGives(w, src); // (once, however many it met; a Sweep, which comes slice by slice, gives nothing)
   // its elements reach the harbor's two sources too
   if (o.p && w.ice) castOnCore(w, o.p.counts, o.p.at, (px, py) => (o.arc ? inArc(x, y, face, o.arc, o.reach, px, py, 0) : inCone(x, y, face, o.half, o.reach, px, py)), undefined, o.arc ? 0 : 1);
   // (a Sweep comes slice by slice, and heats a floe once, with the first)
   if (o.p && o.arc && o.arc[0] === 0) castOnFloes(w, o.p.counts, o.p.at, (px, py) => len(px - x, py - y) <= o.reach);
-  if (!o.arc || o.arc[0] === 0) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.lead !== undefined ? { el: o.lead, half: o.half } : {}), ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
+  if (!o.quiet && (!o.arc || o.arc[0] === 0)) w.events.push({ tick, kind: 'move', who: src, x, y, x2: x + dx * o.reach, y2: y + dy * o.reach, text: o.move, look: o.look, amount: o.reach, ...(o.lead !== undefined ? { el: o.lead, half: o.half } : {}), ...(o.arc ? (nobodyNear(w, src, x, y, o.reach) ? { met: 0 } : {}) : { met }) });
   return met;
 }
 
@@ -140,12 +142,12 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
  * Breaks body i's wind-up: a goblin's, which then rests, or (`all`) anybody's, who also lies on the ground for FRONT.floors s. Things that
  * only stand there keep their beat (a war drum), a caller tries again as after any broken call, and a slam broken off sends no shockwave.
  */
-export function breakWindup(w: World, i: number, all: boolean): void {
+export function breakWindup(w: World, i: number, all: boolean, floors = FRONT.floors): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   if (b.kind[i] !== KIND.enemy || b.ai[i] !== AI.windup || a.passive || (!all && b.arch[i] !== ARCH.swarmer)) return;
   if (a.attack === ATTACK.slam) b.slamX[i] = NOWHERE;
   if (a.calls) breakCall(w, i); else { b.ai[i] = AI.cooldown; b.aiT[i] = 0; }
-  if (all && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(FRONT.floors));
+  if (all && floors && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(floors));
 }
 
 /** The enemies' panes this blow meets, each with where: at its nearest point, or straight ahead. What stands behind one is safe from the blow. */

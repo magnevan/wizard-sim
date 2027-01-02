@@ -255,7 +255,7 @@ export function basinGlow(w: World, lights: SpellLights, height: (x: number, y: 
   const o = w.basin && basinSite(w.def), p = basinPhase(w);
   if (!o || p < BASIN_PHASE.well || !within(w, o.well[0], o.well[1], GLOW_NEAR)) return;   // (the pool is small: only while somebody could see it)
   const k = p > BASIN_PHASE.well ? 1 : 0.4 * Math.min(1, w.basin!.state[BA.hands] / T(BASIN.hands)), up = height(...o.well);
-  for (const [x, y, z, strength, reach] of THROWS) lights.add(o.well[0] + x, up + z, o.well[1] + y, LIGHT, k * strength, reach);
+  for (const [x, y, z, strength, reach] of THROWS) lights.still(o.well[0] + x, up + z, o.well[1] + y, LIGHT, k * strength, reach);
 }
 
 /** The sedge in the dry mud: at each place a few long tufts close together. */

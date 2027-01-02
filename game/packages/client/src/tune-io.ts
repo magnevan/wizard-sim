@@ -3,7 +3,10 @@
  * import box. Pure apart from the storage it is handed, so the parsing is testable in node.
  */
 import { applyOverrides, findTunable, overrides, resetTuning } from '@wizard-sim/sim';
+import { storage, type Store } from './storage';
 import { withoutTrial } from './trial-rules';
+
+export { storage };
 
 export const STORE_KEY = 'magicka.tuning.v1';
 
@@ -28,13 +31,6 @@ export function parseOverrides(text: string): Parsed {
 export function replaceTuning(map: Record<string, number>): string[] {
   resetTuning();
   return applyOverrides(map);
-}
-
-type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
-
-/** The page's localStorage, or null where it is blocked (private windows, sandboxed frames). */
-export function storage(): Store | null {
-  try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
 /** Knobs the live game master has set (gm/link.ts): what each had before, and what it was set to. The player's own saved tuning never has them. */

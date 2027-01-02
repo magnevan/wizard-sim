@@ -4,7 +4,8 @@
  * who stand between the wizard and their place already come at them; those who have to go round run there first, in an arc HUNT.wide u off,
  * until no opening is wider than HUNT.shut. At a wizard who stands, FAN.fit of them go in at once. The others are the second rank, all
  * round HUNT.back u off.
- * Each makes for where it will be at its place soonest, with the wizard going on as they do now, circling if they circle.
+ * Each makes for where it will be at its place soonest, with the wizard going on as they do now, circling if they circle; but never away
+ * from a wizard who walks, or a turn towards them would send them all running (why: design/2027-01-02-who-surrounds-never-turns-away).
  * Worked out afresh each tick from where the bodies stand and how they move, so it adds nothing to a world's state.
  * why: design/2027-01-01-goblins-who-surround-you
  */
@@ -64,6 +65,9 @@ function send(w: World, i: number, t: number, rx: number, ry: number, n: number,
   if (k) { // who is ahead of the wizard gives no ground: it only steps across their way, and waits
     const hx = b.vx[t] / v, hy = b.vy[t] / v, on = gx * hx + gy * hy;
     if (on > 0 && ox * hx + oy * hy > 0.5 * len(ox, oy)) { gx -= hx * on; gy -= hy * on; }
+    // nobody runs off from a wizard who walks: whose place is further out than it stands comes round them as near as it is
+    const d = len(ox, oy) || 1, off = (gx * ox + gy * oy) / d;
+    if (off > 0) { gx -= (ox / d) * off; gy -= (oy / d) * off; }
   }
   meets[i] = rank; whose[i] = t; meetX[i] = b.x[i] + gx; meetY[i] = b.y[i] + gy;
 }

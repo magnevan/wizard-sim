@@ -17,14 +17,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
 const db = (v) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) : '-inf');
 
-const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await launchChrome({ headless: true, protocolTimeout: 300000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   // ---- the gallery ----
   const g = await browser.newPage();
   g.on('pageerror', (e) => fail('gallery page error: ' + e.message));
   await g.setViewport({ width: 1280, height: 900 });
   await g.goto(pathToFileURL(join(here, '../../tools/sound-gallery/index.html')).href);
-  await g.waitForFunction(() => !!window.SoundLab, { timeout: 90000 });
+  await g.waitForFunction(() => !!window.SoundLab, { timeout: 240000 });
   const items = await g.evaluate(() => window.SoundLab.items);
   const clips = await g.evaluate(() => window.SoundLab.clipCount());
   console.log(`${items.length} sounds, ${clips} clips decoded`);
@@ -96,14 +96,15 @@ try {
     p.on('pageerror', (e) => fail('game page error: ' + e.message));
     await p.setViewport({ width: 1280, height: 800 });
     await p.goto(`${ROOT}?timerloop=1&ally=1#practice`);
-    await p.waitForFunction(() => !!window.wizardSim?.audio, { timeout: 90000 });
+    await p.waitForFunction(() => !!window.wizardSim?.audio, { timeout: 240000 });
     // the engine is made early (GameAudio's `early`), so it already exists; wait for the bank so no clip is asked for mid-load
     const bank = await p.waitForFunction(() => window.wizardSim.audio.loaded !== null, { timeout: 120000 }).then(() => p.evaluate(() => window.wizardSim.audio.loaded), () => null);
     if (!bank) fail(bank === 0 ? `no clip loaded from ${ROOT}audio/ (is packages/client/public/audio there? npm run audio:bank makes it)` : 'the sound bank was still loading after 120 s');
     await p.keyboard.press('KeyQ');
     await p.waitForFunction(() => window.wizardSim.audio.ready, { timeout: 60000 });
-    await p.evaluate(() => { const g2 = window.wizardSim; g2.cheat({ do: 'god' }); g2.cheat({ do: 'infinite' }); g2.startWave(5); }); // the lull is quiet: start a real fight
-    await sleep(9000);
+    await p.evaluate(() => { const g2 = window.wizardSim; g2.cheat({ do: 'god' }); g2.cheat({ do: 'infinite' }); g2.startWave(5); window.__from = g2.world.clock[0]; }); // the lull is quiet: start a real fight
+    // nine seconds of the fight, by the game's own clock: a machine without a graphics card needs far longer for them
+    await p.waitForFunction(() => window.wizardSim.world.clock[0] >= window.__from + 9 * 60, { timeout: 180000, polling: 250 }).catch(() => fail('nine seconds of fight were not over after three minutes'));
     const a1 = await p.evaluate(() => { const a = window.wizardSim.audio, e = a.engine; return { state: e.ctx.state, loaded: a.loaded, voices: e.stats.voices, missing: e.stats.missing, missingIds: e.missingIds, stolen: e.stats.stolen, active: e.active, loops: e.looping, dropped: a.director.limiter.dropped, tick: window.wizardSim.world.clock[0] }; });
     console.log('game audio', a1);
     if (a1.state !== 'running') fail('the audio context is not running');
@@ -126,9 +127,9 @@ try {
     const names = () => c.evaluate(() => window.wizardSim.audio.engine.backgrounds.filter((x) => x.level > 0).map((x) => x.key).join());
     const plain = await names();
     await c.keyboard.press('KeyB');
-    if (!await c.waitForFunction((was) => { const b = window.wizardSim.audio.engine.backgrounds.filter((x) => x.level > 0); return b.length && b.map((x) => x.key).join() !== was; }, { timeout: 10000 }, plain).then(() => true, () => false)) fail('B did not switch the ambience set');
+    if (!await c.waitForFunction((was) => { const b = window.wizardSim.audio.engine.backgrounds.filter((x) => x.level > 0); return b.length && b.map((x) => x.key).join() !== was; }, { timeout: 60000 }, plain).then(() => true, () => false)) fail('B did not switch the ambience set');
     await c.keyboard.press('KeyB');
-    if (!await c.waitForFunction(() => window.wizardSim.audio.engine.backgrounds.every((x) => x.level === 0), { timeout: 10000 }).then(() => true, () => false)) fail('the ambience did not go silent');
+    if (!await c.waitForFunction(() => window.wizardSim.audio.engine.backgrounds.every((x) => x.level === 0), { timeout: 60000 }).then(() => true, () => false)) fail('the ambience did not go silent');
     await c.close();
 
     // the first input must not freeze the page: an online match notices (it once took 1.3 s, and the link drops at 2.5 s)
@@ -142,7 +143,7 @@ try {
     f.on('pageerror', (e) => fail('first-input page error: ' + e.message));
     await f.setViewport({ width: 1280, height: 800 });
     await f.goto(`${ROOT}?timerloop=1`);
-    await f.waitForFunction(() => window.wizardSim?.audio?.loaded != null, { timeout: 90000, polling: 100 });
+    await f.waitForFunction(() => window.wizardSim?.audio?.loaded != null, { timeout: 240000, polling: 100 });
     await sleep(1500); // the code-made clips finish rendering
     const pre = await f.evaluate(() => {
       window.__gap = 0; let last = performance.now();
@@ -164,14 +165,14 @@ try {
     s.on('pageerror', (e) => fail('settings page error: ' + e.message));
     await s.setViewport({ width: 1280, height: 800 });
     await s.goto(`${ROOT}?menu=Settings`);
-    await s.waitForFunction(() => !!window.wizardSim?.menu?.open, { timeout: 90000 });
+    await s.waitForFunction(() => !!window.wizardSim?.menu?.open, { timeout: 240000 });
     await sleep(600);
     await s.screenshot({ path: join(out, 'sound-settings.png') });
     const setv = await s.evaluate(() => { const g2 = window.wizardSim, row = g2.menu.host.settings.find((x) => x.label === 'Master volume'); const was = row.value(); row.adjust(-1); return [was, row.value()]; });
     console.log('master volume', setv);
     if (setv[0] === setv[1]) fail('the volume row did nothing');
     await s.goto(`${ROOT}?menu=Settings`);
-    await s.waitForFunction(() => !!window.wizardSim?.menu?.open, { timeout: 90000 });
+    await s.waitForFunction(() => !!window.wizardSim?.menu?.open, { timeout: 240000 });
     const kept = await s.evaluate(() => window.wizardSim.menu.host.settings.find((x) => x.label === 'Master volume').value());
     if (kept !== setv[1]) fail(`the volume did not persist (${kept})`);
     await s.evaluate(() => localStorage.clear());
@@ -181,14 +182,14 @@ try {
     const n = await browser.newPage();
     n.on('pageerror', (e) => fail('no-sound page error: ' + e.message));
     await n.goto(`${ROOT}?timerloop=1&sound=0`);
-    await n.waitForFunction(() => window.wizardSim?.world?.clock[0] > 30, { timeout: 90000 });
+    await n.waitForFunction(() => window.wizardSim?.world?.clock[0] > 30, { timeout: 240000 });
     if (await n.evaluate(() => window.wizardSim.audio !== null)) fail('?sound=0 still made the audio');
     await n.close();
     const none = await browser.newPage();
     none.on('pageerror', (e) => fail('no-Web-Audio page error: ' + e.message));
     await none.evaluateOnNewDocument(() => { delete window.AudioContext; delete window.webkitAudioContext; });
     await none.goto(`${ROOT}?timerloop=1&ally=1#practice`);
-    await none.waitForFunction(() => window.wizardSim?.world?.clock[0] > 30, { timeout: 90000 });
+    await none.waitForFunction(() => window.wizardSim?.world?.clock[0] > 30, { timeout: 240000 });
     await none.keyboard.press('KeyQ');
     await sleep(500);
     if (await none.evaluate(() => window.wizardSim.audio.ready)) fail('audio claims to be ready with no Web Audio');

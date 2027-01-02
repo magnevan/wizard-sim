@@ -1,5 +1,5 @@
 /**
- * The sword's and the maul's blows, one sound for each place in a chain of three (sim FRONT.chain): mixed by Astra, by ear.
+ * The sword's, the maul's, the spear's and the whip's blows, one sound for each place in a chain of three (sim FRONT.chain): mixed by Astra, by ear.
  * A blow that lands is all impact, pitched where a phone's speaker can play it (600 to 3000 Hz), with no swing under it.
  * why: design/2027-01-01-three-blows-three-sounds
  */
@@ -7,7 +7,7 @@ import { composeHit, type ElementName, type Layer, type Plan } from './recipes';
 import type { Rand } from './variation';
 import { takeOf, type Family } from './vary';
 
-export type BlowWeapon = 'sword' | 'maul';
+export type BlowWeapon = 'sword' | 'maul' | 'spear' | 'whip';
 /** A part: its clips, gain, and where it isn't the usual, its rate and how long after the blow (s) it comes. */
 type Part = readonly [clips: Family, gain: number, rate?: number, at?: number];
 type Three = readonly [readonly Part[], readonly Part[], readonly Part[]];
@@ -16,6 +16,8 @@ const every = (parts: readonly Part[]): Three => [parts, parts, parts];
 const BLOWS: Readonly<Record<BlowWeapon, Three>> = {
   sword: [[['blow-cut', 0.86]], [['blow-return', 0.85]], [['blow-cleave', 0.98]]],
   maul: [[['blow-smash', 0.73]], [['blow-cross', 0.76]], [['blow-crush', 0.94]]],
+  spear: [[['blow-thrust', 0.9]], [['blow-jab', 0.86]], [['blow-lunge', 0.83]]],
+  whip: [[['blow-crack', 0.81]], [['blow-snap', 0.78]], [['blow-whipcrack', 0.83]]],
 };
 
 /** What each of the three blows carries. An element that isn't here lands as it does from any weapon. */

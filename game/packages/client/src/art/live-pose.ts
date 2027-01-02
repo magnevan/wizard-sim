@@ -132,6 +132,9 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // hand 1.5 units out at 0.75 s, 49° left of the body's facing (scripts/clip-paths.mjs). `turn` squares it to the facing,
   // which also makes the ready stance (0.25 s, drawn back) left shoulder forward, as a spearman stands
   jab: { path: [[0, 0.25], [0.1, 0.7], [0.16, 0.95], [0.4, 1.55]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 49, timedFrom: 0.11 },
+  // the spear's chain (sim FRONT.chain): a short thrust out of the last one, the body square to it, then the long lunge that pushes them back
+  jabCombo1: { path: [[0, 0.25], [0.1, 0.7], [0.15, 0.85], [0.34, 0.25]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 5, timedFrom: 0.11, clip: 'jab' },
+  jabCombo2: { path: [[0, 0.25], [0.1, 0.75], [0.42, 0.97], [0.75, 1.55]], ready: 0.25, linger: 0.6, hl: 0.12, turn: 62, timedFrom: 0.1, clip: 'jab' },
 };
 /**
  * Timed blows (ARMS.strikeStartup, every conjured weapon): the clip's wind-up (`start` to `cocked`) plays from the press
@@ -166,10 +169,14 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
   // holds the hand out while the body turns
   whip: {
     key: 'lightning', strike: [{ clip: 'lash', start: 0.125, cocked: 1.0, contact: 1.125 }], heavy: { clip: 'lash', start: 0.125, cocked: 0.63, contact: 1.125 },
+    // one overhead, one thrown from the side, the last from far back over the shoulder
+    chain: [{ clip: 'lash', start: 0.125, cocked: 1.0, contact: 1.125 }, { clip: 'lash', start: 0.4, cocked: 0.9, contact: 1.125, side: -38 }, { clip: 'lash', start: 0.125, cocked: 0.63, contact: 1.125, side: 24 }],
     sweep: { clip: 'lash', start: 0.125, cocked: 1.0, contact: 1.125, turn: WHIP_TURN, wind: WHIP_WIND, path: [[0, 1.125], [WHIP_SPIN, 1.125], [WHIP_SPIN + 0.3, 2.2]] },
   },
   // the spear and the trident (jab: the hand 1.5 u out at 0.75 s): drawn back from the ready stance, then thrust
-  frostspear: { key: 'cold', strike: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }], heavy: { clip: 'jab', start: 0.25, cocked: 0.25, contact: 0.75, set: 'jabHeavy' }, sweep: { clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.7, set: 'jabSweep' } },
+  frostspear: { key: 'cold', strike: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }],
+    chain: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }, { clip: 'jab', start: 0.25, cocked: 0.4, contact: 0.75, set: 'jabCombo1' }, { clip: 'jab', start: 0.25, cocked: 0.2, contact: 0.77, set: 'jabCombo2' }],
+    heavy: { clip: 'jab', start: 0.25, cocked: 0.25, contact: 0.75, set: 'jabHeavy' }, sweep: { clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.7, set: 'jabSweep' } },
   trident: { key: 'water', strike: [{ clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.75, set: 'jab' }], heavy: { clip: 'jab', start: 0.25, cocked: 0.25, contact: 0.75, set: 'jabHeavy' }, sweep: { clip: 'jab', start: 0.25, cocked: 0.45, contact: 0.7, set: 'jabSweep' } },
   // the wand flicks its bolt out (bolt: released at 0.6 s)
   focus: { key: 'arcane', strike: [{ clip: 'bolt', start: 0.2, cocked: 0.5, contact: 0.6 }], heavy: { clip: 'bolt', start: 0.2, cocked: 0.45, contact: 0.6 }, sweep: { clip: 'bolt', start: 0.2, cocked: 0.5, contact: 0.6 } },

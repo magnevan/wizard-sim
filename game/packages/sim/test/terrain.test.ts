@@ -1,6 +1,6 @@
 // The room's static terrain: read-only data with a spatial lookup, outside the rollback state.
 import { describe, expect, it } from 'vitest';
-import { ARCH, NO_INPUT, ROOMS, STRUCT, WALL, createTerrain, createWorld, hashWorld, isPropWall, replaceWorld, snapshot, step, terrainAlong, terrainNear, devSpawnEnemy, type RoomDef, type World } from '../src';
+import { ARCH, NO_INPUT, ROOMS, STRUCT, WALL, createTerrain, createWorld, hashWorld, isPropWall, replaceWorld, snapshot, step, terrainAlong, terrainNear, terrainOf, WADE, devSpawnEnemy, type RoomDef, type World } from '../src';
 import { collide } from '../src/body-ticks';
 import { collideWalls, segLen } from '../src/walls';
 
@@ -22,6 +22,16 @@ function scatter(n: number, seed = 1): Seg[] {
 const near = (segs: readonly Seg[], x: number, y: number, r: number) => segs.flatMap((s, k) => (segLen(x, y, s[0], s[1], s[2], s[3]) <= r ? [k] : []));
 
 describe('the terrain lookup', () => {
+  it('is kept from one match in a room to the next, and worked out anew for other ground or other numbers', () => {
+    const a = createWorld(1, 1, { room: 'court' }), b = createWorld(2, 2, { room: 'court' }), fresh = createTerrain(a.def, a.mode.wades);
+    expect(b.terrain).toBe(a.terrain);
+    for (const k of ['x1', 'y1', 'x2', 'y2', 'low', 'water', 'depth', 'churn', 'bank', 'start', 'items'] as const) expect(Array.from(a.terrain[k])).toEqual(Array.from(fresh[k]));
+    expect(terrainOf({ ...a.def }, a.mode.wades)).not.toBe(a.terrain);
+    expect(terrainOf(a.def, !a.mode.wades)).not.toBe(a.terrain);
+    const deep = WADE.deep;
+    try { (WADE as { deep: number }).deep = deep * 2; expect(terrainOf(a.def, a.mode.wades)).not.toBe(a.terrain); } finally { (WADE as { deep: number }).deep = deep; }
+  });
+
   const segs = scatter(500), t = createTerrain({ rock: segs.slice(0, 460), propRock: segs.slice(460) });
 
   it('lists every segment within reach, ascending and once each, for points and lines', () => {

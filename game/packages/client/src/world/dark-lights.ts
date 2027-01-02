@@ -17,5 +17,14 @@ export function skipDark(chunk: string): string {
   return `${chunk.slice(0, at)}if ( pointLight.color != vec3( 0.0 ) ) {\n${chunk.slice(at, to)}if ( directLight.visible ) ${SHADE}\n}${chunk.slice(to + SHADE.length)}`;
 }
 
+/**
+ * Keeps what the point lights gave apart from the sun's (`clPoints`, with CL_POINTS defined), so that the shade put on the sun's light after it
+ * (kit-ground.ts cloudify: clouds, leaves, a wall's side away from the sun) leaves theirs alone.
+ */
+export function keepPoints(chunk: string): string {
+  const at = chunk.search(/#if \( NUM_SPOT_LIGHTS > 0 \)/);
+  return at < 0 ? chunk : `${chunk.slice(0, at)}#define CL_POINTS\nvec3 clPoints = reflectedLight.directDiffuse;\n${chunk.slice(at)}`;
+}
+
 const C = THREE.ShaderChunk as unknown as Record<string, string>;
-C.lights_fragment_begin = skipDark(C.lights_fragment_begin);
+C.lights_fragment_begin = keepPoints(skipDark(C.lights_fragment_begin));

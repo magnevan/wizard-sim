@@ -1,6 +1,6 @@
 # Wizard weapons and their motion
 
-Status: active · Last touched: 2027-01-02 (a shield paid with Concentration)
+Status: active · Last touched: 2027-01-02 (weapons you choose and carry)
 Record: [weapon motion flow](../explorations/2026-11-20-weapon-motion-flow.md) ("As built", then the rounds) · [warband art](../explorations/2026-11-16-warband-art.md) ("The Model Viewer", "Animation fixes from the viewer")
 
 ## Where it stands
@@ -9,6 +9,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 
 ## Next
 
+- [ ] The user tries [the weapons you choose and carry](../decisions/design/2027-01-02-weapons-you-carry.md): five weapons, three off hands, and the choosing screen (trial "New combat, with weapons you choose").
 - [ ] The user tries [runes through the weapon](../decisions/design/2027-01-01-runes-through-the-weapon.md): sword, maul and a shield you can strike from behind, the trial "Sword, maul and shield" in the fights room. Also on the phone page: any rune through the sword, as the same hit or shaped by its element (`FRONT.any`). And runes built into the sword, a quarter of each spent per blow that lands (the trial "Runes built into the sword"), which also has [a swing that steps in, a hop back and heavier hits](../decisions/design/2027-01-01-step-in-and-heavier-hits.md), and [swings that chain](../decisions/design/2027-01-01-a-chain-of-three-swings.md), [each with its own sound](../decisions/design/2027-01-01-three-blows-three-sounds.md). And [a shield paid with Concentration](../decisions/design/2027-01-02-a-shield-for-who-stays.md) (the trial "A sword of your runes, and a shield you hold up"). Then: a raised shield three steps wide (cover for a friend, holding a choke), found shields in place of conjured ones, the spear, and talismans in the shield's slot.
 - [ ] [Try the Flame sword with full rune pools](../explorations/2026-12-27-flame-sword.md). Record when swinging beats repositioning and when the sword blocks a spell you wanted.
 - [x] The user's verdict on the sword and maul pilot: "looks good" (2026-12-15), Strike, Heavy and Sweep. The other weapons follow next (round `arms-3`).
@@ -21,6 +22,7 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] The user's verdict on the healing hands' weapons-1 look, rebuilt without beads (round `arms-4`, item `hands-w1`).
 - [x] The bow's Special: the user picked [Hail](../decisions/design/2026-12-15-ice-bow-hail.md) over the Splinter shot (2026-12-15); built in round `arms-6`.
 - [ ] A later balance pass (the user, 2026-12-15: "leave it for a later balance pass"; don't tune before it): the bow runs hot (its Strike and Heavy spam at about 14 damage a second, two thirds of the Shard stream, where the other weapons sit near half their spell); the wand's charged shot (7.9 to 6.7 DPS) and the whip's Heavy (9.5 to 8.8) dropped with the snapped charge stages.
+- [ ] The user says yes or no to Astra's sounds for the spear, the whip and changing weapons (in the recordings "Five weapons you carry"); yes: `NEW_ARM_SOUNDS` in `game/packages/client/src/audio/vary.ts`.
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Between quick Strikes it now rests on the shoulder after a smash, and at the swing's raise (hip height, at the side) after a swing (round `arms-7`).
 - [ ] Movesets for the sword, the whip and the focus.

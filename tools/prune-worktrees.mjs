@@ -44,14 +44,15 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', windo
 const tryGit = (cwd, ...a) => { try { return git(cwd, ...a); } catch { return null; } };
 const norm = (p) => resolve(p).replace(/\\/g, '/').toLowerCase();
 
-// The main checkout is the first entry of `git worktree list`, whichever worktree we run from.
 const here = dirname(fileURLToPath(import.meta.url));
-const listing = git(here, 'worktree', 'list', '--porcelain').split(/\n\n+/).filter(Boolean).map((block) => ({
+/** Every worktree git knows right now. The main checkout is the first, whichever worktree we run from. */
+const worktrees = () => git(here, 'worktree', 'list', '--porcelain').split(/\n\n+/).filter(Boolean).map((block) => ({
   path: /^worktree (.+)$/m.exec(block)[1],
   head: /^HEAD (\w+)$/m.exec(block)?.[1],
   branch: /^branch refs\/heads\/(.+)$/m.exec(block)?.[1] ?? null,
   locked: /^locked(?: (.*))?$/m.exec(block),
 }));
+const listing = worktrees();
 const ROOT = listing[0].path;
 const WT_DIR = join(ROOT, '.claude', 'worktrees');
 const LEFTOVERS = join(dirname(ROOT), `${basename(ROOT)}-leftovers`);
@@ -164,7 +165,7 @@ function cutLinks(root) {
 const linkNote = (c) => c.outside.length && `${c.outside.length} link(s) to elsewhere cut first (${c.outside.slice(0, 2).join('; ')}${c.outside.length > 2 ? '; ...' : ''})`;
 
 /** Other worktrees (any, pruned or not) whose folder lies inside this path: deleting it would delete them too. */
-const nestedIn = (path) => listing.filter((o) => norm(o.path) !== norm(path) && (norm(o.path) + '/').startsWith(norm(path) + '/')).map((o) => basename(o.path));
+const nestedIn = (path, among = listing) => among.filter((o) => norm(o.path) !== norm(path) && (norm(o.path) + '/').startsWith(norm(path) + '/')).map((o) => basename(o.path));
 
 const rows = [];
 const say = (name, verdict, why) => rows.push({ name, verdict, why });
@@ -213,11 +214,12 @@ for (const w of listing.slice(1)) {
     linkNote(cut), left && 'folder partly left (locked)'].filter(Boolean).join(', '));
 }
 
-// Folders git no longer knows: left by a failed removal or a deleted session.
-const known = new Set(listing.map((w) => norm(w.path)));
+// Folders git no longer knows: left by a failed removal or a deleted session. Git is asked again about each one, and once more right before
+// it goes: the run takes minutes, and another session may have made a worktree meanwhile that the list from its start doesn't have.
+const knows = (path) => worktrees().some((w) => norm(w.path) === norm(path));
 for (const name of existsSync(WT_DIR) ? readdirSync(WT_DIR) : []) {
   const path = join(WT_DIR, name);
-  if (known.has(norm(path)) || !statSync(path).isDirectory() || name.endsWith('.prune-probe')) continue;
+  if (!existsSync(path) || !statSync(path).isDirectory() || name.endsWith('.prune-probe') || knows(path)) continue;
   const files = [];
   const walk = (d, rel) => { for (const e of readdirSync(d, { withFileTypes: true })) {
     const r = rel ? `${rel}/${e.name}` : e.name;
@@ -232,11 +234,12 @@ for (const name of existsSync(WT_DIR) ? readdirSync(WT_DIR) : []) {
     unknown = checked.split('\n').filter((l) => l.endsWith(' missing')).length;
   }
   if (unknown) { say(name, 'UNMERGED', `orphan folder with ${unknown} file(s) not in git`); continue; }
-  const nested = nestedIn(path);
+  const nested = nestedIn(path, worktrees());
   if (nested.length) { say(name, 'keep', `orphan folder contains worktree ${nested.join(', ')}`); continue; }
   const busy = inUse(path);
   if (busy) { say(name, 'keep', `orphan folder, ${busy}`); continue; }
   if (!APPLY) { say(name, 'prune', `orphan folder, all ${files.length} file(s) already in git`); continue; }
+  if (knows(path)) { say(name, 'keep', 'a worktree made while this ran'); continue; }
   const cut = cutLinks(path);
   if (cut.stuck.length) { say(name, 'keep', `orphan folder, but ${cut.stuck.length} link(s) in it couldn't be removed (${cut.stuck[0]})`); continue; }
   try { rmSync(path, { recursive: true, force: true }); } catch { /* reported */ }

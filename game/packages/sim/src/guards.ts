@@ -48,8 +48,9 @@ import { addChill, addKnock, applyHit, ignite, thawsSoon } from './hit';
 import { friendShare, spared } from './friendly';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
+import { carries, putOn, standsStill } from './gear';
 import { drainShield, isRockHit, payloadDamage, wallAt, wardResist } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, concMax, hopSafe, inWay, mendable, trialArm, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, MISSILE, PF, ZONE, alive, concMax, hopSafe, inWay, mendable, trialArm, type World } from './world';
 import { helped } from './worn';
 import { healedInFight } from './fighting';
 
@@ -78,8 +79,8 @@ const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]:
 const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
 /** Is seat i's guard beaten down, and on its way back (FRONT.back)? Meanwhile it does nothing for its bearer, and nothing to anybody (guardOf). */
 export const guardDown = (w: World, i: number): boolean => w.seats.guard[i] > 0 && w.seats.guardHp[i] <= 0;
-/** Does seat i carry a Bulwark that is kept up with Concentration (FRONT.pays)? */
-export const paidShield = (w: World, i: number): boolean => FRONT.pays > 0 && w.seats.guard[i] === GUARD.bulwark;
+/** Does seat i carry a shield that is kept up with Concentration (FRONT.pays): a Bulwark, or the Prism you chose, which stops spells alone? */
+export const paidShield = (w: World, i: number): boolean => FRONT.pays > 0 && (w.seats.guard[i] === GUARD.bulwark || (FRONT.gear >= 3 && w.seats.guard[i] === GUARD.prism));
 /** Is it raised: hands only behind it, and no Concentration coming back? */
 export const behindShield = (w: World, i: number): boolean => w.seats.guardT[i] > 0 && paidShield(w, i);
 /** A guard's colour element (the view, events). */
@@ -112,6 +113,7 @@ export function conjureGuard(w: World, src: number, counts: Uint8Array): void {
 /** What seat i brings to a fight by FRONT.gear: the sword, and the Bulwark at 2. As if conjured, so runes on Weapon still make others. */
 export function takeGear(w: World, i: number): void {
   if (!FRONT.arms || !FRONT.gear) return;
+  if (carries(w)) { putOn(w, i); return; }
   const s = w.seats, at = i * N_EL;
   s.weapon[i] = EL.fire; s.weaponUses[i] = STRUCT.weaponUses; s.wand[i] = 0;
   s.weaponEls.fill(0, at, at + N_EL); s.weaponEls[at + EL.fire - 1] = s.weaponEls[at + EL.lightning - 1] = 1;
@@ -271,6 +273,7 @@ export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 &&
  * a raised guard slows you (the Mirror is Light); channelling a weapon Special slows or roots you.
  */
 export function walkMult(w: World, i: number): number {
+  if (standsStill(w, i)) return 0;
   const s = w.seats;
   let k = !trialArm(w, i) && s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
   if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane && siphonTarget(w, i) < 0 ? 0 : ARMS.auraWalk; // Siphon on nothing roots you, on a target slows you; Mend slows you
@@ -320,6 +323,8 @@ function payShield(w: World, i: number, held: number): void {
   if (w.seats.conc[i] > SHIELD.falls) return;
   w.seats.guardHp[i] = 0; w.seats.guardT[i] = 0; move(w, i, 'guardbreak'); // (tickGuards brings it back)
 }
+/** The Prism you hold up with Concentration stopped a spell of `harm`: it pays, and keeps the spell's force for the Lance. */
+function takeSpell(w: World, i: number, harm: number): void { store(w, i, harm); payShield(w, i, harm); }
 /** A swing of seat i's landed from behind its shield. */
 export const shieldGives = (w: World, i: number): void => { if (behindShield(w, i)) w.seats.conc[i] = Math.min(concMax(w, i), w.seats.conc[i] + SHIELD.gives); };
 /** The guard soaks `amount`; at 0 it breaks. */
@@ -450,6 +455,13 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
 export function guardMissile(w: World, i: number, j: number, ux: number, uy: number): 0 | 1 | 2 {
   if (!blocking(w, i) || !fromFront(w, i, ux, uy)) return 0;
   const m = w.missiles, g = guardOf(w, i), src = m.owner[j];
+  if (g === GUARD.prism && paidShield(w, i)) {
+    if (!(m.flags[j] & PF.spell) && !(w.magic && m.type[j] === MISSILE.bolt)) return 0; // (an arrow or a pot is no spell)
+    const held = payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell));
+    w.tally?.held(w, i, i, held, 'guard', src);
+    takeSpell(w, i, held * friendShare(w, src, i).damage); move(w, i, 'block');
+    return 1;
+  }
   if (paidShield(w, i)) { // (a shot it doesn't stop whole goes on, weaker)
     const held = payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell)) * SHIELD.shots;
     w.tally?.held(w, i, i, held, 'guard', src);
@@ -491,6 +503,7 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   const b = w.bodies, land = taken(w, t, RES.physical);
   const foe = src >= 0 && alive(w, src);
   if (paidShield(w, t)) {
+    if (g === GUARD.prism) return 1;
     // (by where the striker stands: a slam comes from the spot it hits, which may be at your feet or behind you)
     const b = w.bodies, sx = src >= 0 ? b.x[t] - b.x[src] : dx, sy = src >= 0 ? b.y[t] - b.y[src] : dy;
     if (!blocking(w, t) || !fromFront(w, t, sx, sy)) return 1;
@@ -539,7 +552,8 @@ export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at:
     if (r) applyHit(w, src, r, 0, { scale, spell, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (w.clock[0] % 6 === 0) move(w, t, 'parry');
   } else {
-    damageGuard(w, t, payloadDamage(els, at, scale, spell), friendShare(w, src, t).damage);
+    const harm = payloadDamage(els, at, scale, spell), ours = friendShare(w, src, t).damage;
+    if (paidShield(w, t)) takeSpell(w, t, harm * ours); else damageGuard(w, t, harm, ours);
     if (w.clock[0] % 12 === 0) move(w, t, 'block');
   }
   return 0;

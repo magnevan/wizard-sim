@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, GUARD, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, N_EL, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARCH, ARCHETYPES, CHALLENGE, CHALLENGES, EL, GUARD, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, N_EL, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, TWIST, challengeNow, createWorld, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { ARMS, CASTING, FRONT } from '../src/config';
 import { disruptSeat } from '../src/held';
+import { clearWay } from '../src/nav';
 import { compile } from '../src/compile';
 import { thornsClip } from '../src/thorns';
 import { BIND, bindingSlots, dismissAt, dismissShieldAt, needsBinding } from '../src/structures';
@@ -88,6 +89,29 @@ describe('the fights to rate', () => {
     expect(foes(late)).toHaveLength(7);
     run(late, 0.4);
     expect(foes(late)).toHaveLength(9);
+  });
+
+  it('send more for each of those who stand, and nobody once they are beaten', () => {
+    const w = fight('bones-for-knights'), f = CHALLENGES.find((c) => c.id === 'bones-for-knights')!, { every, groups } = f.sends!;
+    const up = (who: number): number[] => foes(w).filter((i) => w.bodies.arch[i] === who && w.bodies.hp[i] > 0), few = (): void => { for (const i of foes(w)) if (w.bodies.arch[i] !== ARCH.deadKnight) w.bodies.hp[i] = 0; };
+    const on = (secs: number): void => { for (let t = 0; t < T(secs); t++) { w.bodies.hp[0] = w.bodies.maxHp[0] = 1e5; step(w, still); } };
+    few(); on(every - 0.5); expect(foes(w)).toHaveLength(2);
+    on(1); expect(foes(w)).toHaveLength(2 + groups[0].length + groups[1].length); // (one lot for each knight, from either side)
+    const xs = foes(w).filter((i) => w.bodies.arch[i] !== ARCH.deadKnight).map((i) => w.bodies.x[i] - w.bodies.x[0]);
+    expect([Math.min(...xs) < -18, Math.max(...xs) > 18, xs.some((x) => Math.abs(x) < 18)]).toEqual([true, true, false]);
+    few(); w.bodies.hp[up(ARCH.deadKnight)[0]] = 0; on(every); expect(foes(w)).toHaveLength(1 + groups[1].length);
+    w.bodies.hp[up(ARCH.deadKnight)[0]] = 0; on(every); expect(challengeNow(w)!.over).toBeUndefined(); expect(foes(w)).toHaveLength(groups[1].length);
+    few(); on(0.1); expect(challengeNow(w)!.over).toBe('won');
+  });
+
+  it('bring nobody in behind a fence they would never find the way round', () => {
+    // (the wizard has run far from the place, along the dark town's wall: a skeleton once stood behind it for the rest of the fight)
+    const w = fight('bones-for-knights'), b = w.bodies, { every } = CHALLENGES.find((c) => c.id === 'bones-for-knights')!.sends!;
+    for (const i of foes(w)) if (b.arch[i] !== ARCH.deadKnight) b.kind[i] = KIND.none;
+    w.enc.state[2] = T(every) - 1; b.x[0] = -148; b.y[0] = -47; step(w, still);
+    const came = foes(w).filter((i) => b.arch[i] !== ARCH.deadKnight);
+    expect(came.length).toBeGreaterThan(3);
+    expect(came.filter((i) => !clearWay(w, b.x[i], b.y[i], b.x[0], b.y[0]) || (Math.abs(b.x[i] - b.x[0]) < 22 && Math.abs(b.y[i] - b.y[0]) < 12))).toEqual([]);
   });
 
   it('leave a camp in peace until a wizard is near or hurts somebody', () => {

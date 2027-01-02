@@ -69,6 +69,8 @@ const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash'
 
 /** A warband body that died this step: its fall plays where it died (bodies.ts), from its last rig state. No plan for one killed in a knockdown: it is falling already. */
 export interface Fallen { who: number; arch: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
+/** Ticks a shown death is remembered: longer than any rollback goes back. */
+const REMEMBER = 1200;
 /** How far a killing blow throws each kind of body against a goblin. */
 const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 
@@ -124,6 +126,12 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.bellTroll]: BELL_BODY.troll.model, [ARCH.bellCook]: BELL_BODY.cook.model, [ARCH.bellLid]: BELL_BODY.lid.model,
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+};
+/** The models whoever is of that kind can be drawn with (modelOf), to fetch them before the first one comes: till then they stand there as grey shapes. */
+export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);
+const WARBAND: Readonly<Partial<Record<number, readonly string[]>>> = {
+  [ARCH.swarmer]: ['raider-hooded', 'raider-goggles'], [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
+  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);
@@ -235,7 +243,7 @@ export class BodyTrack {
   /** Sim seconds at the world's tick plus alpha of the next. */
   simTime(w: World, alpha = 0): number {
     const tick = w.clock[0];
-    if (tick < this.lastTick) this.epoch += this.lastTick / 60 + 60;
+    if (tick < this.lastTick) { this.epoch += this.lastTick / 60 + 60; this.shownFalls = []; }
     this.lastTick = tick;
     return this.epoch + (tick + alpha) / 60;
   }
@@ -275,6 +283,16 @@ export class BodyTrack {
     const env = a < 0.06 ? Math.sin((a / 0.06) * Math.PI / 2) : Math.exp(-(a - 0.06) * 7) * Math.cos((a - 0.06) * 9);
     const by = this.stops.byVictim[i], heavy = by && Math.abs(by.at - this.recT[i]) < 1e-3 && hefty(w, by.who); // (this recoil is that blow's, no later one)
     return { lean: (heavy ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
+  }
+
+  /** A step played again after a friend's late input: only its deaths are taken, so that whoever dies by that input falls too. */
+  replayStep(w: World): void {
+    const t = this.epoch + w.clock[0] / 60; // (not simTime, which takes a tick going back for a new match)
+    for (const e of w.events) {
+      if (e.blunted || (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0 && !e.dot)) this.struckAt[e.who] = e.tick;
+      if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
+    }
+    this.sendFalls(w);
   }
 
   shieldBurst(i: number): boolean { return this.burst[i] > 0; }
@@ -431,6 +449,8 @@ export class BodyTrack {
   private struckAt = new Int32Array(MAX_BODIES).fill(-99);
   /** The bodies that died in the step being read, waiting for sendFalls. */
   private fallen: { f: Fallen; e: SimEvent }[] = [];
+  /** The deaths of the last REMEMBER ticks that had their fall. A rollback can go back past one long after its body has sunk away. */
+  private shownFalls: { who: number; arch: number; tick: number }[] = [];
   /** A warband body died: its last rig state is kept for sendFalls. */
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
@@ -440,6 +460,11 @@ export class BodyTrack {
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
+    // a tick played again, or a corrected one, must not show the same death twice
+    if (this.shownFalls.some((d) => d.who === i && d.arch === a && Math.abs(d.tick - e.tick) < 90)) return;
+    this.shownFalls = this.shownFalls.filter((d) => e.tick - d.tick < REMEMBER);
+    this.shownFalls.push({ who: i, arch: a, tick: e.tick });
+    if (s.fell < 0) s.fell = NaN; // knocked down only in the ticks that were taken back
     this.fallen.push({ f: { who: i, arch: a, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
   }
 

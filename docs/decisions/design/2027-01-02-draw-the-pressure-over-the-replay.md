@@ -12,6 +12,7 @@ topic: Balance and tuning
 The builder's own calls, open to change:
 - The whole screen's height is the scale, so that the eyes stay on the fight and not on the pad.
 - There are no buttons while the line is drawn: the hand that reaches for one would draw a peak nobody felt.
+- The line grows in the lower right corner, where no enemy comes from: at the top it hid the archers.
 - Four words stand along it, so that "a lot" in one fight is "a lot" in the next.
 - The computed curve isn't shown in the game: who has seen it draws towards it.
 - It asks for pressure alone. Power, what you are about to do to them, is a second line to draw and a second time through the fight.

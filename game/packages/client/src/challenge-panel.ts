@@ -650,9 +650,9 @@ export class ChallengePanel {
   /** The pressure they felt, drawn over the replay: alone, as only then it is kept. */
   private pressure(): Node[] {
     if (this.host.who().players !== 1) return [];
-    const row = h('div', 'row');
+    const row = h('div', 'row draws');
     row.append(this.button(this.line ? 'Draw it again' : 'Draw it while the fight plays again', () => this.draws()));
-    return [h('p', '', 'How much pressure were you under, from start to end?'), ...(this.line ? [linePicture(this.line, this.run.length)] : []), row, h('p')];
+    return [h('p', '', 'How much pressure were you under, from start to end?'), ...(this.line ? [linePicture(this.line, this.run.length)] : []), row];
   }
 
   private guess(): Node[] {

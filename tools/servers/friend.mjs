@@ -81,7 +81,7 @@ const sameGame = (path, commit) => !commit ? Promise.resolve(false) : git(path, 
  */
 export const takeLands = ({ have, dealtHere, same, old = false }) => !have || old || (!dealtHere && same);
 /** What makes a land, from the repo's root. */
-const MAKERS = ['tools/wilds', 'tools/kit/*.py', 'tools/kit/kit.json', 'game/scripts/deal-lands.mjs', 'game/scripts/land-looks.mjs', 'game/packages/content/src/scene-room.mjs'];
+const MAKERS = ['tools/wilds', 'tools/kit/*.py', 'tools/kit/kit.json', 'game/scripts/deal-lands.mjs', 'game/scripts/land-looks.mjs', 'game/scripts/land-stops.mjs', 'game/packages/content/src/scene-room.mjs'];
 /** Were lands dealt at `dealt` (ms) made before the generator last changed (`changed`: git's %ct in s, '' when it can't tell)? */
 export const outOfDate = (dealt, changed) => Number(changed) * 1000 > dealt;
 /** Has `commit` the change `change`? One this checkout doesn't know is newer than it, so yes. */

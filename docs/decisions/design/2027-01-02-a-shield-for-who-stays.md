@@ -16,6 +16,8 @@ fights-line: Trial, off: a raised Bulwark is paid with Concentration in place of
 - **It falls when you run out**, as a ward does, and comes back once you have 30. With too little left it doesn't go up at all.
 - **It has no parry.** Raising it over and over would stop everything for nothing.
 
+- **You begin each go with it in hand**, and with a sword of Fire and Lightning (`FRONT.gear`, `takeGear` in `guards.ts`; the two trials with only the sword give that). Nothing wears them away, and Sigil or Shield twice on yourself leaves them; only a click on the shield's Binding puts it down. The user: "going to be a little awkward to have to conjure the weapons mid combat, since that's not the current design" (chat, 2027-01-02): weapons are to be found and carried. Runes on Weapon still make others, which last until the next go. The trials got new ids, since ratings are filed by them.
+
 **Why.** The user: "How do you make a shield that makes it feasible to stay close, without making it just OP when combined with other styles of damage mitigation like kiting" (chat, 2027-01-01). They agreed to no casting behind it "as a starting point", and turned down a shield that falls while there is still enough for a Blink ("naaah").
 
 **What the scripted wizard says.** Level `player`, New combat, 48 fights an arm (`dozen`, `crowd-open`, `brute-each-side`, `two-brutes`, `front-and-sides`, `both-sides`), health bars lost in a fight:

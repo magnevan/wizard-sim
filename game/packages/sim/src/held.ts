@@ -14,7 +14,7 @@ import { len } from './geom';
 import { auraHolder, aurasOn, opened, packAuras } from './auras';
 import { disruptEnemy, enemyHolds, riftHeldBy } from './enemy-magic';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
-import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, wearers, type World } from './world';
+import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, carriedArm, loseWeapon, runeMax, wearers, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). `portal`: an enemy's alone (enemy-magic.ts), its slot the rift. */
@@ -138,7 +138,7 @@ export function disruptSeat(w: World, t: number, d: number, spent = 0): number {
   if (glass) disruptWards(w, t, Math.max(0, d - spent));
   for (const k of aurasOn(w, t)) s.aura[k] = Math.max(0, s.aura[k] - Math.round(T(DISRUPT.auraSecPerD) * d));
   packAuras(w, t);
-  if (s.weapon[t] && s.weaponUses[t] > 0) {
+  if (s.weapon[t] && s.weaponUses[t] > 0 && !carriedArm(w, t)) {
     // carried between hits, so a beam's trickle costs uses too
     s.useDebt[t] += d / DISRUPT.perUse;
     const n = Math.floor(s.useDebt[t]);

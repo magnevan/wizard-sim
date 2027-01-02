@@ -44,7 +44,7 @@ import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, 
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from './wards';
 import { conjureGuard, wardPoints } from './guards';
 import { chainEnds } from './hands';
-import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
+import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -376,8 +376,9 @@ function removeOne(w: World, seat: number, what: number, k: number): void {
   if (what === Q.device) w.devices.type[k] = DEVICE.none;
   else if (what === Q.friend) endAuras(w, k, seat);
   else {
-    const mine = s.wand[seat] || s.weapon[seat] || s.motes[seat] || ringOf(w, seat);
-    s.wand[seat] = 0; s.weapon[seat] = 0; s.motes[seat] = 0;
+    const kept = carriedArm(w, seat), mine = (!kept && (s.wand[seat] || s.weapon[seat])) || s.motes[seat] || ringOf(w, seat);
+    if (!kept) s.wand[seat] = s.weapon[seat] = 0;
+    s.motes[seat] = 0;
     // your own first; with nothing of yours there, what friends put on you
     if (!endAuras(w, seat, seat) && !mine) for (let by = 0; by < MAX_SEATS; by++) endAuras(w, seat, by);
   }
@@ -400,7 +401,7 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
     const d = nearWearer(w, j, x, y);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
-  const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
+  const onYou = (!carriedArm(w, seat) && (s.wand[seat] || s.weapon[seat])) || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
   if (onYou && len(x - b.x[seat], y - b.y[seat]) < bd) best = [Q.onYou, seat];
   return best;
 }
@@ -443,9 +444,10 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     const d = segDist(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
     if (d < bd) { bd = d; best = k; }
   }
-  if ((s.guard[seat] || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
-    if (!endFrom(w, seat, seat) && !s.guard[seat]) dropWard(w, seat);
-    s.guard[seat] = 0;
+  const guard = s.guard[seat] && !carriedGuard(w, seat);
+  if ((guard || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
+    if (!endFrom(w, seat, seat) && !guard) dropWard(w, seat);
+    if (guard) s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }

@@ -104,6 +104,7 @@ table('front', 'Fighting up close', T(FRONT), ['infuse'], [0, 1, 0.05]);
 table('front', 'Fighting up close', T(FRONT), ['floors', 'back', 'mend', 'step', 'leapBack', 'leapRest'], [0, 20, 0.5]);
 table('front', 'Fighting up close', T(FRONT), ['feel', 'chain'], [0, 1, 1]);
 table('front', 'Fighting up close', T(FRONT), ['pays'], [0, 2, 0.05]);
+table('front', 'Fighting up close', T(FRONT), ['gear'], [0, 2, 1]);
 table('shield', 'Fighting up close', T(SHIELD), ['blows', 'shots', 'walk'], [0, 1, 0.05]);
 table('shield', 'Fighting up close', T(SHIELD), ['half'], [0.05, 0.5, 0.01]);
 table('shield', 'Fighting up close', T(SHIELD), ['gives', 'falls', 'rises'], [0, 100, 0.5]);

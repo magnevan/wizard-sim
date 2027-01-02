@@ -21,6 +21,7 @@ import type { Mode, Rest } from './mode';
 import { MADE, checkpointOf, madeFight } from './made';
 import { clearWay } from './nav';
 import { PIECE, beginPiece, boon, hasPiece, newPiece, piecePending, pieceShare, tickPiece, wonByAct } from './set-piece';
+import { takeGear } from './guards';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -121,7 +122,7 @@ function setOut(w: World, n: number): void {
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
-    getUp(w, i, 1); clearHands(w, i); fillSeat(w, i);
+    getUp(w, i, 1); clearHands(w, i); fillSeat(w, i); takeGear(w, i);
     if (f.spent) { // (from another fight, and still in it as Concentration goes: fighting.ts)
       w.seats.fought[i] = w.clock[0] + 1; w.seats.conc[i] = Math.min(w.seats.conc[i], f.spent.conc);
       for (const e of f.spent.runes) w.seats.runes[i * N_EL + EL[e] - 1] = 0;

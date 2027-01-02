@@ -6,6 +6,7 @@ import { plainInput } from '../../packages/client/src/match-log';
 import { Mind, SKILLS } from '../wizard/mind';
 
 const o = JSON.parse(process.argv[2]) as { from: number; to: number; shard: number; of: number; trial: string; ask: 'walls' | 'sides' | 'waves' | 'later' | 'more'; kind: string };
+if (o.trial && !trialNamed(o.trial)) throw new Error(`no trial ${o.trial} in trial-rules.ts`);
 for (const [id, v] of Object.entries(trialNamed(o.trial)?.set ?? {})) findTunable(id)!.set(v);
 type Line = readonly [number, number, number, number];
 /** A number from 0 to 1 that depends on the try alone. */
@@ -53,8 +54,8 @@ function ways(d: Draw): { said: object; ways: Record<string, Way> } {
   const line = [...d.line].sort();
   if (o.ask === 'sides') return { said: { walled }, ways: { one: { ...place, groups: [{ who: rows(line, 0) }] }, two: { ...place, groups: [{ who: deal(line, 2).flatMap((q, k) => rows(q, k / 2)) }] }, round: { ...place, groups: [{ who: deal(line, 4).flatMap((q, k) => rows(q, k / 4)) }] } } };
   if (o.ask === 'waves') { const all = deal([...line, ...line].sort(), 3), come = (every: number): Way => ({ ...place, groups: all.map((q, k) => ({ who: rows(q, 0), ...(k && { at: every * k }) })) }); return { said: { walled }, ways: { once: { ...place, groups: [{ who: rows(all.flat(), 0) }] }, by8: come(8), by16: come(16), by24: come(24) } }; }
-  // (waves again, but on open ground, each from beside the screen of where the wizards are by then)
-  if (o.ask === 'later') { const all = deal([...line, ...line].sort(), 3), open = { walls: walls.filter((q) => Math.hypot(q[2] - q[0], q[3] - q[1]) < 3) }; return { said: {}, ways: { once: { ...open, groups: [{ who: rows(all.flat(), 0) }] }, by16: { ...open, roams: true, groups: all.map((q, k) => ({ who: rows(q, 0), ...(k && { at: 16 * k }) })) } } }; }
+  // (waves again, but on open ground, each from just off the screen of where the wizards are by then: as soon as the one before is beaten, or never before its time)
+  if (o.ask === 'later') { const all = deal([...line, ...line].sort(), 3), open = { walls: walls.filter((q) => Math.hypot(q[2] - q[0], q[3] - q[1]) < 3) }, come = (left?: number): Way => ({ ...open, roams: true, groups: all.map((q, k) => ({ who: rows(q, 0), ...(k && { at: 16 * k, left }) })) }); return { said: {}, ways: { once: { ...open, groups: [{ who: rows(all.flat(), 0) }] }, by16: come(), waits: come(-1) } }; }
   const a = SHARE[Math.floor(r() * SHARE.length)], rest = SHARE.filter((q) => q[0] !== a[0]), b = rest[Math.floor(r() * rest.length)], A = many(a[1], a[2]), B = many(b[1], b[2]), side = (...l: Foes[0][][]): Way => ({ ...place, groups: [{ who: rows(l.flat(), 0) }] });
   return { said: { walled, kindA: a[1], kindB: b[1] }, ways: { a: side(A), b: side(B), aa: side(A, A), ab: side(A, B), bb: side(B, B) } };
 }

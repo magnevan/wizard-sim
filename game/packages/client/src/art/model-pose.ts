@@ -122,8 +122,8 @@ export interface LivePose {
   props?: readonly string[];
   /** Blocking, 0..1: the strapped guard goes from its carried place at the side to square in front of the chest (placeGuard). */
   guardUp?: number;
-  /** The raised guard keeps to the way the body stands, whatever a blow does with the shoulders. */
-  guardSquare?: boolean;
+  /** How far (0..1) a guard keeps to the way the body faces, and the chest behind it, whatever a blow does with the shoulders. */
+  guardSquare?: number;
   /** A goblin's shield held up before him, 0..1, square to what comes (raiseShield). */
   shieldArm?: number;
   /** How much of that shield is gone since it burst, 0..1. */
@@ -635,7 +635,7 @@ export function instance(slug: string, m: Model, look: Look, faceOf = slug): Ins
  * a cast or the standing pose eases from wherever the body was, and an interrupted ease simply starts from the screen.
  * Why: docs/explorations/2026-11-20-weapon-motion-flow.md.
  */
-interface Blend { now: number; still: boolean | undefined; move: string; legs: string | undefined; w2: number; t: number; hl: number; shown: Float32Array; off: Float32Array; vel: Float32Array; hip: Float32Array; hipV: Float32Array; hipShown: Float32Array }
+interface Blend { now: number; /** How far up the guard is and how square to the facing (LivePose.guardUp, guardSquare), eased. */ up: number; square: number; still: boolean | undefined; move: string; legs: string | undefined; w2: number; t: number; hl: number; shown: Float32Array; off: Float32Array; vel: Float32Array; hip: Float32Array; hipV: Float32Array; hipShown: Float32Array }
 const blends = new Map<string, Blend>();
 const bq = new THREE.Quaternion(), bq2 = new THREE.Quaternion();
 /** Clip time moving faster than this many times real time counts as a jump (a cut), not playback. */
@@ -658,6 +658,8 @@ function expQ(x: number, y: number, z: number, out: THREE.Quaternion): THREE.Qua
 const dying = (p: LivePose): boolean => p.drop !== undefined || (p.move === 'death' && p.knock === undefined);
 /** A second clip whose weight changes faster than this (a second) isn't eased: the quickest ease, a wizard's cast in 0.1 s, reaches 15. */
 const W2_JUMP = 18;
+/** s a guard takes up to its raised place and down from it, and from before the leaning shoulders to square before the feet. */
+const GUARD_EASE = 0.1;
 function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1, looping: boolean): void {
   const N = inst.blendNodes.length, lo = pass ? inst.nBones : 0, hi = pass ? N : inst.nBones;
   if (!key || p.hl === undefined || dying(p)) { if (key && pass === 0) blends.delete(key); return; }
@@ -665,13 +667,14 @@ function blendPose(inst: Inst, key: string | undefined, p: LivePose, pass: 0 | 1
   const now = p.now ?? liveNow();
   if (pass === 0) {
     if (!b || b.shown.length !== N * 4 || now < b.now || now - b.now > 1) {   // first sight, a new model, or the clock jumped: no blend
-      b = { now, still: p.still, legs: p.legs, w2: p.w2 ?? 0, move: p.move, t: p.t, hl: p.hl, shown: new Float32Array(N * 4), off: new Float32Array(N * 3), vel: new Float32Array(N * 3), hip: new Float32Array(3), hipV: new Float32Array(3), hipShown: new Float32Array(3) };
+      b = { now, up: p.guardUp ?? 0, square: p.guardSquare ?? 0, still: p.still, legs: p.legs, w2: p.w2 ?? 0, move: p.move, t: p.t, hl: p.hl, shown: new Float32Array(N * 4), off: new Float32Array(N * 3), vel: new Float32Array(N * 3), hip: new Float32Array(3), hipV: new Float32Array(3), hipShown: new Float32Array(3) };
       blends.set(key, b);
       b.shown[0] = NaN;   // nothing shown yet
     }
-    const dt = now - b.now;
-    // (the same move, but its legs taken over by a walk or let go of it, or the second clip in at once: as much a jump as another move)
-    const cut = p.move !== b.move || p.legs !== b.legs || Math.abs((p.w2 ?? 0) - b.w2) > Math.max(0.2, W2_JUMP * dt) || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && (p.t < b.t - 1e-3 || p.t - b.t > JUMP_RATE * dt + 0.02));
+    const dt = now - b.now, toward = (x: number, to: number): number => x + Math.max(-dt / GUARD_EASE, Math.min(dt / GUARD_EASE, to - x));
+    b.up = toward(b.up, p.guardUp ?? 0); b.square = toward(b.square, p.guardSquare ?? 0);
+    // (the same move, but its legs taken over by a walk or let go of it, or the second clip in at once: as much a jump as another move; a clip played backward is none: a sword's second cut is its first one turned round)
+    const cut = p.move !== b.move || p.legs !== b.legs || Math.abs((p.w2 ?? 0) - b.w2) > Math.max(0.2, W2_JUMP * dt) || (p.still !== undefined && b.still !== undefined && p.still !== b.still) || (!looping && Math.abs(p.t - b.t) > JUMP_RATE * dt + 0.02);
     if (cut && b.shown[0] === b.shown[0]) {
       // the new gap: what was shown, against what the clips ask for now; the gap's motion carries on (vel kept)
       for (let j = 0; j < N; j++) {
@@ -929,12 +932,15 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.cloak) cloak(inst, p.cloak);
   if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
+  if (p.guardSquare) squareUp(inst, p.guardSquare);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
   blendPose(inst, key, p, 0, looping);
   place(inst, m, p);
   if (inst.soft.length) softProps(inst, p.face, p.grip ?? (inst.soft[0].firm.includes(clipName) ? 1 : 0), p.aim, p.slide, p.haft, p.arc);
   blendPose(inst, key, p, 1, looping);
-  placeGuard(inst, p.guardUp ?? 0, sling, p.guardTime, p.guardSquare);
+  const eased = key ? blends.get(key) : undefined, raised = eased?.up ?? p.guardUp ?? 0, square = eased?.square ?? p.guardSquare ?? 0;
+  placeGuard(inst, raised, sling, p.guardTime, square);
+  if ((raised || square) && !sling) gripGuard(inst, Math.max(raised, Math.min(1, square * 1.6)));
   if (inst.shield) raiseShield(inst, inst.shield, p.shieldArm ?? 0);
   if (fall >= 0) dropProps(inst, p.t - fall, shed, p);
   else if (p.move !== 'rise') for (const d of inst.drops) d.lay = undefined;
@@ -1178,10 +1184,12 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
  * (The numbers are GUARD_PLACE's.) Carried: carryUp above the hips, carryOut out past the left shoulder and carryAhead forward, its face turned
  * carryAngle from the front out to the side and its top offset by carryTilt. Raised: blockUp above the hips,
  * blockAhead in front of the shoulders (blockOut sideways, toward his left) plus blockSize of its own half height (a tower stands further out), square on.
+ * While he strikes from behind it: strikeIn u closer, so the arm that holds it reaches, and strikeOut u further to his left, out of the weapon's way; a carried one swingOut u, clear of his hat.
  */
 const GUARD_PLACE = {
   carryUp: 0.31, carryOut: 1.2, carryAhead: 1, carryAngle: 0.68, carryTilt: -0.13,
   blockUp: 1.19, blockAhead: 1.52, blockOut: 1.64, blockSize: 0.89, blockYaw: 0.13,
+  strikeIn: 0.3, strikeOut: 0.12, swingOut: 0.3,
 };
 /** A slung guard's middle: SLUNG_UP up from the hips and SLUNG_BACK back from the shoulders' middle, in torso lengths, plus its half thickness and SLUNG_WIDE of its half height (a wide guard clears the robe). */
 const SLUNG_UP = 0.75, SLUNG_BACK = 0.72, SLUNG_WIDE = 0.06;
@@ -1198,7 +1206,7 @@ function turnTo(out: THREE.Quaternion, up: THREE.Vector3, face: THREE.Vector3): 
  * every swing: carried at the side, or (by w, the block's ease) raised square in front of the chest. Its up is its soft
  * axis; its face is its face marker (the export's, from wizprops.py PROP_FACE). The arm's clip still moves the arm.
  */
-function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = false): void {
+function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = 0): void {
   const G = GUARD_PLACE;
   if (!inst.hips) return;
   for (const c of inst.carriers) {
@@ -1222,17 +1230,20 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = false):
     const lA = inst.arms[0].getWorldPosition(v3), rA = inst.arms[1].getWorldPosition(gL);
     const sy = (lA.y + rA.y) / 2, hips = inst.hips.getWorldPosition(gH), torso = Math.max(1e-4, sy - hips.y);
     const sx = (lA.x + rA.x) / 2, sz = (lA.z + rA.z) / 2;
+    const rx = rA.x, rz = rA.z;
     gL.sub(lA).negate(); gL.y = 0; gL.normalize();   // right shoulder to left, flat: his left
     gF.crossVectors(gL, WORLD_UP);                  // left x up = forward (left +X, up +Y: forward +Z)
-    if (square) { inst.root.getWorldDirection(gF).setY(0).normalize(); gL.crossVectors(WORLD_UP, gF); }
-    const lx = lA.x, lz = lA.z;
+    if (square) { gF.lerp(inst.root.getWorldDirection(gY), square).setY(0).normalize(); gL.crossVectors(WORLD_UP, gF); }
+    // (square, the shoulder that carries it is where it would be if the chest faced ahead)
+    const feet = inst.root.getWorldPosition(gY), across = Math.hypot(lA.x - rx, lA.z - rz) / 2;
+    const fx = feet.x, fz = feet.z, lx = lA.x + (fx + gL.x * across - lA.x) * square, lz = lA.z + (fz + gL.z * across - lA.z) * square;
     const half = c.node.localToWorld(v2.copy(c.mid).add(c.axes[0])).distanceTo(gMid);   // its own half height
     // Carried beside the arm, the face tipped slightly up for the high camera.
     const upC = v1.copy(WORLD_UP).addScaledVector(gL, G.carryTilt).normalize();
     const faceC = v2.copy(gF).multiplyScalar(Math.cos(G.carryAngle)).addScaledVector(gL, Math.sin(G.carryAngle));
     faceC.addScaledVector(upC, -faceC.dot(upC)).normalize();
     turnTo(qC, upC, faceC);
-    pC.set(lx, hips.y + G.carryUp * torso, lz).addScaledVector(gL, G.carryOut * torso).addScaledVector(gF, G.carryAhead * torso);
+    pC.set(lx, hips.y + G.carryUp * torso, lz).addScaledVector(gL, G.carryOut * torso + G.swingOut * square).addScaledVector(gF, G.carryAhead * torso);
     const floor = inst.root.getWorldPosition(v3).y;
     if (c.name === 'bulwark' || c.name === 'spike') pC.y = floor + half + 0.18;
     // a two-handed weapon (or a bow drawn) takes the guard arm: the guard rides in the middle of the back, its face
@@ -1247,7 +1258,7 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = false):
     }
     // raised: square in front
     turnTo(qB, WORLD_UP, gY.copy(gF).applyAxisAngle(WORLD_UP, G.blockYaw));
-    pB.set(sx, hips.y + G.blockUp * torso, sz).addScaledVector(gF, G.blockAhead * torso + G.blockSize * half).addScaledVector(gL, G.blockOut * torso);
+    pB.set(sx + (fx - sx) * square, hips.y + G.blockUp * torso, sz + (fz - sz) * square).addScaledVector(gF, G.blockAhead * torso + G.blockSize * half - G.strikeIn * square).addScaledVector(gL, G.blockOut * torso + G.strikeOut * square);
     if (c.name === 'bulwark') pB.y = floor + half;
     if (c.name === 'spike') pB.y = floor + half + 0.1;
     if (!Number.isFinite(qC.w) || !Number.isFinite(qB.w)) continue;
@@ -1265,6 +1276,57 @@ function placeGuard(inst: Inst, w: number, sling = 0, time = 0, square = false):
     c.node.position.copy(c.node.parent!.worldToLocal(pos));
     c.node.updateMatrixWorld(true);
   }
+}
+
+/** How far (radians) a blow from behind a raised guard may turn the shoulders from GUARD_LEAD (the guard's shoulder that much ahead of the other): back as it winds up, and round with the strike. */
+const GUARD_TWIST = { back: 0.45, strike: 0.9 }, GUARD_LEAD = 0.25;
+/** How far (radians) he bows toward it at most, past half of which each further bit counts for less: any lower and his hat is in it. */
+const GUARD_BOW = 0.45;
+/**
+ * Keeps the chest behind a guard and the eyes ahead, by w: a blow's clip turns them as far as they go, his back to the enemy.
+ * why: code/2027-01-02-blows-beside-a-shield
+ */
+function squareUp(inst: Inst, w: number): void {
+  const spine = inst.root.getObjectByName('Spine'), head = inst.root.getObjectByName('Head');
+  if (!inst.arms || !inst.hips || !spine || !head) return;
+  inst.root.updateMatrixWorld(true);
+  const l = inst.arms[0].getWorldPosition(v3), r = inst.arms[1].getWorldPosition(gL), ahead = inst.root.getWorldDirection(gF);
+  // how far the shoulders are turned to his right, from square to the facing
+  const way = Math.atan2(ahead.x, ahead.z), at = Math.atan2(-(l.z - r.z), l.x - r.x), off = Math.atan2(Math.sin(way - at), Math.cos(way - at));
+  const most = off > GUARD_LEAD ? GUARD_TWIST.back : GUARD_TWIST.strike, by = (GUARD_LEAD + most * Math.tanh((off - GUARD_LEAD) / most) - off) * w;
+  // how far he bows, hips to shoulders
+  const hips = inst.hips.getWorldPosition(gH), mid = gMid.copy(l).add(r).multiplyScalar(0.5).sub(hips), bow = Math.atan2(mid.dot(ahead), mid.y), half = GUARD_BOW / 2;
+  const less = bow > half ? (bow - half - half * Math.tanh((bow - half) / half)) * w : 0;
+  turnBone(spine, bq2.setFromAxisAngle(WORLD_UP, -by).clone());
+  if (less) { inst.root.updateMatrixWorld(true); turnBone(spine, bq2.setFromAxisAngle(gS.crossVectors(WORLD_UP, ahead).normalize(), -less).clone()); }
+  inst.root.updateMatrixWorld(true);
+  turnBone(head, bq2.setFromAxisAngle(WORLD_UP, (off + by) * 0.8 * w).clone());
+}
+
+/** How high a raised guard is held, in torso lengths over the hips. */
+const GRIP_UP = 0.8;
+/** Puts the left palm on the back of the raised guard, by w (after placeGuard). */
+function gripGuard(inst: Inst, w: number): void {
+  const c = inst.carriers.find((x) => !x.held && x.left && x.node.visible && x.face), [, arm, fore, hand] = inst.pin.bones;
+  if (!c || !hand || !inst.arms || !inst.hips) return;
+  inst.root.updateMatrixWorld(true);
+  const placed = c.node.matrixWorld.clone();   // (it hangs on the forearm that is about to turn)
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3()), size = inst.body.getWorldScale(new THREE.Vector3()).y;
+  const s = at(arm), a = s.distanceTo(at(fore)), b = at(fore).distanceTo(at(hand)) + PALM * size;
+  const mid = c.node.localToWorld(c.mid.clone()), back = c.node.localToWorld(c.mid.clone().add(c.axes[2])).sub(mid), ahead = inst.root.getWorldDirection(new THREE.Vector3());
+  if (back.dot(ahead) > 0) back.negate();
+  const hips = at(inst.hips), goal = mid.clone().add(back).setY(hips.y + GRIP_UP * (s.y - hips.y));
+  const line = goal.clone().sub(s);
+  const d = Math.min(line.length(), (a + b) * 0.995);
+  line.normalize();
+  const bend = new THREE.Vector3(0, -1, 0).addScaledVector(s.clone().sub(at(inst.arms[1])).setY(0).normalize(), 0.8); bend.addScaledVector(line, -bend.dot(line)).normalize();
+  const along = (a * a - b * b + d * d) / (2 * d || 1), off = Math.sqrt(Math.max(0, a * a - along * along)), elbow = s.clone().addScaledVector(line, along).addScaledVector(bend, off);
+  const to = (bone: THREE.Object3D, from: THREE.Vector3, dir: THREE.Vector3): void => { turnBone(bone, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(from.normalize(), dir.normalize()), w)); bone.updateWorldMatrix(true, true); };
+  to(arm, at(fore).sub(s), elbow.clone().sub(s));
+  const e = at(fore);
+  to(fore, at(hand).sub(e), s.clone().addScaledVector(line, d).sub(e));
+  c.node.parent!.matrixWorld.clone().invert().multiply(placed).decompose(c.node.position, c.node.quaternion, c.node.scale);
+  c.node.updateMatrixWorld(true);
 }
 
 /**

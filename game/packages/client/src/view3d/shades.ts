@@ -108,7 +108,7 @@ float figure(vec3 p) {
   if (vForm.z > 0.5) {   // a wizard's hat: a wide brim, and a point that bends back
     vec3 rim = p - vB[0] - vec3(0.0, 0.2, 0.0), mid = vB[0] + vec3(back.x * 0.2, 1.0, back.z * 0.2), top = vB[0] + vec3(back.x * 1.1, 1.75, back.z * 1.1);
     hat = max(length(rim.xz) - 0.84, abs(rim.y + 0.12 * length(rim.xz)) - 0.13);
-    hat = min(hat, join(limb(p, vB[0] + vec3(0.0, 0.2, 0.0), mid, 0.47, 0.27), limb(p, mid, top, 0.27, 0.12), 0.1));
+    hat = min(hat, join(limb(p, vB[0] + vec3(0.0, 0.2, 0.0), mid, 0.47, 0.27), limb(p, mid, top, 0.27, 0.17), 0.1));
     d += 0.2 * smoothstep(-1.1, 0.1, p.y - vB[0].y);   // (narrower under it)
   } else d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
   float arms = 1e3;
@@ -133,7 +133,7 @@ float trim(vec3 p) {
 
 // the eyes' light where the ray passes them: rgb, and how much of it covers
 vec4 eyes(vec3 ro, vec3 rd, float far) {
-  vec3 look = vec3(cos(vHi.w), 0.0, sin(vHi.w)), at = vB[0] + look * 0.22 + vec3(0.0, 0.02, 0.0), left = vec3(-look.z, 0.0, look.x);
+  vec3 look = vec3(cos(vHi.w), 0.0, sin(vHi.w)), at = vB[0] + look * 0.22 + vec3(0.0, 0.02 - 0.2 * vForm.z, 0.0), left = vec3(-look.z, 0.0, look.x);
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), back = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   float t = dot(at - ro, back) / dot(rd, back);
   // none when it looks away

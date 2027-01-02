@@ -28,7 +28,7 @@ const BOARDS = ['#a5805a', '#93704e', '#b08a5e', '#856546', '#9c7850'] as const,
 /** Where the low sun comes in between the boards up the screen: x of each streak, and half of how wide it is. */
 const STREAKS = [[-13.4, 0.35], [-10.9, 0.22], [-8.6, 0.4], [-6, 0.2], [5.2, 0.28], [7.9, 0.4], [11.2, 0.25]] as const;
 /** How high a stack is, and the share of that it has sunk to just before it falls to ash. */
-const TALL = 2.05, SUNK = 0.42, CHAR = new THREE.Color('#2a1c16');
+const TALL = 2.05, SUNK = 0.42, CHAR = new THREE.Color('#4a3a36');
 /** The flames on a stack for each u of its length, and their height and radius. */
 const FLAMES = 1.25, FLAME = [3.1, 0.8] as const;
 /** How much of the wall up the screen shows while a wizard is behind it. */
@@ -40,7 +40,7 @@ const FALLS = 0.6, GLOWS = 40;
 const LANTERN: PlaceLamp = { x: 9.4, y: -7.9, up: 2.5, color: 0xffb45a, strength: 16 }, BLAZE = [10, 20, 15, 8] as const, BLAZES = 0xff8a3a;
 
 /** What stands along its walls (places/art.ts). */
-const PROPS = [['barrel', 14.2, -1.2, 0.4, 1], ['stolen-sacks', -14, 8, 0.6, 0.75], ['yoke-buckets', 13.9, 7.8, -0.9, 0.85], ['baskets', -14.2, -0.6, 1.4, 0.8]] as const;
+const PROPS = [['barrel', 14.2, -1.2, 0.4, 1], ['stolen-sacks', -14, 8, 0.6, 0.75], ['yoke-buckets', 13.1, 7.7, -0.3, 0.8], ['baskets', -14.2, -0.6, 1.4, 0.8]] as const;
 
 interface Heap { lit: boolean; straw: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>; ash: THREE.Group; embers: THREE.MeshBasicMaterial; x: number; y: number; long: number; /** When it was seen to fall to ash (s), and whether it burnt when it was last seen. */ fell: number }
 
@@ -90,6 +90,7 @@ function layBarn(q: Masonry, rnd: Rnd): void {
   for (const s of [-1, 1]) {
     q.timber([s * IN.back, IN.s + 0.05, 0.36], [s * (IN.e + 0.3), IN.s + 0.05, 0.36], 0.5, 0.46, [0, 0, 1], FRAME, rnd);
     q.timber([s * (IN.back + 0.1), IN.s + 0.05, 0], [s * (IN.back + 0.1), IN.s + 0.05, 1.05], 0.5, 0.5, [0, 1, 0], FRAME, rnd);
+    q.timber([s * (IN.e + 1.1), IN.s + 0.1, HIGH + 0.3], [s * (IN.e - 0.7), IN.s + 0.1, HIGH + 0.75], 0.5, 0.24, [0, 1, 0], FRAME, rnd); // (closes the thatch's end)
     q.timber([s * (IN.e + 0.1), IN.s + 0.05, 0], [s * (IN.e + 0.1), IN.s + 0.05, HIGH], 0.6, 0.6, [0, 1, 0], FRAME, rnd);
   }
   // the roof's beams, sawn off over the walls
@@ -136,7 +137,8 @@ function layCart(q: Masonry, rnd: Rnd): void {
     for (let k = 0; k < N; k++) { const a = (k / N) * 2 * Math.PI, b = ((k + 1.06) / N) * 2 * Math.PI; q.timber([x, cy + Math.cos(a) * r, r + 0.03 + Math.sin(a) * r], [x, cy + Math.cos(b) * r, r + 0.03 + Math.sin(b) * r], 0.15, 0.14, [1, 0, 0], FRAME, rnd); if (k % 2) q.timber([x, cy, r + 0.03], [x, cy + Math.cos(a) * r, r + 0.03 + Math.sin(a) * r], 0.1, 0.08, [1, 0, 0], BOARDS[2], rnd); }
     q.trunk([x - 0.14, cy, r + 0.03], [x + 0.14, cy, r + 0.03], 0.16, FRAME, rnd);
   }
-  for (const x of [-0.5, 0.5]) q.timber([x, y1, z - 0.05], [x * 0.9, y1 + 0.85, 0.14], 0.13, 0.13, [0, 0, 1], FRAME, rnd);
+  for (const x of [-0.75, 0.75]) q.timber([x, y1 - 0.3, z - 0.05], [x * 0.8, y1 + 1.35, 0.1], 0.14, 0.14, [0, 0, 1], FRAME, rnd);
+  q.timber([-0.85, y1 + 1.1, 0.26], [0.85, y1 + 1.1, 0.26], 0.13, 0.13, [0, 0, 1], FRAME, rnd);
 }
 
 /** The ground as one sheet of squares, each corner with a colour: `tone` gives it. (Squares: the headless renderer gets the depth of very large triangles wrong.) */
@@ -190,7 +192,9 @@ class Barn implements Place {
     const rnd = dice('harvest barn'), q = new Masonry(), mats = stuffs(), straw = strawMat();
     layBarn(q, rnd); layCart(q, rnd); layFences(q, rnd); hangTools(q, rnd);
     // the threshing floor between the doors: boards, worn pale down their middle
-    for (let y = IN.n - 0.3; y < IN.s + 0.3; y += 0.5) { let x = -3.9; while (x < 3.9 - 0.01) { const l = Math.min(3.9 - x, 1.7 + 1.6 * rnd()); q.timber([x + 0.02, y + 0.25, -0.02], [x + l - 0.02, y + 0.25, -0.02], 0.47, 0.1, [0, 0, 1], pick(['#a08468', '#927659', '#ab9072', '#997c60'], rnd), rnd); x += l; } }
+    for (let y = IN.n - 0.3; y < IN.s + 0.3; y += 0.5) { let x = -3.9; while (x < 3.9 - 0.01) { const l = Math.min(3.9 - x, 1.7 + 1.6 * rnd()); q.timber([x + 0.02, y + 0.25, -0.02], [x + l - 0.02, y + 0.25, -0.02], 0.47, 0.1, [0, 0, 1], pick(['#a8947c', '#99866e', '#b3a088', '#a08c74'], rnd), rnd); x += l; } }
+    for (const x of [-3.98, 3.98]) q.timber([x, IN.n - 0.2, 0], [x, IN.s + 0.2, 0], 0.24, 0.16, [0, 0, 1], FRAME, rnd);
+    q.timber([-IN.door, IN.n - 0.35, 0], [IN.door, IN.n - 0.35, 0], 0.3, 0.16, [0, 0, 1], FRAME, rnd);
     for (const m of q.meshes(mats)) this.group.add(m);
     // (the wall up the screen lets the sun in by its streaks alone, the same on every machine, so its own boards cast none)
     const wall = new Masonry(); layFront(wall, rnd);
@@ -208,7 +212,7 @@ class Barn implements Place {
     this.group.add(this.front); this.front.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.raycast = () => {}; o.material.transparent = true; this.fades.push(o.material); } });
 
     // the floors: trodden earth inside, a yard of grass with a path up the screen, and a track down it
-    const earth = new THREE.Color('#77604a'), dark = new THREE.Color('#40343a'), grass = new THREE.Color('#5d7d2c'), pale = new THREE.Color('#a98a5c'), c = new THREE.Color(), grain = (x: number, y: number): number => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const earth = new THREE.Color('#7c6a5c'), dark = new THREE.Color('#403640'), grass = new THREE.Color('#5d7d2c'), pale = new THREE.Color('#a98a5c'), c = new THREE.Color(), grain = (x: number, y: number): number => { const v = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return v - Math.floor(v); };
     const fade = (d: number): number => Math.max(0, Math.min(1, d)) ** 2, wave = (x: number, y: number): number => 0.5 + 0.25 * Math.sin(x * 0.9 + 1.3 * Math.sin(y * 0.6)) + 0.25 * Math.sin(y * 1.1 + 1.7 * Math.sin(x * 0.5)), soil = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), outside = new THREE.MeshLambertMaterial({ vertexColors: true }); // (one that shines not at all goes quite dark at its edges)
     this.mesh(sheet(IN.w - 0.3, IN.n - 0.3, IN.e + 0.3, IN.s + 0.2, 0.25, 0.01, (x, y) => c.copy(earth).lerp(dark, 0.55 * Math.max(0, 1 - Math.min(x - IN.w, IN.e - x, y - IN.n) / 1.4)).multiplyScalar(0.8 + 0.22 * wave(x, y) + 0.16 * grain(x, y))), soil, false);
     this.mesh(sheet(-YARD.half - 3, YARD.n - 3, YARD.half + 3, IN.n - 0.3, 0.25, 0.005, (x, y) => c.copy(grass).lerp(pale, Math.max(0, Math.min(1, (2.9 + 0.6 * wave(x, y * 2) - Math.abs(x)) / 0.9))).multiplyScalar((0.85 + 0.2 * wave(x * 2, y) + 0.2 * grain(x, y)) * fade((YARD.half + 2.4 - Math.abs(x)) / 2.6) * fade((y - YARD.n + 2.4) / 2.6))), outside, false);
@@ -254,7 +258,8 @@ class Barn implements Place {
       for (const m of this.fades) m.opacity = this.shows; for (const o of this.days) o.visible = this.shows === 1;
     }
     const s = w.straw; if (!s) return;
-    let n = 0, smoke = 0; this.gas.uClock.value = now;
+    let n = 0, smoke = 0, lit = 0; for (const q of s.is) if (q === STACK.burning) lit++;
+    const share = Math.floor(MAX / Math.max(1, lit)); this.gas.uClock.value = now;
     this.heaps.forEach((h, k) => {
       const is = s.is[k], gone = s.burnt[k] / T(STRAW.burns), low = 1 - (1 - SUNK) * gone;
       h.straw.visible = is !== STACK.ash; h.ash.visible = is === STACK.ash;
@@ -262,7 +267,7 @@ class Barn implements Place {
       if (is === STACK.ash) { if (h.fell < 0) h.fell = h.lit ? now : now - 6; const t = now - h.fell; h.ash.scale.y = Math.min(1, 0.2 + t / FALLS); h.embers.opacity = Math.max(0, 1 - t / GLOWS) * (0.75 + 0.25 * Math.sin(now * 2.3 + k)); } else h.fell = -1;
       h.lit = is === STACK.burning;
       if (is !== STACK.burning) { if (is === STACK.whole && s.heat[k] > 0.15 && smoke < this.smokes.length) this.puff(smoke++, h, TALL * 0.6, 0.35); return; }
-      const many = Math.round(h.long * FLAMES), t = s.burnt[k] / T(1), full = Math.min(1, 0.35 + t / 2.5) * (1 - 0.45 * gone);
+      const many = Math.min(share, Math.round(h.long * FLAMES)), t = s.burnt[k] / T(1), full = Math.min(1, 0.35 + t / 2.5) * (1 - 0.45 * gone);
       for (let e = 0; e < many && n < MAX; e++, n++) {
         const side = ((e * 7 + k) % 3) - 1, z = ((e + 0.5) / many - 0.5) * (h.long - 0.6);
         this.gas.uP.value[n].set(px + h.x + side * 0.55, base + TALL * low * (side ? 0.45 : 0.8), py + h.y + z, FLAME[0] * full * (side ? 0.85 : 1.1)); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, FLAME[1], (n + k) * 2.7, 0);

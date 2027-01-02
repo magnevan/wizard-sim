@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { BTN, CHALLENGES, EL, KIND, MAX_SEATS, MAX_WALLS, N_EL, NO_INPUT, PLACES, STACK, STRAW, SURF, T, TERRAIN, challengeNow, createWorld, elementId, hashWorld, loadRoom, quantize, restore, snapshot, step, strawNow, type Element, type PlayerInput, type World } from '../src/index';
 import { walledOff } from '../src/indoors';
 import { castOnStraw } from '../src/straw';
-import { floorDisc, surfAt } from '../src/surfaces';
+import { cellAt, floorDisc, surfAt, touchFloor } from '../src/surfaces';
 
 const F = CHALLENGES.find((f) => f.id === 'harvest-barn')!, [PX, PY] = PLACES[F.place];
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -55,10 +55,23 @@ describe('the straw in the harvest barn', () => {
     const v = barn(); castOnStraw(v, runes(EL.fire, EL.water), 0, byStack(4)); castOnStraw(v, runes(EL.fire, EL.life), 0, byStack(4)); run(v, 1); expect(v.straw!.is[4]).toBe(STACK.whole);
   });
 
+  it('keeps out fire on the other side of the barn\'s wall', () => {
+    const w = barn(), [x0, y0, x1] = stack(0), x = PX + (x0 + x1) / 2, y = PY + y0 - 1.3;
+    floorDisc(w, x, y, 1.2, EL.fire); castOnStraw(w, runes(EL.fire, EL.fire), 0, (px, py) => Math.hypot(px - x, py - y) < 1.5); run(w, 2);
+    expect([w.straw!.is[0], surfAt(w, x, y)]).toEqual([STACK.whole, SURF.fire]);
+  });
+
+  it('leaves a longer fire on the floor beside it as it is', () => {
+    const w = barn(), [x0, y0, , y1] = stack(6), c = cellAt(w, PX + x0 - 0.5, PY + (y0 + y1) / 2);
+    touchFloor(w, c, EL.fire, 2, 3); const life = w.surf.life[c]; light(w, 6); run(w, 1);
+    expect([w.surf.heat[c], w.surf.life[c] > life - T(1.5)]).toEqual([3, true]);
+  });
+
   it('is lit and put out by every shape of a wizard\'s own spells', () => {
     const wrong: string[] = [], [x0, y0, , y1] = stack(6), at = [PX + x0, PY + (y0 + y1) / 2];
     // (rings and bursts from beside it, the rest from the middle of the floor)
-    for (const [name, button, off, hold, weapon, ...els] of [['spray', BTN.force, 2.5, 70], ['ring', BTN.area, 1.5, 1], ['placed', BTN.area, 3, 30], ['bolt', BTN.force, 4, 50, 0, 'earth'], ['beam', BTN.force, 4, 110, 0, 'arcane'], ['sword', BTN.force, 1.2, 30, 1]] as [string, number, number, number, number?, ...Element[]][]) for (const el of ['fire', 'water', 'cold'] as const) {
+    for (const [name, button, off, hold, weapon, ...els] of [['spray', BTN.force, 2.5, 70], ['ring', BTN.area, 1.5, 1], ['placed', BTN.area, 3, 30], ['bolt', BTN.force, 4, 50, 0, 'earth'], ['beam', BTN.force, 4, 110, 0, 'arcane'], ['sword', BTN.force, 1.2, 30, 1], ['sweep', BTN.area, 1.2, 1, 1], ['strike', BTN.area, 3, 30, 0, 'lightning'], ['discharge', BTN.area, 1.5, 1, 0, 'lightning']] as [string, number, number, number, number?, ...Element[]][]) for (const el of ['fire', 'water', 'cold'] as const) {
+      if (el === 'water' && els.includes('lightning')) continue; // (the two undo each other)
       const w = barn(), b = w.bodies; w.straw!.is[6] = el === 'fire' ? STACK.whole : STACK.burning;
       const tick = (over: Partial<PlayerInput>, n: number): void => { for (let t = 0; t < n; t++) { alone(w); b.x[0] = at[0] - off; b.y[0] = at[1]; b.burn[0] = 0; step(w, [quantize({ ...NO_INPUT, aimX: (name === 'ring' ? 0 : off) * 32, aimY: 0, ...over }), ...still.slice(1)]); } };
       for (const e of [el, el, ...els]) tick({ press0: elementId(e) }, 1);
@@ -78,8 +91,9 @@ describe('the straw in the harvest barn', () => {
   });
 
   it('goes on the same from a snapshot', () => {
-    const w = barn(), v = barn(); light(w, 4); run(w, 3); restore(v, snapshot(w)); run(w, 12); run(v, 12);
+    const w = barn(), v = barn();
+    expect([...w.walls.owner].filter((o, k) => o === TERRAIN && w.walls.type[k]).length).toBeLessThan(MAX_WALLS / 2 - 20);
+    light(w, 4); run(w, 3); restore(v, snapshot(w)); run(w, 12); run(v, 12);
     expect(hashWorld(v)).toBe(hashWorld(w));
-    expect([...w.walls.owner].filter((o, k) => o === TERRAIN && w.walls.type[k]).length).toBeLessThan(MAX_WALLS / 3);
   });
 });

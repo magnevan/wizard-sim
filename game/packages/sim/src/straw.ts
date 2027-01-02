@@ -14,7 +14,8 @@ import { CELL, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { walledOff } from './indoors';
-import { cellAt, touchFloor } from './surfaces';
+import { cellAt, surfLife, touchFloor } from './surfaces';
+import { workAdd } from './work';
 import { EV, SURF, TERRAIN, type World } from './world';
 
 export const STRAW = {
@@ -38,10 +39,10 @@ export const STACKS = 10;
 export const STACK = { none: 0, whole: 1, burning: 2, ash: 3 } as const;
 const SIDES = 4;
 
-/** `at`: x0, y0, x1, y1 of each stack, in the room's own u. Per stack: what it `is` (STACK), its first wall `slot` (the others follow downward), `heat` and `damp` (each 0 to 1), and the ticks it has `burnt` and is `wet` for. `keep`: how many have to be left. */
-export interface Straw { at: Float64Array; is: Uint8Array; slot: Int32Array; heat: Float64Array; damp: Float64Array; burnt: Int32Array; wet: Int32Array; keep: Int32Array }
+/** `at`: x0, y0, x1, y1 of each stack, in the room's own u. Per stack: what it `is` (STACK), its first wall `slot` (the others follow downward), `heat` and `damp` (each 0 to 1), and the ticks it has `burnt`, has burnt since it was last `lit`, and is `wet` for. `keep`: how many have to be left. */
+export interface Straw { at: Float64Array; is: Uint8Array; slot: Int32Array; heat: Float64Array; damp: Float64Array; burnt: Int32Array; lit: Int32Array; wet: Int32Array; keep: Int32Array }
 export const newStraw = (): Straw => ({
-  at: new Float64Array(STACKS * 4), is: new Uint8Array(STACKS), slot: new Int32Array(STACKS), heat: new Float64Array(STACKS), damp: new Float64Array(STACKS), burnt: new Int32Array(STACKS), wet: new Int32Array(STACKS), keep: new Int32Array(1),
+  at: new Float64Array(STACKS * 4), is: new Uint8Array(STACKS), slot: new Int32Array(STACKS), heat: new Float64Array(STACKS), damp: new Float64Array(STACKS), burnt: new Int32Array(STACKS), lit: new Int32Array(STACKS), wet: new Int32Array(STACKS), keep: new Int32Array(1),
 });
 
 const stackOf = (s: Straw, k: number): [x0: number, y0: number, x1: number, y1: number] => [s.at[k * 4], s.at[k * 4 + 1], s.at[k * 4 + 2], s.at[k * 4 + 3]];
@@ -62,17 +63,17 @@ export function beginStraw(w: World, stacks: readonly (readonly [number, number,
   return slot;
 }
 
-/** Is there a spot along the foot of stack k, `off` u out from it, that `is` says yes to? */
-function atFoot(s: Straw, k: number, off: number, is: (x: number, y: number) => boolean): boolean {
-  const [x0, y0, x1, y1] = stackOf(s, k), nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL);
-  for (let q = 0; q <= nx; q++) { const x = x0 + ((x1 - x0) * q) / nx; if (is(x, y0 - off) || is(x, y1 + off)) return true; }
-  for (let q = 0; q <= ny; q++) { const y = y0 + ((y1 - y0) * q) / ny; if (is(x0 - off, y) || is(x1 + off, y)) return true; }
+/** Is there a spot along the foot of stack k, `off` u out from it and on its own side of every wall, that `is` says yes to? */
+function atFoot(w: World, k: number, off: number, is: (x: number, y: number) => boolean): boolean {
+  const [x0, y0, x1, y1] = stackOf(w.straw!, k), on = (x: number, y: number, dx: number, dy: number): boolean => is(x + dx * off, y + dy * off) && !walledOff(w, x + dx * 0.05, y + dy * 0.05, x + dx * off, y + dy * off), nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL);
+  for (let q = 0; q <= nx; q++) { const x = x0 + ((x1 - x0) * q) / nx; if (on(x, y0, 0, -1) || on(x, y1, 0, 1)) return true; }
+  for (let q = 0; q <= ny; q++) { const y = y0 + ((y1 - y0) * q) / ny; if (on(x0, y, -1, 0) || on(x1, y, 1, 0)) return true; }
   return false;
 }
 
 function alight(w: World, k: number): void {
   const s = w.straw!, [x0, y0, x1, y1] = stackOf(s, k);
-  s.is[k] = STACK.burning; s.heat[k] = 1; s.damp[k] = 0;
+  s.is[k] = STACK.burning; s.heat[k] = 1; s.damp[k] = s.lit[k] = 0;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: (x0 + x1) / 2, y: (y0 + y1) / 2, amount: 1.4, look: EL.fire });
 }
 
@@ -91,7 +92,7 @@ export function castOnStraw(w: World, counts: Uint8Array, at: number, inside: (p
   const much = share < 1 ? share * STRAW.held : 1;
   for (let k = 0; k < STACKS; k++) {
     if (s.is[k] !== STACK.whole && s.is[k] !== STACK.burning) continue;
-    if (!atFoot(s, k, STRUCT.wallThickness + 0.1, inside)) continue;
+    if (!atFoot(w, k, STRUCT.wallThickness + 0.1, inside)) continue;
     if (wets) { s.damp[k] += much; if (s.damp[k] >= 1) putOut(w, k); continue; }
     if (s.is[k] === STACK.burning || s.wet[k]) continue;
     s.heat[k] += much * (STRAW.cast[0] + STRAW.cast[1] * fire);
@@ -112,19 +113,22 @@ function onStraw(s: Straw, k: number, x: number, y: number): boolean {
 
 /** Lights the floor round burning stack k as far as its fire has got: each spot from the one before it, so that a wet strip stops it. */
 function spread(w: World, k: number): void {
-  const s = w.straw!, [x0, y0, x1, y1] = stackOf(s, k), far = STRAW.foot + (STRAW.creeps * s.burnt[k]) / T(1), most = Math.min(far, STRAW.lane);
+  const s = w.straw!, [x0, y0, x1, y1] = stackOf(s, k), far = STRAW.foot + (STRAW.creeps * s.lit[k]) / T(1), most = Math.min(far, STRAW.lane);
   const lit: [number, number, number][] = [];
   for (let y = y0 - STRAW.bare; y <= y1 + STRAW.bare; y += CELL) for (let x = x0 - most; x <= x1 + most; x += CELL) {
     const nx = Math.max(x0, Math.min(x1, x)), ny = Math.max(y0, Math.min(y1, y)), d = len(x - nx, y - ny);
     if (d > 0 && d <= far && (d <= STRAW.bare || onStraw(s, k, x, y))) lit.push([d, x, y]);
   }
   lit.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  workAdd('straw.spread', lit.length);
+  const lasts = Math.round(surfLife(SURF.fire) * STRAW.lasts);
   for (const [d, x, y] of lit) {
     const c = cellAt(w, x, y), is = c < 0 ? SURF.water : w.surf.kind[c];
     if (is !== SURF.none && is !== SURF.fire) continue;
     const nx = Math.max(x0, Math.min(x1, x)), ny = Math.max(y0, Math.min(y1, y)), back = d > STRAW.foot ? CELL / d : 0;
     if (back) { const from = cellAt(w, x + (nx - x) * back, y + (ny - y) * back); if (from < 0 || w.surf.kind[from] !== SURF.fire) continue; }
     if (walledOff(w, nx + ((x - nx) / d) * 0.05, ny + ((y - ny) / d) * 0.05, x, y)) continue;
+    if (is === SURF.fire && w.surf.life[c] >= lasts) continue; // (a fire that burns longer stays as it is)
     touchFloor(w, c, EL.fire, STRAW.lasts);
   }
 }
@@ -146,11 +150,12 @@ export function tickStraw(w: World): boolean {
     if (s.wet[k]) s.wet[k]--;
     s.damp[k] = Math.max(0, s.damp[k] - 1 / T(STRAW.cools));
     if (s.is[k] === STACK.burning) {
-      if (s.burnt[k]++ % T(STRAW.every) === 0) spread(w, k);
+      s.burnt[k]++;
+      if (s.lit[k]++ % T(STRAW.every) === 0) spread(w, k);
       if (s.burnt[k] >= T(STRAW.burns)) burnDown(w, k);
     } else if (s.is[k] === STACK.whole && w.clock[0] % looks === 0) {
       const kind = (is: number) => (x: number, y: number): boolean => { const c = cellAt(w, x, y); return c >= 0 && w.surf.kind[c] === is; };
-      const hot = w.live.n > 0 && !s.wet[k] && atFoot(s, k, 0.3, kind(SURF.fire));
+      const hot = w.live.n > 0 && !s.wet[k] && atFoot(w, k, 0.3, kind(SURF.fire));
       s.heat[k] = Math.max(0, s.heat[k] + (hot ? looks / T(STRAW.catches) : -looks / T(STRAW.cools)));
       if (s.heat[k] >= 1) alight(w, k);
     }

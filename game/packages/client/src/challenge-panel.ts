@@ -32,9 +32,10 @@ const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.fl
 const RULE_FOR = 14;
 /** What is told of the harvest in a barn: how much of it is left, and a warning when losing what burns now would lose the fight. */
 function strawText(w: World): { text: string; warn: string } | null {
-  const s = strawNow(w);
+  const s = strawNow(w), over = challengeNow(w)?.over;
   if (!s) return null;
   if (s.left < s.keep) return { text: '', warn: `The harvest is lost: ${s.left} of ${s.all} stacks left.` };
+  if (over) return { text: '', warn: '' };
   return { text: `Harvest: ${s.left} of ${s.all} stacks left${s.burning ? `, ${s.burning} of them burning` : ''}. Keep at least ${s.keep}.`, warn: s.left - s.burning < s.keep ? 'Put the straw out with Water or Cold, or the harvest is lost!' : '' };
 }
 
@@ -305,8 +306,8 @@ export class ChallengePanel {
         this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
       }
       if (this.signText.textContent !== text) this.signText.textContent = text;
-      const straw = now && strawText(host.world);
-      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : straw && now.secs > RULE_FOR ? straw.text : run.watching ? '' : run.fight?.rule ?? '';
+      const straw = now && !run.watching ? strawText(host.world) : null;
+      const rule = now?.fight.post && !now.over ? postText(host.world, now.fight.ready ?? 0) : straw && now && now.secs > RULE_FOR ? straw.text : run.watching ? '' : run.fight?.rule ?? '';
       if (this.signRule.textContent !== rule) this.signRule.textContent = rule;
       const told = straw?.warn ? straw.warn : now && !now.over ? pieceSays(host.world, now.fight)?.text ?? (this.falls(host.world, who.seat) ? 'Fall back through the door! They can\'t follow yet.' : '') : '';
       if (this.signTold.textContent !== told) this.signTold.textContent = told;

@@ -82,7 +82,7 @@ export function grassGeometry(at: readonly (readonly [x: number, z: number])[], 
   return s.geometry();
 }
 
-const COAL = ['#2c262f', '#423a46', '#5c525c', '#7d7278'].map((c) => new THREE.Color(c)), EMBER = ['#ff5a14', '#ff9a2e', '#ffc65a'].map((c) => new THREE.Color(c));
+const COAL = ['#211d26', '#302a35', '#413944', '#544b55'].map((c) => new THREE.Color(c)), EMBER = ['#ff5a14', '#ff9a2e', '#ffc65a'].map((c) => new THREE.Color(c));
 /** What a stack `wide` by `long` leaves: a bed of ash and charred stalks, and apart from it the embers that glow in it. */
 export function ashGeometry(wide: number, long: number, rnd: Rnd): { ash: THREE.BufferGeometry; embers: THREE.BufferGeometry } {
   const ash = new Strands(), embers = new Strands(), up = new THREE.Vector3(0, 1, 0), pick = (of: THREE.Color[]): THREE.Color => of[Math.floor(rnd() * of.length)];

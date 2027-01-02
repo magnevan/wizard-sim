@@ -40,6 +40,7 @@ export const GANG_1: Round = {
     },
     {
       id: 'held-up-in-the-street', name: 'Held up in the street', place: 'village', sudden: true, roams: true,
+      rule: 'They fight by one plan at a time, between the houses. Floor, freeze or stun whoever shouts it before the others are on their way, and there is no plan.',
       groups: [
         { who: [...row('roper', 2, 0, -5, 5), ['fencer', -8, 0], ['fencer', 8, 0]] },
         { at: 12, who: [...row('crossbowman', 2, 24, 0, 5, true), ['door woman', 23, 0]] },

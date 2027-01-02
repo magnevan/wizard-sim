@@ -5,7 +5,7 @@
  * It plays the made fights (challenge room) and the bench's packs. The copy rolls with luck of its own, and no later group ever comes in it: a
  * thought that knew of them would leave the last goblin alive to keep them away. What an enemy has begun, it reads better than a person does.
  */
-import {
+import { firstFoe,
   ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import { OFF_HAND, carries } from '../../packages/sim/src/gear';
@@ -131,7 +131,7 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 /** Every later group of a made fight, marked as come (challenge.ts CAME). */
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
-const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
+const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = firstFoe(w); i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
 /** Every mix of the runes that hurt, one of each at most, that loses none of them as it is pressed (Lightning cancels Earth). Water comes before Lightning, which spares it once it is Ice or Steam. */
 const MIXES: readonly (readonly number[])[] = Array.from({ length: 63 }, (_, n) => [fire, cold, water, lightning, arcane, earth].filter((_, i) => (n + 1) >> i & 1)).filter((q) => { let queue: ReturnType<typeof elementName>[] = []; return q.every((e) => { const a = rules.addElement(queue, elementName(e)); queue = a.queue; return a.kind === null || a.kind === 'combine'; }); });
 /** Those that are a short spray when sent off: Fire, Cold, Water or Steam alone (Ice flies). */

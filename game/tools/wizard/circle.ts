@@ -1,5 +1,5 @@
 /** One process's share of the circle test (circle.mjs starts them): a line of JSON for each fight, way of moving and seed. */
-import { KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import { firstFoe, KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
 import * as config from '../../packages/sim/src/config';
 import { plainInput } from '../../packages/client/src/match-log';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
@@ -23,7 +23,7 @@ for (let s = 0; s < o.n; s++) for (const id of o.fights) for (const round of ROU
   const tape = o.tape ? taper(w, id) : null, seen = watcher(w); let on = 0, one = 0, looks = 0, near = 0, before = 0, bunched = 0, alive = 0, idle = 0, small = 0, held = 0, px = 0, py = 0;
   for (let t = 0; t < 120 * 60 && on < o.secs * 60 && !challengeNow(w)!.over; t++) {
     const foes: number[] = []; let cx = 0, cy = 0;
-    for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) { foes.push(q); cx += b.x[q]; cy += b.y[q]; }
+    for (let q = firstFoe(w); q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) { foes.push(q); cx += b.x[q]; cy += b.y[q]; }
     let input = NO_INPUT;
     if (foes.length && (round || !challengeNow(w)!.secs)) {
       const dx = b.x[0] - cx / foes.length, dy = b.y[0] - cy / foes.length, d = Math.hypot(dx, dy) || 1, go = challengeNow(w)!.secs > 0, out = go ? Math.max(-1, Math.min(1, (round - d) / 2)) : -1, turn = go ? side * Math.sqrt(1 - out * out * 0.8) : 0, x = (dx / d) * out - (dy / d) * turn, y = (dy / d) * out + (dx / d) * turn, l = Math.hypot(x, y) || 1;

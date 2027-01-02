@@ -7,7 +7,7 @@
  * its element, or else to the last spell; a weapon's swings are no casts, so they too count for a spell. Damage counts past death.
  * why: code/2026-12-25-live-game-master
  */
-import { EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, poolCap, queuedOf, runeMax, runeRate, standsBy, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, poolCap, queuedOf, runeMax, runeRate, standsBy, type SimEvent, type World, ARCH, isRival } from '@wizard-sim/sim';
 
 import { DRY, FightLine, kindName } from './fight-line';
 
@@ -99,7 +99,7 @@ export class PlayerTally {
       if (!use) this.spells.set(name, use = { name, casts: 0, damage: 0 });
       use.casts++; this.latest = use; this.byLook.set(e.look ?? 0, use);
     } else if (e.kind === 'hit' && amount > 0 && e.who === s) {
-      const by = e.src === s || e.ev === EV.openPrice ? 'own' : e.src === -1 ? 'other' : e.src !== undefined && e.src < MAX_SEATS ? 'friends' : 'enemies';
+      const by = e.src === s || e.ev === EV.openPrice ? 'own' : e.src === -1 ? 'other' : e.src !== undefined && e.src < MAX_SEATS && arch !== ARCH.rival ? 'friends' : 'enemies';
       this.hurt[by] += amount;
       const kind = arch && by !== 'own' ? kindName(arch) : by === 'enemies' ? 'enemies' : '';
       if (kind && by === 'enemies') this.hurtBy[kind] = (this.hurtBy[kind] ?? 0) + amount;
@@ -178,7 +178,7 @@ export class FightTally {
   note(w: World): void {
     const tick = w.clock[0], enemy = (i: number): boolean => i >= 0 && i < MAX_BODIES && w.bodies.kind[i] === KIND.enemy && !standsBy(w.bodies.arch[i]);
     // (a body that died in this step may be gone: what it was before counts)
-    const events = w.events.filter((e) => e.kind === 'cast' || e.kind === 'hit' || e.ev === EV.death).map((e) => { const by = e.by ?? e.src ?? -1; return { e: { ...e }, foe: enemy(e.who) || !!this.foe[e.who], arch: by >= MAX_SEATS ? this.arch[by] || w.bodies.arch[by] : 0 }; });
+    const events = w.events.filter((e) => e.kind === 'cast' || e.kind === 'hit' || e.ev === EV.death).map((e) => { const by = e.by ?? e.src ?? -1; return { e: { ...e }, foe: enemy(e.who) || !!this.foe[e.who], arch: by >= MAX_SEATS || isRival(w, by) ? this.arch[by] || w.bodies.arch[by] : 0 }; });
     if (tick <= this.counted) return;
     this.seen = Math.max(this.seen, tick);
     const at = this.waits.findIndex((x) => x.tick === tick);

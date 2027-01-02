@@ -5,7 +5,7 @@
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, isSunPriest, lordBeaten, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, goesOff, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, isSunPriest, lordBeaten, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, goesOff, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone, firstFoe } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { DEBT, MENDED, healedNow } from './view3d/sunk-ring';
 
@@ -150,7 +150,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   }
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
-  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+  for (let i = firstFoe(w); i < b.kind.length; i++) {
     if (((on || war?.phase === SLEDGE_PHASE.won) && isLord(w, i)) || (his && i === sun.priest) || !coming(w, i, mine)) continue;
     const q = place(...at(i));
     if (!q) continue;

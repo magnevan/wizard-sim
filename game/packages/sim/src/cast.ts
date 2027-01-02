@@ -40,7 +40,7 @@ import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
 import { blinkedIn, carries, tickGlass } from './gear';
-import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialArm, type World } from './world';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialArm, type World, firstFoe } from './world';
 
 /** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do; FRONT.infuse: none, since the blade has its own). Life lends resistance, Shield and Sigil keep their casts. */
 export const armMatches = (arm: number, q: readonly Element[]): boolean =>
@@ -324,7 +324,7 @@ function blinkShort(w: World, i: number): { x: number; y: number; need?: number 
   const paid = CASTING.blinkPerU > 0 ? CASTING.blinkNear + Math.max(0, w.seats.conc[i] - blinkCost(w, i)) / CASTING.blinkPerU : Infinity;
   let far = Infinity;
   if (CASTING.blinkStops >= 1) { const [at, hit] = clipRay(w, x, y, dx, dy, d, b.team[i]); if (hit !== -1) far = Math.min(far, at - b.r[i]); }
-  if (CASTING.blinkStops >= 2) for (let j = MAX_SEATS; j < b.kind.length; j++) {
+  if (CASTING.blinkStops >= 2) for (let j = firstFoe(w); j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || !alive(w, j) || !blinkWall(b.arch[j])) continue;
     const ax = b.x[j] - x, ay = b.y[j] - y, on = ax * dx + ay * dy;
     if (on > 0 && on < d && Math.abs(ax * dy - ay * dx) < b.r[j]) far = Math.min(far, on - b.r[j] - b.r[i]);

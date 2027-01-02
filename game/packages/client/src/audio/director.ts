@@ -19,8 +19,7 @@ import { chainAt, FRONT, aurasOn, auraRunes, wearersAbout,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
   ARCHETYPES, JOBS, classNow, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
-  AIM_AT,
-} from '@wizard-sim/sim';
+  AIM_AT, inSeat, isRival } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeShieldKnock, composeShieldBreaks, composeRockStops, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
@@ -661,7 +660,7 @@ export class SoundDirector {
     if (!this.walked) { this.walked = new Float64Array(n); this.lastX = Float64Array.from(b.x); this.lastY = Float64Array.from(b.y); return; }
     for (let i = 0; i < n; i++) {
       const k = b.kind[i], heavy = k === KIND.enemy && TREADS.has(b.arch[i]);
-      if (k !== KIND.wizard && !heavy) continue;
+      if (k !== KIND.wizard && !heavy && !isRival(w, i)) continue;
       const d = Math.hypot(b.x[i] - this.lastX![i], b.y[i] - this.lastY![i]);
       this.lastX![i] = b.x[i]; this.lastY![i] = b.y[i];
       if (d > 1) continue; // a blink, a rollback snap
@@ -744,7 +743,7 @@ export class SoundDirector {
     const add = (id: string, want: Want) => { if (!this.hear || this.hear(id.split(/[:|]/)[0])) out.push([this.loopTier(id) === TIER.you ? -1 : Math.min(Math.hypot(want.x - l.cx, want.y - l.cy), Math.hypot(want.x - l.earX, want.y - l.earY)) * (this.loops.has(id) ? LOOP_STAY : 1), id, want]); };
     const s = w.seats, b = w.bodies, z = w.zones, m = w.missiles;
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i]) continue;
+      if (!inSeat(w, i)) continue;
       const ph = s.phase[i];
       if (ph === PHASE.channel) {
         const { snd, sig } = this.heldSpell(w, i);
@@ -772,7 +771,7 @@ export class SoundDirector {
     // a caster holding fields whose Concentration runs low hears them strain (the look: view3d/fx/force-field.ts strainOf), faint
     // at 45% of their headroom, full at the reserve
     for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i]) continue;
+      if (!inSeat(w, i)) continue;
       const max = concMax(w, i);
       if (max <= STRUCT.reserve) continue;
       const strain = Math.min(1, Math.max(0, (0.45 - (s.conc[i] - STRUCT.reserve) / (max - STRUCT.reserve)) / 0.35));

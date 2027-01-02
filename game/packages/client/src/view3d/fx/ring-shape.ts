@@ -15,7 +15,7 @@
  * the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, SHAPES, possessed, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, SHAPES, possessed, specOf, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import { optNum } from '../../dev-options';
 import { burstSpec } from './from-sim';
 import { devicePayload } from './device-events';
@@ -138,7 +138,7 @@ export class RingTracker {
         if (!this.recs.some(r => r.tick === tick && r.who === e.who && r.x === x && r.y === y))
           this.recs.push({ tick, who: e.who, x, y, r: 1.25, seed: tick * 31 + e.who, path: [], parting: impact, device: true });
       }
-      if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !w.seats.active[e.who]) continue;
+      if (e.kind !== 'burst' || e.who < 0 || e.who >= MAX_SEATS || !inSeat(w, e.who)) continue;
       const cast = specOf(w, e.who), sp = burstSpec(w, e, cast);
       if (!this.match(sp)) continue;
       if (this.recs.some((r) => (r.cast ?? r.tick) === tick && r.who === e.who)) continue;

@@ -334,7 +334,7 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
   const again = [...f.again?.who ?? [], ...f.sends?.groups.flat() ?? []].flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
-  for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of again or sends ${what}: they come from both sides of the start, so both have to be free`); }
+  for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of ${f.sends ? 'sends' : 'again'} ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
     if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && Math.min(...CHALLENGE.seats.slice(0, f.players ?? 1).map(([a, b]) => len(x - sx - a, y - sy - b))) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start${f.players ? ' and from 1.6 u to its right, where the second wizard stands' : ''}, or sudden`);

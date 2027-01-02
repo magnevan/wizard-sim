@@ -42,7 +42,7 @@ async function play(secs, over) {
     // (the thorns are bodies: 9 is theirs)
     if (now - t0 > 5000) for (let i = 4; i < b.kind.length; i++) if (b.kind[i] && b.arch[i] === 9) { b.hp[i] = 0; cutAt ||= now; }
   }
-  return { out, frames, ticks: g.world.clock[0] - start, phases: [...(g.world.inf?.phase ?? [])].join('') };
+  return { out, cut: !!cutAt, frames, ticks: g.world.clock[0] - start, phases: [...(g.world.inf?.phase ?? [])].join('') };
 }
 
 const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding'] });
@@ -55,6 +55,7 @@ try {
     await p.waitForFunction(() => !!window.wizardSim && !window.wizardSim.view.busy, { timeout: 900000, polling: 200 });
     const o = await p.evaluate(play, secs, over);
     console.log(`load ${load + 1}: ${o.frames} frames, ${o.ticks} ticks, patients ${o.phases}`);
+    if (!o.cut) { console.log('no thorns were there to cut, so this says nothing'); process.exitCode = 1; }
     for (const f of o.out) console.log(JSON.stringify(f));
     await p.close();
   }

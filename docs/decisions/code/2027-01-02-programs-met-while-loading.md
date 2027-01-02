@@ -5,7 +5,7 @@ topic: 3D view
 ---
 # Every shader is asked for its inputs behind the loading screen, not at its first draw
 
-**Context.** About 30 s after the infirmary's Life source is freed the game froze twice for 0.6 to 0.8 s on the laptop, each time beside a shader for a soldier's shield (#888). Played again in software, the longest single draw in that stretch was not of anything new: it was the ball of light that flies out of the well, whose shaders were made behind the loading screen. three asks a program for its log and its inputs (`getUniforms`, `getAttributes`) when it is first drawn, and the browser answers only when the driver has finished what is queued before the question. In the same frame somebody new had come into view and their shader had just been handed over, in the background, so the question waited for it.
+**Context.** About 30 s after the infirmary's Life source is freed the game froze twice for 0.6 to 0.8 s on the laptop, each time beside a shader for a soldier's shield (#888). Played again in software, the longest single draw in that stretch was not of anything new: it was the ball of light that flies out of the well, whose shaders were made behind the loading screen. three asks a program for its log and its inputs (`getUniforms`) when it is first drawn, and the browser answers only when the driver has finished what is queued before the question. In the same frame somebody new had come into view and their shader had just been handed over, in the background, so the question waited for it.
 
 **Decision.** When the warm-up finds all programs ready (`view3d/fx/shader-wait.ts` `programsReady`), it asks each of them for its inputs, 16 to a task. three keeps the answers, so no first draw in play asks again.
 

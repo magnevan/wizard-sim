@@ -215,7 +215,7 @@ const sideOf = (ax: number, ay: number, bx: number, by: number, px: number, py: 
 function crosses(ax: number, ay: number, bx: number, by: number, x0: number, y0: number, x1: number, y1: number): boolean {
   const p = sideOf(ax, ay, bx, by, x0, y0), q = sideOf(ax, ay, bx, by, x1, y1);
   if (p * q >= 0 && p !== 0) return false;
-  const k = p === q ? 0 : p / (p - q), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1, u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2;
+  const k = p === q ? 0 : p / (p - q), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k, l2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1, u = ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2;
   return u > 0.02 && u < 0.98;
 }
 

@@ -136,12 +136,12 @@ export function hurt(w: World, q: Body, much: number): void {
   if (q.role === 'captain' && w.word) { w.word = null; w.lull = LULL; w.cuts++; q.hp -= much + 90; q.down = 0.5; q.firm = w.t + 2; q.does = 0; return; } // (cut short: nobody hears the order, and a blow that he doesn't see coming counts for much more)
   q.hp -= much; if (w.t > q.firm) { q.down = q.role === 'captain' ? 0.3 : 0.7; q.firm = w.t + 2; q.does = 0; } // (one blow staggers them, the next within two seconds doesn't)
  
-  if (q.role === 'captain' && q.hp > 0 && w.order !== ORDER.run && w.order !== ORDER.clear && w.guardRest <= 0 && (w.since > 7 || (w.since > 2 && q.hp < q.max * 0.6))) gives(w, ORDER.guard); // (a cry, not an order)
+  if (q.role === 'captain' && q.hp > 0 && w.order !== ORDER.run && w.order !== ORDER.clear && w.lull <= 0 && w.guardRest <= 0 && (w.since > 7 || (w.since > 2 && q.hp < q.max * 0.6))) gives(w, ORDER.guard); // (a cry, not an order)
 }
-/** The captain means to give an order: a second and a bit in the open before it counts. From indoors, and the first and the last one, it is out at once. */
+/** The captain means to give an order: a second and a bit in the open before it counts. The first and the last one are out at once. */
 function call(w: World, order: number, holds = false): void {
   const cap = w.gang[w.cap], by = w.gang.find((q) => live(q) && q.role === 'door' && q.team < 0);
-  if (live(cap) && !indoors(cap) && order !== ORDER.shut && order !== ORDER.run && w.since < 20 && (dist(cap, w.you) < 5.5 || (by && dist(by, cap) > 2.6))) return; // (not within your reach, and not before his shield is with him)
+  if (live(cap) && order !== ORDER.shut && order !== ORDER.run && w.since < 20 && (indoors(cap) || dist(cap, w.you) < 5.5 || (by && dist(by, cap) > 2.6))) return; // (he comes out for it, not within your reach, and not before his shield is with him; after 20 s without a chance he shouts all the same)
   if (!live(cap) || indoors(cap) || order === ORDER.shut || order === ORDER.run) { gives(w, order); w.holds = holds; return; }
   w.word = { order, t: 0, holds };
 }

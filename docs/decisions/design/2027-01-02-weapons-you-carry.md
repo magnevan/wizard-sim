@@ -55,4 +55,4 @@ So none is far ahead of the rest, and all of them lose the same two fights (`pac
 
 **Not built.** Choosing with a gamepad beside somebody at the same keyboard (they carry sword, maul and Bulwark). Finding weapons out in the world, staffs for casters, and a raised shield that covers a friend behind you.
 
-**Record.** `LOADOUT` in `game/packages/sim/src/config.ts`, `gear.ts`, `gear-blows.ts`; on the client `gear-look.ts`, `gear-chips.ts`, `gear-panel.ts`. The swings that differ are in `art/live-pose.ts` (`TIMED`), the sounds in `audio/blows.ts`. Tests: `gear.test.ts`. The scripted wizard takes `--gear spear,sword,bulwark`.
+**Record.** `LOADOUT` in `game/packages/sim/src/config.ts`, `gear.ts`, `gear-blows.ts`; on the client `gear-look.ts`, `gear-chips.ts`, `gear-panel.ts`. The swings that differ are in `art/live-pose.ts` (`TIMED`), the sounds in `audio/blows.ts` (the spear's, the whip's and the swap's own are off until the user has heard them: `NEW_ARM_SOUNDS`). Tests: `gear.test.ts`. The scripted wizard takes `--gear spear,sword,bulwark`.

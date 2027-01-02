@@ -10,7 +10,7 @@
  */
 import { COLD_KIT, LIFE_KIT, kitOf, kitPlan, type Kit } from './kits';
 import { clamp, pick, runeMod, seeded, type Rand } from './variation';
-import { deal, takeOf, type Family } from './vary';
+import { deal, NEW_ARM_SOUNDS, takeOf, type Family } from './vary';
 import { CRIES, VOICES, take, type Takes, type Voice } from './enemy-voices';
 import { castLayers, clipLayer, clipPlan, heldLayers, stopLayers } from './spell-clips';
 import type { Underfoot } from '../world/kit-ground';
@@ -648,7 +648,7 @@ function moveOf(move: WeaponMove, tint: [string, number, number][], rand: Rand):
     case 'miss': return many('move:miss', 0, [takeOf('sword-swing', rand), 0.24, 0.9]);
     case 'knock': return many('move:knock', 0, ['punch-1', 0.6, 0.8], ['chop-1', 0.35, 0.7]);
     // one weapon put up and another to hand
-    case 'swap': return many('move:swap', 0, [takeOf('arm-swap', rand), 0.5]);
+    case 'swap': return many('move:swap', 0, NEW_ARM_SOUNDS ? [takeOf('arm-swap', rand), 0.5] : [takeOf('sleeve', rand), 0.3]);
   }
 }
 

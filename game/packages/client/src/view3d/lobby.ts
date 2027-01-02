@@ -214,9 +214,12 @@ export class LobbyView {
     g.fillStyle = '#241a2e'; g.fillRect(0, 0, c.width, c.height);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffe9bd';
     const name = f?.name ?? 'Any fight in the book';
-    let px = 54; for (g.font = font(px); px > 42 && g.measureText(name).width > c.width - 50; px -= 2) g.font = font(px - 2);
-    g.fillText(name, c.width / 2, 64, c.width - 40);
-    g.fillStyle = '#d3bda0'; g.font = font(36); g.fillText(f ? q.note ?? howItBegins(f) : 'Read it to open this door', c.width / 2, 124, c.width - 40);
+    const line = (text: string, y: number, most: number, least: number): void => {
+      let px = most; for (g.font = font(px); px > least && g.measureText(text).width > c.width - 50; px -= 2) g.font = font(px - 2);
+      g.fillText(text, c.width / 2, y, c.width - 40);
+    };
+    line(name, 58, 54, 42);
+    g.fillStyle = '#e8d6ba'; line(f ? q.note ?? howItBegins(f) : 'Read it to open this door', 122, 48, 36);
     q.sign.needsUpdate = true;
     if (q.leaves) q.leaves.visible = !f;
     const u = q.pane.uniforms;

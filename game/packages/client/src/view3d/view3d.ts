@@ -1258,7 +1258,7 @@ export class View3D implements GameView {
       if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(townLamps(w), (w.clock[0] + alpha) / 60, ground, !inLamps(w) ? 1 : taleEnded(w) ? 0 : 0.6, castsNow(w, (i) => this.drawnAt(w, i, alpha), ground)); else this.townLamps?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
-      if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
+      if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y).y);
       if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)
       if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.placeView().sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha)); else this.places?.hide();
       const lit = !this.indoors ? undefined : this.look ? this.places?.lit() : inBarrow(w) ? this.barrow?.lit(w) : undefined;

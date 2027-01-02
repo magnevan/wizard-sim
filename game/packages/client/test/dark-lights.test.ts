@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { skipDark } from '../src/world/dark-lights';
+import { keepPoints, skipDark } from '../src/world/dark-lights';
 
 describe('dark point lights', () => {
   it("are skipped in three's point light loop, and only there", () => {
@@ -10,6 +10,12 @@ describe('dark point lights', () => {
     expect(at.every((x, i) => x > (i ? at[i - 1] : -1))).toBe(true);
     expect(c.split('if ( directLight.visible )').length).toBe(2);
     expect((c.match(/\{/g) ?? []).length).toBe((c.match(/\}/g) ?? []).length);
+  });
+  it("keep what they gave before the sun's shades are laid on, and after that loop alone", () => {
+    const c = THREE.ShaderChunk.lights_fragment_begin, at = c.indexOf('vec3 clPoints = reflectedLight.directDiffuse;');
+    expect(at).toBeGreaterThan(c.indexOf('getPointLightInfo(')); expect(at).toBeLessThan(c.indexOf('#if ( NUM_SPOT_LIGHTS > 0 )'));
+    expect(c.split('#define CL_POINTS').length).toBe(2);
+    expect(keepPoints('void f() {}')).toBe('void f() {}');
   });
   it('leaves a loop it does not know alone', () => {
     expect(skipDark('void f() {}')).toBe('void f() {}');

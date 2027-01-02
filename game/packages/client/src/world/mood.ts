@@ -368,6 +368,14 @@ export function moodLitAll(root: THREE.Object3D): void {
   });
 }
 
+/** The light (sun and sky, what reaches the eye of each) from which spells begin to light the dark more than by day, and under which they do so in full. */
+const NIGHT = { from: 0.6, full: 0.46 };
+/** How dark a mood is for spells to light it: 0 by day, at dusk and under a roof, 1 at night. */
+export function nightK(m: Mood): number {
+  const light = lum(new THREE.Color(m.sunCol)) * m.sun * 0.35 + lum(new THREE.Color(m.sky)) * m.hemi, u = Math.max(0, Math.min(1, (NIGHT.from - light) / (NIGHT.from - NIGHT.full)));
+  return u * u * (3 - 2 * u);
+}
+
 /** What applyMood moves: the stage's lights (kit-render.ts setupStage). */
 export interface MoodStage { renderer: THREE.WebGLRenderer; scene: THREE.Scene; sun: THREE.DirectionalLight }
 

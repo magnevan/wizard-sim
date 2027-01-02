@@ -26,7 +26,7 @@ import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
 import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour, setUnder } from '../world/hours';
-import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
+import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, nightK, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, noContact, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { LifeSource, syncInfirmary, wellArrow } from './infirmary';
 import { Cuttings } from './cuttings';
@@ -702,6 +702,7 @@ export class View3D implements GameView {
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
   private follow(w: World): void {
     this.goUnder(w);
+    this.spells.lights.dark = nightK(this.mood);
     const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? SCENE_HOUR[this.kit.name] ?? HOUR.gold) : undefined;
     if (at === undefined || at === this.hour) return;
     this.hour = at;

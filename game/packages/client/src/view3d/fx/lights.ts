@@ -13,6 +13,16 @@ import * as THREE from 'three';
 /** Lights in the pool: a lit one costs most within its reach and a little everywhere, so keep it small. */
 export const LIGHT_BUDGET = 8;
 
+/**
+ * What the dark of night does to a spell's light: how many times as strong, how many times as far it reaches, u it hangs higher, how evenly it
+ * spreads (`decay`; by day 2) and how much of its colour goes white, since leaves and grass send back hardly any red or violet. By day each
+ * is small beside the sun, and as they are then they light nothing at night. why: design/2027-01-02-spells-light-the-night
+ */
+export const NIGHT_LIGHT = { strength: 11, reach: 2.6, lift: 1, decay: 1.3, pale: 0.2 };
+const WHITE = new THREE.Color(1, 1, 1);
+/** Most lights along one beam by night, besides those at its ends. */
+const ALONG = 3;
+
 interface Req { x: number; y: number; z: number; color: THREE.Color; intensity: number; range: number; decay: number }
 
 /** A light at a point of the drawn scene, asked for each frame it is wanted: what the views of the world's own things (a burning cart, a lantern) light with. */
@@ -24,6 +34,8 @@ export class SpellLights {
   private reqs: Req[] = [];
   /** Asked by the world's things, which are drawn after the effects: lit with the next frame's. */
   private later: Req[] = [];
+  /** How dark the hour is, 0 by day to 1 at night (world/mood.ts nightK): the spells' light is stronger and reaches further by it. What the world's own things ask for (`glow`) is set for their hour already. */
+  dark = 0;
   /** Requests last frame, and how many of them got a light. */
   readonly stats = { asked: 0, lit: 0 };
 
@@ -38,7 +50,16 @@ export class SpellLights {
 
   /** A light at (x, y, z) (three's space, u) of this colour; intensity in candela (three's units), reaching `range` u. */
   add(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, range: number): void {
-    if (intensity > 0) this.reqs.push({ x, y, z, color: new THREE.Color(color), intensity, range, decay: 2 });
+    if (!(intensity > 0)) return;
+    const k = this.dark, N = NIGHT_LIGHT, by = (n: number): number => 1 + (n - 1) * k;
+    this.reqs.push({ x, y: y + N.lift * k, z, color: new THREE.Color(color).lerp(WHITE, N.pale * k), intensity: intensity * by(N.strength), range: range * by(N.reach), decay: 2 + (N.decay - 2) * k });
+  }
+
+  /** The light of a beam between its two ends, from `a` to `b`: by day those at its ends are enough, and there is none. */
+  along(a: THREE.Vector3, b: THREE.Vector3, color: THREE.ColorRepresentation, intensity: number, range: number): void {
+    if (this.dark <= 0) return;
+    const n = Math.min(ALONG, Math.ceil(a.distanceTo(b) / (range * NIGHT_LIGHT.reach)) - 1);
+    for (let k = 1; k <= n; k++) { const t = k / (n + 1); this.add(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, color, intensity * this.dark, range); }
   }
 
   /** The same for one of the world's things, at a point of the drawn scene (`group` hangs in it, moved but not turned); it shows with the next frame. */

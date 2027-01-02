@@ -1,7 +1,7 @@
 /**
  * The barrow in plain blocks (sim barrow.ts): its walls, laid from the room's own rock, and what moves in it. A wall is as tall as it can be
  * without hiding the floor behind it from the camera, so the near side of every room is a low edge and the far side stands. A room nobody
- * has been in is black until somebody comes in. It lies in the group in sim u, y up. why: code/2026-12-28-walls-cut-for-the-camera
+ * has seen into is black until somebody does (sim roomSeen). It lies in the group in sim u, y up. why: code/2026-12-28-walls-cut-for-the-camera
  */
 import * as THREE from 'three';
 import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type World } from '@wizard-sim/sim';

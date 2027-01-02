@@ -42,11 +42,13 @@ def ways_out(c, rock):
 dead = []
 for fight in fights:
     last, since, first = None, 0, len(fight['film'][0]['who'])
+    called = 0
     dead.append(next((f['t'] for f in fight['film'] if len(f['who']) <= first / 2), None))
     for f in fight['film']:
         if f['plan'] != last:
             if last:
                 note('order', f['t'] - since)
+            called += f['plan'] > 0
             last, since = f['plan'], f['t']
         if f['t'] < 2 or not f['who']:
             continue
@@ -56,6 +58,7 @@ for fight in fights:
             k['far'], k['at'] = math.dist(c, (k['x'], k['y'])), math.atan2(k['y'] - c[1], k['x'] - c[0])
             if v > 2:
                 note('ahead ' + k['role'], ((k['x'] - c[0]) * f['vx'] + (k['y'] - c[1]) * f['vy']) > 0.5 * k['far'] * v)
+                note('behind ' + k['role'], ((k['x'] - c[0]) * f['vx'] + (k['y'] - c[1]) * f['vy']) < -0.5 * k['far'] * v)
         near = [k['at'] for k in f['who'] if k['far'] < 14]
         if near:
             note('open', widest_gap(near))
@@ -75,6 +78,7 @@ for fight in fights:
                     by = random.random() * 2 * math.pi
                     note('door', crosses(c, (k['x'], k['y']), s[:2], s[2:]))
                     note('door?', crosses(c, (k['x'], k['y']), turned(s[:2], c, by), turned(s[2:], c, by)))
+    note('called', called)
 
 
 def mean(name, times=1):
@@ -82,12 +86,13 @@ def mean(name, times=1):
     return f'{sum(v) / len(v) * times:.0f}' if v else '-'
 
 
-orders = seen.get('order', [])
+orders = seen.get('order', [])  # the ones that ended; the last of a fight is only counted as called
 minutes = sum(f['film'][-1]['t'] for f in fights) / 60
 print(f"rope held tight     crosses {mean('rope', 100)}% of the wizard's ways out, at a random side {mean('rope?', 100)}%")
 print(f"door                is between wizard and crossbow {mean('door', 100)}% of the time, at a random side {mean('door?', 100)}%")
 print(f"three crossbows     stand within {mean('bows')} degrees of the circle (evenly spread: 240)")
-print(f"ahead of the wizard {', '.join(f'{n} ' + mean('ahead ' + n, 100) + '%' for n in NAMES)} (at a random side: 33%)")
+print(f"ahead of the wizard {', '.join(f'{n} ' + mean('ahead ' + n, 100) + '%' for n in NAMES)} (all round: 33%)")
+print(f"behind the wizard   {', '.join(f'{n} ' + mean('behind ' + n, 100) + '%' for n in NAMES)} (all round: 33%)")
 print(f"widest open side    {mean('open')} degrees with nobody in it")
-print(f"orders              {len(orders) / minutes:.1f} a minute, each stands {sum(orders) / max(1, len(orders)):.1f} s")
-print(f"half of them dead   after {', '.join('never' if t is None else f'{t:.0f} s' for t in dead)}")
+print(f"orders              {sum(seen['called']) / minutes:.1f} a minute, each stands {sum(orders) / max(1, len(orders)):.1f} s")
+print(f"half of them gone   after {', '.join('never' if t is None else f'{t:.0f} s' for t in dead)}")

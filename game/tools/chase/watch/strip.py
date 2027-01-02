@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont
 fight, start, out = json.load(open(sys.argv[1]))[int(sys.argv[2])], float(sys.argv[3]), sys.argv[4]
 many = int(sys.argv[5]) if len(sys.argv) > 5 else 15
 COLOR = {'crossbow': '#c2461f', 'roper': '#2f7d4f', 'door': '#7a3fa0', 'fencer': '#1f6f8f', 'captain': '#b8860b'}
-ROPE, TAUT = 1, 2  # GANG_DOES: the rope lies slack, or is held tight
+TAUT = 2  # GANG_DOES.taut: the rope is held tight; else it hangs slack between the two
 SIZE, REACH, ACROSS = 330, 13, 5
 film, font = fight['film'], ImageFont.load_default(15)
 sheet = Image.new('RGB', (ACROSS * SIZE, -(-many // ACROSS) * SIZE), '#fff')
@@ -36,9 +36,9 @@ for q in range(many):
         if len(way) > 1:
             d.line(way, fill='#2b6cff' if i == 'wizard' else COLOR[who[i]['role']], width=2)
     for k in now['who']:
-        if k['role'] == 'roper' and k['with'] in who and k['does'] in (ROPE, TAUT):
+        if k['role'] == 'roper' and k['with'] in who:
             other = who[k['with']]
-            d.line([*spot(k['x'], k['y']), *spot(other['x'], other['y'])], fill='#8a4b12', width=6 if k['does'] == TAUT else 3)
+            d.line([*spot(k['x'], k['y']), *spot(other['x'], other['y'])], fill='#8a4b12', width=6 if k['does'] == TAUT else 1)
     for x1, y1, x2, y2 in now['doors']:
         d.line([*spot(x1, y1), *spot(x2, y2)], fill='#4b2366', width=6)
     for x, y in now['shots']:

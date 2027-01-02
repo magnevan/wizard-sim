@@ -70,6 +70,16 @@ describe('the words where a stop begins and ends', () => {
       toTheLast(w, id); expect(stopPhase(w, id), id).toBe(STOP_PHASE.won);
     }
   });
+  it('is never one whose fight others have heard, until they are there', () => {
+    for (const id of ['overlook', 'crossfire']) {
+      const w = held(id), up = (): number => w.trip!.stops[K(id) * STOP_SLOTS + 1]; // (trip.ts SS.up)
+      [w.bodies.x[0], w.bodies.y[0]] = at(w, STOPS[K(id)].at); for (let n = 0; n < 60 * 20 && !(up() & 1); n++) go(w, 1);
+      for (const i of of(w, id).slice(1)) w.bodies.hp[i] = 0;
+      go(w, 2); expect(of(w, id).length, id).toBe(1);
+      for (let n = 0; n < 60 * 20 && !(up() & 2); n++) { expect(stopPhase(w, id), id).toBe(STOP_PHASE.fight); go(w, 1); }
+      expect(of(w, id).length, `${id}: they came`).toBeGreaterThan(1);
+    }
+  });
   it('waits until he can move', () => {
     const w = room(); [w.bodies.x[0], w.bodies.y[0]] = at(w, 'cutters'); go(w, 30);
     let last = -1, said = false;

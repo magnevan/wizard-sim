@@ -7,6 +7,13 @@
  *   AIM      the crossbows hold their shots until all of them are ready, and shoot at once. Only the captain calls it, or it comes of DOOR
  *   WHISTLE  they all come at once for a few seconds, and the crossbows shoot without a wait. Only the captain has a whistle
  *   RUSH     you are floored or held: whoever is near goes for you, at once
+ *   PIN      you stand with rock behind you: they shut the open side, the rope across it, and come in
+ *   COVER    you are hurting them badly: out of your sight behind what there is, or apart from each other, and the crossbows come out again first
+ *   GUARD    you are at the captain: he gets away from you, her door and the fencers come between
+ *   BACK     half of them are down: they draw off together, and leave the rope behind them for who comes after
+ *   ESCAPE   the captain is badly hurt and runs for it, and the others hold you up. If he gets away it is over too
+ *
+ * A plan is picked for the ground and for what you are doing (gang-ground.ts, the plans' `worth`), and turned when you do something else.
  *
  *   CROSSBOWS  stand all round you, as far from each other as they can be, so no one wall stops them all.
  *   ROPERS     work in twos. At a walk you stumble on their rope, at a run you fall. Hurt, stun or floor either and it drops. Blink goes past it.
@@ -25,8 +32,9 @@ import { T } from './config';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
 import { ringSpot, runOf } from './hunt';
-import { clearWay } from './nav';
-import { GOES, NOW, SAID, actsOn, newCrew, tickPlans, type Band, type Crew, type Plan } from './plans';
+import { canStand, clearWay } from './nav';
+import { GOES, NOW, SAID, actsOn, newCrew, shouts, tickPlans, type Band, type Crew, type Plan } from './plans';
+import { coverFrom, cornered, ropeSite, type Site } from './gang-ground';
 import { STEP, foresee, goX, goY, walks } from './roles';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MISSILE, PHASE, TEAM, hopSafe, type World } from './world';
@@ -43,10 +51,10 @@ export const GANG = {
     fast: 7.6, floors: 0.7, holds: 0.3, hurts: 5,
     /** s before the two try again: after it caught somebody, and after one of them was hit. */
     again: 5, hit: 1.6,
-    /** At somebody who stands still they stop this far before them, u, and then walk it through them at this pace, u/s, until this far behind them. */
-    before: 2.6, sweeps: 4.4, past: 2,
-    /** At somebody who was coming and then wasn't they run it too, from no further off than this, u. */
-    runs: 6,
+    /** They line up this far before you, u, pull it taut and run it through you at this pace, u/s, until this far behind you; and so much to the side, u/s, to keep you between them. */
+    before: 4.6, sweeps: 6.3, past: 3, slides: 2.2,
+    /** From no nearer and no further off than this, u, do they run it. */
+    from: 2.2, runs: 6.5,
     /** How far off they wait until somebody calls for the rope, and how far off the wizard has to get for them to give it up, u. */
     lurks: 8, gives: 24,
   },
@@ -69,7 +77,17 @@ export const GANG = {
   /** How wide the crossbows stand when they drive you, turns, how near the door comes, u, and at what pace, u/s. */
   drive: { wide: 0.3, near: 5.5, pace: 3.4 },
   /** They run: × their own run, until so far from every wizard, u, or for so many s; and the share of the most who were up at once at which a gang with no captain gives up. */
-  flee: { pace: 1.1, gone: 24, secs: 8, few: 0.2 },
+  flee: { pace: 1.1, gone: 24, secs: 8, few: 0.3 },
+  /** PIN: how much round you has to be shut by rock, 0 to 1, and how much less lets you out again; how near the door and the fencers stand at first, u, and s until the fencers go in. */
+  /** ROPE: how near to their places the ropers have to be, u, and s at most until the others come; till then these stand so far off, u. */
+  ready: { near: 1.2, secs: 3.2, off: 7, /** How good a place has to be (gang-ground.ts) for the rope to lie there and wait for somebody who walks; in a gap from rock to rock. */ worth: 1.6, gap: 1.1 },
+  pin: { shut: 0.38, out: 0.22, near: 5, waits: 1.5 },
+  /** COVER: the share of all their health that they lost in the last seconds, and s they stay down, the crossbows and the others. */
+  cover: { harm: 0.2, bows: 1.3, secs: 2.8 },
+  /** GUARD: how near you have to be to the captain, u. ESCAPE: what share of his health he has left, how far he has to get, u, and × his run. */
+  guard: { near: 6 }, escape: { left: 0.35, gone: 20, pace: 1.2 },
+  /** BACK: the share of the most who were up at once, how few are too few for it, and how far off they gather, u. */
+  back: { left: 0.5, least: 3, far: 15 },
   /** s they look about them when a plan has failed. */
   looks: 0.6,
   /** How far off the crossbows stand, u. */
@@ -79,16 +97,19 @@ export const GANG = {
 /** What a body is doing. `calls`: points and shouts a plan; `looks`: at a loss, since one failed; `ropes`: pulling it taut, and holding it; `sets`, `down` and `lifts`: her door is going down, stands by itself, comes up again. */
 export const GANGS = { no: 0, pulls: 1, taut: 2, sets: 3, down: 4, lifts: 5, braces: 6, steps: 7, whistles: 8, flees: 9, calls: 10, looks: 11 } as const;
 /** Their plans, by number (plans.ts). */
-export const PLAN = { none: 0, rope: 1, door: 2, aim: 3, whistle: 4, rush: 5 } as const;
+export const PLAN = { none: 0, rope: 1, door: 2, aim: 3, whistle: 4, rush: 5, pin: 6, cover: 7, guard: 8, back: 9, escape: 10 } as const;
 
 /** Per body. `does`: GANGS; `t`: ticks of it; `with`: a roper's other; `rest`: ticks until it may again; `x`, `y`: the way of a step or a sweep; `lx`, `ly`: where it stood last tick. `st`: see ST. */
-export interface Gang extends Crew { does: Uint8Array; t: Int32Array; with: Int16Array; rest: Int32Array; x: Float64Array; y: Float64Array; lx: Float64Array; ly: Float64Array; /** Where a roper goes. */ toX: Float64Array; toY: Float64Array; st: Int32Array; /** Ticks since a rope caught each seat. */ caught: Int32Array; heard: Int32Array; again: Int32Array; now: Int32Array }
-/** `beat`: their captain has fallen; `led`: a captain has been seen; `most`: the most who were up at one time; `all`: nobody else will. */
-const ST = { beat: 0, led: 1, most: 2, all: 3 } as const;
+export interface Gang extends Crew { does: Uint8Array; t: Int32Array; with: Int16Array; rest: Int32Array; x: Float64Array; y: Float64Array; lx: Float64Array; ly: Float64Array; /** Where a roper goes. */ toX: Float64Array; toY: Float64Array; st: Int32Array; /** Ticks since a rope caught each seat. */ caught: Int32Array; heard: Int32Array; again: Int32Array; now: Int32Array;
+  /** Where the plan that is on takes them: see LAND. */ land: Float64Array; /** Where each goes for cover, its health last tick, and how much of all of it they lost of late. */ hideX: Float64Array; hideY: Float64Array; was: Float64Array; harm: Float64Array }
+/** `rope`, 0: across wherever the wizard goes, else its place is x, y, from a to b, and `pair` has it; the open way out of a corner (shut, ux, uy); where they gather (rx, ry). */
+export const LAND = { rope: 0, x: 1, y: 2, ax: 3, ay: 4, bx: 5, by: 6, pair: 7, shut: 8, ux: 9, uy: 10, rx: 11, ry: 12 } as const;
+/** `beat`: their captain has fallen; `led`: a captain has been seen; `most`: the most who were up at one time; `all`: nobody else will; `turned`: this plan has gone another way once; `chain`: how many plans came one of the other; `backs`, `saved`: they have drawn off, and he has tried to get away; `go`: the rope lies ready, and the others drive you to it. */
+const ST = { beat: 0, led: 1, most: 2, all: 3, turned: 4, chain: 5, backs: 6, saved: 7, go: 8 } as const;
 export const newGang = (): Gang => ({
   does: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), with: new Int16Array(MAX_BODIES).fill(-1), rest: new Int32Array(MAX_BODIES),
-  x: new Float64Array(MAX_BODIES), y: new Float64Array(MAX_BODIES), lx: new Float64Array(MAX_BODIES), ly: new Float64Array(MAX_BODIES), toX: new Float64Array(MAX_BODIES), toY: new Float64Array(MAX_BODIES), st: new Int32Array(4), caught: new Int32Array(MAX_SEATS).fill(1e6), ...newCrew(6, GANG.plans.first.any),
-  again: Int32Array.from([0, 0, 0, 0, T(GANG.plans.first.whistle), 0]), // (by PLAN)
+  x: new Float64Array(MAX_BODIES), y: new Float64Array(MAX_BODIES), lx: new Float64Array(MAX_BODIES), ly: new Float64Array(MAX_BODIES), toX: new Float64Array(MAX_BODIES), toY: new Float64Array(MAX_BODIES), st: new Int32Array(9), land: new Float64Array(13), hideX: new Float64Array(MAX_BODIES), hideY: new Float64Array(MAX_BODIES), was: new Float64Array(MAX_BODIES), harm: new Float64Array(1), caught: new Int32Array(MAX_SEATS).fill(1e6), ...newCrew(11, GANG.plans.first.any),
+  again: Int32Array.from([0, 0, 0, 0, T(GANG.plans.first.whistle), 0, 0, 0, 0, 0, 0]), // (by PLAN)
 });
 
 export const ofGang = (arch: number): boolean => arch >= ARCH.crossbow && arch <= ARCH.captain;
@@ -101,7 +122,11 @@ export const allComing = (w: World): boolean => !!w.gang && w.gang.now[NOW.told]
 /** The plan body i acts on, or PLAN.none. */
 export const planOf = (w: World, i: number): number => (w.gang ? actsOn(w.gang, i) : 0);
 /** Does it go for its wizard with all it has just now? */
-const goesIn = (w: World, i: number): boolean => { const p = planOf(w, i); return p === PLAN.whistle || p === PLAN.rush; };
+const goesIn = (w: World, i: number): boolean => { const p = planOf(w, i); return p === PLAN.whistle || p === PLAN.rush || ((p === PLAN.guard || p === PLAN.escape || (p === PLAN.rope && w.gang!.st[ST.go] > 0)) && w.bodies.arch[i] === ARCH.fencer); };
+/** Is the plan one in which the ropers i and j have a rope to lay? */
+const atRope = (w: World, i: number, j: number): boolean => { const p = planOf(w, i), L = w.gang!.land; return p === planOf(w, j) && (p === PLAN.rope || ((p === PLAN.pin || p === PLAN.back) && L[LAND.rope] > 0 && L[LAND.pair] === Math.min(i, j))); };
+/** Has the rope of i and j a place of its own? */
+const sited = (w: World, i: number, j: number): boolean => w.gang!.land[LAND.rope] > 0 && w.gang!.land[LAND.pair] === Math.min(i, j);
 
 /** Slot i is somebody else's now (Mode.onSpawn). */
 export function forgetGang(w: World, i: number): void {
@@ -109,7 +134,7 @@ export function forgetGang(w: World, i: number): void {
   if (!g) return;
   if (g.with[i] >= 0 && g.with[g.with[i]] === i) letLie(w, g.with[i], 0);
   g.does[i] = GANGS.no; g.t[i] = 0; g.with[i] = -1; g.x[i] = g.y[i] = 0; g.toX[i] = w.bodies.x[i]; g.toY[i] = w.bodies.y[i];
-  g.lx[i] = w.bodies.x[i]; g.ly[i] = w.bodies.y[i]; g.rest[i] = 0; g.heard[i] = -1;
+  g.lx[i] = w.bodies.x[i]; g.ly[i] = w.bodies.y[i]; g.rest[i] = 0; g.heard[i] = -1; g.was[i] = w.bodies.hp[i];
 }
 
 /** What body i is at, for the drawing, and for how long (s). */
@@ -228,20 +253,23 @@ function places(w: World, i: number, j: number, t: number): void {
     if (one <= two) { ropeX[i] = ax; ropeY[i] = ay; ropeX[j] = bx; ropeY[j] = by; } else { ropeX[i] = bx; ropeY[i] = by; ropeX[j] = ax; ropeY[j] = ay; }
     return Math.min(one, two);
   };
-  if (!walks(w, t)) {
-    const d = len(x - mx, y - my), ux = d > 0.5 ? (x - mx) / d : 1, uy = d > 0.5 ? (y - my) / d : 0;
-    put(x - ux * R.before, y - uy * R.before, ux, uy);
+  if (sited(w, i, j)) { // (it waits at its place, the ends where each has the shorter way)
+    const L = w.gang!.land, ax = L[LAND.ax], ay = L[LAND.ay], bx = L[LAND.bx], by = L[LAND.by], straight = len(ax - b.x[i], ay - b.y[i]) + len(bx - b.x[j], by - b.y[j]) <= len(bx - b.x[i], by - b.y[i]) + len(ax - b.x[j], ay - b.y[j]);
+    ropeX[i] = straight ? ax : bx; ropeY[i] = straight ? ay : by; ropeX[j] = straight ? bx : ax; ropeY[j] = straight ? by : ay;
     return;
   }
-  const n = foresee(w, t, pack);
+  // before you, on the side they are on, or across your way where they can be there first
+  const d = len(x - mx, y - my), ux = d > 0.5 ? (x - mx) / d : 1, uy = d > 0.5 ? (y - my) / d : 0, sx = x + b.vx[t] * 0.4, sy = y + b.vy[t] * 0.4;
+  const n = walks(w, t) ? foresee(w, t, pack) : 0;
   let px = 0, py = 0;
   workAdd('gang ropes', n);
   for (let k = 1; k <= n; k++) {
     const hx = goX[k] - px, hy = goY[k] - py, h = len(hx, hy) || 1;
     px = goX[k]; py = goY[k];
     const cx = x + px, cy = y + py, far = put(cx, cy, hx / h, hy / h);
-    if (far <= run * (k * STEP - R.pulls) && clearWay(w, ropeX[i], ropeY[i], ropeX[j], ropeY[j])) return;
+    if (k > 2 && far <= run * (k * STEP - R.pulls) && clearWay(w, ropeX[i], ropeY[i], ropeX[j], ropeY[j])) return;
   }
+  put(sx - ux * R.before, sy - uy * R.before, ux, uy);
 }
 
 /** Without a plan for it the two keep apart on the side they are on, and wait for one. */
@@ -294,20 +322,23 @@ function ropes(w: World, strike: Strike): void {
     const held = g.does[i] === GANGS.pulls || g.does[i] === GANGS.taut, hurt = w.clock[0] - Math.max(b.lastHit[i], b.lastHit[j]) <= 1 && w.clock[0] > 1;
     if (g.rest[i] > 0) g.rest[i]--;
     if (g.rest[j] > 0) g.rest[j]--;
-    if (held && (hurt || !able(w, i) || !able(w, j))) { letLie(w, i, R.hit); if (planOf(w, i) === PLAN.rope) g.now[NOW.mark]++; note(w, EV.ropeDrops, i); continue; }
+    if (held && (hurt || !able(w, i) || !able(w, j))) { letLie(w, i, R.hit); if (atRope(w, i, j)) g.now[NOW.mark]++; note(w, EV.ropeDrops, i); continue; }
     const mx = (b.x[i] + b.x[j]) / 2, my = (b.y[i] + b.y[j]) / 2, [t] = quarry(w, i, mx, my), l = len(b.x[j] - b.x[i], b.y[j] - b.y[i]);
-    const on = planOf(w, i) === PLAN.rope && planOf(w, j) === PLAN.rope;
+    const on = atRope(w, i, j);
     if (t >= 0 && !on) { if (held) letLie(w, i, 0); lurk(w, i, j, t); continue; }
     if (t < 0) { if (held) letLie(w, i, 0); ropeX[i] = b.x[i]; ropeY[i] = b.y[i]; ropeX[j] = b.x[j]; ropeY[j] = b.y[j]; continue; }
     const fits = l >= R.least && l <= R.most && clearWay(w, b.x[i], b.y[i], b.x[j], b.y[j]);
     if (!held) {
       places(w, i, j, t);
       if (g.rest[i] > 0 || g.rest[j] > 0 || !fits || !able(w, i) || !able(w, j)) continue;
-      const moves = walks(w, t), there = !moves && Math.max(len(ropeX[i] - b.x[i], ropeY[i] - b.y[i]), len(ropeX[j] - b.x[j], ropeY[j] - b.y[j])) < 1;
+      const moves = walks(w, t), nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, off = (b.x[t] - mx) * nx + (b.y[t] - my) * ny, to = Math.abs((b.x[t] - mx) * ny - (b.y[t] - my) * nx);
+      // (the wizard stands between the two and before them, and nothing is in the way)
+      const there = !sited(w, i, j) && l > R.half && Math.abs(off) > R.from && Math.abs(off) < R.runs && to < l / 2 - 0.8 && clearWay(w, mx, my, b.x[t], b.y[t]);
       if (!there && !(moves && comesOver(w, i, j, t, R.soon))) continue;
       does(w, i, GANGS.pulls); does(w, j, GANGS.pulls);
-      const d = len(b.x[t] - mx, b.y[t] - my) || 1;
-      g.x[i] = g.x[j] = there ? (b.x[t] - mx) / d : 0; g.y[i] = g.y[j] = there ? (b.y[t] - my) / d : 0;
+      const way = off < 0 ? -1 : 1;
+      g.x[i] = g.x[j] = there ? nx * way : 0; g.y[i] = g.y[j] = there ? ny * way : 0;
+      if (planOf(w, i) === PLAN.rope) goes(w, t);
       note(w, EV.ropePulls, i);
       continue;
     }
@@ -323,11 +354,14 @@ function ropes(w: World, strike: Strike): void {
     }
     if (g.does[i] !== GANGS.taut) continue;
     const sweeping = g.x[i] !== 0 || g.y[i] !== 0, along = (b.x[t] - mx) * g.x[i] + (b.y[t] - my) * g.y[i];
-    if (sweeping) { if (along < -R.past || g.t[i] > T(3)) letLie(w, i, 0.3); continue; }
+    if (sweeping) { // (and a little to the side, to keep them between the two)
+      const side = (b.x[t] - mx) * -g.y[i] + (b.y[t] - my) * g.x[i], k = along > 0 ? Math.max(-1, Math.min(1, side)) * R.slides : 0;
+      for (const q of [i, j]) { b.vx[q] = g.x[i] * R.sweeps - g.y[i] * k; b.vy[q] = g.y[i] * R.sweeps + g.x[i] * k; g.toX[q] = b.vx[q]; g.toY[q] = b.vy[q]; }
+      if (along < -R.past || g.t[i] > T(2.2)) letLie(w, i, 1); continue; }
     if (g.t[i] <= T(R.waits) || (walks(w, t) && comesOver(w, i, j, t, R.waits + 1))) continue;
     // he isn't coming: they run it at him, if he stands before it and not at the end of it
     const rx = b.x[t] - mx, ry = b.y[t] - my, nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, off = rx * nx + ry * ny;
-    if (Math.abs(off) > R.runs || Math.abs(rx * ny - ry * nx) > l / 2 + 1) { letLie(w, i, 0.3); continue; }
+    if (Math.abs(off) > (sited(w, i, j) ? R.runs / 2 : R.runs) || Math.abs(rx * ny - ry * nx) > l / 2 + 1) { letLie(w, i, 0.3); continue; }
     g.t[i] = g.t[j] = 0; g.x[i] = g.x[j] = off < 0 ? -nx : nx; g.y[i] = g.y[j] = off < 0 ? -ny : ny;
   }
 }
@@ -374,17 +408,17 @@ function behindDoor(w: World, k: number): number {
 }
 
 function carries(w: World, i: number, turn: Turn, walk: Walk): boolean {
-  const g = w.gang!, b = w.bodies, D = GANG.door, k = doorOf(w, i), [t, d] = quarry(w, i), plan = planOf(w, i);
+  const g = w.gang!, b = w.bodies, D = GANG.door, k = doorOf(w, i), [t, d] = quarry(w, i), plan = planOf(w, i), walksIn = plan === PLAN.door || plan === PLAN.pin || (plan === PLAN.rope && g.land[LAND.rope] > 0);
   if (k < 0 || t < 0) { g.does[i] = GANGS.no; return false; }
   if (plan === PLAN.whistle && (g.does[i] === GANGS.no || g.does[i] === GANGS.down)) return false; // she comes like everybody, and a door that stands is left standing
   const wl = w.walls, x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2, to = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), a = ARCHETYPES[b.arch[i]];
   if (g.does[i] === GANGS.down) {
     const ward = behindDoor(w, k), hx = b.x[t] - x, hy = b.y[t] - y, face = atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]);
-    const useful = plan !== PLAN.door && ward >= 0 && Math.abs(angleDiff(atan2Turns(hy, hx), face)) < 0.17 && len(hx, hy) < D.far + 1;
+    const useful = !walksIn && ward >= 0 && Math.abs(angleDiff(atan2Turns(hy, hx), face)) < 0.17 && len(hx, hy) < D.far + 1;
     g.t[i] = useful ? 0 : g.t[i] + 1;
     if (b.ai[i] !== AI.approach) return false; // (in the middle of a blow)
     if (d < D.fists) return false;
-    if (g.t[i] > T(plan === PLAN.door ? 0.1 : D.idle)) {
+    if (g.t[i] > T(walksIn ? 0.1 : D.idle)) {
       const sx = x - cosTurns(face) * D.ahead, sy = y - sinTurns(face) * D.ahead;
       if (len(sx - b.x[i], sy - b.y[i]) > 0.5) { walk(sx, sy, runOf(w, i) || a.speed); return true; }
       does(w, i, GANGS.lifts);
@@ -399,12 +433,12 @@ function carries(w: World, i: number, turn: Turn, walk: Walk): boolean {
     if (++g.t[i] >= T(g.does[i] === GANGS.sets ? D.sets : D.lifts)) does(w, i, g.does[i] === GANGS.sets ? GANGS.down : GANGS.no);
     return true;
   }
-  if (plan === PLAN.door && b.ai[i] === AI.approach) { // the others are behind her
+  if (walksIn && b.ai[i] === AI.approach) { // the others are behind her, or she is one of those who press
     if (d > GANG.drive.near - 0.5) walk(b.x[t], b.y[t], GANG.drive.pace);
     turn(to);
     return true;
   }
-  const ward = wardOf(w, i);
+  const ward = plan === PLAN.guard || plan === PLAN.escape ? captainOf(w) : wardOf(w, i);
   if (ward < 0 || b.ai[i] !== AI.approach) return false; // nobody left to cover: she comes on behind it
   const ox = b.x[t] - b.x[ward], oy = b.y[t] - b.y[ward], o = len(ox, oy) || 1, sx = b.x[ward] + (ox / o) * D.covers, sy = b.y[ward] + (oy / o) * D.covers, off = len(sx - b.x[i], sy - b.y[i]);
   const faces = Math.abs(angleDiff(b.face[i], to)) < 0.08;
@@ -473,9 +507,14 @@ function arcSpot(w: World, i: number, t: number, from: number): [number, number]
 }
 /** A fencer who drives a wizard to the rope comes at them from the other side of it. */
 function drives(w: World, i: number, walk: Walk): boolean {
-  const b = w.bodies, m = planOf(w, i) === PLAN.rope && b.ai[i] === AI.approach ? ropeMid(w) : null, [t, d] = m ? quarry(w, i) : [-1, 0];
+  const b = w.bodies, m = planOf(w, i) === PLAN.rope && b.ai[i] === AI.approach ? ropeAt(w) : null, [t, d] = m ? quarry(w, i) : [-1, 0];
   if (!m || t < 0) return false;
   const from = atan2Turns(b.y[t] - m[1], b.x[t] - m[0]), mine = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]), off = angleDiff(mine, from);
+  if (!w.gang!.st[ST.go] && Math.abs(off) < GANG.drive.wide / 2) { // across from the rope, until it lies ready
+    const to = from + Math.sign(off || 1) * 0.05, x = b.x[t] + cosTurns(to) * GANG.ready.off, y = b.y[t] + sinTurns(to) * GANG.ready.off;
+    if (len(x - b.x[i], y - b.y[i]) > 0.6) walk(x, y, runOf(w, i)); else walk(b.x[i] + (b.x[t] - b.x[i]) * 0.01, b.y[i] + (b.y[t] - b.y[i]) * 0.01, 0.05);
+    return true;
+  }
   if (Math.abs(off) < GANG.drive.wide / 2 || d < 1.5) return false;
   // (round them, not through them)
   const to = mine - Math.sign(off) * Math.min(0.12, Math.abs(off)), r = Math.max(4, Math.min(d, 7));
@@ -524,39 +563,119 @@ function ropeMid(w: World): [number, number] | null {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const j = g.with[i]; if (j > i && planOf(w, i) === PLAN.rope) return [(b.x[i] + b.x[j]) / 2, (b.y[i] + b.y[j]) / 2]; }
   return null;
 }
+/** Where the rope lies, or will. */
+const ropeAt = (w: World): [number, number] | null => (w.gang!.land[LAND.rope] ? [w.gang!.land[LAND.x], w.gang!.land[LAND.y]] : ropeMid(w));
 const held = (w: World, t: number): boolean => w.bodies.down[t] > 0 || w.gang!.caught[t] < T(0.5);
 const shielded = (w: World, t: number): number => { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isA(w, i, ARCH.doorwoman) && !flees(w, i) && able(w, i) && doorOf(w, i) >= 0) { const d = len(b.x[i] - b.x[t], b.y[i] - b.y[t]); if (d > 7 && d < 17) return i; } return -1; };
 /** She who walks at the wizard with her door, as the plan has it. */
 const walker = (w: World): number => { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isA(w, i, ARCH.doorwoman) && planOf(w, i) === PLAN.door && doorOf(w, i) >= 0) return i; return -1; };
 
+/** The middle of those who press a wizard: everybody but the ropers, or them where there is nobody else. */
+function pressing(w: World): { x: number; y: number; n: number } {
+  const b = w.bodies;
+  for (const ropers of [false, true]) {
+    let x = 0, y = 0, n = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && (b.arch[i] === ARCH.roper) === ropers) { x += b.x[i]; y += b.y[i]; n++; }
+    if (n) return { x: x / n, y: y / n, n };
+  }
+  return { x: 0, y: 0, n: 0 };
+}
+/** The best place for a rope at wizard t just now; `only`: a way it has to lie across. */
+function site(w: World, t: number, only?: readonly [number, number]): Site | null {
+  const i = pairOf(w), b = w.bodies;
+  if (i < 0) return null;
+  const j = w.gang!.with[i], p = pressing(w);
+  return ropeSite(w, t, b.x[i], b.y[i], b.x[j], b.y[j], runOf(w, i) || ARCHETYPES[ARCH.roper].speed, p.x, p.y, only);
+}
+function lay(w: World, q: Site | null): void {
+  const L = w.gang!.land;
+  L[LAND.rope] = q ? 1 : 0;
+  if (q) { L[LAND.x] = q.x; L[LAND.y] = q.y; L[LAND.ax] = q.ax; L[LAND.ay] = q.ay; L[LAND.bx] = q.bx; L[LAND.by] = q.by; L[LAND.pair] = pairOf(w); }
+}
+/** Does the rope lie where wizard t can still come to it? */
+const inTheWay = (w: World, t: number): boolean => { const L = w.gang!.land, b = w.bodies; return len(L[LAND.x] - b.x[t], L[LAND.y] - b.y[t]) < 13 && clearWay(w, b.x[t], b.y[t], L[LAND.x], L[LAND.y]); };
+/** The rope is ready: one of them says so, and the others come. */
+function goes(w: World, t: number): void {
+  const g = w.gang!, c = g.now[NOW.caller], by = c >= 0 && ours(w, c) && able(w, c) ? c : voice(w, t, true);
+  if (g.st[ST.go]) return;
+  g.st[ST.go] = 1;
+  if (by >= 0) shouts(g, SAID.now, by);
+}
+/** Do both ropers stand where the rope will be? */
+function inPlace(w: World): boolean { const g = w.gang!, b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) { const j = g.with[i]; if (j > i && planOf(w, i) === PLAN.rope && sited(w, i, j)) return Math.max(len(g.toX[i] - b.x[i], g.toY[i] - b.y[i]), len(g.toX[j] - b.x[j], g.toY[j] - b.y[j])) < GANG.ready.near; } return false; }
+/** Which way out of a corner is open to wizard t. */
+function corner(w: World, t: number): void { const L = w.gang!.land, c = cornered(w, t); L[LAND.shut] = c.shut; L[LAND.ux] = c.ux; L[LAND.uy] = c.uy; }
+/** Where they gather when they draw off: away from wizard t on their own side, out of sight if there is such a place. */
+function rally(w: World, t: number): void {
+  const L = w.gang!.land, b = w.bodies, p = pressing(w), d = len(p.x - b.x[t], p.y - b.y[t]) || 1, ux = (p.x - b.x[t]) / d, uy = (p.y - b.y[t]) / d;
+  let much = -Infinity;
+  for (let k = 0; k < 12; k++) {
+    const c = cosTurns(k / 12), n = sinTurns(k / 12), x = b.x[t] + c * GANG.back.far, y = b.y[t] + n * GANG.back.far;
+    if (!canStand(w, x, y, t)) continue;
+    const v = c * ux + n * uy + (clearWay(w, b.x[t], b.y[t], x, y) ? 0 : 0.5);
+    if (v > much) { much = v; L[LAND.rx] = x; L[LAND.ry] = y; }
+  }
+  if (much < -0.2) { L[LAND.rx] = b.x[t] + ux * GANG.back.far; L[LAND.ry] = b.y[t] + uy * GANG.back.far; }
+}
+/** Is every one of them who is to gather there? */
+const gathered = (w: World): boolean => { const b = w.bodies, L = w.gang!.land; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (planOf(w, i) === PLAN.back && able(w, i) && b.arch[i] !== ARCH.roper && len(b.x[i] - L[LAND.rx], b.y[i] - L[LAND.ry]) > 4.5) return false; return true; };
+/** How many of them are up, and not on the run. */
+const upNow = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i)) n++; return n; };
+/** The plan on is of no use any more, by what wizard t does: what would be? One after the other at most twice, then they leave it. */
+function turnsTo(w: World, t: number): number {
+  const g = w.gang!, now = g.now[NOW.plan];
+  let best: number = GOES.off, much = 2;
+  if (g.st[ST.chain] >= 2) return best;
+  for (const k of [PLAN.pin, PLAN.rope, PLAN.door, PLAN.aim]) {
+    if (k === now || g.again[k] > 0) continue;
+    const v = PLANS[k]!.worth(w, t);
+    if (v > much && PLANS[k]!.caller(w, t) >= 0) { much = v; best = k; }
+  }
+  return best;
+}
+/** The same plan, another way: somebody says so, and everybody has heard it who knew of it. */
+function turned(w: World, t: number): void {
+  const g = w.gang!, c = g.now[NOW.caller], by = c >= 0 && ours(w, c) && able(w, c) ? c : voice(w, t, true);
+  g.st[ST.turned] = 1;
+  if (by >= 0) shouts(g, SAID.turns, by);
+}
+
 const P = GANG.plans;
 const PLANS: readonly (Plan | null)[] = [null,
   { // ROPE. `mark`: how often it was made to drop. They take it up again once; the second time the plan is off
     calls: P.calls, lasts: 9, again: 5, hears: P.hears.led,
-    worth: (w) => (pairOf(w) >= 0 ? 3 : 0),
+    worth: (w, t) => { if (pairOf(w) < 0) return 0; const q = site(w, t); return 2.7 + (q && walks(w, t) ? Math.max(0, Math.min(1, q.score - 1)) : 0); },
     caller: voice,
     goes: (w, t, s) => {
       if (held(w, t)) return PLAN.rush;
-      const m = ropeMid(w);
+      const m = ropeMid(w), g = w.gang!;
+      if (s > GANG.ready.secs || (s > 0.6 && inPlace(w))) goes(w, t);
       if (s < 1) return GOES.on;
+      if (m && g.land[LAND.rope] && g.now[NOW.mark] < 2 && g.now[NOW.t] % 15 === 0) {
+        if (!inTheWay(w, t)) { // they went another way
+          if (g.st[ST.turned]) return turnsTo(w, t);
+          lay(w, null); turned(w, t); // (then the rope goes to them)
+        } else if (s > 2.5 && !walks(w, t) && !g.st[ST.turned]) { lay(w, null); turned(w, t); } // they won't come to it: it comes to them
+      }
       return !m || w.gang!.now[NOW.mark] > 1 || len(m[0] - w.bodies.x[t], m[1] - w.bodies.y[t]) > GANG.rope.gives ? GOES.failed : GOES.on;
     },
   },
   { // DOOR
     calls: P.calls, lasts: 8, again: 9, hears: P.hears.led,
-    worth: (w, t) => (shielded(w, t) >= 0 && ready(w, ARCH.crossbow, t) >= 2 ? 2.8 : 0),
+    worth: (w, t) => (shielded(w, t) >= 0 && ready(w, ARCH.crossbow, t) >= 2 ? (walks(w, t) ? 2.1 : 3.2) : 0),
     caller: (w, t) => { const i = shielded(w, t); return captainOf(w) < 0 && i >= 0 && freeTo(w, i) ? i : voice(w, t); }, // (not she, while the door stands: she has to take it up first)
     goes: (w, t, s) => {
       if (held(w, t)) return PLAN.rush;
       const i = walker(w), b = w.bodies;
       if (s < 1) return GOES.on;
       if (i < 0 || !able(w, i) || !ready(w, ARCH.crossbow, t)) return GOES.failed;
+      if (len(b.x[i] - b.x[t], b.y[i] - b.y[t]) > 15) return turnsTo(w, t); // (nobody walks up to who runs)
       return s > 6.5 || len(b.x[i] - b.x[t], b.y[i] - b.y[t]) < GANG.drive.near ? PLAN.aim : GOES.on;
     },
   },
   { // AIM. `mark`: when they let go, ticks
     calls: P.calls, lasts: 4, again: 8, hears: P.hears.led,
-    worth: (w, t) => (captainOf(w) >= 0 && ready(w, ARCH.crossbow, t, 4, 14) >= 2 ? 2.5 : 0),
+    worth: (w, t) => (captainOf(w) >= 0 && ready(w, ARCH.crossbow, t, 4, 14) >= 2 ? (walks(w, t) ? 2.3 : 2.9) : 0),
     caller: voice,
     goes: (w, t, s) => {
       const n = w.gang!.now;
@@ -567,7 +686,7 @@ const PLANS: readonly (Plan | null)[] = [null,
   },
   { // WHISTLE
     calls: P.whistles, lasts: 4.5, again: 10, hears: P.hears.led,
-    worth: (w, t) => { const c = captainOf(w); return c >= 0 && hasGang(w, c) && len(w.bodies.x[c] - w.bodies.x[t], w.bodies.y[c] - w.bodies.y[t]) < P.hears.led ? 3.4 : 0; },
+    worth: (w, t) => { const c = captainOf(w); return c >= 0 && hasGang(w, c) && len(w.bodies.x[c] - w.bodies.x[t], w.bodies.y[c] - w.bodies.y[t]) < P.hears.led && ready(w, ARCH.fencer, t, 0, 12) + ready(w, ARCH.roper, t, 0, 12) + ready(w, ARCH.doorwoman, t, 0, 12) >= 2 ? (w.bodies.hp[t] < w.bodies.maxHp[t] / 2 ? 4 : 3.3) : 0; },
     caller: (w) => { const c = captainOf(w); return c >= 0 && freeTo(w, c) ? c : -1; },
     goes: () => GOES.on,
   },
@@ -577,7 +696,99 @@ const PLANS: readonly (Plan | null)[] = [null,
     caller: (w, t) => voice(w, t, true),
     goes: () => GOES.on,
   },
+  { // PIN
+    calls: P.calls, lasts: 7, again: 7, hears: P.hears.led,
+    worth: (w, t) => {
+      if (ready(w, ARCH.fencer, t, 0, 15) + ready(w, ARCH.crossbow, t, 0, 15) + ready(w, ARCH.doorwoman, t, 0, 15) < 3) return 0;
+      const c = cornered(w, t);
+      return c.shut < GANG.pin.shut || c.shut > 0.9 ? 0 : 3 + 2 * (c.shut - GANG.pin.shut);
+    },
+    caller: voice,
+    goes: (w, t, s) => {
+      const g = w.gang!;
+      if (held(w, t)) return PLAN.rush;
+      if (s < 0.5 || g.now[NOW.t] % 15) return GOES.on;
+      corner(w, t);
+      return g.land[LAND.shut] < GANG.pin.out ? turnsTo(w, t) : GOES.on;
+    },
+  },
+  { // COVER
+    calls: 0, lasts: GANG.cover.secs, again: 14, hears: P.hears.led,
+    worth: (w) => (w.gang!.harm[0] > GANG.cover.harm && upNow(w) >= 3 ? 4.4 : 0),
+    caller: (w, t) => voice(w, t, true),
+    goes: () => GOES.on,
+  },
+  { // GUARD
+    calls: 0, lasts: 3, again: 8, hears: P.hears.led,
+    worth: (w, t) => { const c = captainOf(w), b = w.bodies; return c >= 0 && len(b.x[c] - b.x[t], b.y[c] - b.y[t]) < GANG.guard.near && upNow(w) >= 3 ? 5 : 0; },
+    caller: (w) => { const c = captainOf(w); return c >= 0 && able(w, c) ? c : -1; },
+    goes: () => GOES.on,
+  },
+  { // BACK
+    calls: 0, lasts: 6, again: 30, hears: P.hears.led,
+    worth: (w, t) => { const g = w.gang!, n = upNow(w), b = w.bodies, p = pressing(w); return !g.st[ST.backs] && n >= GANG.back.least && n <= g.st[ST.most] * GANG.back.left && (!g.st[ST.all] || captainOf(w) >= 0) && len(p.x - b.x[t], p.y - b.y[t]) < GANG.back.far ? 4.8 : 0; },
+    caller: (w, t) => voice(w, t, true),
+    goes: (w, t, s) => (held(w, t) ? PLAN.rush : s > 1.5 && gathered(w) ? GOES.done : GOES.on),
+  },
+  { // ESCAPE
+    calls: 0, lasts: 9, again: 60, hears: P.hears.led, cuts: true,
+    worth: (w) => { const c = captainOf(w), b = w.bodies; return c >= 0 && !w.gang!.st[ST.saved] && b.hp[c] < b.maxHp[c] * GANG.escape.left && hasGang(w, c) ? 8 : 0; },
+    caller: (w) => { const c = captainOf(w); return c >= 0 && able(w, c) ? c : -1; },
+    goes: (w, t, s) => {
+      const c = captainOf(w), b = w.bodies;
+      if (s < 1 || c < 0 || len(b.x[c] - b.x[t], b.y[c] - b.y[t]) < GANG.escape.gone) return GOES.on;
+      w.gang!.st[ST.beat] = 1; loseHeart(w); // (he is away, and that is the end of it for the others too)
+      return GOES.done;
+    },
+  },
 ];
+/** A new plan is begun: what the ground gives for it. */
+function surveys(w: World, plan: number): void {
+  const g = w.gang!, t = g.now[NOW.seat], L = g.land;
+  g.st[ST.turned] = g.st[ST.go] = 0; g.st[ST.chain] = g.now[NOW.quick] ? g.st[ST.chain] + 1 : 0;
+  L[LAND.rope] = 0;
+  if (plan === PLAN.rope && walks(w, t)) { const q = site(w, t); if (q && q.score >= (q.gap ? GANG.ready.gap : GANG.ready.worth)) lay(w, q); }
+  if (plan === PLAN.pin) { corner(w, t); lay(w, site(w, t, [L[LAND.ux], L[LAND.uy]])); }
+  if (plan === PLAN.cover) g.harm[0] = 0;
+  if (plan === PLAN.escape) g.st[ST.saved] = 1;
+  if (plan === PLAN.back) { g.st[ST.backs] = 1; rally(w, t); const b = w.bodies, d = len(L[LAND.rx] - b.x[t], L[LAND.ry] - b.y[t]) || 1; lay(w, site(w, t, [(L[LAND.rx] - b.x[t]) / d, (L[LAND.ry] - b.y[t]) / d])); }
+}
+/** Body i's place in a ring round the open side of wizard t's corner, `r` u off, in the order they stand in now. */
+function shutSpot(w: World, i: number, t: number, r: number): [number, number] {
+  const b = w.bodies, L = w.gang!.land, out = atan2Turns(L[LAND.uy], L[LAND.ux]), at = (j: number): number => angleDiff(atan2Turns(b.y[j] - b.y[t], b.x[j] - b.x[t]), out), mine = at(i);
+  let n = 1, before = 0;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (j !== i && planOf(w, j) === PLAN.pin && ours(w, j) && b.arch[j] !== ARCH.roper && b.arch[j] !== ARCH.captain) { const a = at(j); n++; if (a < mine || (a === mine && j < i)) before++; }
+  const to = out + ((before + 0.5) / n - 0.5) * Math.min(0.75, 1 - L[LAND.shut]);
+  return [b.x[t] + cosTurns(to) * r, b.y[t] + sinTurns(to) * r];
+}
+/** Away from the nearest wizard, where the way is free. */
+function runsFrom(w: World, i: number, walk: Walk, pace: number): void {
+  const b = w.bodies, [s] = nearestWizard(w, b.x[i], b.y[i]), away = s < 0 ? b.face[i] : atan2Turns(b.y[i] - b.y[s], b.x[i] - b.x[s]) + (((i * 0.618034) % 1) - 0.5) * 0.12;
+  for (const by of [0, 0.08, -0.08, 0.17, -0.17, 0.25, -0.25]) {
+    const x = b.x[i] + cosTurns(away + by) * 3, y = b.y[i] + sinTurns(away + by) * 3;
+    if (clearWay(w, b.x[i], b.y[i], x, y)) { walk(x, y, Math.max(ARCHETYPES[b.arch[i]].speed, runOf(w, i)) * pace); return; }
+  }
+}
+/** What body i does in the plans that send it off: true when that is all it does. */
+function sentOff(w: World, i: number, turn: Turn, walk: Walk): boolean {
+  const g = w.gang!, b = w.bodies, plan = planOf(w, i), arch = b.arch[i], s = g.now[NOW.t] / T(1), run = Math.max(ARCHETYPES[arch].speed, runOf(w, i));
+  if (b.ai[i] !== AI.approach && b.ai[i] !== AI.cooldown) return false; // (in the middle of a blow or a shot)
+  const go = (x: number, y: number, near: number): void => { const [t] = nearestWizard(w, b.x[i], b.y[i]); if (len(x - b.x[i], y - b.y[i]) > near) walk(x, y, run); else if (t >= 0) turn(atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i])); };
+  if (plan === PLAN.cover && g.does[i] !== GANGS.down) {
+    if (arch === ARCH.crossbow && s > GANG.cover.bows && b.ai[i] === AI.approach) return false;
+    go(g.hideX[i], g.hideY[i], 0.4);
+    return true;
+  }
+  if (plan === PLAN.back && !(arch === ARCH.roper && g.land[LAND.rope])) {
+    const L = g.land, turnOff = (i * 0.618034) % 1; // (not all on one spot)
+    go(L[LAND.rx] + cosTurns(turnOff) * 2.5, L[LAND.ry] + sinTurns(turnOff) * 2.5, 0.6);
+    return true;
+  }
+  if ((plan === PLAN.guard || plan === PLAN.escape) && arch === ARCH.captain) { runsFrom(w, i, walk, plan === PLAN.escape ? GANG.escape.pace : 1); return true; }
+  if (plan === PLAN.pin && arch === ARCH.fencer && s < GANG.pin.waits) { const [t] = quarry(w, i); if (t >= 0) { go(...shutSpot(w, i, t, GANG.pin.near), 0.5); return true; } }
+  return false;
+}
+
 /** Is one of the crossbows still on the way to where he shoots from, or reloading? */
 function aims(w: World): boolean {
   const b = w.bodies;
@@ -585,7 +796,7 @@ function aims(w: World): boolean {
   return false;
 }
 /** Does crossbowman i keep his shot, since they shoot together? From the call on, so that nobody lets go between the door and the word. */
-export const holdsShot = (w: World, i: number): boolean => { const p = planOf(w, i), n = w.gang!.now; return w.bodies.arch[i] === ARCH.crossbow && (p === PLAN.door || (n[NOW.plan] === PLAN.aim && !n[NOW.mark] && (!n[NOW.told] || w.gang!.heard[i] >= 0))); };
+export const holdsShot = (w: World, i: number): boolean => { const p = planOf(w, i), n = w.gang!.now; return w.bodies.arch[i] === ARCH.crossbow && (p === PLAN.door || (p === PLAN.rope && !w.gang!.st[ST.go]) || (n[NOW.plan] === PLAN.aim && !n[NOW.mark] && (!n[NOW.told] || w.gang!.heard[i] >= 0))); };
 
 const BAND = (w: World): Band => ({
   crew: w.gang!, plans: PLANS, ours, able,
@@ -593,12 +804,17 @@ const BAND = (w: World): Band => ({
   hears: (_w, i, plan) => {
     const b = w.bodies;
     if (w.gang!.does[i] === GANGS.calls || w.gang!.does[i] === GANGS.whistles || w.gang!.does[i] === GANGS.looks) does(w, i, GANGS.no);
+    if (plan === PLAN.cover) { // behind what there is, else further off, each another way
+      const t = w.gang!.now[NOW.seat], q = coverFrom(w, i, t), to = atan2Turns(b.y[i] - b.y[t], b.x[i] - b.x[t]) + (((i * 0.618034) % 1) - 0.5) * 0.3;
+      w.gang!.hideX[i] = q ? q[0] : b.x[i] + cosTurns(to) * 3.5; w.gang!.hideY[i] = q ? q[1] : b.y[i] + sinTurns(to) * 3.5;
+    }
     if (plan !== PLAN.whistle && plan !== PLAN.rush) return;
     if (b.arch[i] === ARCH.fencer) w.gang!.rest[i] = 0; // everybody is ready at once
     if (b.arch[i] === ARCH.crossbow && b.ai[i] === AI.cooldown) { b.ai[i] = AI.approach; b.aiT[i] = T(1); }
   },
   tells: (_w, what, plan) => {
     const g = w.gang!, who = g.now[NOW.caller], whistles = plan === PLAN.whistle;
+    if (what === 0) surveys(w, plan);
     if (what === 0 && PLANS[plan]!.calls) does(w, who, whistles ? GANGS.whistles : GANGS.calls);
     if (what === 3) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && able(w, i) && g.does[i] === GANGS.no && (w.bodies.ai[i] === AI.approach || w.bodies.ai[i] === AI.cooldown) && planOf(w, i) && w.bodies.arch[i] !== ARCH.roper) does(w, i, GANGS.looks);
     const points = (g.does[who] === GANGS.calls || g.does[who] === GANGS.whistles) && who >= 0;
@@ -611,11 +827,13 @@ const BAND = (w: World): Band => ({
 export function gangLine(w: World): { key: string; who: string; text: string; body: number; at: [number, number]; shout: true } | undefined {
   const g = w.gang, n = g?.now;
   if (!g || !n || n[NOW.saidT] > T(1.5) || n[NOW.sayer] < 0 || !lives(w, n[NOW.sayer]) || !n[NOW.said]) return undefined;
-  const from = (n[NOW.said] === SAID.calls ? CALLS : FAILS)[n[NOW.saidPlan]], i = n[NOW.sayer];
+  const from = (n[NOW.said] === SAID.calls ? CALLS : n[NOW.said] === SAID.turns ? TURNS : n[NOW.said] === SAID.now ? NOWS : FAILS)[n[NOW.saidPlan]], i = n[NOW.sayer];
   return from?.length ? { key: `gang/${n[NOW.says]}`, who: ARCHETYPES[w.bodies.arch[i]].name, text: from[n[NOW.says] % from.length], body: i, at: [w.bodies.x[i], w.bodies.y[i]], shout: true } : undefined;
 }
-const CALLS: readonly (readonly string[])[] = [[], ['To the rope!', 'The rope, now!', 'Drive them over!'], ['Behind the door!', 'The door first!'], ['Hold it...', 'All together!'], ['Fweeeet!'], ['Get in there!', 'Now!']];
-const FAILS: readonly (readonly string[])[] = [[], ['No good!', 'Leave it!', 'Lost them!'], ['Back, back!', 'The door!'], ['Who shot?'], [], []];
+const CALLS: readonly (readonly string[])[] = [[], ['To the rope!', 'Get the rope up!', 'Rope, quick!'], ['Behind the door!', 'The door first!'], ['Hold it...', 'All together!'], ['Fweeeet!'], ['Get in there!', 'Now!'], ['Shut them in!', 'Against the rocks!'], ['Get down!', 'Take cover!'], ['To me!', 'Keep them off me!'], ['Fall back!', 'Back, all of you!'], ['Cover me!', 'Hold them there!']];
+const NOWS: readonly (readonly string[])[] = [[], ['Now!', 'Go, go!', 'Drive them!']];
+const TURNS: readonly (readonly string[])[] = [[], ['Other way!', 'Over there!', 'After them!']];
+const FAILS: readonly (readonly string[])[] = [[], ['No good!', 'Leave it!', 'Lost them!'], ['Back, back!', 'The door!'], ['Who shot?'], [], [], ['They got out!'], [], [], [], []];
 
 // ---- For enemies.ts ----
 
@@ -630,6 +848,9 @@ export function tickGang(w: World, strike: Strike): void {
   const g = w.gang, b = w.bodies;
   if (!g) return;
   for (let s = 0; s < MAX_SEATS; s++) g.caught[s]++;
+  let all = 0, lost = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) { if (b.kind[i] !== KIND.enemy || !ofGang(b.arch[i])) continue; all += b.maxHp[i]; lost += Math.max(0, g.was[i] - Math.max(0, b.hp[i])); g.was[i] = Math.max(0, b.hp[i]); }
+  g.harm[0] = g.harm[0] * (1 - 1 / T(2.5)) + (all ? lost / all : 0);
   heart(w);
   tickPlans(w, BAND(w));
   pack.length = 0;
@@ -653,13 +874,9 @@ export function gangWork(w: World, i: number, turn: Turn, walk: Walk): boolean {
   const g = w.gang!, b = w.bodies, arch = b.arch[i];
   if (!ofGang(arch)) return false;
   if (flees(w, i)) {
-    const [s, d] = nearestWizard(w, b.x[i], b.y[i]), F = GANG.flee;
+    const [, d] = nearestWizard(w, b.x[i], b.y[i]), F = GANG.flee;
     if (++g.t[i] > T(F.secs) && d > F.gone / 2 || d > F.gone || g.t[i] > T(F.secs * 2)) { b.kind[i] = KIND.none; return true; }
-    const away = s < 0 ? b.face[i] : atan2Turns(b.y[i] - b.y[s], b.x[i] - b.x[s]) + (((i * 0.618034) % 1) - 0.5) * 0.12;
-    for (const by of [0, 0.08, -0.08, 0.17, -0.17, 0.25, -0.25]) {
-      const x = b.x[i] + cosTurns(away + by) * 3, y = b.y[i] + sinTurns(away + by) * 3;
-      if (clearWay(w, b.x[i], b.y[i], x, y)) { walk(x, y, Math.max(ARCHETYPES[arch].speed, runOf(w, i)) * F.pace); break; }
-    }
+    runsFrom(w, i, walk, F.pace);
     return true;
   }
   if (g.does[i] === GANGS.calls || g.does[i] === GANGS.whistles || g.does[i] === GANGS.looks) {
@@ -669,6 +886,7 @@ export function gangWork(w: World, i: number, turn: Turn, walk: Walk): boolean {
     if (t >= 0) turn(atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]));
     return true;
   }
+  if (sentOff(w, i, turn, walk)) return true;
   if (arch === ARCH.roper) {
     const j = g.with[i];
     if (j < 0 || goesIn(w, i)) return false; // alone, or when they all go in, he has his cudgel
@@ -677,7 +895,7 @@ export function gangWork(w: World, i: number, turn: Turn, walk: Walk): boolean {
     if (b.ai[i] !== AI.approach) { b.ai[i] = AI.approach; b.aiT[i] = 0; }
     if (g.does[i] === GANGS.pulls || g.does[i] === GANGS.taut) {
       turn(atan2Turns(b.y[j] - b.y[i], b.x[j] - b.x[i]));
-      if (g.does[i] === GANGS.taut && (g.x[i] || g.y[i])) { b.vx[i] = g.x[i] * GANG.rope.sweeps; b.vy[i] = g.y[i] * GANG.rope.sweeps; }
+      if (g.does[i] === GANGS.taut && (g.x[i] || g.y[i])) { b.vx[i] = g.toX[i]; b.vy[i] = g.toY[i]; }
       return true;
     }
     if (len(g.toX[i] - b.x[i], g.toY[i] - b.y[i]) > 0.4) walk(g.toX[i], g.toY[i], runOf(w, i) || ARCHETYPES[arch].speed);
@@ -695,7 +913,8 @@ export function gangSpot(w: World, i: number, t: number, tx: number, ty: number)
   if (arch === ARCH.captain) return len(tx - b.x[i], ty - b.y[i]) < GANG.plans.fists || allComing(w) || !hasGang(w, i) ? [tx, ty] : undefined;
   if (arch !== ARCH.crossbow) return undefined;
   const plan = planOf(w, i);
-  if (plan === PLAN.rope) { const m = ropeMid(w); if (m) return arcSpot(w, i, t, atan2Turns(ty - m[1], tx - m[0])); }
+  if (plan === PLAN.rope) { const m = ropeAt(w); if (m) return arcSpot(w, i, t, atan2Turns(ty - m[1], tx - m[0])); }
+  if (plan === PLAN.pin) return shutSpot(w, i, t, GANG.ring - 1);
   if (plan === PLAN.door) {
     const q = walker(w);
     if (q >= 0) { // in twos behind her, out of the wizard's sight

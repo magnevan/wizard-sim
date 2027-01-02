@@ -1,10 +1,10 @@
 /** The highwaymen's plans on a bare field, for gang.html beside this file: the game's own rules, drawn as shapes. README.md. */
-import { ARCH, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, createWorld, spawnEnemy, step, type World } from '../../packages/sim/src';
+import { ARCH, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, createTerrain, createWorld, spawnEnemy, step, type World } from '../../packages/sim/src';
 import { FOE_STAGE } from '../../packages/sim/src/foes';
-import { GANG, GANGS, PLAN, forgetGang, gangLine, gangNow, newGang, planOf } from '../../packages/sim/src/gang';
+import { GANG, GANGS, LAND, PLAN, forgetGang, gangLine, gangNow, newGang, planOf } from '../../packages/sim/src/gang';
 import { NOW } from '../../packages/sim/src/plans';
 import { isCoachDoor } from '../../packages/sim/src/walls';
-import { flee, ready } from './chase';
+import { BOULDERS, GROUNDS, flee, ready, type Line } from './chase';
 
 export { GANG, GANGS, PLAN, flee, gangLine, ready };
 export const ROLE = { [ARCH.crossbow]: 'crossbow', [ARCH.roper]: 'roper', [ARCH.doorwoman]: 'door', [ARCH.fencer]: 'fencer', [ARCH.captain]: 'captain' } as Record<number, string>;
@@ -16,13 +16,25 @@ export const WHO: Record<string, readonly [arch: number, x: number, y: number][]
   two: [[ARCH.captain, 0, -12], [ARCH.roper, -3, -9], [ARCH.roper, 3, -9], [ARCH.roper, -9, 8], [ARCH.roper, -4, 10], [ARCH.crossbow, 9, -6], [ARCH.crossbow, -9, -6], [ARCH.fencer, 9, 3], [ARCH.fencer, -10, 0]],
 };
 
-export function field(seed: number, who: string): World {
+/** What stands on the field: boulders, the walls of a street, or nothing. */
+export const GROUND: Record<string, Line[]> = {
+  rocks: GROUNDS.boulders,
+  houses: GROUNDS.walls,
+  open: [],
+};
+
+export function field(seed: number, who: string, ground = 'open'): World {
   const w = createWorld(seed, 1, { room: 'foes', dummies: false }), b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) b.kind[i] = KIND.none;
   w.enc.state[1] = FOE_STAGE.cult; b.x[0] = b.y[0] = 0;
+  if (GROUND[ground].length) w.terrain = createTerrain({ ...w.def, rock: [...w.def.rock, ...GROUND[ground]] });
   w.gang = newGang();
   const side = seed % 2 ? 1 : -1;
-  for (const [arch, x, y] of WHO[who]) spawnEnemy(w, arch, x * side, y);
+  for (const [arch, x0, y0] of WHO[who]) {
+    let x = x0 * side, y = y0;
+    if (ground === 'rocks') for (const [bx, by, br] of BOULDERS) { const d = Math.hypot(x - bx, y - by) || 1; if (d < br + 0.9) { x = bx + (x - bx) / d * (br + 0.9); y = by + (y - by) / d * (br + 0.9); } }
+    spawnEnemy(w, arch, x, y);
+  }
   for (let i = MAX_SEATS; i < b.kind.length; i++) forgetGang(w, i);
   return w;
 }
@@ -46,6 +58,8 @@ export const doors = (w: World): { x1: number; y1: number; x2: number; y2: numbe
 export const shots = (w: World): [number, number][] => { const m = w.missiles, out: [number, number][] = []; for (let j = 0; j < m.alive.length; j++) if (m.alive[j] && m.wait[j] <= 0) out.push([m.x[j], m.y[j]]); return out; };
 /** The plan that is called or on: its number, whether it is out, and who called it. */
 export const plan = (w: World): { plan: number; out: boolean; by: number } => { const n = w.gang!.now; return { plan: n[NOW.plan], out: !!n[NOW.told], by: n[NOW.caller] }; };
+/** Where the rope will lie, once they have settled on a place for it. */
+export const site = (w: World): number[] | null => { const L = w.gang!.land, p = w.gang!.now[NOW.plan]; return L[LAND.rope] > 0 && (p === PLAN.rope || p === PLAN.pin || p === PLAN.back) ? [L[LAND.ax], L[LAND.ay], L[LAND.bx], L[LAND.by]] : null; };
 export const held = (w: World): boolean => w.bodies.down[0] > 0 || w.bodies.root[0] > 0;
 
 const hurts = (w: World, i: number, much: number): void => { const b = w.bodies; b.hp[i] -= much; b.lastHit[i] = w.clock[0]; b.down[i] = Math.max(b.down[i], 55); };

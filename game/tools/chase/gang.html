@@ -20,10 +20,11 @@ button[aria-pressed=true]{background:#2b1526;color:#f7ecd8}button:focus-visible{
 <footer>
 <div id="key"></div>
 <div class="row" id="who"><button data-v="all">Whole gang</button><button data-v="rope">Rope</button><button data-v="door">Door</button><button data-v="two">Two ropes</button></div>
+<div class="row" id="ground"><button data-v="rocks">Rocks</button><button data-v="houses">Houses</button><button data-v="open">Open field</button></div>
 <div class="row"><button id="auto" aria-pressed="false">Runner runs</button><button id="fast" aria-pressed="false">Haste</button><button id="burst">Burst</button><button id="again">Start over</button></div>
 </footer>
 <script type="module">
-import { BURST, GANG, GANGS, PLAN, burst, doors, field, flee, gangLine, held, look, plan, ready, shoot, shots, tick } from './gang.js';
+import { BURST, GANG, GROUND, GANGS, PLAN, burst, doors, field, flee, gangLine, held, look, plan, ready, shoot, shots, site, tick } from './gang.js';
 const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d');
 const COL = { captain: '#b8860b', crossbow: '#c2461f', roper: '#2f7d4f', door: '#7a3fa0', fencer: '#1f6f8f' }, NAME = { captain: 'captain', crossbow: 'crossbow', roper: 'roper', door: 'door', fencer: 'fencer' };
 const TELLS = {
@@ -31,14 +32,20 @@ const TELLS = {
   [PLAN.door]: ['Behind the door', 'The crossbows hide behind the door and walk up to you with it.'],
   [PLAN.aim]: ['All together', 'The crossbows hold their shots, then shoot at once.'],
   [PLAN.whistle]: ['The whistle', 'Everybody comes at you for a few seconds.'],
+  [PLAN.pin]: ['Shut them in', 'Rock is at your back, so they stand across the way out. Get out before the ring is closed.'],
+  [PLAN.cover]: ['Get to cover', 'You hurt them a lot at once, so they go where you can not see them.'],
+  [PLAN.guard]: ['Round the captain', 'You are close to him, so the fencers and the door come between you.'],
+  [PLAN.back]: ['Draw off', 'Half of them are down. They fall back to ground that suits them, with the rope behind them for whoever follows.'],
+  [PLAN.escape]: ['The captain runs', 'He is badly hurt and makes for the edge, and the others hold you up. Reach him first.'],
   [PLAN.rush]: ['Get in there', 'You are down or held, so whoever is near goes for you.'],
 };
 $('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${COL[k]}"></b>${NAME[k]}</span>`).join('');
-const s = { who: 'all', auto: false, fast: false };
+const s = { who: 'all', ground: 'rocks', auto: false, fast: false };
 let w, seed = 1, ticks, lost, trips, wasHeld, go = [0, 0], touch = null, used = false, ready6, readyS, boom = 0, bolt = null, line = null, lineT = 0, lead = [0, 0], failed = 0, was = { plan: 0, out: false }, lastLine = '';
-const over = () => { w = field(seed++, s.who); ticks = lost = trips = ready6 = readyS = failed = 0; line = null; was = { plan: 0, out: false }; lastLine = ''; show(); };
-function show() { for (const b of $('who').children) b.setAttribute('aria-pressed', s.who === b.dataset.v); $('auto').setAttribute('aria-pressed', s.auto); $('fast').setAttribute('aria-pressed', s.fast); $('say').hidden = used || s.auto; }
+const over = () => { w = field(seed++, s.who, s.ground); ticks = lost = trips = ready6 = readyS = failed = 0; line = null; was = { plan: 0, out: false }; lastLine = ''; show(); };
+function show() { for (const b of $('ground').children) b.setAttribute('aria-pressed', s.ground === b.dataset.v); for (const b of $('who').children) b.setAttribute('aria-pressed', s.who === b.dataset.v); $('auto').setAttribute('aria-pressed', s.auto); $('fast').setAttribute('aria-pressed', s.fast); $('say').hidden = used || s.auto; }
 for (const b of $('who').children) b.onclick = () => { s.who = b.dataset.v; over(); };
+for (const b of $('ground').children) b.onclick = () => { s.ground = b.dataset.v; over(); };
 $('auto').onclick = () => { s.auto = !s.auto; show(); }; $('fast').onclick = () => { s.fast = !s.fast; show(); }; $('again').onclick = over;
 const bursts = () => { if (ticks < ready6) return; burst(w); ready6 = ticks + 360; boom = 14; }; $('burst').onclick = bursts;
 const zoom = () => Math.max(12, Math.min(c.clientWidth, c.clientHeight) / 24);
@@ -60,6 +67,9 @@ function draw() {
   g.setTransform(r, 0, 0, r, 0, 0); g.fillStyle = '#dfe8c8'; g.fillRect(0, 0, W, H); g.translate(W / 2 - cx * z, H / 2 - cy * z); g.scale(z, z); g.lineCap = g.lineJoin = 'round';
   g.strokeStyle = '#cbd8ac'; g.lineWidth = 0.05; g.beginPath(); for (let k = -30; k <= 30; k += 2) { g.moveTo(k, -20); g.lineTo(k, 20); if (Math.abs(k) <= 20) { g.moveTo(-30, k); g.lineTo(30, k); } } g.stroke();
   g.strokeStyle = '#20301a'; g.lineWidth = 0.3; g.strokeRect(-30, -20, 60, 40);
+  g.fillStyle = '#a3a795'; if (s.ground === 'rocks') for (let k = 0; k < GROUND.rocks.length; k += 6) { g.beginPath(); for (let q = 0; q < 6; q++) g.lineTo(GROUND.rocks[k + q][0], GROUND.rocks[k + q][1]); g.fill(); }
+  g.strokeStyle = '#6b6f62'; g.lineWidth = s.ground === 'rocks' ? 0.2 : 0.5; g.beginPath(); for (const [x1, y1, x2, y2] of GROUND[s.ground]) { g.moveTo(x1, y1); g.lineTo(x2, y2); } g.stroke();
+  const lies = site(w); if (lies) { g.strokeStyle = '#8a4b1299'; g.lineWidth = 0.1; g.setLineDash([0.15, 0.35]); g.beginPath(); g.moveTo(lies[0], lies[1]); g.lineTo(lies[2], lies[3]); g.stroke(); g.setLineDash([]); }
   if (boom > 0) { g.fillStyle = '#ffffffaa'; g.beginPath(); g.arc(cx, cy, BURST, 0, 7); g.fill(); }
   // the rope: loose while they run with it, thick once it is taut
   for (const d of all) { const o = by.get(d.with); if (d.role !== 'roper' || !o || o.i < d.i) continue; const t = d.does === GANGS.taut, pulls = d.does === GANGS.pulls; g.strokeStyle = t ? '#8a4b12' : pulls ? '#c9852f' : '#8a4b1244'; g.lineWidth = t ? 0.3 : pulls ? 0.18 : 0.08; g.setLineDash(t || pulls ? [] : [0.3, 0.4]); g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(o.x, o.y); g.stroke(); g.setLineDash([]); }

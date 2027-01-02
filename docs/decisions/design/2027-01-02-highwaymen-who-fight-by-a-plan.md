@@ -43,4 +43,6 @@ Believable here means that you can see it happen. A group whose every member sim
 
 **Measured** (scripted wizard, rules of New combat, 6 tries a fight). At the user's level it wins 18 of 24 and loses a health bar in about 70 s: 6 of 6 in "A rope across the road", 5 behind the door, 4 in the street, 3 against the captain. The expert won 24 of 24 before the rope was made more stubborn.
 
+**Since.** Plans use the ground, turn and end in flight: [plans that fit the ground](2027-01-02-plans-that-fit-the-ground.md).
+
 **Record.** How it is built: [a gang with one plan](../code/2027-01-02-a-gang-with-one-plan.md). The looks are in `docs/reference/highwaymen/`, the fights in `game/packages/sim/src/challenges/gang-1.ts`.

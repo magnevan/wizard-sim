@@ -9,4 +9,4 @@ A page on which the user steers a wizard, a dot, and goblins drawn as dots come 
 
 The runner's numbers compare two rules; they don't say how a fight feels, as it casts nothing.
 
-**The highwaymen** have a page of the same kind: `gang.ts` and `gang.html`, written to `shots/gang` by `node tools/chase/build.mjs --page gang`. You steer a dot, a click throws a stone, and each of the gang shows what they are at and what was shouted last ([why](../../../docs/decisions/design/2027-01-02-highwaymen-who-fight-by-a-plan.md)).
+**The highwaymen** have a page of the same kind: `gang.ts` and `gang.html`, written to `shots/gang` by `node tools/chase/build.mjs --page gang`. You steer a dot, a click throws a stone, and each of the gang shows what they are at and what was shouted last, on a field with rocks, with houses or with nothing ([why](../../../docs/decisions/design/2027-01-02-highwaymen-who-fight-by-a-plan.md)).

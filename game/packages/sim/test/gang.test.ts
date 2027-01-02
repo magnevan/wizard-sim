@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { AI, ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, challengeNow, createWorld, doorOf, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, restore, snapshot, step, type World } from '../src/index';
 import { damageWall } from '../src/walls';
 import { NOW, SAID } from '../src/plans';
+import { cornered, coverFrom, hidden, ropeSite } from '../src/gang-ground';
+import { createTerrain } from '../src/terrain';
 
 // The highwaymen (src/gang.ts) and how a band keeps to one plan (src/plans.ts).
 
@@ -177,5 +179,61 @@ describe('the gang', () => {
       if (on(w) !== first) wrong.push(id);
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('the ground under their plans', () => {
+  /** An empty field with these rocks, the wizard in its middle. */
+  const ground = (...rock: [number, number, number, number][]): World => {
+    const w = fight('behind-the-coach-door'), b = w.bodies;
+    w.terrain = createTerrain({ ...w.def, rock: rock.map(([x1, y1, x2, y2]) => [x1 + b.x[0], y1 + b.y[0], x2 + b.x[0], y2 + b.y[0]]) });
+    return w;
+  };
+  const at = (w: World, x: number, y: number): [number, number] => [w.bodies.x[0] + x, w.bodies.y[0] + y];
+
+  it('a rope closes the gap between two rocks rather than lie in the open', () => {
+    const w = ground([6, -12, 6, -2.5], [6, 2.5, 6, 12]), q = ropeSite(w, 0, ...at(w, 5, -2), ...at(w, 5, 2), 6, ...at(w, 0, 6))!;
+    expect(q.gap).toBe(true);
+    expect(Math.abs(q.x - w.bodies.x[0] - 6)).toBeLessThan(1);
+    expect(Math.hypot(q.ax - q.bx, q.ay - q.by)).toBeGreaterThan(3);
+  });
+
+  it('knows a corner and its way out, and what hides them', () => {
+    const open = ground(), w = ground([-4, -4, 4, -4], [-4, -4, -4, 4], [4, -4, 4, 4]);
+    expect(cornered(open, 0).shut).toBe(0);
+    const c = cornered(w, 0);
+    expect(c.shut).toBeGreaterThan(GANG.pin.shut);
+    expect(c.uy).toBeGreaterThan(0.9);
+    const h = ground([-2, 6, 2, 6]), i = all(h, ARCH.crossbow)[0];
+    [h.bodies.x[i], h.bodies.y[i]] = at(h, 3.5, 6.5);
+    expect(hidden(h, ...at(h, 3.5, 6.5))).toBe(false);
+    const spot = coverFrom(h, i, 0)!;
+    expect(hidden(h, ...spot)).toBe(true);
+  });
+
+  it('a wizard with rock on three sides is shut in, and they turn to something else once he is out', () => {
+    const w = fight('the-captains-whistle'), b = w.bodies;
+    w.terrain = createTerrain({ ...w.def, rock: [[-4, 3, 4, 3], [-4, -3, -4, 3], [4, -3, 4, 3]].map(([x1, y1, x2, y2]) => [x1 + b.x[0], y1 + b.y[0], x2 + b.x[0], y2 + b.y[0]]) });
+    expect(until(w, 40, () => now(w, 'plan') === PLAN.pin && now(w, 'told') > 0 && now(w, 't') > 20)).toBe(true);
+    w.terrain = createTerrain({ ...w.def, rock: [] });
+    expect(until(w, 1.5, () => now(w, 'plan') !== PLAN.pin)).toBe(true);
+  });
+
+  it('a captain who is badly hurt runs for it, and away he is away', () => {
+    const w = fight('the-captains-whistle'), c = all(w, ARCH.captain)[0], b = w.bodies;
+    until(w, 2, () => false);
+    b.hp[c] = b.maxHp[c] * 0.3;
+    expect(until(w, 3, () => now(w, 'plan') === PLAN.escape)).toBe(true);
+    const far = (): number => Math.hypot(b.x[c] - b.x[0], b.y[c] - b.y[0]), was = far();
+    expect(until(w, 12, () => flees(w, c) || b.kind[c] === KIND.none)).toBe(true);
+    expect(far()).toBeGreaterThan(was);
+  });
+
+  it('they draw off once, when half of them are down', () => {
+    const w = fight('held-up-in-the-street'); let times = 0, was = 0;
+    until(w, 3, () => false);
+    const up = all(w); for (const i of up.slice(0, Math.floor(up.length / 2))) w.bodies.hp[i] = 0;
+    for (let k = 0; k < T(8); k++) { step(w, still); const p = now(w, 'plan'); if (p === PLAN.back && was !== p) times++; was = p; }
+    expect(times).toBeLessThan(2);
   });
 });

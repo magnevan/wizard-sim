@@ -95,7 +95,7 @@ import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { CARRIED } from './fx/lights';
 import { PlaceView, lookOf, moodOf } from './places';
-import { IndoorLight, indoorWay, type IndoorWay } from './indoor-light';
+import { IndoorLight, indoorWay, lightRoom, wizardsLight, type IndoorWay } from './indoor-light';
 import { LobbyView, heldInHall } from './lobby';
 import { onBed } from './den';
 import { lordAt } from './lord-moves';
@@ -744,6 +744,7 @@ export class View3D implements GameView {
     const way = indoorWay(w), other = !way !== !this.indoors;
     this.indoors = way;
     if (other) { this.setMood(); this.spells.stage.rewarm(); }
+    if (way) lightRoom(w, this.mood, this.scene, this.sun);
   }
 
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
@@ -1140,7 +1141,7 @@ export class View3D implements GameView {
     // the same in a mood that has lights for it, a little over the head
     if (this.mood.carry > 0) for (let s = 0; s < MAX_SEATS; s++) {
       const l = this.carry[s], on = b.kind[s] === KIND.wizard && w.seats.active[s];
-      l.intensity = on && this.indoors !== 'cascades' ? this.mood.carry * MOOD.carryK : 0;
+      l.intensity = on && this.indoors !== 'cascades' ? this.mood.carry * MOOD.carryK * (this.indoors ? wizardsLight(w) : 1) : 0;
       if (on) { const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y); l.position.set(p.x, p.y + WIZ_H + 0.4, p.z); }
     }
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)
@@ -1264,7 +1265,7 @@ export class View3D implements GameView {
       if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
-      if (this.barrow && this.indoors) (this.indoorLight ??= new IndoorLight(this.scene, this.spells.stage, this.spells.lights)).sync(w, (w.clock[0] + alpha) / 60, this.barrow, ground, (s) => this.drawnAt(w, s, alpha)); else this.indoorLight?.off();
+      if (this.barrow && this.indoors) (this.indoorLight ??= new IndoorLight(this.scene, this.spells.stage, this.spells.lights)).sync(w, (w.clock[0] + alpha) / 60, this.barrow, ground, (i) => this.drawnAt(w, i, alpha), this.camera.floorSeen()); else this.indoorLight?.off();
       this.bodies.dummyLight = inLobby(w) ? 1.9 : 1;
       if (inLobby(w) && this.kit.ready) (this.lobby ??= new LobbyView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.lobby?.hide();
       this.stories.sync(w, { alpha, more, dt, at: (i) => this.drawnAt(w, i, alpha), ground, onRoad, wade: this.wade });

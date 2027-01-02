@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, HAUL_PHASE, MAX_SEATS, NO_INPUT, STOPS, ROOMS, STOP_PHASE, THING, bellTaken, createWorld, loadRooms, moveThing, oxNow, quantize, registerRoom, step, stopsNow, thingOf, tripMoves, type Room, type World } from '@wizard-sim/sim';
+import { BTN, HAUL_PHASE, MAX_SEATS, NO_INPUT, STOPS, ROOMS, STOP_PHASE, THING, bellTaken, createWorld, loadRooms, moveThing, oxNow, quantize, registerRoom, step, stopsNow, taleEnded, taleOf, thingOf, tripMoves, type Room, type World } from '@wizard-sim/sim';
 import { crossingsOf, hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
 
 const ROADS = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'] as const;
@@ -38,6 +38,16 @@ describe('the map of a road through generated land', () => {
     const on = placesOn(w);
     expect(on.filter((p) => p.told).map((p) => p.name)).toEqual(["Morten's gate"]);
     expect(on.some((p) => /handcart/.test(p.name))).toBe(false);
+  });
+  it('gives no tick for a place whose people went home when the story ended, if the party never met them', () => {
+    const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('they-went-home' as Room, { ...def, id: 'they-went-home' as Room, markers: [...def.markers, ...['tale-war', 'drill', 'callers'].map((id) => ({ ...by, id }))] });
+    const w = createWorld(1, 1, { room: 'they-went-home' as Room }), S = 14, k = (id: string): number => STOPS.findIndex((q) => q.id === id), is = (id: string) => placesOn(w).find((p) => p.key === `stop${k(id)}`)!;
+    w.trip!.stops[k('drill') * S] = w.trip!.stops[k('callers') * S] = STOP_PHASE.won; w.trip!.stops[k('callers') * S + 7] = 1;
+    expect(is('drill').is).toBe('won'); // (the story isn't over)
+    w.trip!.stops[k(taleOf(w)!.ends) * S] = STOP_PHASE.won;
+    expect(taleEnded(w)).toBe(true);
+    expect([is('drill').is, is('drill').name]).toEqual(['left', expect.stringMatching(/\(gone home\)$/)]);
+    expect(is('callers').is).toBe('won');
   });
   it('gives no tick for the villager the goblins got away with, and says so', () => {
     const def = ROOMS.trip2; registerRoom('off-with-him' as Room, { ...def, id: 'off-with-him' as Room, markers: [...def.markers, { ...def.markers.find((m) => m.id === 'way-1')!, id: 'carried' }] });

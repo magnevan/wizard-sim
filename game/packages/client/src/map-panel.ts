@@ -34,7 +34,7 @@ const STIR = 0.15, STIR_MS = 350;
 const LEAP = 12;
 
 const mapUrl = (id: string): string => `${import.meta.env.BASE_URL}maps/${id}.webp`;
-const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂', ox: '♉\uFE0E', bell: '♪' };
+const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', left: '', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂', ox: '♉\uFE0E', bell: '♪' };
 const CSS = `
 .mp { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8,6,14,.82); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
 .mp { transition: background-color .4s; }
@@ -55,6 +55,7 @@ const CSS = `
 .mp .mark.fight { box-shadow: 0 0 0 4px #ff8a3c; }
 .mp .mark.told { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 16px; line-height: 24px; box-shadow: 0 0 0 4px #ffd860, 0 0 14px 6px #ffb84a; }
 .mp .mark.won { background: #71805a; border-color: #333c22; }
+.mp .mark.left { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #a89b7c; border-color: #6d5f45; opacity: .8; }
 .mp .mark.start { background: #3c5f8a; border-color: #14243a; }
 .mp .mark.home { background: #6d5a3c; border-color: #2e2412; }
 .mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }
@@ -63,7 +64,7 @@ const CSS = `
 .mp .mark.bell { background: #e2b33c; border-color: #4f3408; color: #2c1a04; z-index: 2; }
 .mp .mark.find { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #f6e7bd; border-color: #6d5030; }
 .mp .nm { position: absolute; font-size: 15px; font-weight: 700; line-height: 18px; white-space: nowrap; padding: 0 4px; color: #2e1a0c; pointer-events: none; z-index: 2; text-shadow: 0 0 3px #f6e7bd, 0 0 3px #f6e7bd, 0 0 5px #f6e7bd, 0 0 8px #f6e7bd; }
-.mp .nm.won { opacity: .7; }
+.mp .nm.won, .mp .nm.left { opacity: .7; }
 .mp.going { background-color: transparent; transition-duration: .15s; }
 .mp.going .pic { opacity: .4; transition-duration: .15s; }
 .mp.going .mark, .mp.going .nm { opacity: .6; transition-duration: .15s; }

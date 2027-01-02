@@ -1303,7 +1303,7 @@ export const addSpots = (w: World): { id: number; x: number; y: number; far: num
   return w.trip ? run(w, 'way').flatMap((m, n, all) => (n % each === 0 && fits(w, n) ? [{ id: n / each, x: m.x, y: m.y, far: n / (all.length - 1) }] : [])) : [];
 };
 /** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's (addSpots); `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch, `coming` of them; `later` how many more may come by themselves once it has begun; `help` as in moves.help. */
-export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; coming: number; later: number; runner: Errand; help: number; x: number; y: number }
+export interface StopNow { k: number; id: string; spot: number; phase: number; /** Has the party fought there? */ met: boolean; size: number; foes: number; coming: number; later: number; runner: Errand; help: number; x: number; y: number }
 /** Every stop of the road, and the added ones there have been, in no order of the road. */
 export function stopsNow(w: World): StopNow[] {
   const out: StopNow[] = [];
@@ -1311,7 +1311,7 @@ export function stopsNow(w: World): StopNow[] {
     const m = midOf(w, k);
     if (!m) continue;
     const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], waits = k === TOWN ? townShades(w) : comers(w, k).length, coming = toFetch(w, k).length;
-    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : (w.trip.added[(k - STOPS.length) * 2] - 1) / spotEvery(w), phase, size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : (w.trip.added[(k - STOPS.length) * 2] - 1) / spotEvery(w), phase, met: !!w.trip.stops[slot(k, SS.met)], size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
   }
   return out;
 }

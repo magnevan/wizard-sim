@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, taleEnded, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type RoomDef, type World } from '@wizard-sim/sim';
+import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, taleEnded, taleOf, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type StopNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -189,8 +189,8 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
 
 /** People of a land's story who are only there before its end or after it, and the captain in his fort, which is on the map itself: it says nothing of them. */
 const UNTOLD: readonly string[] = [...CROWDS.filter((c) => c.when).map((c) => c.id), 'calm-eskil'];
-/** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten), or a place. */
-export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'start' | 'merchant' | 'camp' | 'find' | 'home' | 'ox' | 'bell'; told?: boolean }
+/** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten, or gone by themselves once the land's story was over), or a place. */
+export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'left' | 'start' | 'merchant' | 'camp' | 'find' | 'home' | 'ox' | 'bell'; told?: boolean }
 const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** What there is on the road now, all of it (no fog of war yet: a testing aid). */
 export function placesOn(w: World): PlaceOn[] {
@@ -201,9 +201,11 @@ export function placesOn(w: World): PlaceOn[] {
   // (and Sissel and Morten from the end of the gang's story until the party has seen them at home)
   // (and in the same way the wedding, once King Sverre is dead: it was all for that, and nobody had found it)
   const home = taleEnded(w) ? STOPS.findIndex((s) => (s.id === 'calm-back' || s.id === 'calm-wedding') && !!markerOf(w.def, s.at) && !crowdDone(w, s.id)) : -1;
+  // (and no tick for those who left by themselves with the story's end, whom the party never met)
+  const gone = (s: StopNow): boolean => s.phase === STOP_PHASE.won && !s.met && s.spot < 0 && taleEnded(w) && !!taleOf(w)?.over.includes(s.id);
   // (once the stag has its antlers the town is where the night goes on)
   // (and whoever begins a land's story is on it until they have begun)
-  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id) + (gone(s) ? ' (gone home)' : ''), is: gone(s) ? 'left' : s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
   // (nobody is at the log fence on the road home until the bell is in a wizard's hands: a mark there sent players to an empty fence)
   if (w.furrow && !bellTaken(w)) { const n = out.findIndex((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'roadhome')}`); if (n >= 0) out.splice(n, 1); }
   // (the farm is a home and nobody waits there; with the bell in hand it is ringed)

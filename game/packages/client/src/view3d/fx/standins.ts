@@ -38,6 +38,7 @@ import { charging, slamRolling, windupOf,
   surfAt, thornsGone, wading, workAdd,
   isVidar,
   pieceWall,
+  mineWall,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -322,7 +323,7 @@ export class Standins {
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       if (w.post && !w.piece && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
-      if (pieceWall(w, k)) continue; // (a made room's: view3d/set-piece.ts)
+      if (pieceWall(w, k) || mineWall(w, k)) continue; // (a made room's, and what blocks a mine: view3d/set-piece.ts, mine.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {

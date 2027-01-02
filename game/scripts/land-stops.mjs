@@ -28,11 +28,14 @@ const M = 1 / 0.6;
 
 /** The stems of what is grown in code (client world/foliage.ts), m; a bush is as wide as its footprint. */
 const STEM = { 'setpiece.tree-pine': 0.3, 'setpiece.tree-oak': 0.42, 'setpiece.tree-birch': 0.16, 'setpiece.tree-thorn': 0.35, 'setpiece.tree-snowpine': 0.75, 'setpiece.tree-cherry': 0.33 };
+/** What the client makes in code or paints, and animals (client world/old-gate.ts, crags.ts, kit-river.ts, animals.ts): no model to read, as wide as the footprint. */
+const MADE = /\.(light-stone|old-gate|stone-coffer|outcrop|crag|lawn-stone|reeds|sedge|cock|white-hen|brown-hen|goat|goat-ridden)$/;
 const models = new Map();
-/** A piece's model as points [across, front] of a 0.25 u grid, where it stands in the slab; null if it has none. */
+/** A piece's model as points [across, front] of a 0.25 u grid, where it stands in the slab; null if it has none, which is said once where it ought to. */
 export function modelOf(piece) {
   const name = piece.split('.')[1];
   if (models.has(name)) return models.get(name);
+  if (MADE.test(piece)) return null;
   let out = null;
   try {
     const b = readFileSync(join(MODELS, `${name}.glb`)), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n), cells = new Map();
@@ -48,7 +51,7 @@ export function modelOf(piece) {
     };
     for (const i of j.scenes[j.scene ?? 0].nodes) walk(i, [0, 0, 0], 1);
     out = [...cells.values()];
-  } catch { out = null; }
+  } catch (e) { console.warn(`land-stops: no model read for ${piece} (${e.message}): taken to be as wide as its footprint`); out = null; }
   models.set(name, out);
   return out;
 }
@@ -145,7 +148,8 @@ export function stopsOf(room, kit, terrain, wilds = true) {
 
 /** What a wide land is thrown away for: too many of the ways along its roads and round its places end at nothing one sees. `kit`: with the scene it is drawn from. */
 export function stopFaults({ room, kit }, terrain) {
-  const { ways, out } = stopsOf(room, kit, terrain, false), bad = out.filter((s) => s.kind === 'unseen'), share = bad.length / (ways.road + ways.place);
+  const { ways, out } = stopsOf(room, kit, terrain, false), bad = out.filter((s) => s.kind === 'unseen'), all = ways.road + ways.place, share = bad.length / all;
+  if (!all) return ['no road or place on it that one gets to from the start, so nothing could be asked about what stops one'];
   return share > MOST ? [`${(share * 100).toFixed(1)} % of the ways by its roads end at nothing one sees, as at ${Math.round(bad[0].x)}, ${Math.round(bad[0].y)}`] : [];
 }
 

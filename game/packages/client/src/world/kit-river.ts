@@ -504,6 +504,12 @@ export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): 
 
 /** A plant at the water's edge: its foot (h in m), its cell on the painted sheet (0 to 3 reeds, tall, middle, young, and bulrushes; 4 iris, 5 sedge, 6 and 7 lilies) and its size. */
 export type WaterPlant = { x: number; y: number; h: number; cell: number; s: number };
+/** The plants a scene places itself (kit pieces dress.reeds, dress.sedge), where a shore is closed: which of the sheet's by where it stands, and on the pass only the low ones. */
+export const plantsOf = (instances: readonly { p: string; x: number; y: number; h: number; scale?: number }[]): WaterPlant[] => instances.flatMap(({ p, x, y, h, scale = 1 }) => {
+  if (p !== 'dress.reeds' && p !== 'dress.sedge') return [];
+  const a = hash(x, y), low = p === 'dress.sedge';
+  return [{ x, y, h, cell: low ? (a < 0.35 && landName() !== 'pass' ? 4 : 5) : landName() === 'pass' ? 2 : a < 0.35 ? 0 : a < 0.6 ? 1 : a < 0.85 ? 2 : 3, s: scale * (low ? 0.8 : 1) }];
+});
 /** u a cell of the sheet is wide at size 1. */
 const CARD = 3.1;
 let plantMat: THREE.MeshLambertMaterial | null = null;

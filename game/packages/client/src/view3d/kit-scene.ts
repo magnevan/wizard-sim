@@ -217,7 +217,7 @@ export class KitScene {
     const whole = await sceneData(name), data = nearOnly(whole, opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
-      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data === whole ? data : { ...data, instances: [...data.instances, ...whole.instances.filter((i) => i.p === 'dress.vein-well')] }, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
+      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data === whole ? data : { ...data, instances: [...data.instances, ...whole.instances.filter((i) => i.p === 'dress.vein-well')] }, pieces) }); return Promise.all([loadKitArt(), (data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut')) || data.instances.some((i) => i.p === 'dress.sedge') ? loadRiverArt() : null]).then(() => undefined); });
     }
     const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data), loadSettled(name)]);
     all.catch(() => undefined);   // (awaited just below, where a failure is thrown)

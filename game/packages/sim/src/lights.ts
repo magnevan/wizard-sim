@@ -13,7 +13,7 @@ import { workAdd } from './work';
  * `each`: how many a wizard keeps. `r`: how near (u) a spell has to pass. `pull` and `drag`: the string (1/s² and 1/s), which also brings a new one
  * out to its place. `knock`: the speed (u/s) a burst or a missile gives it; `blow`: what a held spray or beam adds each second (u/s²).
  * `string`: how far out (u) nothing pushes it any more.
- * `fresh`: s without a hit after which the next one counts as new (the view flares).
+ * `fresh`: s without a hit after which the next one counts as new (the view flares), and how long each of two held spells has it.
  */
 export const LIGHTS = { each: 3, r: 0.55, pull: 16, drag: 6, knock: 5, blow: 14, string: 2, fresh: 0.4 } as const;
 /** MAX_SEATS x LIGHTS.each, written out: world.ts, which has MAX_SEATS, loads this file first. */
@@ -67,8 +67,10 @@ function touch(w: World, k: number, els: Uint8Array, at: number, dx: number, dy:
   let any = false, same = true;
   for (let e = 0; e < N_EL; e++) { const n = els[at * N_EL + e]; if (n) any = true; if (n !== l.els[k * N_EL + e]) same = false; }
   if (!any) return;
-  if (!same || l.touched[k] < 0 || tick - l.touched[k] > LIGHTS.fresh / DT) l.struck[k] = tick;
-  for (let e = 0; e < N_EL; e++) l.els[k * N_EL + e] = els[at * N_EL + e];
+  // Two spells held on it at once take turns, or it would change with every tick.
+  const long = LIGHTS.fresh / DT, turn = l.struck[k] < 0 || tick - l.struck[k] > long;
+  if (same ? l.touched[k] < 0 || tick - l.touched[k] > long : turn || !held) l.struck[k] = tick;
+  if (turn || !held) for (let e = 0; e < N_EL; e++) l.els[k * N_EL + e] = els[at * N_EL + e];
   l.touched[k] = tick;
   // The further out it is, the less it gives, and a blow sets its speed along the way it goes, so a missile a few ticks in passing is one blow.
   const slack = Math.max(0, 1 - len(l.x[k] - l.homeX[k], l.y[k] - l.homeY[k]) / LIGHTS.string), along = l.vx[k] * dx + l.vy[k] * dy;

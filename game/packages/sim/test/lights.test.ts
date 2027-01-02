@@ -1,7 +1,7 @@
 /** Floating lights (src/lights.ts): Sigil alone on Force. */
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { BTN, CASTING, EL, KIND, LIGHTS, MAX_LIGHTS, MAX_SEATS, N_EL, NO_INPUT, createWorld, elementId, freeBindings, quantize, step, type PlayerInput, type World } from '../src';
+import { BTN, CASTING, EL, KIND, LIGHTS, MAX_LIGHTS, MAX_SEATS, N_EL, NO_INPUT, createWorld, elementId, freeBindings, quantize, step, touchLights, waitLeft, type PlayerInput, type World } from '../src';
 
 const tick = (w: World, at: readonly [number, number], over: Partial<PlayerInput> = {}, n = 1): void => {
   for (let k = 0; k < n; k++) step(w, [quantize({ ...NO_INPUT, aimX: (at[0] - w.bodies.x[0]) * 32, aimY: (at[1] - w.bodies.y[0]) * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
@@ -63,6 +63,46 @@ describe('the floating light', () => {
       if (far > LIGHTS.string || far < 0.1 || back > 0.05) wrong.push(`${name}: went ${far.toFixed(2)} u, ${back.toFixed(2)} u off in the end`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('goes at once with every Binding in use, when a Sigil is queued at all, and uses no mote and no other', () => {
+    const w = arena();
+    for (let n = 0; n < CASTING.bindings; n++) cast(w, ['fire', 'sigil'], [2 + n, 4], BTN.force);
+    expect(freeBindings(w, 0)).toBe(0);
+    w.seats.weapon[0] = EL.fire; w.seats.motes[0] = 2; // (a weapon in hand lets a Sigil be queued)
+    tick(w, [5, 0], { press0: elementId('sigil') });
+    expect(w.seats.queueLen[0]).toBe(1);
+    expect(waitLeft(w, 0)?.cast ?? 0).toBe(0);
+    tick(w, [5, 0], { buttons: BTN.force }); tick(w, [5, 0], {}, 60);
+    expect(up(w)).toBe(1); expect(w.seats.motes[0]).toBe(2);
+  });
+
+  it('a burning sword\'s swing colours it too', () => {
+    const w = arena();
+    cast(w, ['sigil'], [1.2, 0], BTN.force);
+    cast(w, ['fire', 'sigil'], [1.2, 0], BTN.weapon);
+    expect(w.seats.weapon[0]).toBeGreaterThan(0);
+    for (let n = 0; n < 3; n++) { tick(w, [1.2, 0], { buttons: BTN.force }); tick(w, [1.2, 0], {}, 40); }
+    expect(colour(w)).toEqual([EL.fire]);
+  });
+
+  it('two spells held on it take turns, and a wall keeps lightning from it', () => {
+    const w = arena(), fire = new Uint8Array(N_EL), life = new Uint8Array(N_EL);
+    fire[EL.fire - 1] = life[EL.life - 1] = 2;
+    cast(w, ['sigil'], [3, 0], BTN.force);
+    let changes = 0, was = -1;
+    for (let k = 0; k < 120; k++) {
+      for (const els of [fire, life]) touchLights(w, els, 0, 0, 0, () => true, true);
+      if (w.lights.struck[0] !== was) { changes++; was = w.lights.struck[0]; }
+      tick(w, [3, 0]);
+    }
+    expect(changes).toBeGreaterThan(2); expect(changes).toBeLessThan(6);
+    const v = arena();
+    cast(v, ['sigil'], [5, 0], BTN.force);
+    cast(v, ['earth', 'shield'], [2.5, 0], BTN.area);
+    cast(v, ['lightning'], [5, 0], BTN.force, 30);
+    expect(v.walls.type.some((n) => n > 0)).toBe(true);
+    expect(colour(v)).toEqual([]);
   });
 
   it('a spell that goes by leaves it alone, and it stops nothing', () => {

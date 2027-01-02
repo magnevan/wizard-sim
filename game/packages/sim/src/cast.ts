@@ -267,8 +267,8 @@ export function waitLeft(w: World, i: number): Wait | null {
   const s = w.seats, q = queueOf(w, i), owe = owesOf(w, i).slice();
   if (!s.active[i] || !q.length) return null;
   if (w.bodies.downed[i]) return null;
-  // with a weapon in hand a Sigil can go at once, to swap it; for anything else it waits for a Binding too
-  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !w.seats.weapon[i];
+  // with a weapon in hand a Sigil can go at once, to swap it, and alone it can as a light; for anything else it waits for a Binding too
+  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !w.seats.weapon[i] && compile(q, 'force').shape !== 'light';
   if (bound ? !sigilWaits(w, i) : !owing(w, i) && !(sigil && bindingComing(w, i))) return null;
   const casts = CASTS.slice(1).filter((c) => compile(q, c).shape !== 'none'), goes = (): boolean => casts.every((c) => loaded(w, i, c, owe));
   const have = s.runes.slice(i * N_EL, (i + 1) * N_EL), mult = openedRegen(w, i), R = regenOf(w, i);
@@ -414,7 +414,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.drySigil[i] = 0; // a cast between two Sigil presses: no double-tap
   castTires(w, s.castLen[i]);
   const spec = specOf(w, i);
-  spendMote(w, i, spec.form);
+  if (spec.shape !== 'light') spendMote(w, i, spec.form);
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
@@ -655,7 +655,7 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
     blinkedIn(w, i, blinkCost(w, i) + had - w.seats.conc[i]);
     if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = Math.max(w.seats.noBlink[i], w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes)));
   }
-  if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
+  if (spec.shape !== 'blink' && spec.shape !== 'self' && spec.shape !== 'light') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
 

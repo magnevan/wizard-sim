@@ -18,9 +18,9 @@ const LAMP = { strength: 4.8, reach: 6, most: 3, edge: 1.7 };
 
 /** Each element's two colours in the ball, and the one it lights the ground with. */
 const LOOKS: Record<number, [number, number, number]> = {
-  0: [0xa44bff, 0xffb0f4, 0xf0d4ff],
-  [EL.water]: [0x0a5cff, 0x58c8ff, 0x62b4ff], [EL.life]: [0x4fbf2a, 0xffe06a, 0xc4f08a], [EL.cold]: [0x3cc4ff, 0xe8fbff, 0xa8ecff],
-  [EL.lightning]: [0x3a46ff, 0xc8d0ff, 0x9aa4ff], [EL.arcane]: [0xe0006c, 0xff5ad8, 0xff4cb4], [EL.fire]: [0xff3200, 0xffc030, 0xff8a3a],
+  0: [0xa44bff, 0xffb0f4, 0xe8c4ff],
+  [EL.water]: [0x0a5cff, 0x58c8ff, 0x62b4ff], [EL.life]: [0x2fae24, 0xc8f25a, 0xb4f07a], [EL.cold]: [0x3cc4ff, 0xe8fbff, 0xa8ecff],
+  [EL.lightning]: [0x2348ff, 0xa8dcff, 0x90b0ff], [EL.arcane]: [0xe0006c, 0xff5ad8, 0xff4cb4], [EL.fire]: [0xff3200, 0xffc030, 0xff8a3a],
   [EL.earth]: [0xa85a14, 0xf2c070, 0xf0b060], [EL.ice]: [0x5a9cff, 0xd8f0ff, 0xb4d8ff],
 };
 const STEAM: [number, number, number] = [0xb8a8a0, 0xffffff, 0xffe6d2];
@@ -64,8 +64,8 @@ void main() {
   float swirl = fbm3(q * 1.5 + vec3(0.0, -t * 0.35, vK.w * 11.0));
   float mixd = smoothstep(0.36, 0.64, swirl);
   vec3 ball = mix(vA * 1.1, vB * 1.15, mixd) + mix(vA, vB, 0.4) * pow(1.0 - z, 2.0) * 0.7;
-  float heart = exp(-pow(r / (R * 0.42), 2.0));
-  ball = mix(ball, mix(vB, vec3(1.0), 0.6) * 1.9, heart * 0.6);
+  float heart = exp(-pow(r / (R * 0.3), 2.0));
+  ball = mix(ball, mix(vB, vec3(1.0), 0.5) * 1.6, heart * 0.5);
   // its glow: close and strong, then wide and faint
   float near = exp(-max(0.0, r - R) * 11.0), far = pow(1.0 - r, 2.5);
   vec3 glow = mix(vA, vB, 0.35) * (near * 0.75 + far * 0.2);
@@ -77,7 +77,8 @@ void main() {
     p.y /= 0.42;
     float d = abs(length(p) - R * 2.0), back = mod((i == 0 ? a - atan(p.y, p.x) : atan(p.y, p.x) - a), 6.2831853);
     float hid = (1.0 - in_) + in_ * step(p.y, 0.0);   // (behind the ball on the far half)
-    sparks += mix(vB, vec3(1.0), 0.5) * exp(-d * d * 900.0) * exp(-back * 2.2) * 1.5 * hid;
+    float ahead = 6.2831853 - back, wide = ahead < back ? 0.0 : back, along = max(exp(-back * 2.2), exp(-ahead * ahead * 30.0));   // (a round head, a tail that thins out)
+    sparks += mix(vB, vec3(1.0), 0.2) * exp(-d * d * 700.0 * (1.0 + wide * 1.6)) * along * 1.5 * hid;
   }
   // struck: a ring runs out and all of it flares
   float ring = exp(-pow((r - mix(0.9, R, hit)) * 16.0, 2.0)) * hit * step(0.001, hit);
@@ -90,7 +91,7 @@ void main() {
 /** One that went out, puffing away. */
 interface Gone { x: number; y: number; h: number; t: number; look: [number, number, number]; n: number }
 /** What slot k drew last: for its puff, and for the colours it turns from. */
-interface Seen { born: number; x: number; y: number; h: number; t: number; look: [number, number, number] }
+interface Seen { born: number; x: number; y: number; h: number; t: number; look: [number, number, number]; struck: number }
 
 const clamp = (v: number): number => Math.min(1, Math.max(0, v));
 const ease = (u: number): number => { const x = clamp(u); return x * x * (3 - 2 * x); };
@@ -140,9 +141,9 @@ export class FloatingLights {
       if (!l.on[k]) continue;
       const age = t - l.born[k] * DT, up = ease(age / GROWS), x = l.x[k] + l.vx[k] * DT * alpha, y = l.y[k] + l.vy[k] * DT * alpha;
       const h = height(x, y) + 1.1 + (UP - 1.1) * ease(age / 0.8) + BOB * Math.sin(t * 1.9 + k * 2.1);
-      const look = lightLook(l.els, k), last = this.seen[k]?.look;
-      if (last && last !== look && String(last) !== String(look)) this.was[k] = last;
-      this.seen[k] = { born: l.born[k], x, y, h, t, look };
+      const look = lightLook(l.els, k), last = this.seen[k];
+      if (last && last.struck !== l.struck[k]) this.was[k] = last.look;   // (each hit turns it from what it was, the same colour too)
+      this.seen[k] = { born: l.born[k], x, y, h, t, look, struck: l.struck[k] };
       const since = l.struck[k] < 0 ? Infinity : t - l.struck[k] * DT, turn = ease(since / TURNS), from = this.was[k] ?? LOOKS[0];
       const ca = this.ca.copy(lin(from[0])).lerp(lin(look[0]), turn), cb = this.cb.copy(lin(from[1])).lerp(lin(look[1]), turn);
       const flare = since < 0.5 ? (1 - since / 0.5) ** 2 : 0;

@@ -12,6 +12,7 @@ import { groundFields } from '../world/kit-ground';
 import { kitPiece, type KitData } from '../world/kit-render';
 import { landName } from '../world/land-look';
 import { beastModel } from './animals';
+import { BeastShade } from './beast-shade';
 import { Fireflies } from './fireflies';
 import { sprays } from './fx/from-sim';
 import { healingSprays } from './fx/life';
@@ -31,12 +32,13 @@ const BLEND = 0.16, HELD = new Set(['alert', 'curl']);
 /** How far outside the picture still counts as in it, in halves of its width and height. */
 const EDGE = 1.12;
 
-interface Body { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; step: Record<string, number>; scale: number; pelt: Pelt | null; on: THREE.AnimationAction | null; playing: string }
+interface Body { root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip>; step: Record<string, number>; scale: number; /** half its width and length, before its size */ half: [number, number]; pelt: Pelt | null; on: THREE.AnimationAction | null; playing: string }
 interface Group { i: number; j: number; kind: WildKind; all: { c: Critter; body: Body | null }[]; perch: number; band?: Critter[]; /** its model hadn't come yet */ late?: boolean }
 
 export class WildlifeView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly flies: Fireflies;
+  private readonly shade: BeastShade;
   private of: KitData | null = null;
   private groups = new Map<string, Group | null>();
   private perches = new Map<string, [number, number, number]>();
@@ -50,7 +52,7 @@ export class WildlifeView {
   private looked = { x: NaN, z: NaN, hour: NaN };
   private v = new THREE.Vector3();
 
-  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'wildlife'; this.flies = new Fireflies(this.group); }
+  constructor(private readonly parent: THREE.Object3D) { this.group.name = 'wildlife'; this.flies = new Fireflies(this.group); this.shade = new BeastShade(this.group); }
   hide(): void { if (!this.shown) return; this.shown = false; this.group.removeFromParent(); this.scares = []; this.lures = []; }
 
   /** After each sim step, shown or played again: what was heard, and where somebody healed. */
@@ -94,7 +96,7 @@ export class WildlifeView {
     const seen = (x: number, y: number, h = 0): boolean => { const g = ground(x, y), p = this.v.set(g.x, g.y + h, g.z).project(cam); return Math.abs(p.x) < EDGE && Math.abs(p.y) < EDGE && p.z < 1; };
     const around = { stones: this.stones, wizards, foes, scares: this.scares, lures: this.lures, free, wild: (x: number, y: number) => this.wildAt(x, y, hw, hh), seen, all: this.lures.length ? this.about() : undefined };
     if (!(Math.hypot(this.looked.x - eye.x, this.looked.z - eye.z) < 2 && Math.abs(this.looked.hour - hour) < 0.04)) { this.looked = { x: eye.x, z: eye.z, hour }; this.settle(ex, ey, hour, around, first, hw, hh); }
-    let n = 0, made = false;
+    let n = 0, made = false; this.shade.clear();
     for (const g of this.groups.values()) if (g) for (const a of g.all) {
       const m = beastModel(a.c.kind); if (!m) { g.late = true; continue; }
       if (g.late) { g.late = false; for (const o of g.all) if (seen(o.c.x, o.c.y)) { o.c.doing = 'gone'; o.c.away = 1 + 3 * Math.random(); } }
@@ -179,12 +181,15 @@ export class WildlifeView {
     const step = o.step[c.move]; o.on!.timeScale = step && c.pace > 0 && !(wild(c.kind).hops && (c.move === 'walk' || c.move === 'bound')) ? Math.max(0.5, Math.min(2.2, (c.pace * clip.duration) / (step * o.scale * c.size))) : 1;
     o.mixer.update(dt); o.pelt?.update(dt, c.doing === 'flees' ? 1 : c.to ? 0.15 : 0, 0);
     const p = ground(c.x, c.y); o.root.position.set(p.x, p.y + g.perch + c.h, p.z); o.root.rotation.y = Math.PI / 2 - c.face; o.root.scale.setScalar(o.scale * c.size);
+    // (none under one on a stone: the stone is in the way)
+    if (!g.perch && !(c.floor && c.h <= c.floor)) this.shade.add(p, c.h, o.half[0] * c.size, o.half[1] * c.size, o.root.rotation.y);
   }
   private bodyOf(kind: WildKind): Body | null {
     const had = this.spare.get(kind)?.pop(); if (had) return had;
     const m = beastModel(kind); if (!m) return null;
     const root = SkeletonUtils.clone(m.scene); root.traverse((o) => { o.raycast = () => {}; }); this.group.add(root);
-    return { root, mixer: new THREE.AnimationMixer(root), clips: m.clips, step: m.step ?? {}, scale: m.scale, pelt: m.pelt ? new Pelt(root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt) : null, on: null, playing: '' };
+    const box = new THREE.Box3().setFromObject(m.scene), half: [number, number] = [((box.max.x - box.min.x) / 2) * m.scale, ((box.max.z - box.min.z) / 2) * m.scale];
+    return { root, half, mixer: new THREE.AnimationMixer(root), clips: m.clips, step: m.step ?? {}, scale: m.scale, pelt: m.pelt ? new Pelt(root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt) : null, on: null, playing: '' };
   }
   private drop(g: Group): void { for (const a of g.all) if (a.body) { a.body.root.visible = false; (this.spare.get(g.kind) ?? this.spare.set(g.kind, []).get(g.kind)!).push(a.body); a.body = null; } }
   private clear(): void {

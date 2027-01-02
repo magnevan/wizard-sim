@@ -14,6 +14,7 @@ topic: World, map and story
 **They have errands of their own** (the same day, after the user asked whether they wander: "I want it to feel real - bunnies jumping across the screen. Birds landing, looking for worms, singing, taking off again").
 - **Journeys.** Every quarter to half a minute or so a group of rabbits sets out for a place 18 to 34 units off, across the picture if there is a way, in long leaps with stops to sit up and look; later they go home. The squirrel, the hedgehog, the fox and the doe do it at their own pace. The way keeps clear of wizards.
 - **Visits.** Small birds fly in, land on the grass or a stone, listen for a worm, pull it out, peck, sing, and after 9 to 24 seconds fly on to another spot or away. Then others come down.
+- **A soft shade on the ground under each.** It stays down when one leaps or flies and grows fainter with height, so you see how far off the ground it is. Their cast shadows alone were lost in the grass.
 - **The bird you see is the bird you hear.** When one opens its bill, a real recorded song sounds from where it sits, one bird at a time ([the land is heard](2026-12-26-the-land-is-heard.md)).
 
 The looks follow the paintings, which the user picked as a whole: small and round, big heads, clean shapes that read at the game's camera. A rabbit comes to a wizard's knee. They're [made by script from drawings](../code/2027-01-02-small-animals-sculpted-by-script.md).

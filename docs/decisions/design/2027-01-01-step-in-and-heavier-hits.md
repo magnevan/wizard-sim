@@ -21,4 +21,4 @@ What others write about hits agrees on a few things, and we kept to them: stop b
 
 **Rejected.** A charged leap toward the cursor: the charging Blink closes the long gap already, and two ways to do it would compete for the same moment.
 
-**Record.** `stepIn` in `game/packages/sim/src/hands.ts`, `guardRetreat` in `guards.ts`; in the client `view3d/hitstop.ts`, `crash` in `view3d/fx/weapons.ts`, `composeHeavyHit` in `audio/recipes.ts`. Tests: "moving up close" in `front-line.test.ts`.
+**Record.** `stepIn` in `game/packages/sim/src/hands.ts`, `guardRetreat` in `guards.ts`; in the client `view3d/hitstop.ts`, `crash` in `view3d/fx/weapons.ts`, `composeBlow` in `audio/blows.ts`. Tests: "moving up close" in `front-line.test.ts`.

@@ -1,5 +1,5 @@
 /** In a falling mine: how long until the roof reaches where you stand, always in sight, and how many seconds' walk it is to what there is to take nearby, so that the two can be weighed. Off the screen it is a number on the left edge, in a glow that grows as it comes; on it, it rides on the roof's edge. why: design/2027-01-02-the-wall-the-crowd-and-the-roof */
-import { BODY, MAX_SEATS, PLACES, challengeNow, mineLeft, mineNow, type World } from '@wizard-sim/sim';
+import { BODY, MAX_SEATS, PLACES, challengeNow, mineBlock, mineLeft, mineNow, type World } from '@wizard-sim/sim';
 
 /** s left at which it turns amber, and red. */
 const WARNS = 12, SCREAMS = 6;
@@ -26,7 +26,8 @@ export function paintRoof(c: CanvasRenderingContext2D, w: World, seat: number, x
   c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineWidth = 7 * k;
   const say = (text: string, s: number, tx: number, ty: number): void => { c.font = `700 ${Math.round(s)}px 'Palatino Linotype', Palatino, Georgia, serif`; c.strokeText(text, tx, ty); c.fillText(text, tx, ty); };
   say(`${Math.ceil(left)}`, size * (1 + 0.08 * beat), at + 46 * k, mid);
-  say('until the roof is here', 18 * k, at, mid + size * 0.72);
+  const blocks = w.mine!.fight.mine!.blocks;
+  say(mineBlock(w, blocks.length - 1).whole > 0 ? 'until the roof is here' : 'all of it is coming down: run!', 18 * k, at, mid + size * 0.72);
   // what there is to take, where it isn't in view: as far as it is along galleries, which run straight up and across
   const p = w.piece, f = w.mine!.fight, b = w.bodies, me = project(x, b.y[seat]);
   for (let q = 0; p && q < p.what.length; q++) {

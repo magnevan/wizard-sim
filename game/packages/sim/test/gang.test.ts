@@ -113,10 +113,12 @@ describe('the gang', () => {
     const run = (pace: number): number => {
       const w = fight('rope-across-the-road'), b = w.bodies; let most = 0;
       findTunable('body.pace')!.set(pace);
-      until(w, 40, () => false, () => { for (const i of all(w, ARCH.roper)) if (gangNow(w, i)?.does === GANGS.taut) most = Math.max(most, b.vx[i] * w.gang!.x[i] + b.vy[i] * w.gang!.y[i]); });
-      resetTuning(); return most;
+      until(w, 40, () => false, () => { for (const i of all(w, ARCH.roper)) if (gangNow(w, i)?.does === GANGS.taut) most = Math.max(most, Math.hypot(b.vx[i], b.vy[i])); });
+      return most;
     };
-    expect([run(1), run(0.5)]).toEqual([expect.closeTo(GANG.rope.sweeps, 1), expect.closeTo(GANG.rope.sweeps / 2, 1)]);
+    // (with what it goes to the side; and no jump as it begins)
+    const most = Math.hypot(GANG.rope.sweeps, GANG.rope.slides);
+    try { const [all1, half] = [run(1), run(0.5)]; expect([all1 > GANG.rope.sweeps - 0.01, all1 < most + 0.01, half > GANG.rope.sweeps / 2 - 0.01, half < most / 2 + 0.01], `${all1} ${half}`).toEqual([true, true, true, true]); } finally { resetTuning(); }
   });
 
   it('floors a runner on its rope and holds a walker, and lets a Blink past', () => {

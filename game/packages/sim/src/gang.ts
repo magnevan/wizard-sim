@@ -294,7 +294,7 @@ function comesOver(w: World, i: number, j: number, t: number, s: number): boolea
 /** The rope between i and j meets wizard s. */
 function trips(w: World, i: number, j: number, s: number, strike: Strike): void {
   const b = w.bodies, g = w.gang!, R = GANG.rope, wx = (b.x[s] - g.lx[s]) * T(1), wy = (b.y[s] - g.ly[s]) * T(1), mx = ((b.x[i] - g.lx[i] + b.x[j] - g.lx[j]) / 2) * T(1), my = ((b.y[i] - g.ly[i] + b.y[j] - g.ly[j]) / 2) * T(1);
-  const l = len(b.x[j] - b.x[i], b.y[j] - b.y[i]) || 1, nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, v = (wx - mx) * nx + (wy - my) * ny, fast = Math.abs(v) >= R.fast;
+  const l = len(b.x[j] - b.x[i], b.y[j] - b.y[i]) || 1, nx = -(b.y[j] - b.y[i]) / l, ny = (b.x[j] - b.x[i]) / l, v = (wx - mx) * nx + (wy - my) * ny, fast = Math.abs(v) >= R.fast * BODY.pace;
   if (bulldozes(w, s)) { // he takes the rope with him, and them
     for (const q of [i, j]) b.down[q] = Math.max(b.down[q], T(R.floors * 2));
     letLie(w, i, R.again);

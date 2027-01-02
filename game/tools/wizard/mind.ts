@@ -99,6 +99,8 @@ export const STYLES: Readonly<Record<string, Partial<Skill>>> = {
   front: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'] },
   /** As `front`, and goes on swinging what it has in hand between its spells. */
   sword: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink', 'charge'], swing: 10 },
+  /** With the weapon alone, infused, beside plain wards, heals and Blinks: what the weapon is worth, and how it looks. The others land few blows and win by their spells. (A two-handed maul or a bow holds no shield: `--set '{"shield":""}'`.) */
+  arms: { room: 2, mob: 0, pinned: 0, pause: 20, swing: 4, weapon: 'GFL', shield: 'S', only: ['blows', 'heal', 'ward', 'blink'] },
   /** In with a Blink with elements, then as `front` until the next. They go off where it lands only with CASTING.blinkCharge on (`--trial new-combat`), otherwise on the spot it left. */
   charge: { room: 2, mob: 0, pinned: 0, ban: ['shoot', 'burst', 'place', 'blink'], charge: true },
 };

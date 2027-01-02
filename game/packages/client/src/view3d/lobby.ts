@@ -4,7 +4,6 @@
  * (tools/kit/scenes/lobby.scene.json). It lies in the group in sim u, y up. why: design/2027-01-01-a-lobby-with-doors-to-the-fights
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LOBBY_DOORS, MAX_SEATS, awaited, doorAt, doorOpening, fightBehind, onStep, stepAt, type Challenge, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { doorNote, howItBegins, seenThrough, type Seen } from '../fight-doors';
@@ -12,7 +11,8 @@ import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 import { GLOW, flame } from './indoor-walls';
 import { HOLE, PANE, STEP, framesFor, layFrame, layGreat, layLeaves, layStep } from './lobby-doors';
-import { BOWL, HALL, LAID, Masonry, SAND, SHADED, clothPicture, hangings, layHall, sandPicture, shadePicture, stuffs, type Bay } from './lobby-hall';
+import { BOWL, HALL, LAID, SAND, SHADED, clothPicture, hangings, layHall, sandPicture, shadePicture, type Bay } from './lobby-hall';
+import { Masonry, joined, stuffs } from './masonry';
 
 const PLACES = import.meta.glob<string>('../../../../content/assets/fight-doors/*.webp', { eager: true, query: '?url', import: 'default' });
 const placeUrl = (s: Seen): string => Object.entries(PLACES).find(([at]) => at.endsWith(`/${s}.webp`))![1];
@@ -41,27 +41,6 @@ void main() {
   #include <colorspace_fragment>
 }`,
 } as const;
-
-/** Joins the pieces that one material covers into one mesh each, but for those in `apart`. */
-function joined(group: THREE.Group, apart: ReadonlySet<THREE.Object3D>): void {
-  const sets = new Map<string, THREE.Mesh[]>();
-  group.updateMatrixWorld(true);
-  const seek = (o: THREE.Object3D): void => {
-    if (apart.has(o)) return;
-    if (o instanceof THREE.Mesh && !Array.isArray(o.material)) { const k = [o.material.uuid, Object.keys(o.geometry.attributes).sort(), o.castShadow, o.receiveShadow, o.renderOrder].join(); sets.set(k, [...(sets.get(k) ?? []), o]); }
-    o.children.forEach(seek);
-  };
-  seek(group);
-  const home = group.matrixWorld.clone().invert();
-  for (const ms of sets.values()) {
-    if (ms.length < 2) continue;
-    const gs = ms.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); return g.applyMatrix4(home.clone().multiply(m.matrixWorld)); });
-    const one = new THREE.Mesh(mergeGeometries(gs)!, ms[0].material); one.castShadow = ms[0].castShadow; one.receiveShadow = ms[0].receiveShadow; one.renderOrder = ms[0].renderOrder; one.raycast = () => {};
-    for (const g of gs) g.dispose();
-    for (const m of ms) m.removeFromParent();
-    group.add(one);
-  }
-}
 
 interface Door { pane: THREE.ShaderMaterial; glows: THREE.MeshBasicMaterial[]; sign: THREE.CanvasTexture; leaves: THREE.Object3D | null; lamps: THREE.Object3D[]; lit: THREE.MeshStandardMaterial[]; step: { x: number; y: number; r: number }; note?: string; shown: Challenge | null | undefined }
 

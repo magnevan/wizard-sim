@@ -663,6 +663,7 @@ add('guardStops', {
 add('body', {
   wizardHp: { text: 'Wizard HP. More also makes statuses build a little slower.', reach: 'you', works: 'campaign.hardy perks.glassHp', when: 'spawn' },
   wizardRadius: { text: 'Wizard hitbox radius (u).', reach: 'you', when: 'spawn' },
+  pace: { text: 'How fast everybody moves, you and enemies alike: walks, runs, charges, leaps and grabs, and enemies\' arrows, bolts and pots, so that they stay as easy to dodge. Charges and arrows reach as far as before. Blinks, hops, knockback, your spells, wind-ups and regen stay. 0.8 = a fifth slower, 1 = the usual.', reach: 'you enemy', works: 'body.walkSpeed hunt.step runes.regen casting.concRegen' },
   walkSpeed: { text: 'Wizard walk speed (u/s).', reach: 'you', works: 'body.castWalk structures.hasteMult arms.carryWalk status.chillSlow perks.quickstep' },
   castWalk: { text: 'Walk speed multiplier while channelling or charging.', reach: 'you', works: 'body.walkSpeed' },
   dummyHp: { text: 'Dummy HP. More also makes statuses build slower.', reach: 'enemy:dummy', works: 'body.dummyResetAfter', when: 'spawn' },

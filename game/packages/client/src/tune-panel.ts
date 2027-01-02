@@ -38,7 +38,7 @@ interface PickLine { label: string; items: readonly Pick[]; fold?: boolean }
 export interface TuneHost { world: World; seat(): number; context: TuneContext; onToggle(): void }
 
 /** Starred until the player changes the stars: the knobs that change how the game feels most. */
-const STARRED = ['runes.regen', 'rhythm.windup', 'rhythm.windupPerRune', 'rhythm.recovery', 'combat.channelRate', 'body.walkSpeed', 'body.castWalk'];
+const STARRED = ['runes.regen', 'rhythm.windup', 'rhythm.windupPerRune', 'rhythm.recovery', 'combat.channelRate', 'body.pace', 'body.walkSpeed', 'body.castWalk'];
 const STARS_KEY = 'wizardSim.tuneStars', SIZE_KEY = 'wizardSim.tuneSide';
 
 /** One knob, with everything the panel says about it. */

@@ -1,9 +1,10 @@
 /**
- * The buttons of the room to try the light in (sim barrow.ts inLightRoom, #barrow?at=light): which of two ways lights it, lamps to put down beside
+ * The buttons to try the light indoors with, in the barrow's room for it (sim barrow.ts inLightRoom, #barrow?at=light) and in a fight's own place while
+ * ?indoorlight= is set: which of two ways lights it, lamps to put down beside
  * you and take away again, one that goes round, and the doors. Alone only: what it changes isn't told to friends.
  */
 import { doorShut, inLightRoom, shutLightRoom, type World } from '@wizard-sim/sim';
-import { MOST_LAMPS, TRIAL, indoorWay, lampSpot, type RoomLight } from './view3d/indoor-light';
+import { MOST_LAMPS, TRIAL, indoorWay, lampSpot, onTrial, type RoomLight } from './view3d/indoor-light';
 
 const CSS = `
 .lp { position: fixed; left: 14px; top: 60px; z-index: 19; width: 236px; padding: 12px 14px; border-radius: 10px;
@@ -20,7 +21,7 @@ const CSS = `
 const COLOURS = [['Warm', 0xffb070], ['Blue', 0x6f9cff], ['Green', 0x6fe08a]] as const;
 /** The lights with a slider: its name, and what a pointer held over it says. */
 const LIGHTS: readonly (readonly [RoomLight, string, string])[] = [
-  ['lamps', 'Built-in lamps', 'The lamps on the barrow\'s walls'],
+  ['lamps', 'Built-in lamps', 'The lamps and fires that belong to the place'],
   ['put', 'Your lamps', 'The ones you put down, and the one that goes round'],
   ['wizards', 'Wizards\' own', 'The small light each wizard gives off'],
   ['spells', 'Spells', 'What fire, lightning and the rest throw on the room'],
@@ -47,7 +48,7 @@ export class LightPanel {
     const css = document.createElement('style'), { el } = this; css.textContent = CSS;
     el.className = 'lp'; el.hidden = true;
     for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
-    const head = (text: string): void => { const b = document.createElement('b'); b.textContent = text; el.append(b); };
+    const head = (text: string, look?: (b: HTMLElement) => void): void => { const b = document.createElement('b'); b.textContent = text; el.append(b); if (look) this.syncs.push(() => look(b)); };
     const button = (to: HTMLElement, text: () => string, press: () => void, look?: (b: HTMLButtonElement) => void): void => {
       const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1;
       b.addEventListener('click', () => { press(); b.blur(); });
@@ -66,9 +67,11 @@ export class LightPanel {
       const [x, y] = here(), far = TRIAL.lamps.map((l) => Math.hypot(l.x - x, l.y - y)), k = far.indexOf(Math.min(...far));
       if (k >= 0) TRIAL.lamps.splice(k, 1);
     }, (b) => { b.disabled = !TRIAL.lamps.length; });
-    head('Things that move');
-    button(el, () => (TRIAL.roams ? 'Stop the lamp that goes round' : 'A lamp that goes round the pillars'), () => { TRIAL.roams = !TRIAL.roams; }, (b) => b.classList.toggle('on', TRIAL.roams));
-    button(el, () => (doorShut(w, 'south') ? 'Open the doors' : 'Shut the doors'), () => { shutLightRoom(w, !doorShut(w, 'south')); host.edited(); });
+    // (the lamp's way and these doors are the barrow's)
+    const there = (b: HTMLElement): void => { b.hidden = !inLightRoom(w); };
+    head('Things that move', there);
+    button(el, () => (TRIAL.roams ? 'Stop the lamp that goes round' : 'A lamp that goes round the pillars'), () => { TRIAL.roams = !TRIAL.roams; }, (b) => { there(b); b.classList.toggle('on', TRIAL.roams); });
+    button(el, () => (doorShut(w, 'south') ? 'Open the doors' : 'Shut the doors'), () => { shutLightRoom(w, !doorShut(w, 'south')); host.edited(); }, there);
     head('How strong each light is');
     for (const [id, name, tip] of LIGHTS) {
       const l = document.createElement('label'), r = document.createElement('input'), n = document.createElement('i'); l.title = tip;
@@ -94,7 +97,7 @@ export class LightPanel {
 
   /** Every frame. */
   frame(): void {
-    const show = inLightRoom(this.host.world) && !this.host.off();
+    const show = onTrial(this.host.world) && !this.host.off();
     if (this.el.hidden === show) this.el.hidden = !show;
     if (show) for (const s of this.syncs) s();
   }

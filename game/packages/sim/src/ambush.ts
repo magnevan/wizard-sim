@@ -20,7 +20,7 @@
  * Design: docs/explorations/2026-12-18-walk-b-ambush.md. why: code/2026-12-22-lawn-ambush
  */
 import { ARCH } from './archetypes';
-import { DIRECTOR, T } from './config';
+import { BODY, DIRECTOR, T } from './config';
 import { groupHit, groupSeen, joinGroup, ORDER, peel, resetDirector, setOrder, tickRules, wizardCount, wizardNearGroup, type Rule } from './director';
 import { len } from './geom';
 import { markerOf, type MarkerDef, type RoomDef } from './room';
@@ -224,7 +224,7 @@ function tickLeaving(w: World): void {
   if (!onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; return; }
   b.speedMult[i] = AMBUSH.run;
   const [x, y] = roadPoint(w, st[AS.leg]);
-  if (len(b.x[i] - x, b.y[i] - y) < WAY.there || ++st[AS.legT] > T(WAY.patience)) {
+  if (len(b.x[i] - x, b.y[i] - y) < WAY.there || ++st[AS.legT] > T(WAY.patience / BODY.pace)) {
     st[AS.legT] = 0;
     if (st[AS.leg] < RAMP.length + DOWN.length - 1) st[AS.leg]++;
   }

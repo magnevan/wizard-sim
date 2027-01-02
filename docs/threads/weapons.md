@@ -26,7 +26,8 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] The user's verdict on the maul's swing. Between quick Strikes it now rests on the shoulder after a smash, and at the swing's raise (hip height, at the side) after a swing (round `arms-7`).
 - [ ] Movesets for the sword, the whip and the focus.
 - [ ] The user reviews every weapon.
-- [ ] Guards read big and hang at the side. There's no blocking pose yet.
+- [ ] The user looks at [the blows beside a shield](../decisions/code/2027-01-02-blows-beside-a-shield.md) (sword, spear and whip, with the Bulwark raised or carried), after they said that these looked off.
+- [ ] Guards read big and hang at the side.
 - [x] The guards redo, concepts (branch `claude/guards-redo-*`): the user sent back the Mirror, Spark, Tide and Prism after arms-1, then picked from six Codex directions each in round `shield-12` (Mirror 3, Spark 2, Tide 4, Prism 6; `docs/reference/wizard-arms/guards-redo/`).
 - [x] The first build of those picks (round `shield-13`): rejected whole (glitter, flat ribbon bolts, a Tide that was "obviously bad"; the orbit variant dropped).
 - [x] The second build, from the barrier's own glass and coats and Lightning's own bolts (round `shield-14`): the Mirror kept; Spark "effect could be cooler. Retreat has placeholder", Tide "Doesn't read as water", Prism "Looks too thin".

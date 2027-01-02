@@ -22,6 +22,7 @@ import { tiredRegen } from './tired';
 import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
+import { newLights, type Lights } from './lights';
 import type { Carry } from './carry';
 import type { LongFurrow } from './furrow-land';
 import type { Doors } from './doors';
@@ -1038,6 +1039,8 @@ export interface World {
   dir: Director;
   /** The newest flames (blazes.ts). */
   blazes: Blazes;
+  /** The floating lights the wizards conjured (lights.ts). */
+  lights: Lights;
   nav: Nav;
   /** Survive only (null elsewhere, so the other rooms' state, and the golden hash, are untouched). */
   run: Run | null;
@@ -1429,7 +1432,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       state: i32(4), px: f64(MAX_PORTALS), py: f64(MAX_PORTALS), arch: u8(MAX_PORTALS),
       left: i32(MAX_PORTALS), next: i32(MAX_PORTALS), total: i32(MAX_PORTALS),
     },
-    dir: newDirector(), blazes: newBlazes(),
+    dir: newDirector(), blazes: newBlazes(), lights: newLights(),
     nav: { win: Int32Array.from(win), origin: i32(MAX_SEATS * 2), blocked: u8(MAX_SEATS * winCells), field: i32(MAX_SEATS * winCells), timer: i32(1) },
     devices: {
       type: u8(MAX_DEVICES), x: f64(MAX_DEVICES), y: f64(MAX_DEVICES), x2: f64(MAX_DEVICES), y2: f64(MAX_DEVICES), owner: new Int16Array(MAX_DEVICES),
@@ -1545,7 +1548,7 @@ export function loseWeapon(w: World, i: number): void {
 /** Every typed array in the world, in a fixed order. Snapshot, restore and hash all walk this list (and the floor, which they add sparsely: surf-state.ts). */
 export function buffers(w: World): ArrayBufferView[] {
   const out: ArrayBufferView[] = [w.clock, w.rng];
-  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.walls, w.waves, w.devices, w.enc, w.dir, w.blazes, w.nav];
+  const pools: object[] = [w.bodies, w.seats, w.missiles, w.zones, w.walls, w.waves, w.devices, w.enc, w.dir, w.blazes, w.lights, w.nav];
   const own = w.mode.pools?.(w); // only a world of that mode has them, so the other rooms keep their layout (and hash) exactly
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise

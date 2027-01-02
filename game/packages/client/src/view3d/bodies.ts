@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, isShade, charging, guardUp, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BODY, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, isShade, charging, guardUp, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { restFace } from '../art/face-look';
@@ -96,7 +96,7 @@ export function leaping(w: World, i: number, alpha: number): { crouch: number; u
   if (!c.leaps) return charging(w, i) ? { crouch: BRACES.crouch * Math.min(1, age / (windupOf(w, i) * 0.6)), up: 0 } : b.ai[i] === AI.dash ? { crouch: BRACES.crouch * Math.max(0, 1 - age / BRACES.straightens), up: 0 } : NO_LEAP;
   if (charging(w, i)) return { crouch: LEAPS.crouch * Math.min(1, age / (windupOf(w, i) * 0.7)), up: 0 };
   if (b.ai[i] !== AI.dash) return NO_LEAP;
-  const k = Math.min(1, (age * b.speedMult[i]) / c.time);
+  const k = Math.min(1, (age * b.speedMult[i] * BODY.pace) / c.time);
   return { crouch: LEAPS.crouch * (1 - k), up: LEAPS.high * 4 * k * (1 - k) };
 }
 /** Which way body i looks now, from straight ahead: it holds each look, and turns to the next in half a second. */

@@ -43,17 +43,40 @@ export function took(xs: readonly number[]): Took {
   return { ms, pm: (2 * 1.253 * 1.483 * median(xs.map((x) => Math.abs(x - ms)))) / Math.sqrt(xs.length) };
 }
 
-export interface Holds { ok: boolean; why: null | 'lost' | 'sum' | 'noise'; sum: number; doubt: number }
 /**
- * Whether the squares' times can be shown at all. Together they must come to about `rest`, what the whole picture costs beyond an empty
- * one, and one square's doubt must be smaller than what a square takes on average. Else a tint would show noise as if it were heat.
- * In a picture so cheap that this asks too much, a doubt well under yellow (a fair share) will do. `why` says which of the two fails,
- * or that too few timings came back; squares that lost theirs count as the others' average.
+ * A square's ms out of its rounds. What disturbs the card only ever adds time, for a few timings or for a stretch of them, so the truth
+ * lies low among the tries: the value a fifth of the way up gives the same map twice where the middle one doesn't (why: code/2026-12-31-heat-map).
+ */
+export function low(xs: readonly number[]): number {
+  if (!xs.length) return NaN;
+  const s = [...xs].sort((a, b) => a - b), i = 0.2 * (s.length - 1), l = Math.floor(i);
+  return s[l] + (i - l) * ((s[l + 1] ?? s[l]) - s[l]);
+}
+
+/** `ms` less one equal share each (none below nothing), so that they come to `rest` together; as they are when they don't come to more. NaN stays. */
+export function level(ms: readonly number[], rest: number): number[] {
+  const sum = (by: number) => ms.reduce((a, x) => a + (x - by > 0 ? x - by : 0), 0), real = ms.filter((x) => !Number.isNaN(x));
+  if (!(sum(0) > rest)) return ms.map((x) => (x < 0 ? 0 : x));
+  let few = 0, many = Math.max(...real);
+  for (let i = 0; i < 50; i++) { const by = (few + many) / 2; if (sum(by) > rest) few = by; else many = by; }
+  return ms.map((x) => (Number.isNaN(x) ? x : Math.max(0, x - many)));
+}
+
+/** `ms` is each square's, `sum` what they came to before they were levelled, `doubt` how far off a typical square may be. */
+export interface Holds { ok: boolean; why: null | 'lost' | 'sum' | 'noise'; ms: number[]; sum: number; doubt: number }
+/**
+ * Each square's ms, and whether they can be shown at all. Together they must come to somewhere near `rest`, what the whole picture costs
+ * beyond an empty one (disturbances add to every square, so up to three times as much is taken, more in a very cheap picture, and levelled), and every other round must tell
+ * about the same as the rounds between: one square's doubt must be smaller than what a square takes on average. Else a tint would
+ * show noise as if it were heat. In a picture so cheap that this asks too much, a doubt well under yellow (a fair share) will do.
+ * `why` says which of the two fails, or that too few timings came back; squares that lost theirs count as the others' average.
  */
 export function holds(tries: readonly (readonly number[])[], rest: number): Holds {
-  const n = tries.length, each = tries.filter((t) => t.length).map(took), sum = (each.reduce((a, t) => a + t.ms, 0) * n) / each.length, doubt = median(each.map((t) => t.pm)), fair = fairShare(n);
-  const why = !(rest > 0) || each.length < 0.9 * n ? 'lost' : Math.abs(sum - rest) > Math.max(0.5 * rest, (n * fair) / 8) ? 'sum' : !(doubt <= Math.max(rest / n, fair / 4)) ? 'noise' : null;
-  return { ok: !why, why, sum, doubt };
+  const n = tries.length, raw = tries.map(low), got = raw.filter((x) => !Number.isNaN(x)), sum = (got.reduce((a, x) => a + x, 0) * n) / got.length, fair = fairShare(n);
+  const apart = median(tries.filter((t) => t.length > 3).map((t) => Math.abs(low(t.filter((_, i) => i % 2)) - low(t.filter((_, i) => !(i % 2))))));
+  const doubt = Number.isNaN(apart) ? Infinity : 1.48 * apart;   // (halves of the tries lie twice as far apart as the whole is off; 1.48 from the middle distance to a standard error, doubled)
+  const off = sum - rest, why = !(rest > 0) || got.length < 0.9 * n ? 'lost' : off > Math.max(2 * rest, (n * fair) / 3) || -off > Math.max(0.5 * rest, (n * fair) / 8) ? 'sum' : !(doubt <= Math.max(rest / n, fair / 4)) ? 'noise' : null;
+  return { ok: !why, why, ms: why ? raw : level(raw, (rest * got.length) / n), sum, doubt };
 }
 
 /** How many times to draw the useless work for it to take `want` ms, when `times` of it took `ms`; at most `most`. */

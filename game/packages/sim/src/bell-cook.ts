@@ -10,7 +10,7 @@ import { BELL, BELL_PHASE, BURNS, COOKS_ARCH, LEGS, LIDS, S, A, SAYS, SPLASHES, 
 import { lidsBack, tickLids } from './bell-lids';
 import { TROLL, goes, trollAt, trollEats, trollFeeds, trollLeaves, trollOut } from './bell-troll';
 import type { Blow } from './blows';
-import { DAMAGE, T } from './config';
+import { BODY, DAMAGE, T } from './config';
 import { EL, N_EL } from './elements';
 import { strike } from './enemies';
 import { len } from './geom';
@@ -54,7 +54,7 @@ export function towerNow(w: World, site: BellSite): TowerNow {
 export const towerLeft = (site: BellSite, up: boolean): TowerNow => ({ storeys: up ? 2 : 0, fell: -1, legs: Array.from({ length: LEGS }, (_, k) => { const [x, y] = legAt(site, k); return { x, y, up, glass: 0, hp: 1 }; }) });
 /** Stew in the air: where it will land, and 0 to 1 on its way there. */
 export function splashesNow(w: World): { x: number; y: number; k: number; fx: number; fy: number }[] {
-  const { state: st, at } = w.bell!, all = T(BELL.cook.stew.flies), i = cookBody(w), out = [];
+  const { state: st, at } = w.bell!, all = T(BELL.cook.stew.flies / BODY.pace), i = cookBody(w), out = [];
   for (let k = 0; k < SPLASHES; k++) if (st[S.splash + k]) out.push({ x: at[A.sx + k], y: at[A.sy + k], k: 1 - st[S.splash + k] / all, fx: i >= 0 ? w.bodies.x[i] : at[A.sx + k], fy: i >= 0 ? w.bodies.y[i] : at[A.sy + k] });
   return out;
 }
@@ -157,8 +157,8 @@ function throws(w: World, s: number): void {
   const { state: st, at } = w.bell!, b = w.bodies, i = cookBody(w);
   for (let k = 0; k < SPLASHES; k++) {
     if (st[S.splash + k]) continue;
-    const [ax, ay] = walkOf(w, s, BELL.cook.stew.flies * 0.45);
-    st[S.splash + k] = T(BELL.cook.stew.flies); at[A.sx + k] = b.x[s] + ax; at[A.sy + k] = b.y[s] + ay;
+    const [ax, ay] = walkOf(w, s, (BELL.cook.stew.flies * 0.45) / BODY.pace);
+    st[S.splash + k] = T(BELL.cook.stew.flies / BODY.pace); at[A.sx + k] = b.x[s] + ax; at[A.sy + k] = b.y[s] + ay;
     st[S.struck] = w.clock[0]; b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]);
     note(w, EV.stewThrown, at[A.sx + k], at[A.sy + k], 0, i);
     return;
@@ -278,7 +278,7 @@ export function tickCook(w: World, site: BellSite): void {
     does(w, st[S.fed] ? COOK.rushes : COOK.runs); st[S.stewT] = T(0.8);
     return;
   }
-  if (d === COOK.climbs) { if (st[S.cT] < T(c.climbs)) { const x0 = b.x[i], y0 = b.y[i]; goes(w, i, site.tower.x, site.tower.y, 3.4, 2); b.vx[i] = (b.x[i] - x0) * 60; b.vy[i] = (b.y[i] - y0) * 60; return; } b.x[i] = site.tower.x; b.y[i] = site.tower.y; legsUp(w, site, false); does(w, COOK.up); return; }
+  if (d === COOK.climbs) { if (st[S.cT] < T(c.climbs)) { const x0 = b.x[i], y0 = b.y[i]; goes(w, i, site.tower.x, site.tower.y, 3.4 / BODY.pace, 2); b.vx[i] = (b.x[i] - x0) * 60; b.vy[i] = (b.y[i] - y0) * 60; return; } b.x[i] = site.tower.x; b.y[i] = site.tower.y; legsUp(w, site, false); does(w, COOK.up); return; }
   if (d === COOK.hammers) { b.x[i] = site.arches[COOKS_ARCH].x + HIS.x; b.y[i] = site.arches[COOKS_ARCH].y + HIS.y; b.face[i] = HIS.face; if (st[S.cT] > T(1.2)) { does(w, st[S.fed] ? COOK.pleads : COOK.runs); if (st[S.fed]) say(w, SAYS.please); } return; }
   if (d === COOK.pleads) {
     const k = trollAt(w);
@@ -294,7 +294,7 @@ export function tickCook(w: World, site: BellSite): void {
     for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
       const dx = cosTurns(away + off / 16), dy = sinTurns(away + off / 16);
       if (clipRay(w, b.x[i], b.y[i], dx, dy, 1.2, -1, true)[1] !== -1) continue;
-      b.vx[i] = dx * c.backs; b.vy[i] = dy * c.backs; b.x[i] += b.vx[i] / 60; b.y[i] += b.vy[i] / 60; b.face[i] = atan2Turns(-dy, -dx);
+      b.vx[i] = dx * c.backs * BODY.pace; b.vy[i] = dy * c.backs * BODY.pace; b.x[i] += b.vx[i] / 60; b.y[i] += b.vy[i] / 60; b.face[i] = atan2Turns(-dy, -dx);
       break;
     }
     return;

@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, MOMENTS, CARTER, DEER, MAX_SEATS, WOLVES, holdsFire, wolvesNow, DEER_DOES, ROAD_DEER, carterDeer, carterNow, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, BODY, MOMENTS, CARTER, DEER, MAX_SEATS, WOLVES, holdsFire, wolvesNow, DEER_DOES, ROAD_DEER, carterDeer, carterNow, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
 import doeUrl from '../../../../content/assets/animals/doe.glb?url';
@@ -235,7 +235,7 @@ export class StagView {
       const moves = n.does === DEER_DOES.runs || n.does === DEER_DOES.charges || n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels, back = moves ? 1 - alpha : 0, speed = Math.hypot(d.vx, d.vy) * 60, fresh = n.does !== d.does, b = d.b;
       d.does = n.does;
       const share = stagShare(w), struck = !k && n.does === DEER_DOES.lies && share < d.share - 0.004; d.share = share; d.hurt = Math.max(0, d.hurt - dt);
-      if (n.does === DEER_DOES.charges) b.play('charge', { speed: STAG.speed });
+      if (n.does === DEER_DOES.charges) b.play('charge', { speed: STAG.speed * BODY.pace });
       // (the herd has no pawing of its own: it starts up, head high)
       else if (n.does === DEER_DOES.paws) b.play(k ? 'alert' : 'paw', { secs: k ? 0.6 : STAG.paws, again: fresh });
       else if (n.does === DEER_DOES.lies) {
@@ -276,7 +276,7 @@ export class StagView {
       let o = this.road.get(n.n);
       const made = !o;
       if (!o) { o = { b: new Beast(m, kind, 1 + VARIES * (2 * hash(n.n * 3.7) - 1)), x: n.x, y: n.y, go: 0, does: -1, smoke: +n.smoke, idle: 0 }; this.road.set(n.n, o); this.beasts.add(o.b.root); }
-      const runs = n.does === ROAD_DEER.charges ? (n === his ? CARTER.speed : DEER.speed) : n.does === ROAD_DEER.flees ? DEER.flees : 0, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
+      const runs = (n.does === ROAD_DEER.charges ? (n === his ? CARTER.speed : DEER.speed) : n.does === ROAD_DEER.flees ? DEER.flees : 0) * BODY.pace, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
       o.does = n.does; o.go = runs; o.idle -= dt; o.x = n.x + Math.cos(a) * on; o.y = n.y + Math.sin(a) * on;
       if (runs) o.b.play('run', { speed: runs });
       else if (n.does === ROAD_DEER.starts) o.b.play('alert', { secs: 0.6, again: fresh });

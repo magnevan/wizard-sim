@@ -135,7 +135,7 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
 export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);
 const WARBAND: Readonly<Partial<Record<number, readonly string[]>>> = {
   [ARCH.swarmer]: ['raider-hooded', 'raider-goggles'], [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
-  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],
+  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],  [ARCH.rival]: ['wizard'],
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);

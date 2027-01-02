@@ -133,7 +133,7 @@ const MOVESETS: Record<string, { path: readonly (readonly [number, number])[]; r
   // which also makes the ready stance (0.25 s, drawn back) left shoulder forward, as a spearman stands
   jab: { path: [[0, 0.25], [0.1, 0.7], [0.16, 0.95], [0.4, 1.55]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 49, timedFrom: 0.11 },
   // the spear's chain (sim FRONT.chain): a short thrust out of the last one, the body square to it, then the long lunge that pushes them back
-  jabCombo1: { path: [[0, 0.25], [0.1, 0.7], [0.15, 0.85], [0.34, 0.25]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 22, timedFrom: 0.11, clip: 'jab' },
+  jabCombo1: { path: [[0, 0.25], [0.1, 0.7], [0.15, 0.85], [0.34, 0.25]], ready: 0.25, linger: 0.8, hl: 0.09, turn: 5, timedFrom: 0.11, clip: 'jab' },
   jabCombo2: { path: [[0, 0.25], [0.1, 0.75], [0.42, 0.97], [0.75, 1.55]], ready: 0.25, linger: 0.6, hl: 0.12, turn: 62, timedFrom: 0.1, clip: 'jab' },
 };
 /**

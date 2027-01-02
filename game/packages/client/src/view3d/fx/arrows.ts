@@ -31,11 +31,11 @@ const LASTS = { ground: 1.4, knocked: 0.9, body: 0.45 } as const, SHRINK = 0.25;
 /** How long its streaks are, x a rock's: about another arrow's length behind it, so it isn't lost over flowers. */
 const STREAK = 2.4;
 /** Arrows drawn at once, splinters an arrow breaks into, and splinters drawn at once. */
-const CAP = 64, SPLINTERS = 7, CHIPS = 84;
-/** A shot's top over its two ends (u): this much, and so much more for each u it goes. Beads of its trail, and the share of the flight between two. */
-const SHOT = { top: 0.5, rise: 0.14, beads: 9, gap: 0.028 };
+const CAP = 64, BEADS = CAP * 6, SPLINTERS = 7, CHIPS = 84;
+/** A shot's top over its two ends (u): this much, and so much more for each u it goes. Beads of its trail, the share of the flight between two, and how far (u) each strays more than the one before. */
+const SHOT = { top: 0.5, rise: 0.14, beads: 14, gap: 0.02, wild: 0.03 };
 /** An hourglass's sand: grains, u out from the wizard at the floor and how high they go, turns on the way, seconds for it, and seconds to start. */
-const SAND = { grains: 48, out: 1.3, top: 2.3, turns: 0.9, secs: 1.1, start: 0.35, color: 0xff9a12 };
+const SAND = { grains: 84, out: 1.25, top: 2.4, turns: 0.8, secs: 1.3, start: 0.35, color: 0xffb020 };
 const WOOD = 0x9c5f2a, IRON = 0x868b97, VANE = 0xf4e6c4;
 
 type End = keyof typeof LASTS;
@@ -85,7 +85,7 @@ export class ArrowsFx {
   private readonly mat = stoneMaterial(0.25);
   private readonly arrows = new THREE.InstancedMesh(arrowGeometry(), this.mat, CAP);
   private readonly chips = new THREE.InstancedMesh(painted(new THREE.BoxGeometry(0.24, 0.04, 0.04), WOOD), this.mat, CHIPS);
-  private readonly beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), CAP * 3);
+  private readonly beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false }), BEADS);
   private readonly tint = new THREE.Color(); private readonly white = new THREE.Color(1, 1, 1);
   private readonly streaks = new EarthStreaks(STREAK);
   private readonly born: (Born | null)[] = new Array<Born | null>(MAX_MISSILES).fill(null);
@@ -179,21 +179,28 @@ export class ArrowsFx {
     els.forEach((c, k) => { if (c) lit.push(k + 1); });
     this.aim(dx, dz, (FLY_H - to - 4 * top * (1 - 2 * u)) / Math.max(1, far), td * 9 + j);
     this.put(n, x, g + high(u), z, 1);
-    for (let k = 0; lit.length && k < SHOT.beads && d < CAP * 3; k++) {
+    for (let k = 0; lit.length && k < SHOT.beads && d < BEADS; k++) {
       const q = u - 0.02 - k * SHOT.gap, back = (u - q) * far; if (q < 0) break;
-      this.m.compose(this.v.set(x - dx * back, g + high(q), z - dz * back), this.q, this.s.set(0.3, 0.11, 0.11).multiplyScalar(1.15 - k / SHOT.beads));
-      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.tint.set(FILL_COLOR[elementName(lit[k % lit.length]) as string] ?? '#bfe9ff').lerp(this.white, 0.12 * (1 - k / SHOT.beads)));
+      this.m.compose(this.v.set(x - dx * back - dz * (hash(k, 1) - 0.5) * SHOT.wild * k, g + high(q) + (hash(k, Math.floor(td * 20)) - 0.4) * SHOT.wild * k, z - dz * back + dx * (hash(k, 1) - 0.5) * SHOT.wild * k), this.q, this.s.set(0.24, 0.12, 0.12).multiplyScalar(1.1 - (0.85 * k) / SHOT.beads));
+      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.glow(FILL_COLOR[elementName(lit[k % lit.length]) as string] ?? '#bfe9ff', k / SHOT.beads));
     }
     return d;
+  }
+
+  /** A bead's colour, pure as the effects scene shows it: hot at the head of a trail (`u` 0), deep at its end (1). */
+  private glow(hex: string | number, u: number): THREE.Color {
+    const c = this.tint.set(hex); c.setRGB(c.r ** 1.8, c.g ** 1.8, c.b ** 1.8);
+    const hot = Math.max(0, 1 - u * 3), deep = 1 - 0.55 * u;
+    return c.setRGB(Math.min(1, c.r + hot * 0.9) * deep, Math.min(1, c.g + hot * 0.55) * deep, Math.min(1, c.b + hot * 0.15) * deep);
   }
 
   /** The sand of seat i's running hourglass, as beads from `d` on: up round the wizard, closer in the higher it is. */
   private sand(w: World, i: number, td: number, alpha: number, d: number): number {
     const b = w.bodies, x = b.x[i], z = b.y[i], g = this.heightAt(x, z), on = Math.min(1, (w.gear!.still[i] + alpha) / 60 / SAND.start);
-    for (let k = 0; k < SAND.grains && d < CAP * 3; k++) {
-      const u = (td / SAND.secs + k * 0.618) % 1, a = (k % 3) * 2.1 + u * SAND.turns * Math.PI * 2 + td * 1.2 + 0.5 * hash(k, 9), out = SAND.out * (1 - 0.7 * u * u) + 0.12 * hash(k, 3), size = (0.045 + 0.04 * hash(k, 7)) * on * Math.min(1, u * 8, (1 - u) * 4);
-      this.m.compose(this.v.set(x + Math.cos(a) * out, g + 0.1 + SAND.top * u, z + Math.sin(a) * out), this.q.identity(), this.s.set(size, size * 2.2, size));
-      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.tint.set(SAND.color).lerp(this.white, 0.12 * hash(k, 5)));
+    for (let k = 0; k < SAND.grains && d < BEADS; k++) {
+      const u = (td / SAND.secs + k * 0.618) % 1, a = (k % 3) * 2.1 + u * SAND.turns * Math.PI * 2 + td * 1.2 + 0.16 * hash(k, 9), out = SAND.out * (1 - 0.7 * u * u) + 0.07 * hash(k, 3), size = (0.032 + 0.03 * hash(k, 7)) * on * Math.min(1, u * 8, (1 - u) * 4);
+      this.m.compose(this.v.set(x + Math.cos(a) * out, g + 0.1 + SAND.top * u, z + Math.sin(a) * out), this.q.identity(), this.s.set(size, size * 1.6, size));
+      this.beads.setMatrixAt(d, this.m); this.beads.setColorAt(d++, this.glow(SAND.color, 0.2 + 0.5 * hash(k, 5)));
     }
     return d;
   }

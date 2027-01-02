@@ -21,11 +21,12 @@ const CSS = `
 .gc .sq.away > img { opacity: .45; }
 .gc .sq.held { box-shadow: 0 0 0 3px #ffe2a0, 0 0 0 5px #7c4312, 0 0 16px 4px #ffb84a; }
 .gc .sq.new { animation: gc-new .25s ease-out; } @keyframes gc-new { from { transform: scale(1.25); filter: brightness(1.8); } }
-.gc .key { position: absolute; right: -4px; bottom: -9px; min-width: 24px; padding: 0 6px; text-align: center; height: 22px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 14px/22px Georgia, serif; }
+.gc .sq:not(.main) > img { inset: 2px 2px 8px; width: calc(100% - 4px); height: calc(100% - 10px); }
+.gc .key { position: absolute; right: -5px; bottom: -13px; min-width: 22px; padding: 0 5px; text-align: center; height: 20px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 13px/20px Georgia, serif; }
 .gc .inf { position: absolute; left: -10px; right: -10px; bottom: -15px; display: flex; justify-content: center; gap: 1px; }
 .gc .inf span { position: relative; width: 31px; height: 31px; } .gc .inf.many span { width: 25px; height: 25px; } .gc .inf img { inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 2px #000) drop-shadow(0 2px 2px #000); } .gc .inf .no img { filter: grayscale(1) brightness(.55); }
-.gc .inf b { position: absolute; right: -1px; bottom: -3px; font: 700 15px/15px Georgia, serif; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
-.gc-tip { position: absolute; left: 0; bottom: ${GEAR.h + 22}px; width: 390px; box-sizing: border-box; padding: 12px 16px 13px; border-radius: 12px; background: #1d0f1ef2; box-shadow: 0 0 0 2px #c98b3c, 0 6px 18px #000c; font-size: 17px; line-height: 1.4; opacity: 0; transition: opacity .12s; pointer-events: none; }
+.gc .inf b { position: absolute; right: -3px; top: -7px; min-width: 17px; border-radius: 9px; background: #1a0d18; text-align: center; font: 700 15px/17px Georgia, serif; color: #fff; }
+.gc-tip { position: absolute; z-index: 3; left: 0; bottom: ${GEAR.h + 22}px; width: 390px; box-sizing: border-box; padding: 12px 16px 13px; border-radius: 12px; background: #1d0f1ef2; box-shadow: 0 0 0 2px #c98b3c, 0 6px 18px #000c; font-size: 17px; line-height: 1.4; opacity: 0; transition: opacity .12s; pointer-events: none; }
 .gc-tip.on { opacity: 1; } .gc-tip b.n { font-size: 21px; } .gc-tip .f { color: #e2bd84; } .gc-tip .but { color: #d9a88a; } .gc-tip hr { border: 0; border-top: 1px solid #a8743a88; margin: 9px 0 6px; }
 .gc-tip .r { display: flex; gap: 8px; align-items: center; margin-top: 5px; } .gc-tip .r img { position: static; width: 26px; height: 26px; } .gc-tip .r.no { color: #a99a8c; } .gc-tip .r.no img { filter: grayscale(1) brightness(.6); }
 `;

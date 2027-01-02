@@ -230,6 +230,7 @@ export class PaintedHud {
       this.toastUntil = seen ? -1 : t + TIP_SECONDS;
       if (!seen) this.toast.classList.add('on');
     } else if (this.toastUntil > 0 && t > this.toastUntil) { this.toastUntil = -1; this.toast.classList.remove('on'); }
+    if (this.toastUntil > 0) this.toast.classList.toggle('on', !this.gear.pointed); // (the weapon's words come up there)
   }
 
   /** Where the tip lies while it shows, CSS px in the view (measured once a size). */

@@ -92,7 +92,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       for (const g of gates) objects.push({ id: `camp-gate-${gates.indexOf(g)}`, kind: 'loose', piece: 'dress.camp-gate', at: at(...ring(camp, g, camp.r - 1.6)), h: floor(camp.x, camp.y), bearing: Math.round(g * 180 / Math.PI) });
       for (const g of gates) for (const q of [-0.32, 0.32]) put('dress.leaning-stakes', ...ring(camp, g + q, camp.r - 0.8), 0.9, { turn: (g * 180 / Math.PI + 360) % 360, keep: 0 });
       // what they are afraid of lies west, so that is the side they have fenced, with doors they have carried off and whatever else they could drag there
-      const toTown = Math.atan2((spot.town ?? hubs[0]).y - camp.y, (spot.town ?? hubs[0]).x - camp.x), turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      const fears = spot.town ?? hubs[0], toTown = fears ? Math.atan2(fears.y - camp.y, fears.x - camp.x) : away, turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
       {
         const r = camp.r - 1.4, wide = 6.7 / r;   // (one length of doors, seen from the fire)
         for (let n = -3; n <= 3; n++) { const q = toTown + n * wide; if (offGate(q) > 0.42) put(Math.abs(n) === 2 ? 'dress.barricade-heap' : 'dress.door-palisade', ...ring(camp, q, r), 1.6, { turn: (q * 180 / Math.PI + 450) % 360, level: 1.4, keep: -1, name: "the camp's wall of stolen doors" }); }

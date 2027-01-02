@@ -16,7 +16,7 @@ import { FORM, clearForm, doorNow, doorsLeft, doorsPush, doorsUp, dragged, dropF
 import { marker, nearest, taleEnded, wayTo, type FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import type { Mode, Rest } from './mode';
-import { clearWay, wayBy } from './nav';
+import { clearWay, wayBy, wayNear } from './nav';
 import { along, roadsOf } from './night-road';
 import { SWORN, WON_BITS } from './oath-tale';
 import { OATH_PHASE, isKing, kingBlocks, kingShut, kingTakes, letsBy, newOath, oathForgets, oathNow, oathOn, oathSleeps, setOath, tickOath, type OathSite } from './oath-king';
@@ -158,6 +158,8 @@ function wayUp(w: World, k: number): readonly { x: number; y: number }[] {
   }
   return laidWays.ways[k];
 }
+/** u along his way between the spots that one who was lured far off it walks back to: few, as each is searched for over the land once. why: code/2027-01-02-a-knight-finds-his-way-back */
+const BACK = 30;
 /** u of his way that he looks ahead. */
 const LOOKS = 13;
 const wayLong = (way: readonly { x: number; y: number }[]): number => way.reduce((sum, m, k) => sum + (k ? len(m.x - way[k - 1].x, m.y - way[k - 1].y) : 0), 0);
@@ -180,7 +182,7 @@ function tickUp(w: World): void {
     let leg = from; for (let u = from; u <= to; u++) if (at(u) < at(leg)) leg = u;
     n[L.leg + k] = leg;
     let ahead = LOOKS; while (ahead > 1 && !clearWay(w, b.x[i], b.y[i], ...point(way, leg + ahead))) ahead -= 2;
-    const seen = ahead > 1, [tx, ty] = point(way, seen ? leg + ahead : Math.ceil((leg + 1) / 6) * 6), [x, y] = seen ? [tx, ty] : wayBy(w, i, tx, ty) ?? [tx, ty], dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy);
+    const seen = ahead > 1, [tx, ty] = point(way, seen ? leg + ahead : Math.ceil((leg + 1) / 6) * 6), [x, y] = seen ? [tx, ty] : wayBy(w, i, tx, ty) ?? wayNear(w, i, ...point(way, Math.ceil((leg + 1) / BACK) * BACK)), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy);
     if (d < 0.05) continue;
     let ux = dx / d, uy = dy / d;
     // (a wizard who stands in his way is walked round: by the same side all the way, unless something stands there)

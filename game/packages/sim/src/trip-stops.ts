@@ -13,6 +13,8 @@ import type { MomentName } from './moment';
 
 /** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 14;
+/** The slot that is 1 once the stop has been fought. */
+export const STOP_MET = 7;
 /** What wakes a crew: a wizard this near one of them, or one of them hurt. */
 export interface Crew {
   readonly sees: number;
@@ -403,7 +405,7 @@ export const STOPS: readonly Stop[] = [
   },
   {
     // one dead knight at one grave. While he stands, those buried round it stand up with him
-    id: 'vigil', at: 'vigil', name: 'the knight who watches a grave', crews: [{ sees: 8 }, { sees: 9, rises: true, follows: { crew: 0, secs: 5 }, again: { every: 11, most: 3, by: [0] } }],
+    id: 'vigil', at: 'vigil', name: 'somebody at a lone grave', crews: [{ sees: 8 }, { sees: 9, rises: true, follows: { crew: 0, secs: 5 }, again: { every: 11, most: 3, by: [0] } }],
     who: [['vigil-0', ARCH.deadKnight, 0], ...rising('vigil', 5, 1)],
     or: [[[0, ARCH.necromancer, EL.cold]], [[0, ARCH.necromancer, EL.fire], [1, ARCH.deadKnight]]],
     more: [['vigil-grave-5', ARCH.skeleton, 1], ['vigil-1', ARCH.skeleton, 0, ROUND_YOU]],

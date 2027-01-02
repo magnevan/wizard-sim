@@ -110,6 +110,8 @@ export interface FightsHost {
   play(checkpoint: string): void;
   /** In the lobby: the book is turned to this fight, for everybody. */
   turn(f: Challenge): void;
+  /** Opens the choice of weapons (gear-panel.ts). */
+  weapons(): void;
   /** Everybody goes to the lobby. */
   toLobby(): void;
   /** The game master's (gm/link.ts), or null without one: the fight it has ready, and whether it may be making another. */
@@ -398,11 +400,13 @@ export class ChallengePanel {
     const mark = (): void => {
       const now = this.rules ?? rulesOn();
       all.forEach((t, k) => { buttons[k].classList.toggle('on', t === now); buttons[k].setAttribute('aria-pressed', String(t === now)); });
+      arms.hidden = !((now?.set['front.gear'] ?? 0) >= 3);
       says.textContent = now?.says ?? 'The Tune panel has these knobs set some other way.';
     };
     row.append(h('span', '', 'Rules for the next go:'), ...buttons);
+    const arms = h('div', 'row'); arms.append(this.button('Choose your weapons (I)', () => this.host.weapons()));
     mark();
-    return [row, says];
+    return [row, says, arms];
   }
 
   private logButton(f: Challenge): HTMLButtonElement { const b = this.button('Log', () => { this.logOf = f; }); b.setAttribute('aria-label', `Log: ${f.name}`); return b; }

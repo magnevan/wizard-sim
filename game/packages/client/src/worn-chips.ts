@@ -19,7 +19,7 @@ const FLASH = 0.9;
 /** The flask calls for you when so much of your runes or Concentration is gone. */
 const LOW = 0.6;
 /** In a fight the pointer has to lie still this long (s) before it says anything. */
-const REST = 0.5;
+export const REST = 0.5;
 
 const cap = (el: number): string => { const n = elementName(el) as string; return n[0].toUpperCase() + n.slice(1); };
 /** What seat `i`'s place `n` for something worn says: a name, whether it is a perfect one, what it does, and how it stands now ('' where nothing changes). */

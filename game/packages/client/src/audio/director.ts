@@ -187,10 +187,12 @@ const bySword = (w: World, e: SimEvent): boolean => e.kind === 'hit' && SWORDS.h
  * missiles, it's a hit from nobody.
  */
 const byArrow = (w: World, e: SimEvent): boolean => {
-  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   const m = w.missiles, src = e.src ?? -1;
+  // (the bow you carry, sim gear-blows.ts: its arrow comes down on the one it was loosed at)
+  if (e.kind === 'hit' && !e.ev && e.look === EL.ice && src >= 0 && src < MAX_SEATS) for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.shot && !m.alive[j] && m.life[j] <= 0 && m.owner[j] === src && m.lastHit[j] === e.who && Math.hypot(m.x[j] - e.x, m.y[j] - e.y) < 1.5) return true;
+  if (e.kind !== 'hit' || e.look !== EL.arcane || e.ev) return false;
   if (src < 0) return flameOn(w);
-  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
+  for (let j = 0; j < MAX_MISSILES; j++) if ((m.type[j] === MISSILE.arrow || m.type[j] === MISSILE.great || m.type[j] === MISSILE.shot) && !m.alive[j] && m.lastHit[j] === e.who && m.owner[j] === src
     && w.events.some((f) => f.kind === 'fizzle' && f.who === src && f.x === m.x[j] && f.y === m.y[j])) return true;
   return false;
 };
@@ -585,7 +587,7 @@ export class SoundDirector {
       const ended = !m.alive[j] && this.mAlive[j];
       if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
       else if (ended && this.mType[j] === MISSILE.ham) this.ask('burst', this.mX[j], this.mY[j], () => composeHamLands(this.rand), 1, false, 'ham');
-      else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
+      else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great || this.mType[j] === MISSILE.shot)) {
         const x = this.mX[j], y = this.mY[j], spent = m.life[j] <= 0; // (flown out its range: down into the ground)
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', x, y, this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(spent && this.floorAt(w, x, y) !== 'stone' ? 'ground' : 'wall', this.rand)); // in a body, the hit is the sound
       } else if (ended) {

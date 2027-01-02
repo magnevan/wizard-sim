@@ -1135,5 +1135,5 @@ export const LOADOUT = {
   swap: 0.25, burst: 0.4, burstR: 1.5, blinkHit: 1.5, blinkGives: 0.7, slamR: 2.6, slamDown: 1.2, slamAgain: 4, spearPush: 15, whipJumps: 3,
   shotSpeed: 20, shotFar: 15, shotPick: 1.8, shotGap: 2.5, glassGives: 2, glassCosts: 12, glassNeeds: 10,
   power: { fire: 1, earth: 1, cold: 0.85, lightning: 0.6, ice: 1 } as Partial<Record<string, number>>,
-  shots: [1, 1.6, 2.6], shotSteel: [3, 5, 9],
+  shots: [0.7, 1.1, 1.8], shotSteel: [3, 5, 8],
 };

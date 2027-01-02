@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { madeFor, setupOf, type FightRating } from '../src/challenge-run';
-import { SESSION, sessionNext } from '../src/fight-session';
+import { SESSION, sessionNext, sessionRated } from '../src/fight-session';
 import { trialNamed } from '../src/trial-rules';
 
 const rated = (k: number, more: Partial<FightRating> = {}): FightRating => {
@@ -23,5 +23,9 @@ describe('the fights for the next sitting', () => {
     expect(sessionNext([rated(2)], f[2])).toBe(f[3]);
     expect(sessionNext([rated(f.length - 1)], f[f.length - 1])).toBe(f[0]);
     expect(sessionNext(f.map((_, k) => rated(k)), f[0])).toBeUndefined();
+    // the rules picked in the hall count for its doors: what was rated by others is still to do
+    expect(sessionNext([rated(0)], null, '')).toBe(f[0]);
+    expect(sessionNext([rated(0, { trial: undefined })], null, '')).toBe(f[1]);
+    expect(sessionRated([rated(0)], f[0], '')).toBeUndefined();
   });
 });

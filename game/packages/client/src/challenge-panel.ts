@@ -159,6 +159,8 @@ export class ChallengePanel {
   private picked: Trial = trialNamed(SESSION.rules)!;
   /** The hall has got its rules for who came in. */
   private settled = false;
+  /** Every set of rules is offered, not only the few nearest. */
+  private allRules = false;
   /** What the great door was turned to when they left, or when the hall began anew: it is turned to that again. */
   private turnedTo: Challenge | null = null;
   /** On the way to the hall. */
@@ -387,6 +389,9 @@ export class ChallengePanel {
     const top = h('div', 'row'), scroll = h('div', 'scroll');
     if (next) top.append(this.button(`Next: ${next.name}`, () => this.play(next), planned ? '' : 'main'));
     top.append(this.button('Close (Esc)', () => this.shutBook()));
+    const one = (n: number): string => n.toFixed(1);
+    if (off) scroll.append(h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`));
+    scroll.append(...this.session(planned));
     const theirs = this.masters(all);
     if (theirs.length) scroll.append(h('h3', '', 'Made for you by the game master'), ...theirs.map((f) => this.fightLine(f, all, who)));
     for (const r of [...fit, ...other]) {
@@ -394,12 +399,10 @@ export class ChallengePanel {
       for (const k of kindsOf(r.fights)) scroll.append(this.steps(k));
       scroll.append(...r.fights.filter((q) => !q.step).map((f) => this.fightLine(f, all, who)));
     }
-    const one = (n: number): string => n.toFixed(1);
     return [
       h('h2', '', 'The book of fights'),
       h('p', 'dim', `Pick a fight and the great door turns to it. It opens once everybody stands on its step. You say how hard it looks, fight it, then rate it, and only then see what its builder guessed.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
-      ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
-      ...this.session(planned), ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
+      ...this.trials(), ...(top.childElementCount ? [top] : []), scroll,
     ];
   }
 
@@ -447,16 +450,23 @@ export class ChallengePanel {
   /** Which rules the next go is fought by, and the hall is under at once. Alone only: with friends the host's Tune panel turns the same knobs for everybody. */
   private trials(): Node[] {
     if (this.host.who().players > 1) return [];
-    const row = h('div', 'row trials'), says = h('p', 'dim'), all = [TODAY, ...TRIALS];
-    const buttons = all.map((t) => this.button(t.name, () => { this.picked = t; if (inLobby(this.host.world)) this.ruleHall(t); else this.rules = t; if (this.now === 'list' || this.run.fight?.step) this.draw(); else mark(); }));
-    const mark = (): void => {
-      const now = this.rules ?? rulesOn();
-      all.forEach((t, k) => { buttons[k].classList.toggle('on', t === now); buttons[k].setAttribute('aria-pressed', String(t === now)); });
-      says.textContent = now?.says ?? 'The Tune panel has these knobs set some other way.';
-    };
-    row.append(h('span', '', inLobby(this.host.world) ? 'Rules, here and behind every door:' : 'Rules for the next go:'), ...buttons);
-    mark();
-    return [row, says];
+    const box = h('div'), row = h('div', 'row trials'), on = this.rules ?? rulesOn(), every = [TODAY, ...TRIALS];
+    const all = this.allRules ? every : every.filter((t) => t === TODAY || t.id === SESSION.rules || t === on);
+    // (only this box changes: what was written or answered beside it stays)
+    const again = (open: boolean): void => { this.allRules = open; box.replaceWith(...this.trials()); };
+    row.append(h('span', '', inLobby(this.host.world) ? 'Rules, here and behind every door:' : 'Rules for the next go:'), ...all.map((t) => {
+      const b = this.button(t.name, () => {
+        this.picked = t;
+        if (inLobby(this.host.world)) this.ruleHall(t); else this.rules = t;
+        again(false);
+        if (this.now === 'list' || this.run.fight?.step) this.draw();
+      }, t === on ? 'on' : '');
+      b.setAttribute('aria-pressed', String(t === on));
+      return b;
+    }));
+    if (!this.allRules) row.append(this.button(`Other rules (${every.length - all.length})`, () => again(true)));
+    box.append(row, h('p', 'dim', on?.says ?? 'The Tune panel has these knobs set some other way.'));
+    return [box];
   }
 
   private logButton(f: Challenge): HTMLButtonElement { const b = this.button('Log', () => { this.logOf = f; }); b.setAttribute('aria-label', `Log: ${f.name}`); return b; }

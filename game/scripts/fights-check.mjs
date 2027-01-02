@@ -103,6 +103,7 @@ async function alone() {
   };
   const still = async (name) => { await new Promise((r) => setTimeout(r, draw ? 2500 : 50)); await p.screenshot({ path: join(out, `fights-${name}.png`) }); };
 
+  const rules = async (name) => { await press('Other rules'); await press(name); };
   const book = () => read(p), enter = () => goIn(p);
   const sign = () => p.evaluate(() => document.querySelector('.cf-sign span')?.textContent ?? ''), signed = (w) => p.waitForFunction((x) => document.querySelector('.cf-sign span')?.textContent.endsWith(x), { timeout: 60000, polling: 100 }, w).catch(async () => fail(`the sign does not end in "${w}": ${await sign()}`));
   await open();
@@ -200,7 +201,7 @@ async function alone() {
   await book(); await until('1 of ');
   await still('list-after');
   // the same fight again by a trial's rules: on in the hall at once, and in the fight
-  await press('Both');
+  await rules('Both');
   await still('trial');
   await press(label); await signed(': Both'); await enter(); await signed('(trial: Both)');
   // other rules picked in the middle of a go wait for the next
@@ -216,12 +217,12 @@ async function alone() {
   await signed(": Today's"); if (await arm()) fail("today's rules put a sword in their hands");
   await p.waitForFunction(() => window.wizardSim.world.enc.state[1] > 0, { timeout: 10000, polling: 50 });
   const turned = await great();
-  await book(); await press('Runes built into the sword'); await until('The book of fights');
+  await book(); await rules('Runes built into the sword'); await until('The book of fights');
   await p.waitForFunction(() => window.wizardSim.world.seats.weapon[0] > 0, { timeout: 20000, polling: 50 }).catch(() => fail('no sword in the hall by the rules that give one'));
   await still('sword');
   await p.keyboard.press('Escape');
   await p.waitForFunction((n) => window.wizardSim.world.enc.state[1] === n, { timeout: 10000, polling: 50 }, turned).catch(() => fail('the great door forgot its fight as the rules changed'));
-  await book(); await press('Both'); await until('The book of fights');
+  await book(); await rules('Both'); await until('The book of fights');
   await p.waitForFunction(() => !window.wizardSim.world.seats.weapon[0], { timeout: 20000, polling: 50 }).catch(() => fail('the sword stayed without its rules'));
   const after = posted.length;
   // another scenario, picked in the Esc menu, takes the sign off the screen

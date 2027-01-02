@@ -7,7 +7,7 @@ import { setupOf, type FightRating } from './challenge-run';
 
 export const SESSION = {
   name: 'The next play session: New combat',
-  says: 'Six different fights, about half an hour with the ratings. They also wait behind the six small doors. The hall begins with the new rules on. Pick others below and they count behind every door.',
+  says: 'Six different fights, about half an hour with the ratings. They also wait behind the six small doors. The hall begins with the new rules on. Pick others above and they count behind every door.',
   /** The trial they are meant for (trial-rules.ts), which the hall begins with. */
   rules: 'new-combat-casters',
   fights: NEXT_UP,

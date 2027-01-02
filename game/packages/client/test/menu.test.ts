@@ -52,8 +52,11 @@ describe('the scenario registry', () => {
     expect(fromLocation('?ally=1', '#court').ally).toBe(true);
     expect(fromLocation('?room=nowhere', '').scenario.id).toBe('opening');
     expect(fromLocation('?room=sanctum', '').scenario.id).toBe('opening');
+    // the fights to rate begin in the hall, except by a link to one of them
+    expect(fromLocation('', '#challenge').scenario.id).toBe('lobby');
+    expect(fromLocation('?at=two-stones', '#challenge').scenario.id).toBe('challenge');
     // and back: the anchor a switch writes reads as the same place
-    for (const s of SCENARIOS) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
+    for (const s of SCENARIOS.filter((q) => q.id !== 'challenge')) for (const ally of [false, true]) expect(fromLocation('', hashFor(s, ally))).toMatchObject({ scenario: { id: s.id }, ally });
   });
 
   it('turns a room name from the network into a safe room', () => {

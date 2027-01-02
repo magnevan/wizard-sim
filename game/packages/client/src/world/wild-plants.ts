@@ -111,7 +111,7 @@ function material(): THREE.MeshLambertMaterial {
         vec3 wpR = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), wpU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
         vec3 wpP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);   // someone walking through bends it aside, and a spell's blow lays it down
         vec3 wpW = blowAt(aRoot.xz); wpP = vec3(wpP.xy + wpW.xy * 1.5, max(wpP.z, wpW.z)); vWpM = marksAt(aRoot);
-        float wpH = aCorner.y * aFan.y * (1.0 - 0.45 * wpP.z) * (1.0 - 0.6 * smoothstep(0.3, 0.6, vWpM.r)), wpUp = aCorner.y * aCorner.y * aFan.y;
+        float wpH = aCorner.y * aFan.y * (1.0 - 0.45 * wpP.z) * (1.0 - 0.6 * smoothstep(0.35, 0.85, vWpM.r)), wpUp = aCorner.y * aCorner.y * aFan.y;
         float wpB = wpUp * (0.02 + 0.09 * grWind * (0.5 + 0.5 * sin(grTime * 1.3 + aRoot.x * 0.31 + aRoot.z * 0.17)) + 0.02 * grWind * sin(grTime * 3.7 + aRoot.x * 1.7));
         vec3 transformed = aRoot + wpR * (aCorner.x * aFan.x + wpB) + wpU * wpH + vec3(wpP.x, 0.0, wpP.y) * wpUp * 0.6;
         vWpCell = aFan.z < 0.0 ? -aFan.z - 1.0 : aFan.z; vWpUv = vec2(aFan.z < 0.0 ? 0.5 - aCorner.x : 0.5 + aCorner.x, aCorner.y);`);
@@ -136,7 +136,7 @@ function material(): THREE.MeshLambertMaterial {
         vWpL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.09, 0.14, 0.02)');
   };
-  m.customProgramCacheKey = () => 'wild-plants-5';
+  m.customProgramCacheKey = () => 'wild-plants-6';
   moodLit(m, true);
   return (mat = m);
 }

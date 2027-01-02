@@ -22,12 +22,14 @@ export const MARKS_U = {
 const side = MARKS.side.toFixed(1);
 export const MARKS_GLSL = /* glsl */ `
 uniform sampler2D mkTex; uniform sampler2D mkLow; uniform vec4 mkAt; uniform vec4 mkBlow[${BLOW.max}]; uniform vec4 mkAge;
-// R burnt, G frost, B flowers, A torn, at a scene point y u high: none of it reaches far up a tree
+// R burnt, G frost, B flowers, A torn, at a scene point y u high: none of it reaches the top of a tall tree
 vec4 marksAt(vec3 p) {
   if (mkAt.w < 0.5 || max(abs(p.x - mkAt.x), abs(p.z - mkAt.y)) > mkAt.z) return vec4(0.0);
   vec4 m = textureLod(mkTex, p.xz / ${side}, 0.0);
   if (m.r + m.g + m.b < 0.01) return vec4(0.0);
-  return m * (1.0 - smoothstep(2.2, 4.0, p.y - textureLod(mkLow, p.xz / ${side}, 0.0).r));
+  // (the longer a fire burns at its foot, the further up a tree the heat gets; frost climbs a little less)
+  float up = p.y - textureLod(mkLow, p.xz / ${side}, 0.0).r, top = 2.6 + 6.5 * max(m.r, 0.7 * m.g);
+  return m * (1.0 - smoothstep(0.45 * top, top, up));
 }
 // how a blow lays the plants at p: xy the way they lean (up to 1), z how flat
 vec3 blowAt(vec2 p) {
@@ -49,10 +51,12 @@ export const MARKED_GLSL = /* glsl */ `
 vec3 ashen(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(1.12, 1.0, 0.72), k); }
 // what is white with frost, once it's lit: cold in any light, or an evening sun would turn it to sand
 vec3 frosty(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(0.74, 0.93, 1.12), k); }
-vec3 markedLit(vec3 lit, vec4 m) { return frosty(ashen(lit, 0.9 * smoothstep(0.05, 0.4, m.r)), 0.7 * smoothstep(0.1, 0.6, m.g)); }
+vec3 markedLit(vec3 lit, vec4 m) { return frosty(ashen(lit, 0.9 * smoothstep(0.5, 0.8, m.r)), 0.7 * smoothstep(0.1, 0.6, m.g)); }
 vec3 marked(vec3 c, vec4 m) {
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  c = mix(c, vec3(0.022, 0.022, 0.020) + l * vec3(0.20, 0.18, 0.13), 0.97 * smoothstep(0.05, 0.4, m.r));
+  c = mix(c, vec3(0.02, 0.012, 0.0) + l * vec3(1.45, 1.0, 0.42), 0.85 * smoothstep(0.05, 0.3, m.r));   // (dry, then brown, then burnt)
+  c = mix(c, vec3(0.012, 0.008, 0.004) + l * vec3(0.72, 0.44, 0.22), 0.95 * smoothstep(0.3, 0.55, m.r));
+  c = mix(c, vec3(0.022, 0.022, 0.020) + min(l, 0.3) * vec3(0.20, 0.18, 0.13), 0.97 * smoothstep(0.55, 0.8, m.r));
   c = mix(c, vec3(0.58, 0.64, 0.70) * (0.45 + 0.75 * smoothstep(0.0, 0.30, l)) + l * 0.5, 0.85 * smoothstep(0.1, 0.6, m.g));
   return mix(c, c * vec3(1.05, 1.18, 0.95) + l * vec3(0.04, 0.10, 0.0), 0.8 * smoothstep(0.2, 0.7, m.b));
 }

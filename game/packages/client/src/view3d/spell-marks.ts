@@ -23,6 +23,10 @@ const LINE_BLOWS = 2;
 const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.frost]: 'frost', [ZONE.hail]: 'frost' };
 /** u a narrow mark comes to its full strength over (a spray's, a line's), or it would hardly show. */
 const NARROW = 0.5;
+/** What a spray adds to the mark under it each time it is looked at: it takes a second and a half on one spot to burn it black. */
+const HELD = 0.06;
+/** The share of its reach over which a burst of Fire goes from its full heat to none (a flash singes the grass at its edge, and only what burns on chars it), and how strong it is. */
+const FLASH = { soft: 0.6, k: 0.82 };
 /** Ticks back on the clock that no netcode rewind reaches (ROLLBACK_FAR in net/netplay.ts), so it is a new start. */
 const AGAIN = 400;
 /** u past itself that a mark's frayed edge can reach. */
@@ -55,11 +59,13 @@ interface Spread { key: string; m: Mark; k: number; t: number; soft?: number; sh
 export class MarksFromSim {
   private spreading: Spread[] = [];
   private last = 0;
+  /** The latest step whose sprays have been laid: one that is replayed adds nothing more. */
+  private sprayed = -1;
   /** The floors of a made fight's rooms, as boxes in the scene: they take no mark, for the layer would lie over them as torn land. */
   private floors: [number, number, number, number][] = [];
   constructor(readonly marks: SpellMarks) {}
 
-  clear(): void { this.spreading = []; this.marks.clear(); }
+  clear(): void { this.spreading = []; this.sprayed = -1; this.marks.clear(); }
 
   private spread(w: World, id: string, m: Mark, k: number, shape: (grown: number) => Shape, soft?: number): void {
     const key = `${w.clock[0]}:${id}:${m}`;
@@ -90,10 +96,11 @@ export class MarksFromSim {
         return grown < 1;
       });
     }
-    if (tick % SPRAYED === 0) for (const p of [...sprays(w), ...healingSprays(w)]) {
+    if (tick % SPRAYED === 0 && tick > this.sprayed) for (const p of [...sprays(w), ...healingSprays(w)]) {
       const m = p.kind === 'fire' ? 'burnt' : p.kind === 'cold' ? 'frost' : p.kind === 'life' ? 'bloom' : null;
-      if (m && this.marks.near(sceneX(p.x), sceneZ(p.z))) this.marks.lay(m, drop(p), Math.min(0.95, 0.4 + p.age * 0.9), NARROW, dry);
+      if (m && this.marks.near(sceneX(p.x), sceneZ(p.z))) this.marks.lay(m, drop(p), 0.95, NARROW, dry, HELD);
     }
+    if (tick % SPRAYED === 0) this.sprayed = Math.max(this.sprayed, tick);
     const q = w.zones;
     for (let k = 0; k < q.type.length; k++) {
       const m = STANDING[q.type[k]];
@@ -112,13 +119,13 @@ export class MarksFromSim {
       return;
     }
     if (e.kind === 'burst' && (!e.ev || e.ev === EV.chargeBurst)) {
-      const r = e.amount ?? 1.5, spec = seat ? burstSpec(w, e, specOf(w, e.who)) : null, m = LEAVES[look], quake = spec?.shape === 'quake' || look === EL.earth;
+      const r = e.amount ?? 1.5, spec = seat ? burstSpec(w, e, specOf(w, e.who)) : null, m = LEAVES[look], quake = spec?.shape === 'quake' || look === EL.earth, flash = m === 'burnt' && spec?.shape !== 'patch';
       if (e.half !== undefined && seat) {   // (a palm: the event marks the middle of its cone)
         const bx = sceneX(w.bodies.x[e.who]), bz = sceneZ(w.bodies.y[e.who]), a = Math.atan2(z - bz, x - bx), half = e.half * Math.PI * 2;
-        if (m) this.spread(w, id, m, 0.95, (g) => cone(bx, bz, a, half, 2 * r * g));
+        if (m) this.spread(w, id, m, flash ? FLASH.k : 0.95, (g) => cone(bx, bz, a, half, 2 * r * g), flash ? r * FLASH.soft : undefined);
         return;
       }
-      if (m) this.spread(w, id, m, 0.95, (g) => disc(x, z, r * g));
+      if (m) this.spread(w, id, m, flash ? FLASH.k : 0.95, (g) => disc(x, z, r * g), flash ? r * FLASH.soft : undefined);
       if (quake) this.spread(w, id, 'torn', 1, (g) => disc(x, z, r * TORN * g));
       const b = BLOWS[quake ? EL.earth : look];
       if (b && !(look === EL.water && e.who < 0))   // (not ice that breaks or a body that falls in: ice.ts splashAt)
@@ -128,7 +135,7 @@ export class MarksFromSim {
     if (e.kind === 'move' && e.text === 'imbue' && e.els && e.x2 !== undefined && e.y2 !== undefined) {   // (a weapon's burst: a cone, or Earth's line)
       const x2 = sceneX(e.x2), z2 = sceneZ(e.y2), len = e.amount ?? Math.hypot(x2 - x, z2 - z), a = Math.atan2(z2 - z, x2 - x), lead = burstLead(e.els), line = lead === EL.earth, m = LEAVES[look] ?? LEAVES[lead], half = (e.half ?? 0.08) * Math.PI * 2;
       const wide = line && seat ? burstLineHalf(w, e.who, specOf(w, e.who)) : 0.9;
-      if (m) this.spread(w, id, m, 0.9, (g) => (line ? strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, wide) : cone(x, z, a, half, len * g)));
+      if (m) this.spread(w, id, m, m === 'burnt' ? FLASH.k : 0.9, (g) => (line ? strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, wide) : cone(x, z, a, half, len * g)), m === 'burnt' ? (line ? wide : len * 0.5) * FLASH.soft : undefined);
       if (line) this.spread(w, id, 'torn', 1, (g) => strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, wide * 0.6), NARROW);
       const b = BLOWS[lead];
       // (a line throws the grass down in a row of rounds along it, a cone in one)

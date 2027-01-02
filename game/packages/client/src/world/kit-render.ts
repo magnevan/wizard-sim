@@ -7,6 +7,7 @@
  */
 import { hasSlopes, setSlopes, type SlopesDoc } from './slopes';
 import { tallTrunk } from './tall-trunk';
+import { marksTake, PLANT_MODELS } from './marked-model';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
@@ -417,7 +418,8 @@ async function loadModels(): Promise<void> {
   for (const n of ['retain-top', 'retain-course', 'tread', 'kerb', 'corner']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = decalable((m.material as THREE.Material).clone()); });
   // made models in the academy's dressed stone, wherever they stand (TRIM_STONE)
   for (const n of TRIM_STONE) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inTrimStone(m.material as THREE.MeshStandardMaterial); });
-  for (const n of ['tree-old', 'tree-old-split', 'tree-tall']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = tallTrunk((m.material as THREE.Material).clone()); });
+  for (const n of ['tree-old', 'tree-old-split', 'tree-tall']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = tallTrunk(marksTake((m.material as THREE.Material).clone(), true)); });
+  for (const n of PLANT_MODELS) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = marksTake((m.material as THREE.Material).clone()); });
   // the cliff run's ledges: warm lit tops, cool undercuts (CLIFF_LEDGE)
   if (RELIEF_ON) out['cliff-run']?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock(cliffLedges((m.material as THREE.MeshStandardMaterial).clone())); });
   for (const n of ['stone-sitter', 'chalk-boulder', 'chalk-boulder-low']) out[n]?.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh) m.material = inLandRock((m.material as THREE.MeshStandardMaterial).clone(), false, false, true); });
@@ -2600,7 +2602,7 @@ function tintGroup(g: THREE.Object3D, tint: string) {
     const tintOne = (src: THREE.Material) => {
       const key = `${src.uuid}|${tint}`;
       let t = tinted.get(key);
-      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); if (src.userData.trunk) { t.onBeforeCompile = src.onBeforeCompile; t.customProgramCacheKey = src.customProgramCacheKey; cloudedAs(src, t); } tinted.set(key, t); }   // (a clone drops the hooks a trunk thins out by)
+      if (!t) { t = src.clone(); const tc = (t as THREE.MeshStandardMaterial).color; if (tc) tc.multiply(c); if (src.userData.trunk || src.userData.marks) { t.onBeforeCompile = src.onBeforeCompile; t.customProgramCacheKey = src.customProgramCacheKey; cloudedAs(src, t); } tinted.set(key, t); }   // (a clone drops the hooks a trunk thins out by)
       return t;
     };
     m.material = Array.isArray(m.material) ? m.material.map(tintOne) : tintOne(m.material);

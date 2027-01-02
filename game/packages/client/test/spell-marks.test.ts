@@ -7,11 +7,13 @@ import { MARKS_U } from '../src/world/marks-glsl';
 import { disc, KEPT, SpellMarks } from '../src/world/spell-marks';
 
 const marks = (x = 0, z = 0): SpellMarks => { const m = new SpellMarks(() => 0); m.sync(x, z, 0); return m; };
+/** Lay, and let it come all the way up. */
+const whole = (m: SpellMarks): SpellMarks => { m.ease(Infinity); return m; };
 const texels = (m: SpellMarks): number[] => { const o: number[] = []; for (let z = -6; z < 6; z += 0.25) for (let x = -6; x < 6; x += 0.25) for (const k of ['burnt', 'frost', 'bloom', 'torn'] as const) o.push(m.at(x, z, k)); return o; };
 
 test('a mark is full in its middle, soft at its edge and nowhere past it, on no more squares than it covers', () => {
   const m = marks();
-  m.lay('burnt', disc(0, 0, 3), 1);
+  m.lay('burnt', disc(0, 0, 3), 1); whole(m);
   expect(m.at(0, 0, 'burnt')).toBeGreaterThan(0.95);
   expect(m.at(2.6, 0, 'burnt')).toBeGreaterThan(0.1); expect(m.at(2.6, 0, 'burnt')).toBeLessThan(0.5);
   expect(m.at(3.3, 0, 'burnt')).toBe(0);
@@ -20,17 +22,17 @@ test('a mark is full in its middle, soft at its edge and nowhere past it, on no 
 
 test('Life heals a burn, Fire thaws frost and burns flowers, Cold kills flowers', () => {
   const m = marks();
-  m.lay('burnt', disc(0, 0, 3), 1); m.lay('bloom', disc(0, 0, 3), 1);
+  m.lay('burnt', disc(0, 0, 3), 1); m.lay('bloom', disc(0, 0, 3), 1); whole(m);
   expect(m.at(0, 0, 'burnt')).toBe(0); expect(m.at(0, 0, 'bloom')).toBeGreaterThan(0.95);
-  m.lay('frost', disc(0, 0, 3), 1);
+  m.lay('frost', disc(0, 0, 3), 1); whole(m);
   expect(m.at(0, 0, 'bloom')).toBeLessThan(0.25);
-  m.lay('burnt', disc(0, 0, 3), 1);
+  m.lay('burnt', disc(0, 0, 3), 1); whole(m);
   expect(m.at(0, 0, 'frost')).toBe(0);
 });
 
 test('a mark stays while you are near and is gone once you have walked far off', () => {
   const m = marks();
-  m.lay('frost', disc(0, 0, 2), 1);
+  m.lay('frost', disc(0, 0, 2), 1); whole(m);
   m.sync(20, 0, 60); expect(m.at(0, 0, 'frost')).toBeGreaterThan(0.95);
   m.sync(KEPT + 10, 0, 120); m.sync(0, 0, 180);
   expect(m.at(0, 0, 'frost')).toBe(0); expect(m.covers(0, 0)).toBe(false);
@@ -38,13 +40,13 @@ test('a mark stays while you are near and is gone once you have walked far off',
 
 test('no mark is laid so far off that it would write over one in view', () => {
   const m = marks();
-  m.lay('burnt', disc(0, 0, 2), 1); m.lay('bloom', disc(96, 0, 2), 1);
+  m.lay('burnt', disc(0, 0, 2), 1); m.lay('bloom', disc(96, 0, 2), 1); whole(m);
   expect(m.at(0, 0, 'burnt')).toBeGreaterThan(0.95); expect(m.at(0, 0, 'bloom')).toBe(0);
 });
 
 test('water takes no mark', () => {
   const m = marks();
-  m.lay('burnt', disc(0, 0, 3), 1, undefined, (x) => x > 0);
+  m.lay('burnt', disc(0, 0, 3), 1, undefined, (x) => x > 0); whole(m);
   expect(m.at(-1, 0, 'burnt')).toBe(0); expect(m.at(1, 0, 'burnt')).toBeGreaterThan(0.9);
 });
 
@@ -53,6 +55,28 @@ test('a blow heard twice is one blow, and it is over after a few seconds', () =>
   m.blow('a', 0, 0, 4, 1, 1); m.blow('a', 0, 0, 4, 1, 1); m.blow('b', 2, 0, 4, 1, 1);
   m.sync(0, 0, 1.5); expect(hard()).toBe(2);
   m.sync(0, 0, 9); expect(hard()).toBe(0);
+});
+
+test('grass takes seconds to char, and mends and thaws as slowly', () => {
+  const m = marks(), run = (from: number, to: number): number[] => { const o: number[] = []; for (let t = from; t <= to + 1e-6; t += 1 / 60) { m.sync(0, 0, t); o.push(m.at(0, 0, 'burnt')); } return o; };
+  m.sync(0, 0, 10); m.lay('burnt', disc(0, 0, 3), 1);
+  const up = run(10, 14);
+  expect(up[30]).toBeLessThan(0.3); expect(up[60]).toBeGreaterThan(0.25); expect(up[90]).toBeLessThan(0.65); expect(up[up.length - 1]).toBeGreaterThan(0.95);
+  expect(Math.max(...up.map((v, i) => (i ? v - up[i - 1] : 0)))).toBeLessThan(0.06);
+  m.lay('bloom', disc(0, 0, 3), 1);
+  const down = run(14, 17);
+  expect(down[30]).toBeGreaterThan(0.5); expect(down[down.length - 1]).toBe(0);
+});
+
+test('a spray held on a spot burns it more the longer it stays', () => {
+  const after = (looks: number): number => { const m = marks(); for (let i = 0; i < looks; i++) m.lay('burnt', disc(0, 0, 3), 0.95, 0.5, undefined, 0.06); return whole(m).at(0, 0, 'burnt'); };
+  expect(after(4)).toBeCloseTo(0.24, 1); expect(after(10)).toBeCloseTo(0.6, 1); expect(after(40)).toBeCloseTo(0.95, 1);
+});
+
+test('a square taken over by another place forgets what it was on its way to', () => {
+  const m = marks();
+  m.lay('burnt', disc(0, 0, 2), 1); m.sync(96, 0, 0.2); m.lay('frost', disc(96, 0, 2), 1); whole(m);
+  expect(m.at(96, 0, 'burnt')).toBe(0); expect(m.at(96, 0, 'frost')).toBeGreaterThan(0.95);
 });
 
 test('a cone reaches ahead and to its sides, not behind', () => {
@@ -65,16 +89,17 @@ const burst = (look: number, amount: number): SimEvent => ({ kind: 'burst', x: 0
 const heard = (w: World, m: MarksFromSim, e: SimEvent, times = 1): void => {
   const t0 = w.clock[0];
   for (let i = 0; i <= 30; i++) for (let k = 0; k < times; k++) { w.clock[0] = t0 + i; w.events.length = 0; if (!i) w.events.push(e); m.afterStep(w); }
+  whole(m.marks);
 };
 const world = (): { w: World; m: MarksFromSim } => { const w = createWorld(7, 1, { room: 'sanctum', dummies: false }); w.terrain = createTerrain(w.def); w.terrain.water.fill(0); return { w, m: new MarksFromSim(marks(sceneX(0), sceneZ(0))) }; };
 
 test('a burst of Fire burns the ground as far as it reaches, and spreads there', () => {
   const { w, m } = world();
-  w.events.length = 0; w.events.push(burst(EL.fire, 4)); m.afterStep(w);
-  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.5);
+  w.events.length = 0; w.events.push(burst(EL.fire, 4)); m.afterStep(w); whole(m.marks);
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.4);
   expect(m.marks.at(sceneX(2.5), sceneZ(0), 'burnt')).toBe(0);
   heard(w, m, burst(EL.fire, 4));
-  expect(m.marks.at(sceneX(2.5), sceneZ(0), 'burnt')).toBeGreaterThan(0.6);
+  expect(m.marks.at(sceneX(2.5), sceneZ(0), 'burnt')).toBeGreaterThan(0.4);
   expect(m.marks.at(sceneX(4.2), sceneZ(0), 'burnt')).toBe(0);
 });
 
@@ -97,6 +122,7 @@ test('a healing spring mends the burnt ground it stands on', () => {
   heard(w, m, burst(EL.fire, 3));
   z.type[0] = ZONE.spring; z.x[0] = z.y[0] = 0; z.r[0] = 3; z.life[0] = 60;
   for (let i = 0; i < 40; i++) { w.clock[0]++; z.life[0]--; w.events.length = 0; m.afterStep(w); }
+  whole(m.marks);
   expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeLessThan(0.06); expect(m.marks.at(sceneX(0), sceneZ(0), 'bloom')).toBeGreaterThan(0.9);
 });
 
@@ -118,7 +144,7 @@ test('the same land begun again has no marks on it, and a short rewind keeps the
   const { w, m } = world();
   w.clock[0] = 1000; heard(w, m, burst(EL.fire, 3));
   w.clock[0] -= 12; w.events.length = 0; m.afterStep(w);
-  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.9);
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.75);
   w.clock[0] = 1; m.afterStep(w); m.marks.sync(sceneX(0), sceneZ(0), 0);
   expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBe(0);
 });

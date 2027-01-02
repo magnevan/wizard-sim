@@ -27,13 +27,14 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { BOX_VERT, DEPTH, FLOOR_GAS_RAMP, HASH, MARCH, NOISE_TEX } from './glsl';
 import type { SpellLights } from './lights';
 import { NOISE_U } from './noise-tex';
+import { takesMarks } from '../../world/spell-marks';
 
 /** Embers rising off a burning cell at once. */
 const EMBERS_PER_CELL = 2;
 /** Seconds a cell's char lingers after it goes out; seconds a lit cell takes to flare up. */
 const CHAR_LIFE = 3, GROW = 0.4;
-/** Seconds a lit cell's char takes to come in, after the ignition's flash. */
-const CHAR_IN = 0.7;
+/** Seconds a lit cell's char takes to come in, after the ignition's flash: on paving, and on open land, where the grass itself has to burn first (world/spell-marks.ts). */
+const CHAR_IN = 0.7, GRASS_IN = 3.5;
 /** How tall (u) the tongues stand where the patch burns hardest. */
 const FLAME_H = 0.95;
 /** The cells (u across) the licks and spits are dealt in: at most one tongue in each at a time. */
@@ -467,9 +468,9 @@ export class FireFloor {
   private ages = new THREE.DataTexture(new Float32Array(MAX_BURNING * 4), 64, 64, THREE.RGBAFormat, THREE.FloatType);
   /** Per grid cell: r how far it has flared up (0..1), g its char (1 while burning, fading after). */
   private char: THREE.DataTexture | null = null;
-  /** Sim time each burning cell was first seen lit, and each gone-out cell went out. */
+  /** Sim time each burning cell was first seen lit; when each gone-out cell went out, and how long it had burned. */
   private lit = new Map<number, number>();
-  private out = new Map<number, number>();
+  private out = new Map<number, [went: number, burned: number]>();
   /** The char texture is all zero (nothing to upload until a cell lights). */
   private blank = false;
   /** Seconds the most recently lit cell has burned (Infinity when none). */
@@ -579,7 +580,7 @@ export class FireFloor {
       A[i * 4] = t - t0;
       this.youngest = Math.min(this.youngest, t - t0);
     }
-    for (const [c, t0] of this.lit) if (!now.has(c)) { this.lit.delete(c); if (t0 <= t && g.localCell(c) >= 0) this.out.set(c, t); }
+    for (const [c, t0] of this.lit) if (!now.has(c)) { this.lit.delete(c); if (t0 <= t && g.localCell(c) >= 0) this.out.set(c, [t, t - t0]); }
     if (!this.lit.size && !this.out.size && this.blank) return null;
     this.blank = !this.lit.size && !this.out.size;
     px.fill(0);
@@ -592,7 +593,8 @@ export class FireFloor {
       x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
     };
     // the char comes in behind the ignition's flash, not with it
-    for (const [c, t0] of this.lit) mark(g.localCell(c), (t - t0) / GROW, Math.max(0, Math.min(1, (t - t0 - 0.06) / CHAR_IN)), 1 - (t - t0) / GROW);
+    const into = takesMarks() ? GRASS_IN : CHAR_IN, charred = (s: number) => Math.max(0, Math.min(1, (s - 0.06) / into));
+    for (const [c, t0] of this.lit) mark(g.localCell(c), (t - t0) / GROW, charred(t - t0), 1 - (t - t0) / GROW);
     // the smoke list: some of the cells dying (their last second) or gone out
     const S = this.smokeList.image.data as Float32Array, pick = (c: number) => (Math.imul(c, 2654435761) >>> 0) % 100 < 22;
     let sn = 0;
@@ -601,11 +603,11 @@ export class FireFloor {
       if (life >= 1 || !pick(g.worldCell(c))) continue;
       S[sn * 4] = c; S[sn * 4 + 1] = -life; S[sn * 4 + 2] = L[i * 4 + 3]; sn++;
     }
-    for (const [world, t1] of this.out) {
+    for (const [world, [t1, lit]] of this.out) {
       const c = g.localCell(world);
       const k = (t - t1) / CHAR_LIFE;
       if (c < 0 || k >= 1 || k < 0) { this.out.delete(world); continue; }
-      mark(c, 1, 1 - k);
+      mark(c, 1, charred(lit) * (1 - k));
       if (sn < SMOKE_CELLS && pick(world)) {
         S[sn * 4] = c; S[sn * 4 + 1] = t - t1; S[sn * 4 + 2] = g.heightAt(g.dims.x + ((c % gw) + 0.5) * g.dims.z, g.dims.y + (Math.floor(c / gw) + 0.5) * g.dims.z); sn++;
       }

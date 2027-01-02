@@ -6,32 +6,27 @@
  */
 import { STOPS, WAYS, markerOf, type FolkLine, type RoomDef, type World } from '@wizard-sim/sim';
 import { linesOf, type LandScene } from './land-map';
+import { villageNames } from './village-names';
 
 type Pt = readonly [number, number];
-/** u from a post that it is read at; u between two roads' points that are one crossing; u along a road that says which way it sets off; the turn (radians) between two of them that is one way still; places to a way, and ways to a post. */
-const READS = 5, MEETS = 13, SETS_OFF = 16, SAME = 0.6, PLACES = 2, MOST = 4;
+/** u from a post that it is read at; u between two roads' points that are one crossing; u along a road that says which way it sets off; the turn (radians) between two of them that is one way still; places to a way, and ways to a post; u from a village's middle that a post is at the way into it. */
+const READS = 5, MEETS = 13, SETS_OFF = 16, SAME = 0.6, PLACES = 2, MOST = 4, ENTERS = 45;
 /** The places a sign has, by stop, and what it calls them. */
 const CALLED: Readonly<Record<string, string>> = { town: 'the town', barrow: 'the old stones', oldstones: 'the old stones', bridge: 'the bridge', mine: 'the mine', fort: 'the fort', lake: 'the lake', doorkeepers: 'the old gate', hut: 'the farmhouse', farm: 'the farm' };
-const VILLAGES = ['calm', 'calm2', 'village', 'besieged', 'taken'] as const;
 /** What a way is called that leads to no place on this land. */
 const OUT = 'the road out';
 const dist = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-/** The places of this land that its signs name. Two villages are told apart by where they lie from each other, more of them by which is meant from there. */
-export function signPlaces(def: RoomDef): { at: Pt; name: string }[] {
-  const out: { at: Pt; name: string }[] = [], homes: Pt[] = [];
-  for (const id of VILLAGES) { const m = markerOf(def, id); if (m && homes.every((h) => dist(h, [m.x, m.y]) > 30)) homes.push([m.x, m.y]); }
-  homes.forEach((at) => {
-    const other = homes.length === 2 ? homes.find((h) => h !== at)! : undefined, dx = other ? at[0] - other[0] : 0, dy = other ? at[1] - other[1] : 0;
-    out.push({ at, name: !other ? (homes.length > 2 ? 'a village' : 'the village') : `the ${Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'east' : 'west') : dy > 0 ? 'south' : 'north'} village` });
-  });
+/** The places of this land that its signs name, the villages by their own names. */
+export function signPlaces(def: RoomDef, scene: LandScene): { at: Pt; name: string }[] {
+  const out: { at: Pt; name: string }[] = [...new Set(villageNames(def, scene).values())];
   for (const s of STOPS) { const m = CALLED[s.id] ? markerOf(def, s.at) : undefined; if (m) out.push({ at: [m.x, m.y], name: CALLED[s.id] }); }
   for (let n = 0, m = markerOf(def, 'onward-0'); m; m = markerOf(def, `onward-${++n}`)) out.push({ at: [m.x, m.y], name: OUT });
   return out;
 }
 
-/** What the post at `post` says, or '' where no road leads anywhere from it. */
-export function signWords(def: RoomDef, post: Pt): string {
+/** What the post at `post` says, or '' where no road leads anywhere from it. One at the way into a village says first which it is. */
+export function signWords(def: RoomDef, scene: LandScene, post: Pt): string {
   const { roads, tracks } = linesOf(def), at: Pt[] = [], next: [number, number][][] = [], line: number[] = [];
   const join = (a: number, b: number): void => { const d = dist(at[a], at[b]); next[a].push([b, d]); next[b].push([a, d]); };
   [...roads, ...tracks].forEach((pts, l) => pts.forEach((p, n) => { at.push(p); next.push([]); line.push(l); if (n) join(at.length - 2, at.length - 1); }));
@@ -51,8 +46,9 @@ export function signWords(def: RoomDef, post: Pt): string {
     left.delete(i);
     for (const [j, d] of next[i]) if (far[i] + d < far[j]) { far[j] = far[i] + d; by[j] = i; left.add(j); }
   }
+  const here = [...villageNames(def, scene).values()].find((v) => dist(v.at, post) < ENTERS);
   const ways: { a: number; places: { name: string; far: number }[] }[] = [];
-  for (const { name, at: p } of signPlaces(def).map((q) => ({ ...q, to: close(q.at) })).filter((q) => far[q.to] < Infinity && far[q.to] > SETS_OFF / 2).sort((a, b) => far[a.to] - far[b.to])) {
+  for (const { name, at: p } of signPlaces(def, scene).map((q) => ({ ...q, to: close(q.at) })).filter((q) => far[q.to] < Infinity && far[q.to] > SETS_OFF / 2 && q.name !== here?.name).sort((a, b) => far[a.to] - far[b.to])) {
     let i = close(p), first = i;
     const d = far[i];
     while (i !== from) { if (far[i] >= SETS_OFF || first === close(p)) first = i; i = by[i]; if (far[i] < SETS_OFF && far[first] >= SETS_OFF) break; }
@@ -60,13 +56,13 @@ export function signWords(def: RoomDef, post: Pt): string {
     if (!way) ways.push({ a, places: [{ name, far: d }] }); else if (name !== OUT && way.places[0].name === OUT) way.places = [{ name, far: d }]; else if (name !== OUT && way.places.length < PLACES && way.places.every((q) => q.name !== name)) way.places.push({ name, far: d });
   }
   const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);
-  return ways.slice(0, MOST).map(({ a, places }) => `${upper(WAYS[Math.round(((a / (Math.PI * 2) + 1) % 1) * 8) % 8])}, ${places.map((p) => p.name).join(' and ')}.`).join(' ');
+  return (here ? [`${here.name}.`] : []).concat(ways.slice(0, MOST).map(({ a, places }) => `${upper(WAYS[Math.round(((a / (Math.PI * 2) + 1) % 1) * 8) % 8])}, ${places.map((p) => p.name).join(' and ')}.`)).join(' ');
 }
 
 let read: { scene: LandScene; posts: { at: Pt; text: string }[] } | undefined;
 /** The posts of this land, with what each says. */
 export function postsOf(def: RoomDef, scene: LandScene): readonly { at: Pt; text: string }[] {
-  if (read?.scene !== scene) read = { scene, posts: scene.instances.filter((it) => it.p === 'dress.signpost').map((it) => { const at: Pt = [it.x - scene.size[0] / 2, it.y - scene.size[1] / 2]; return { at, text: signWords(def, at) }; }).filter((p) => p.text) };
+  if (read?.scene !== scene) read = { scene, posts: scene.instances.filter((it) => it.p === 'dress.signpost').map((it) => { const at: Pt = [it.x - scene.size[0] / 2, it.y - scene.size[1] / 2]; return { at, text: signWords(def, scene, at) }; }).filter((p) => p.text) };
   return read.posts;
 }
 /** The signpost that one of these seats stands by. */

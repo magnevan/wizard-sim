@@ -175,7 +175,7 @@ export { barnAlight, RICK, RICK_PHASE, rickAlight, rickBurnt, rickPhase } from '
 export { BARN, BARN_PHASE, barnBeaten, barnLurks, barnPhase, barnTold } from './barn';
 export { leadersBeaten, neighbourAt, NEIGHBOURS } from './neighbours';
 export { CHAIR, CHAIR_PHASE, chairNow, chairPhase, chairTold, chiefOf, type ChairNow } from './chair';
-export { FOLK_DOES, plainOver, taleEnded, taleOf, taleStage, WAYS, wayTo as wayBetween, type FolkLine } from './folk';
+export { FOLK_DOES, plainOver, taleEnded, taleOf, taleStage, VILLAGES, WAYS, wayTo as wayBetween, type FolkLine } from './folk';
 export { HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf } from './villagers';
 export { BYSTANDERS, CROWDS, CROWD_PHASE, ARVID, ESKIL, VIDAR_FOLK, RAGNA, SUN_PRIEST, FOLK, crowdDone, crowdOwes, plainTeller, crowdLooks, crowdThings, isCrowded, opensNow, type CrowdThing } from './bystanders';
 export { TOWNSFOLK } from './townsfolk';

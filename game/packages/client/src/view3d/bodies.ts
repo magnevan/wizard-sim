@@ -198,6 +198,8 @@ export class Bodies3D {
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
+  /** Call after each step played again by a rollback: a death it brings that wasn't shown gets its fall (onFall leaves out the ones that were). */
+  replayStep(real: World): void { this.track.replayStep(real); }
 
   /**
    * Poses and places every body for this frame. `alpha` is how far toward the next step, `now` real time (ms),

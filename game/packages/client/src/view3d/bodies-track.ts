@@ -277,6 +277,16 @@ export class BodyTrack {
     return { lean: (heavy ? 0.32 : 0.2) * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
 
+  /** A step played again after a friend's late input: only its deaths are taken, so that whoever dies by that input falls too. */
+  replayStep(w: World): void {
+    const t = this.epoch + w.clock[0] / 60; // (not simTime, which takes a tick going back for a new match)
+    for (const e of w.events) {
+      if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0 && !e.dot) this.struckAt[e.who] = e.tick;
+      if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
+    }
+    this.sendFalls(w);
+  }
+
   shieldBurst(i: number): boolean { return this.burst[i] > 0; }
 
   afterStep(w: World): void {

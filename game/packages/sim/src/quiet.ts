@@ -26,13 +26,13 @@ import { possessed } from './possess';
 import { quarryFought } from './quarry';
 import { townFights } from './townsfolk';
 import { fightClose } from './trip';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, PHASE_ENC, SURF, alive, type World } from './world';
+import { firstFoe, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE_ENC, SURF, alive, type World } from './world';
 import { YF_PHASE, yardFirePhase } from './yard-fire';
 
 /** Is a living enemy within QUIET.near u of (x, y)? One that only stands there to be hit, and fights nobody, doesn't count. */
 function enemyNear(w: World, x: number, y: number): boolean {
   const b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.enemy && alive(w, i) && !drillBody(b.arch[i]) && !standsBy(b.arch[i]) && len(b.x[i] - x, b.y[i] - y) < QUIET.near) return true;
   }
   return false;

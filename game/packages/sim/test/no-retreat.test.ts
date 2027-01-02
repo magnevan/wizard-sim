@@ -213,7 +213,7 @@ describe('the necromancer at the stones', () => {
     expect(left = dead(w).length).toBe(1);
     const away = (secs: number, chased: boolean): void => still(w, 60 * secs, () => { whole(w); stand(w, mid.x - 46, mid.y); if (chased) { w.bodies.x[dead(w)[0]] = mid.x - 40; w.bodies.y[dead(w)[0]] = mid.y; } });
     away(14, true); expect(dead(w).length).toBe(left); // (one of them is still after you)
-    w.bodies.x[dead(w)[0]] = mid.x; away(11, false);
+    w.bodies.x[dead(w)[0]] = mid.x + 12; away(11, false); // (too far behind to catch up in that time)
     expect(dead(w).length).toBeGreaterThan(left);
   });
   it('is the whole round again once everybody has gone, with friends too: the wounded mend, and the last round comes back', () => {

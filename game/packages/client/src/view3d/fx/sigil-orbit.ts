@@ -1,5 +1,5 @@
 /** Sigil's orbitals and motes. Only strikes outlive their sim state. */
-import { DEVICE, EL, EV, MAX_DEVICES, MAX_SEATS, STRUCT, workAdd, type World } from '@wizard-sim/sim';
+import { DEVICE, EL, EV, MAX_DEVICES, MAX_SEATS, STRUCT, workAdd, type World, inSeat } from '@wizard-sim/sim';
 import { orbitKnobs as K } from './knobs3d';
 import { devicePayload, steamCore } from './device-events';
 import type { Batch, RGB } from './standins-batch';
@@ -310,7 +310,7 @@ export class SigilOrbit {
     workAdd('sigil.orbit', heads);
     for (let i = 0; i < MAX_SEATS; i++) {
       const n = w.seats.motes[i];
-      if (!n || !w.seats.active[i] || !w.bodies.kind[i]) continue;
+      if (!n || !inSeat(w, i) || !w.bodies.kind[i]) continue;
       const [x, z] = at(i),
         h = B.ground(x, z) + 1.85,
         a = t * 1.8;

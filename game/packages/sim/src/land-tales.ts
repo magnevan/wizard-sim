@@ -116,7 +116,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
     before: {
       calm: {
         first: [[{ by: A, text: "They haven't come here yet. We've hidden everything.", secs: 3.8 }, { by: O, text: "Morten told us where. He's been so helpful.", secs: 3.4 }]],
-        tells: [{ stop: 'village', say: { by: A, text: "They're down in the next village, {way} of here. They've moved in, near enough.", secs: 4.8 } }],
+        tells: [{ stop: 'village', say: { by: A, text: "They're down in {village}, {way} of here. They've moved in, near enough.", secs: 4.8 } }],
         words: ["It's in the well. I'm not telling you what's in the well.", 'Morten says under the hay is best. He was very particular about it.', "They take the hats, too. Who takes a hat?", "Somebody must be telling them. I can't think who."],
       },
       calm2: {

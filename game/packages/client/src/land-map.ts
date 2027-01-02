@@ -6,9 +6,10 @@
  */
 import { TIER_CHARS } from './art/heights';
 import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, crowdOwes, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, plainOver, plainTeller, taleEnded, taleOf, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type StopNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { villageNames } from './village-names';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
-export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
+export interface LandScene { size: readonly number[]; /** What kind of country it is (land-look.ts). */ land?: string; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
 type Pt = readonly [number, number];
 
 /** Is this a road with a map to draw? */
@@ -194,8 +195,10 @@ const HOUSES: readonly string[] = ['village', 'besieged', 'taken'];
 /** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten, or gone by themselves once the land's story was over), or a place. */
 export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'left' | 'start' | 'merchant' | 'camp' | 'find' | 'home' | 'ox' | 'bell'; told?: boolean }
 const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);
+/** A village's own name in place of "the village" in what the map calls it; one at peace says so. */
+const named = (w: World, scene: LandScene | undefined, id: string, name: string): string => { const own = scene && villageNames(w.def, scene).get(id)?.name; return own ? name.replace(/^the (\w+ )?village/, (_, kind) => own + (kind ? ' (quiet)' : '')) : name; };
 /** What there is on the road now, all of it (no fog of war yet: a testing aid). */
-export function placesOn(w: World): PlaceOn[] {
+export function placesOn(w: World, scene?: LandScene): PlaceOn[] {
   const out: PlaceOn[] = [], shop = markerOf(w.def, 'merchant'), fire = nightFire(w), [x, y] = run(w.def, 'way')[0] ?? w.def.starts[0];
   out.push({ key: 'start', x, y, name: 'Start', is: 'start' });
   // (the barn is on it from the moment Morten has told of it)
@@ -210,7 +213,7 @@ export function placesOn(w: World): PlaceOn[] {
   const freed = (s: StopNow): boolean => gone(s) && HOUSES.includes(s.id);
   // (once the stag has its antlers the town is where the night goes on)
   // (and whoever begins a land's story is on it until they have begun)
-  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home || s.k === thanks, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id) + (gone(s) && !freed(s) ? ' (gone)' : ''), is: gone(s) && !freed(s) ? 'left' : freed(s) || s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home || s.k === thanks, x: s.x, y: s.y, name: upper(named(w, scene, s.id, (s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id)) + (gone(s) && !freed(s) ? ' (gone)' : ''), is: gone(s) && !freed(s) ? 'left' : freed(s) || s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
   // (nobody is at the log fence on the road home until the bell is in a wizard's hands: a mark there sent players to an empty fence)
   if (w.furrow && !bellTaken(w)) { const n = out.findIndex((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'roadhome')}`); if (n >= 0) out.splice(n, 1); }
   // (the farm is a home and nobody waits there; with the bell in hand it is ringed)

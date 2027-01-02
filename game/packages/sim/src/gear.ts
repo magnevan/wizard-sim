@@ -11,7 +11,7 @@ import { fighting } from './fighting';
 import { len } from './geom';
 import { conjureGuard } from './guards';
 import { AIM_UNIT, BTN, CAMP_PRESS, type PlayerInput } from './input';
-import { GUARD, KIND, MAX_BODIES, MAX_SEATS, MISSILE, PHASE, loseWeapon, type World } from './world';
+import { firstFoe, GUARD, KIND, MAX_BODIES, MAX_SEATS, MISSILE, PHASE, loseWeapon, type World } from './world';
 
 /** The weapons by their elements, in the order a choice counts them: sword, maul, spear, bow, whip. */
 export const ARM_ELS: readonly number[] = [EL.fire, EL.earth, EL.cold, EL.ice, EL.lightning];
@@ -120,7 +120,7 @@ export function blinkedIn(w: World, i: number, paid: number): void {
   const b = w.bodies, s = w.seats;
   if (!carries(w) || s.weapon[i] !== EL.fire || !FRONT.chain) return;
   const near = blowOf(blowKey(EL.fire)).reach + FRONT.step;
-  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+  for (let j = firstFoe(w); j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || b.team[j] === b.team[i] || len(b.x[j] - b.x[i], b.y[j] - b.y[i]) - b.r[j] > near) continue;
     s.linkT[i] = CHAINED + T(LOADOUT.blinkHit);
     w.gear!.back[i] = Math.max(0, paid) * LOADOUT.blinkGives; w.gear!.backT[i] = w.clock[0] + T(LOADOUT.blinkHit + 0.6);

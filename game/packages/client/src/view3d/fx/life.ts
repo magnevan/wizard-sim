@@ -26,7 +26,7 @@ import { FIRST_TURRET } from './turret';
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { burstLineHalf, EL, MAX_SEATS, N_EL, PHASE, SHAPES, placeReach, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, N_EL, PHASE, SHAPES, placeReach, sinking, specOf, type SpellSpec, type World, inSeat } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import { AirPaths } from './air-path';
@@ -284,7 +284,7 @@ function lifeBeams(w: World, devices = true): LifeChannel[] {
     out.push({ slot, n, age, x, y, ex, ey, hit: reach < SHAPES.beamRange - 0.05, spray, extras });
   }
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.phase[i] !== PHASE.channel) continue;
+    if (!inSeat(w, i) || s.phase[i] !== PHASE.channel) continue;
     const spec = specOf(w, i), age = s.chanTicks[i] / 60;
     one(i * 2, spec, age, b.x[i], b.y[i], s.chanEndX[i], s.chanEndY[i]);
   }
@@ -301,7 +301,7 @@ export function healingSprays(w: World, devices = true): SprayIn[] {
     const { half, range, rb } = sprayDrop(Math.max(1, Math.min(5, spec.sizeN || 1)));
     out.push({ seat, kind: 'life', age, heat: 0, n: Math.max(1, Math.min(5, spec.power)), half, range, rb, reach: Math.min(range, Math.hypot(ex - x, ez - z)), x, z, ang: Math.atan2(ez - z, ex - x) });
   };
-  for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.channel && s.chanTicks[i]) add(i, specOf(w, i), s.chanTicks[i] / 60, w.bodies.x[i], w.bodies.y[i], s.chanEndX[i], s.chanEndY[i]);
+  for (let i = 0; i < MAX_SEATS; i++) if (inSeat(w, i) && s.phase[i] === PHASE.channel && s.chanTicks[i]) add(i, specOf(w, i), s.chanTicks[i] / 60, w.bodies.x[i], w.bodies.y[i], s.chanEndX[i], s.chanEndY[i]);
   if (devices) for (const c of otherChannels(w)) add(c.slot, c.spec, c.age, c.x, c.y, c.ex, c.ey);
   return out;
 }
@@ -540,7 +540,7 @@ export class LifeFx {
     }
     for (const key of [...this.ringRunes.keys()]) if (!this.rings.recs.some((r) => ringKey(r) === key)) this.ringRunes.delete(key);
     for (const e of w.events) {
-      if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
+      if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
         // the Healing tremor: small Healing rings sprouting one after another along Earth's line, out to its reach
         const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, L = e.amount ?? Math.hypot(dx, dy), d = Math.hypot(dx, dy) || 1;
         const line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len: L, time: Math.min(TREMOR.most, L * TREMOR.delay), half: burstLineHalf(w, e.who, specOf(w, e.who)) };
@@ -550,20 +550,20 @@ export class LifeFx {
           this.bursts.push({ rec: { tick: tick + Math.round((s / L) * line.time * 60), cast: tick, line, who: e.who, x, y, r: Math.max(TREMOR.r, line.half * 0.75), seed: (tick + q * 13) % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes });
         }
       }
-      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
+      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {
         // a healing missile or shard landing: the Healing ring at its burst's radius, where it landed
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y, r: Math.max(1, e.amount ?? 1.5), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
-      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
+      if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && isLifePalm(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the palm: the sim's cone (effects.ts 'palm'), from the caster toward the event's mark, which is half its reach away
         const bx = w.bodies.x[e.who], by = w.bodies.y[e.who], face = Math.atan2(e.y - by, e.x - bx);
         this.bursts.push({ rec: { tick, who: e.who, x: bx, y: by, r: 2 * (e.amount ?? 1.5), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face, half: (e.half ?? 0.08) * Math.PI * 2, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
-      if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
+      if (e.kind === 'zap' && e.x2 === e.x && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && isLifeStrike(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.who === e.who)) {
         // the healing bolt's foot: a small Healing ring where it lands (the bolt itself is lightning.ts's, in Life's arc look)
         this.bursts.push({ rec: { tick, who: e.who, x: e.x, y: e.y2 ?? e.y, r: placeReach(specOf(w, e.who)), seed: tick % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes: Array.from(specOf(w, e.who)?.counts ?? []) });
       }
-      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
+      if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who) && isLifeSelf(specOf(w, e.who)) && !this.selfs.some((s) => s.tick === tick && s.who === e.who)) this.selfs.push({ tick, who: e.who });
       if (e.kind === 'heal' && e.look === EL.life && e.who >= 0) this.healedAt.set(e.who, tick);
     }
     const z = w.zones;
@@ -659,7 +659,7 @@ export class LifeFx {
     // a healing missile being wound up: its seed growing at the staff (the Earth rock's charge, in Life's look)
     const s = w.seats;
     for (let i = 0; i < MAX_SEATS && n < MAX_SEEDS; i++) {
-      if (!s.active[i] || s.phase[i] !== PHASE.charge || !isLifeCharge(specOf(w, i))) continue;
+      if (!inSeat(w, i) || s.phase[i] !== PHASE.charge || !isLifeCharge(specOf(w, i))) continue;
       const a = Math.atan2(s.aimY[i], s.aimX[i]), k = Math.min(1, s.chanTicks[i] / 60), x = w.bodies.x[i] + Math.cos(a) * 0.7, y = w.bodies.y[i] + Math.sin(a) * 0.7;
       const [share, e1] = channelExtras(specOf(w, i).counts);
       this.MU.uMp.value[n].set(x, this.heightAt(x, y) + SEED_H + 0.1, y, 0.12 + 0.25 * k);

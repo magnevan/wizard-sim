@@ -130,19 +130,19 @@ describe('the people of the shadow town', () => {
     expect(who.length).toBeGreaterThan(2);
   });
 
-  it('call you into the light, say what lights a lamp, count the lamps with you and thank you', () => {
-    const w = room(1), m = markerOf(w.def, 'town')!, said: string[] = [];
-    const wait = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = m.x; w.bodies.y[0] = m.y; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); const l = folkLine(w, [0]); if (l && said[said.length - 1] !== l.text) said.push(l.text); } };
-    const light = (n: number): void => { w.trip!.lamps[n] = 1; };
-    wait(12);
-    expect(said).toEqual([TOWNSFOLK.come.text, TOWNSFOLK.lamps.text]);
-    light(2); wait(4); light(3); wait(4);
-    expect(said.slice(2)).toEqual([TOWNSFOLK.one.text.replace('{n}', 'Two'), TOWNSFOLK.last.text]);
-    wait(32);
-    expect(said.at(-1)).toBe(TOWNSFOLK.stuck.text);
+  it('call you into the light, are afraid without explaining anything, and thank you', () => {
+    const w = room(1), m = markerOf(w.def, 'town')!, said: string[] = [], b = w.bodies;
+    const wait = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { b.hp[0] = b.maxHp[0]; b.x[0] = m.x; b.y[0] = m.y; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); const l = folkLine(w, [0]); if (l && said[said.length - 1] !== l.text) said.push(l.text); } };
+    const beaten = (): void => { for (const i of b.kind.keys()) if (b.kind[i] === KIND.enemy && [ARCH.shade, ARCH.follower, ARCH.tallShade].includes(b.arch[i] as never)) b.hp[i] = 0; };
+    wait(13);
+    expect(said).toEqual([TOWNSFOLK.come.text, TOWNSFOLK.feet.text, TOWNSFOLK.lamps.text]);
+    w.trip!.lamps[2] = 1; wait(4); w.trip!.lamps[2] = 0; wait(4);
+    expect(said.slice(3)).toEqual([TOWNSFOLK.burns.text, TOWNSFOLK.out.text]);
+    beaten(); wait(6); beaten(); wait(6);
+    expect(said.slice(5)).toEqual([TOWNSFOLK.steps.text, TOWNSFOLK.tall.text]);
     const had = packHas(w, 'provisions');
-    light(4); wait(12);
-    expect(said.slice(-2)).toEqual(TOWNSFOLK.won.map((l) => l.text));
+    beaten(); wait(12);
+    expect(said.slice(7)).toEqual(TOWNSFOLK.won.map((l) => l.text));
     expect(packHas(w, 'provisions')).toBe(had + 2);
     // (not on the screen of a friend who is somewhere else)
     w.bodies.x[1] = m.x + 200; w.bodies.y[1] = m.y; w.folk!.cues[0] = 1;

@@ -36,7 +36,7 @@ import { waterMesh } from './kit-water';
 import { archWall, bridgeWall, isBridge, wetSpans } from './kit-bridge';
 import { still } from './relief-map';
 import type { Current } from '@wizard-sim/sim';
-import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
+import { easeShores, riverBanks, riverGravel, plantsOf, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
@@ -472,6 +472,8 @@ const VARY = new Set(['meadow']);
 const NATURAL: Record<string, Nature> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
+/** One of the kit's painted sheets, once it is in. The kit keeps it. */
+export const kitSheet = (name: string): THREE.Texture | null => RAW[name] ?? null;
 async function loadTextures() {
   const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls).filter(([p]) => !p.endsWith('/wild-plants.png'));   // (wild-plants.ts loads its own)
   coming += texs.length;
@@ -1389,7 +1391,7 @@ function piece(it: Inst): THREE.Group | null {
     box(g, MAT.dark, -Math.min(w, 1.4) / 2, Math.min(w, 1.4) / 2, y + P, y + P + Math.min(H * 0.4, yOf(2.6)), d / 2 - 0.05, d / 2 + 0.02);   // a door: its front
     return g;
   }
-  if (cls === 'dress') return dressPiece(it, kind);
+  if (cls === 'dress') return kind === 'reeds' || kind === 'sedge' ? new THREE.Group() : dressPiece(it, kind);   // (those are drawn with the river's plants: plantsOf)
   if (cls === 'vine') return vinePiece(it);
   if (cls === 'arch') return archThrough(it);
   if (cls === 'vignette') {
@@ -3459,6 +3461,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       root.add(still(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water')));
     }
   }));
+  for (const m of waterPlants(plantsOf(data.instances))) root.add(tag(m, 'foliage'));
   console.info(`[kit-lip] ${lip.stations} stations on ${tops.runs.length} cliff tops, ${lip.tris} triangles in ${lip.geos.size} lawns' floors, ${lip.tufts.length} tufts, in ${Math.round(performance.now() - tLip)} ms`);
   FINDINGS = sceneFindings(data);   // (finds the ramps' hugs and rails first: findRampHugs)
   // the retaining walls' plain runs, each one wall of the building system (kit-masonry.ts)

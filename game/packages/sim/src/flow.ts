@@ -151,7 +151,7 @@ export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef,
   const rows = def.terrain!, gw = rows[0].length, gh = rows.length, nx = Math.ceil(gw / 2), ny = Math.ceil(gh / 2), body = new Int16Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     let wet = 0, tier = 0;
-    for (let q = 0; q < 4; q++) { const x = i * 2 + (q & 1), y = j * 2 + (q >> 1); if (y < gh && rows[y][x] === '~') { wet++; tier = Math.max(0, TIERS.indexOf(def.height?.rows[y][x] ?? '0')); } }
+    for (let q = 0; q < 4; q++) { const x = i * 2 + (q & 1), y = j * 2 + (q >> 1); if (y < gh && (rows[y][x] === '~' || rows[y][x] === '=')) { wet++; tier = Math.max(0, TIERS.indexOf(def.height?.rows[y][x] ?? '0')); } }
     if (wet > 1) body[j * nx + i] = tier + 1;
   }
   // a bridge's deck: what lies between two rails side by side with water beyond each

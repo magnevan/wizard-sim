@@ -13,7 +13,7 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes, isBellPlace,
-  guardDown,
+  guardDown, rivalTier,
 } from '@wizard-sim/sim';
 import { CHIEF_MODEL } from './chair';
 import { LANDLORD_MODEL } from './lord-moves';
@@ -25,6 +25,7 @@ import { comboNext } from '../art/live-pose';
 import { thawOf } from '../art/thaw';
 import { attackK, hitT } from '../art/enemy-attacks';
 import { HURT_S, riseLead, riseTail } from '../art/live-pose';
+import { TEAMS } from '../art/px';
 import { packInlay } from '../art/inlay';
 import { extrasOf } from '../art/accent';
 import { HitStops, hefty } from './hitstop';
@@ -40,6 +41,7 @@ import { isDoor } from './oath';
 import { LOOKS } from './oath-people';
 import { BELL_BODY, bellBody } from './bell-people';
 import { BOAR, boarMove, isBoar } from './boar-moves';
+import { GANG_MODELS } from './gang';
 import { HIGHWAYMAN_MODEL } from './highwayman-moves';
 import { PIKE_MODEL } from './pike-moves';
 
@@ -88,6 +90,7 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.wizard) return 'wizard';
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
+  if (a === ARCH.rival) return 'wizard';
   if (a === ARCH.sergeant) return 'brute'; // in the yard or, on your side, at the battery
   if (chiefOf(w) === i) return 'brute';
   if ((k === KIND.ally && a !== ARCH.bellTroll) || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
@@ -104,7 +107,7 @@ export function rigOf(w: World, i: number): RigKind {
  */
 export function modelOf(s: RigState): string | null {
   if (s.slug) return s.slug;
-  if (s.kind === 'wizard') return s.pal < 4 ? 'wizard' : null;
+  if (s.kind === 'wizard') return 'wizard';
   if (s.kind === 'archer') return 'archer';
   if (s.kind === 'soldier') return s.variant === 1 ? 'guard' : null;
   if (s.kind === 'brute') return s.variant === 1 ? 'sergeant' : 'chieftain';
@@ -117,6 +120,8 @@ export function modelOf(s: RigState): string | null {
 
 /** The goblins with torches (torchbearers.ts), and how much smaller than a goblin they are. */
 export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
+/** How tall an enemy wizard is beside you: an apprentice, a wizard, a master. */
+const RIVAL_SIZE = [0.92, 1.04, 1.12];
 /** The goblins who hold magic (enemy-magic.ts), and how much bigger they are. */
 export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
@@ -125,7 +130,7 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.warlord]: WAR_MODELS.lord, [ARCH.vidar]: CLASS_MODELS.vidar, [ARCH.pupil]: CLASS_MODELS.pupil, [ARCH.reader]: WAR_MODELS.reader, [ARCH.sunpriest]: SUN_MODELS.priest, [ARCH.bucketer]: 'raider-hooded~bucket', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.bellTroll]: BELL_BODY.troll.model, [ARCH.bellCook]: BELL_BODY.cook.model, [ARCH.bellLid]: BELL_BODY.lid.model,
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
-  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, ...GANG_MODELS, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
 /** The models whoever is of that kind can be drawn with (modelOf), to fetch them before the first one comes: till then they stand there as grey shapes. */
 export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);
@@ -133,7 +138,7 @@ const RAIDERS = ['raider-hooded', 'raider-goggles'] as const;
 const WARBAND: Readonly<Partial<Record<number, readonly string[]>>> = {
   [ARCH.swarmer]: RAIDERS, [ARCH.shade]: RAIDERS, [ARCH.follower]: RAIDERS, [ARCH.tallShade]: RAIDERS, // (a shade is smoke on a goblin's bones)
   [ARCH.caster]: ['archer'], [ARCH.brute]: ['chieftain'], [ARCH.shieldbearer]: ['shieldbearer'], [ARCH.grabber]: ['hooker'],
-  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model],
+  [ARCH.shaman]: [SHAMAN.model], [ARCH.torchbearer]: [TORCHBEARER.model], [ARCH.rival]: ['wizard'],
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);
@@ -517,7 +522,7 @@ export class BodyTrack {
     const led = s.guard ? formOf(w.seats.guardEls, i) : 0;
     s.guardInlay = led ? packInlay(led, extrasOf(w.seats.guardEls, i, led)) : 0;
     s.block = s.guard ? w.seats.guardT[i] : 0;
-    if (kind === 'wizard') s.pal = i % 4;
+    if (kind === 'wizard') { const tier = rivalTier(w, i); s.pal = tier < 0 ? i % 4 : TEAMS.length; if (tier >= 0) s.size = RIVAL_SIZE[tier]; }
     else if (arch === ARCH.sergeant) s.variant = 1;
     else if (arch === ARCH.soldier) s.variant = 1; // an ally soldier wears the academy guard's model (the yard's sparring soldiers have none yet)
     else if (b.kind[i] === KIND.enemy || b.kind[i] === KIND.none) {

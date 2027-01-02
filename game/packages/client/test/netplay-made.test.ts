@@ -1,6 +1,6 @@
 /** The game master's fights with friends: the whole fight goes along to the hall's great door, into the match, and to somebody who comes back. */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, aimWord, challengeNow, checkpointOf, createWorld, fightBehind, fightFlaws, hashWorld, inLobby, loadRoom, quantize, readMade, stepAt, turnBook, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
+import { CHALLENGES, KIND, NO_INPUT, aimWord, challengeNow, checkpointOf, createWorld, fightBehind, fightFlaws, hashWorld, inLobby, loadRoom, quantize, readMade, stepAt, turnBook, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
 import { subscribe, type Bus } from '../src/net/bus';
 import type { NetPlay } from '../src/net/netplay';
 import type { RatingSaid } from '../src/net/peer-msg';
@@ -131,6 +131,6 @@ describe('a made fight with a friend', () => {
     const { a, b, frames } = await hall(), f = CHALLENGES[3], [press0, say, word] = turnBook(f);
     frames([a, b], 20); b.next = { ...NO_INPUT, press0, press1: say + 1, ...aimWord(word) }; frames([a, b], 900, toDoor, () => !inLobby(a.w) && !inLobby(b.w));
     expect([a, b].map((p) => challengeNow(p.w)?.fight)).toEqual([f, f]); frames([a, b], 40);
-    expect(a.w.bodies.kind.slice(MAX_SEATS).filter((k) => k === KIND.enemy).length).toBeGreaterThan(0); expect(typeof hashWorld(a.w)).toBe('number');
+    expect(a.w.bodies.kind.filter((k) => k === KIND.enemy).length).toBeGreaterThan(0); expect(typeof hashWorld(a.w)).toBe('number');
   });
 });

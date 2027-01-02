@@ -1,6 +1,8 @@
 /** The people of a village somebody has taken, and the cult's captives (bystanders.ts): from the square they crouch in to their day after it. */
 import { describe, expect, it } from 'vitest';
 import { applyCheat, ARCH, clearWay, crowdLooks, crowdThings, CROWDS, FOLK, FOLK_DOES, folkDoes, folkLine, hashWorld, KIND, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, toldOf, type Room, type World } from '../src';
+import { placesIn } from '../src/folk';
+import { TALES } from '../src/land-tales';
 import { spawnEnemy } from '../src/spawn';
 import { weaponBlow } from '../src/blows';
 import { registerRoom, ROOMS } from '../src/world';
@@ -28,6 +30,13 @@ function reached(id: string): World | undefined {
 const beat = (w: World, id: string, within = 45): void => { const m = midOf(w, id); for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && Math.hypot(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < within) w.bodies.hp[i] = 0; };
 
 describe('the people of a place somebody has taken', () => {
+  it('leave nothing open in what they say but the names of villages', () => {
+    const w = room(1, undefined, 3, 'trip3'), at = STOPS.find((s) => s.id === 'village')!, texts: string[] = [], find = (v: unknown): void => { if (typeof v === 'string') texts.push(v); else if (v && typeof v === 'object') Object.values(v).forEach(find); };
+    find(CROWDS); find(TALES);
+    expect(texts.filter((t) => t.includes('{')).map((t) => placesIn(w, t.replace(/\{way(:[\w-]+)?\}/g, 'east'), 'calm', at)).filter((t) => /\{(?!village:(calm|village|taken)\})/.test(t))).toEqual([]);
+    expect(placesIn(w, 'Look out for {place}.', 'calm', STOPS.find((s) => s.id === 'besieged'))).toBe('Look out for {village:besieged} and the dead.');
+    expect(placesIn(w, 'She lives {there}.', 'taken', undefined)).toBe('She lives down the road.');
+  });
   it('captives find their way round what stands about, from wherever they were left', () => {
     const lost: string[] = [];
     for (const seed of LANDS) {

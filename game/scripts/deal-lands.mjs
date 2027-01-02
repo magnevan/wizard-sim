@@ -28,6 +28,7 @@ import { STORIES } from '../../tools/wilds/roads.mjs';
 import { Terrain, land } from '../../tools/wilds/route.mjs';
 import { pack, settle } from '../../tools/wilds/settle.mjs';
 import { lookFaults } from './land-looks.mjs';
+import { stopFaults } from './land-stops.mjs';
 import { sceneRoom } from '../packages/content/src/scene-room.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), REPO = join(GAME, '..'), OUT = join(GAME, 'packages/client/public/lands');
@@ -64,7 +65,7 @@ const run = (cmd, args, cwd) => new Promise((done) => {
 });
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
-/** One land from its seed: what it is about, or why it was thrown away. `step`: called as each step of it begins. `sim` has the game's own rules (worker). */
+/** One land from its seed: what it is about, or why it was thrown away. `step`: called as each step of it begins. `sim` has the game's own rules (worker), and `sim.ground` a room's walls as they stop whoever wades. */
 async function deal(id, story, told, sim, step) {
   const files = { scene: join(REPO, `tools/kit/scenes/${id}.scene.json`), kit: join(GAME, `packages/client/src/world/kit-${id}.json`), room: join(GAME, `content/generated/rooms/${id}.room.json`), stones: join(GAME, `content/generated/layouts/${id}-stones.json`) };
   try {
@@ -80,7 +81,7 @@ async function deal(id, story, told, sim, step) {
     const tried = sim(room, step);
     if (tried.no) return tried;
     step();
-    const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
+    const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = [...lookFaults({ room, kit }), ...(isWide(id) ? stopFaults({ room, kit }, sim.ground(room)) : [])][0];
     if (odd) return { no: odd };
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
     // (years of weather on it: 15 s, a wide one 40. A land plays without)
@@ -95,6 +96,7 @@ async function worker() {
   const { createServer } = await import('vite');
   const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
+  const { createTerrain } = await server.ssrLoadModule('/packages/sim/src/terrain.ts');
   const { inBell, inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts'), { playBell } = await server.ssrLoadModule('/packages/sim/test/bell-land-walk.ts');
   // (`named`: a land somebody asked for by its id is played by one wizard alone as well, and all of it: a few minutes each)
   const sim = (def, step, named, played = false) => {
@@ -116,7 +118,7 @@ async function worker() {
     if (!ask) { await server.close(); process.exit(0); }
     const { id = ask.check, story, told, named } = ask, step = () => process.send({ step: id });
     if (ask.check) { let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room, () => {}, false, true); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
-    process.send({ id, story, ...(await deal(id, story, told, (def, on) => sim(def, on, named), step).catch((e) => ({ no: String(e.message ?? e) }))) });
+    process.send({ id, story, ...(await deal(id, story, told, Object.assign((def, on) => sim(def, on, named), { ground: (def) => createTerrain(def, true) }), step).catch((e) => ({ no: String(e.message ?? e) }))) });
   });
   process.send({ ready: true });
 }

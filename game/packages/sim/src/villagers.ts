@@ -13,7 +13,7 @@ import { T } from './config';
 import type { Deeds } from './deeds';
 import { neighbourDoes } from './neighbours';
 import { crowdDoes, crowdForgets, crowdLine, crowdHad, crowdKept, crowdTalks, crowdTold, isCrowded, CROWD_SLOTS, tickCrowds } from './bystanders';
-import { faceTo, FOLK_DOES, marker, nearest, pointTo, trouble, wayTo, type FolkLine, type Pt, type Road, type Saying } from './folk';
+import { faceTo, FOLK_DOES, marker, nearest, placesIn, pointTo, trouble, wayTo, type FolkLine, type Pt, type Road, type Saying } from './folk';
 import { len } from './geom';
 import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
@@ -98,7 +98,7 @@ export const HOMES: Readonly<Record<string, Home>> = {
     ],
     tells: [
       { stop: 'barrow', say: { by: HE, text: "Somebody's at the old stones, {way} of here, calling them out of the ground.", secs: 5, does: D.points }, word: { by: HE, text: 'The old stones are {way} of here.', secs: 3, does: D.points } },
-      { stop: 'besieged', say: { by: HE, text: 'The rest went {way}, to the village. There was somebody leading them.', secs: 5, does: D.points }, word: { by: HE, text: 'The village is {way} of here.', secs: 3, does: D.points } },
+      { stop: 'besieged', say: { by: HE, text: 'The rest went {way}, to {village}. There was somebody leading them.', secs: 5, does: D.points }, word: { by: HE, text: '{village} is {way} of here.', secs: 3, does: D.points } },
       { stop: 'diggers', say: { by: HE, text: "Goblins are digging up the graves, {way} of here. Nothing stays down since.", secs: 5, does: D.points }, word: { by: HE, text: 'The graves are {way} of here.', secs: 3, does: D.points } },
     ],
     else: { say: { by: HE, text: "If you go {way} from here, look out for {place}.", secs: 4.4, does: D.points }, word: { by: HE, text: 'Look out if you go {way}.', secs: 2.8, does: D.points } },
@@ -184,7 +184,7 @@ export function folkLine(w: World, seats: readonly number[]): FolkLine | undefin
       d = e;
       const names = home.names[dealt(w.def.id, `${id}-names`) % home.names.length], told = STOPS[st[at(h, S.told)] - 1];
       const way = wayTo(w, home.from, told);
-      best = { key: `${id}/${st[at(h, S.phase)]}/${st[at(h, S.script)]}/${st[at(h, S.said)]}`, who: names[s.by], text: s.text.replace('{way}', way).replace('{place}', told?.name ?? ''), body: i, at: [x, y] };
+      best = { key: `${id}/${st[at(h, S.phase)]}/${st[at(h, S.script)]}/${st[at(h, S.said)]}`, who: names[s.by], text: placesIn(w, s.text.replace('{way}', way), id, told), body: i, at: [x, y] };
     }
   }
   const town = w.folk && w.trip ? townLine(w) : undefined;

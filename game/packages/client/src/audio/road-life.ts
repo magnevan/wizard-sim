@@ -4,7 +4,7 @@
  * is at before they have seen you, or what they mutter while they wait. Pure, like the set pieces: it reads the sim's state against the last shown step.
  * why: design/2026-12-27-the-dark-town-and-the-work-are-heard
  */
-import { AI, ARCH, KIND, MAX_LAMPS, MAX_SEATS, STOPS, STOP_PHASE, markerOf, stopPhase, townLamp, townLampLit, lurks, worksAt, type World } from '@wizard-sim/sim';
+import { AI, ARCH, KIND, MAX_LAMPS, MAX_SEATS, STOPS, STOP_PHASE, inLamps, isShade, markerOf, stopPhase, taleEnded, townLamp, townLampLit, lurks, worksAt, type World } from '@wizard-sim/sim';
 import { composeDeadRise, composeIdle, composeLampCatch, composeRelief, composeShadesCome, composeWork, type IdleVoice, type WorkSound } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
@@ -26,6 +26,8 @@ export const ROAD_LIFE = {
   relief: 1.6, hears: 40,
   /** u from a grave that whoever is suddenly there came up out of it. */
   grave: 2,
+  /** s with no new shade after which the next is heard again. */
+  pack: 3,
 } as const;
 
 /** The sound of the work body i is at, if it has one of its own. */
@@ -37,12 +39,13 @@ export class RoadLife {
   private was: Seen | null = null;
   private quiet = 1;
   private spoke = -1;
+  private came = 0;
   private due: { t: number; x: number; y: number }[] = [];
   private graves: { def: World['def']; at: readonly { x: number; y: number }[] } | null = null;
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.due = []; this.quiet = 1; this.spoke = -1; }
+  reset(): void { this.was = null; this.due = []; this.quiet = 1; this.spoke = -1; this.came = 0; }
 
   /** After each shown step, `dt` s after the last one. `me`: the seat it is heard by, or -1. */
   step(w: World, dt: number, me: number): Beat[] {
@@ -50,17 +53,17 @@ export class RoadLife {
     const b = w.bodies, r = this.rand, was = this.was, out: Beat[] = [];
     const lamps = Array.from({ length: MAX_LAMPS }, (_, n) => (townLampLit(w, n) ? 1 : 0)), phase = STOPS.map((s) => stopPhase(w, s.id));
     if (was) {
-      // (two burn already as the town is laid, and a town that is skipped lights up at once: nobody lit those)
-      const byHand = was.phase[TOWN] !== STOP_PHASE.ahead && (phase[TOWN] !== STOP_PHASE.won || was.phase[TOWN] === STOP_PHASE.fight);
+      // (two burn already as the town is laid, and a town that is skipped lights up at once: nobody hears those. Once it is won they catch one by one)
+      const byHand = was.phase[TOWN] !== STOP_PHASE.ahead && (phase[TOWN] !== STOP_PHASE.won || (lamps.filter((lit, n) => lit && !was.lamps[n]).length === 1 && !(inLamps(w) && taleEnded(w))));
       if (byHand) lamps.forEach((lit, n) => { const at = lit && !was.lamps[n] ? townLamp(w, n) : undefined; if (at) out.push({ x: at.x, y: at.y, make: () => composeLampCatch(r) }); });
-      let shades = false;
+      this.came -= dt;
       for (let i = MAX_SEATS; i < b.kind.length; i++) {
         if (b.kind[i] !== KIND.enemy) continue;
         const what = b.ai[i] === AI.cooldown && was.ai[i] === AI.windup ? soundsWork(w, i) : undefined;
         if (what) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composeWork(what, r) });
         if (was.kind[i] === KIND.enemy && was.arch[i] === b.arch[i]) continue;
-        // (a pack comes together: one sound for all of it. Those who stand round the dark lamps as the town is laid were there before)
-        if (b.arch[i] === ARCH.shade && stopPhase(w, 'town') === STOP_PHASE.fight && !shades) { shades = true; out.push({ x: b.x[i], y: b.y[i], make: () => composeShadesCome(r) }); }
+        // (they come one after the other: one sound for all of them. Those who stand round the dark lamps as the town is laid were there before)
+        if (isShade(b.arch[i]) && stopPhase(w, 'town') === STOP_PHASE.fight) { if (this.came <= 0) out.push({ x: b.x[i], y: b.y[i], make: () => composeShadesCome(r) }); this.came = ROAD_LIFE.pack; }
         if (b.arch[i] === ARCH.skeleton && this.byGrave(w, b.x[i], b.y[i])) out.push({ x: b.x[i], y: b.y[i], make: () => composeDeadRise(r) });
       }
       phase.forEach((p, k) => {

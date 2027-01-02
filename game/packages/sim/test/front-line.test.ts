@@ -195,13 +195,14 @@ describe('moving up close', () => {
   });
   it('goes nowhere for a blow at the air, so it is no way out', () => expect(swingAt(4.6, { aimX: -200 }).moved).toBe(0));
   it('holds its ground behind a raised shield, and not behind a lowered one', () => {
-    const moved = (up: number): number => {
+    const moved = (up: number, then = up): number => {
       Object.assign(FRONT, { any: 2, infuse: 0.25, step: 2.5, pays: 0.5 }); const w = armed(EL.fire, EL.earth), x = w.bodies.x[0]; spawnEnemy(w, ARCH.straw, x + 4.6, w.bodies.y[0]);
-      run(w, 5, { buttons: up }); const blow = run(w, 2, { buttons: BTN.force | up }).concat(run(w, 40, { buttons: up }));
+      run(w, 5, { buttons: up }); const blow = run(w, 2, { buttons: BTN.force | up }).concat(run(w, 3, { buttons: up }), run(w, 40, { buttons: then }));
       expect(blow.some((e) => e.text === 'strike')).toBe(true);
       return w.bodies.x[0] - x;
     };
     expect(moved(BTN.self)).toBe(0); expect(moved(0)).toBeGreaterThan(1);
+    expect(moved(0, BTN.self)).toBeLessThan(0.8 * moved(0)); // (raised on the way, it stops you there)
   });
   it('stays where you are for a long blow that reaches from there', () => {
     const held = (d: number, built: boolean) => {

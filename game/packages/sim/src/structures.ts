@@ -340,7 +340,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'weapon': return takesRunes(w, spec.sub) ? false : trialArm(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && wardFrom(w, on, seat, WARD.stone) < 0; // stone armour
-    case 'guard': return !s.guard[seat]; // a new guard replaces the one held
+    case 'guard': return !s.guard[seat] || carriedGuard(w, seat); // a new guard replaces the one held, and the one you carry held none
     case 'aura': return true; // the same buff twice is two of them
     default: return false;
   }

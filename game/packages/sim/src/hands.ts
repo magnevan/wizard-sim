@@ -202,8 +202,9 @@ export function stepIn(w: World, i: number, face: number, charge: number | null,
   move(w, i, 'stepin', s.weapon[i], b.x[i] + (dx / d) * gap, b.y[i] + (dy / d) * gap);
   return n;
 }
-/** Each tick of the step: it keeps its pace and ends at a stand, at once if `broken` (stunned, rooted or held). A wall or a shove ends it too, and the shove then carries you. */
+/** Each tick of the step: it keeps its pace and ends at a stand, at once if `broken` (stunned, rooted or held) or as you raise a guard. A wall or a shove ends it too, and the shove then carries you. */
 export function stepOn(w: World, i: number, broken: boolean): void {
+  broken ||= blocking(w, i);
   const b = w.bodies, s = w.seats, v = len(b.kx[i], b.ky[i]);
   const own = v > STEP_SPEED * (KNOCK_DECAY - 0.02) && v < STEP_SPEED + 0.01; // what last tick's pace has left by now
   const k = !own ? 1 : broken || s.dashT[i] <= 1 ? 0.1 : STEP_SPEED / v;

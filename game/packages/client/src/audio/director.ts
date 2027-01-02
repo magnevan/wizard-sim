@@ -212,7 +212,7 @@ const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.brambl
 /** A weapon's blow that is heard heavier (hitstop.ts hefty): its place in the chain, what it carries, and whether it killed anybody. */
 interface HeavyBlow { weapon: BlowWeapon; at: number; el: ElementName | null; kills: boolean }
 /** The weapon by the element that leads it (FRONT.gear: which one you carry). */
-const ARM_OF: Readonly<Record<number, BlowWeapon>> = { [EL.earth]: 'maul', ...(NEW_ARM_SOUNDS ? { [EL.cold]: 'spear', [EL.lightning]: 'whip' } : {}) };
+const ARM_OF: Readonly<Record<number, BlowWeapon | undefined>> = { [EL.earth]: 'maul', ...(NEW_ARM_SOUNDS ? { [EL.cold]: 'spear', [EL.lightning]: 'whip' } : {}) };
 /** `World.seats.blowK` of a Heavy. */
 const HEAVY_WOUND = 2;
 /** The blow that met somebody and that `e` belongs to, as its swing or as a hit of it. A Heavy (`wound`: what each seat was winding up a step ago) is as big as a chain's last. */

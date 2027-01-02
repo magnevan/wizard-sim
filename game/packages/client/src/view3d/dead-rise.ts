@@ -1,11 +1,12 @@
 /**
  * The dead climbing out of the ground (sim trip.ts CLIMBS): the earth heaves and breaks, whoever it is comes up through it, stands
  * up, and leaves a ring of clods that sinks away. The sim has them down for as long as it takes; that they come from below is only here.
+ * Out of water they come with drops and froth instead.
  * One that is there from one step to the next, and down, is climbing: whoever is knocked down stood there before.
  * why: design/2026-12-29-the-dead-climb-out
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, alive, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, alive, cellAt, type World } from '@wizard-sim/sim';
 import { RISE } from '../art/live-pose';
 import type { BodyFx } from './fx/infusion';
 import { ParticleBatch } from './fx/particles';
@@ -20,11 +21,17 @@ const FORESEEN = 12;
 
 const EARTH = /* glsl */ `
 uniform vec4 uAt[${MANY}];   // x, y, z, s since it began (below 0: none)
-uniform vec2 uLen[${MANY}];   // s it takes, how broad whoever climbs is
+uniform vec3 uLen[${MANY}];   // s it takes, how broad whoever climbs is, 1 in water
 Particle emitParticle(float k, float back) {
   float b = floor(k / ${EACH}.0), j = k - b * ${EACH}.0; int i = int(b); vec4 at = uAt[i]; Particle p = P0();
   float t = at.w - back, len = uLen[i].x, wide = uLen[i].y; if (at.w < 0.0) return p;
   float a = rnd(k, 1.0) * 6.2832;
+  if (uLen[i].z > 0.5) { // drops thrown up as the head and the shoulders break the water, and froth round them
+    float born = len * (0.14 + 0.5 * rnd(k, 3.0)), lasts = j > 15.5 ? 1.0 : 0.45 + 0.3 * rnd(k, 5.0), u = (t - born) / lasts; if (u < 0.0 || u > 1.0) return p;
+    if (j > 15.5) { p.pos = at.xyz + vec3(cos(a) * (0.35 + 0.8 * u) * wide, 0.08, sin(a) * (0.35 + 0.8 * u) * wide); p.size = (0.22 + 0.3 * u) * wide; p.aspect = 1.7; p.col = vec4(0.55, 0.85, 0.82, 0.55 * smoothstep(0.0, 0.2, u) * (1.0 - u)); }
+    else { p.pos = at.xyz + vec3(cos(a) * (0.3 + 0.8 * u) * wide, 4.0 * (0.4 + 0.9 * rnd(k, 7.0)) * u * (1.0 - u), sin(a) * (0.3 + 0.8 * u) * wide); p.size = 0.05 + 0.08 * rnd(k, 6.0); p.col = vec4(0.62, 0.93, 0.92, 0.9); }
+    p.data = vec4(1.0, k, 0.0, 0.0); p.alive = true; return p;
+  }
   if (j > 19.5) { // dust, as it breaks and as the shoulders come through
     float s = t - len * (0.12 + 0.4 * rnd(k, 2.0)), age = s / 0.9; if (age < 0.0 || age > 1.0) return p;
     p.pos = at.xyz + vec3(cos(a) * (0.3 + 0.9 * age), 0.25 + 0.6 * age, sin(a) * (0.3 + 0.9 * age)); p.size = (0.35 + 0.6 * age) * wide; p.rot = a;
@@ -52,7 +59,7 @@ export function climbAt(k: number): { below: number; t: number } {
   return { below: UP.deep * (1 - smooth(u)), t: UP.clip[0] + (UP.clip[1] - UP.clip[0]) * smooth((k - UP.from - 0.1) / (0.9 - UP.from)) };
 }
 
-interface Climb { x: number; y: number; from: number; len: number; wide: number; /** The tick it was frozen at, if it was. */ ice?: number }
+interface Climb { x: number; y: number; from: number; len: number; wide: number; wet: boolean; /** The tick it was frozen at, if it was. */ ice?: number }
 
 export class DeadRise {
   private readonly was = { kind: new Uint8Array(MAX_BODIES), arch: new Uint8Array(MAX_BODIES), up: new Uint8Array(MAX_BODIES) };
@@ -60,7 +67,7 @@ export class DeadRise {
   private readonly on: (Climb | null)[] = Array.from({ length: MAX_BODIES }, () => null);
   private all: Climb[] = [];
   private def: World['def'] | null = null; private tick = -1;
-  private readonly u = { uAt: { value: Array.from({ length: MANY }, () => new THREE.Vector4(0, 0, 0, -1)) }, uLen: { value: Array.from({ length: MANY }, () => new THREE.Vector2(1, 1)) } };
+  private readonly u = { uAt: { value: Array.from({ length: MANY }, () => new THREE.Vector4(0, 0, 0, -1)) }, uLen: { value: Array.from({ length: MANY }, () => new THREE.Vector3(1, 1, 0)) } };
   private readonly earth = new ParticleBatch({ motion: EARTH, look: EARTH_LOOK, uniforms: this.u, cap: MANY * EACH, soft: 0.08 });
 
   /** `parent`: the effects' scene. `later` gets the mesh whose program is to be made ahead (FirstUse.later). */
@@ -72,7 +79,7 @@ export class DeadRise {
     if (fresh) { this.def = w.def; this.all = []; this.on.fill(null); }
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       const here = b.kind[i] === KIND.enemy && alive(w, i);
-      if (here && !fresh && b.down[i] > 0 && !(kind[i] === KIND.enemy && up[i] && arch[i] === b.arch[i])) { this.on[i] = { x: b.x[i], y: b.y[i], from: tick, len: b.down[i], wide: Math.max(0.9, b.r[i] / 0.5) }; this.all.push(this.on[i]!); }
+      if (here && !fresh && b.down[i] > 0 && !(kind[i] === KIND.enemy && up[i] && arch[i] === b.arch[i])) { this.on[i] = { x: b.x[i], y: b.y[i], from: tick, len: b.down[i], wide: Math.max(0.9, b.r[i] / 0.5), wet: w.terrain.water[cellAt(w, b.x[i], b.y[i])] > 0 }; this.all.push(this.on[i]!); }
       else if (!here || b.down[i] <= 0) {
         const c = this.on[i];
         if (c && !here && tick - c.from < FORESEEN) this.all = this.all.filter((a) => a !== c);
@@ -98,7 +105,7 @@ export class DeadRise {
     this.u.uAt.value.forEach((at, n) => {
       const c = this.all[n];
       if (!c) { at.w = -1; return; }
-      at.set(c.x, ground(c.x, c.y).y, c.y, Math.max(0, w.clock[0] + alpha - c.from) / SIM_HZ); this.u.uLen.value[n].set(c.len / SIM_HZ, c.wide);
+      at.set(c.x, ground(c.x, c.y).y, c.y, Math.max(0, w.clock[0] + alpha - c.from) / SIM_HZ); this.u.uLen.value[n].set(c.len / SIM_HZ, c.wide, c.wet ? 1 : 0);
     });
   }
 }

@@ -5,7 +5,7 @@
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
+import { BODY, KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
@@ -142,7 +142,7 @@ export class TwistView {
         o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.set(0.5 * size, great ? 9 : 4, 0.5 * size); o.updateMatrix(); this.beams.setMatrixAt(beams, o.matrix); this.beams.setColorAt(beams++, LIGHT);
       }
       if (q.kind[k] === SPOT.mark) {
-        const v = TWIST.volleys, u = Math.min(1, s / v.falls);
+        const v = TWIST.volleys, u = Math.min(1, (s * BODY.pace) / v.falls);
         if (u < 1) this.rings.add(p, v.wide, RED, 0.9, u, 0.5, 1, 0.07);
         if (s > v.falls - FALLS) for (let e = 0; e < ARROWS; e++) {
           const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, v.falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - v.falls - 0.7);

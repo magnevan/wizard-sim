@@ -18,7 +18,7 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** Texels of the noise, which repeats every SPAN u. */
 const TEX = 256, SPAN = 16;
 /** r: soft lumps, g: finer ones, b: the bright net that the sun draws under water. */
-function noise(): THREE.DataTexture {
+export function waterNoise(): THREE.DataTexture {
   let seed = 7;
   const rnd = (): number => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
   const lattice = (n: number): ((x: number, y: number) => number) => {
@@ -400,7 +400,7 @@ export class LakeWater {
   readonly through = [0, 1].map(() => { const s = new THREE.Scene(); s.name = 'lake-water'; return s; });
   private readonly u = {
     lA: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lB: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lC: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4(-1, 0, 0, 0)) }, lPx: { value: 720 }, lHigh: { value: LAKE.high.map(() => new THREE.Vector4()) },
-    lMid: { value: new THREE.Vector2() }, lTop: { value: 0 }, lFloor: { value: 0 }, lTime: { value: 0 }, lNoise: { value: noise() }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
+    lMid: { value: new THREE.Vector2() }, lTop: { value: 0 }, lFloor: { value: 0 }, lTime: { value: 0 }, lNoise: { value: waterNoise() }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
     uScene: FX_U.uScene, uDepth: FX_U.uDepth, uRes: FX_U.uRes, lSee: { value: new THREE.Matrix4() }, lSeen: { value: new THREE.Matrix4() },
     lWave: { value: new THREE.Vector4() }, lGo: { value: new THREE.Vector3() }, lParts: { value: Array.from({ length: LANDLORD.wave.parts }, () => 0) }, lWho: { value: Array.from({ length: SEEN }, () => new THREE.Vector4()) },
   };

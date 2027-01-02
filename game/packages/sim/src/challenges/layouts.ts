@@ -40,6 +40,8 @@ export const LAYOUTS: Record<string, Layout> = {
   doors: { says: 'The same room with a second door in its side, and half of them come in by that', rocks: room([[0, 5]], [[2.5, 5]]), indoors: true, hold: [0, 1.5], other: [20, 12] },
   shut: { says: 'Shut in with them: one room, 22 by 19 u', rocks: [...row(-16, -11, 11), ...row(9, -11, 11), ...col(-11, -16, 9), ...col(11, -16, 9)], indoors: true, hold: [0, 7] },
   pillars: { says: 'The same with four pillars', rocks: [...row(-16, -11, 11), ...row(9, -11, 11), ...col(-11, -16, 9), ...col(11, -16, 9), ...pillar(-5, -7), ...pillar(5, -7), ...pillar(-5, 1), ...pillar(5, 1)], indoors: true, hold: [0, 7] },
+  corridor: { says: 'A passage 6 u wide and 17 long. They come in at one end, and the other is open', rocks: [...col(-3, -8, 9), ...col(3, -8, 9)], indoors: true, hold: [0, 4] },
+  ends: { says: 'The same passage, and half of them come in at the other end', rocks: [...col(-3, -8, 9), ...col(3, -8, 9)], indoors: true, hold: [0, 1], other: [0, 25] },
   refuge: { says: 'Open ground with a walled yard behind you, one way in', rocks: [...row(7, -8, 8, [0, 5]), ...row(16, -8, 8), ...col(-8, 7, 16), ...col(8, 7, 16)], hold: [0, 12] },
   cover: { says: 'Four short walls on open ground', rocks: [[-3, 1, 3, 1], [-11, -2, -6, -2], [6, -2, 11, -2], [-3, -6, 3, -6]], hold: [0, 3] },
 };

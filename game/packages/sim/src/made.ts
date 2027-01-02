@@ -22,7 +22,7 @@ export const MADE = 254;
 /** The longest a fight may be, as text. */
 export const MADE_MOST = 12000;
 /** What a made fight can't have: these need a field laid out by hand. */
-const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'mine', 'past'];
+const BY_HAND = ['push', 'outside', 'step', 'hedge', 'post', 'hatch', 'water', 'next', 'look', 'mine', 'past'];
 
 /** Thrown while a fight is read, and caught there. */
 class Flaw extends Error {}
@@ -336,12 +336,12 @@ export function fightFlaws(f: Challenge, w: World): string[] {
   for (const a of f.acts ?? []) for (const e of a.does) if (e.do === 'put' && e.at) { const what = wrong(e.thing, ...e.at); if (what) out.push(`${e.thing} at ${e.at.join(', ')} of an act ${what}`); }
   for (const [x, y] of f.might?.at ?? []) { const what = wrong('the ring of might', x, y); if (what) out.push(`the ring of might at ${x}, ${y} ${what}`); }
   // (these come from either side in turn: challenge.ts)
-  const again = [...f.again?.who ?? [], ...f.sends?.groups.flat() ?? []].flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
+  const again = [...f.again?.who ?? [], ...(f.water ? [] : f.sends?.groups.flat() ?? [])].flatMap(([who, x, y]) => [[who, x, y], [who, 2 * sx - x, y]] as const);
   for (const [who, x, y] of again) { const what = wrong(who, x, y); if (what) out.push(`${who} at ${x}, ${y} of ${f.sends ? 'sends' : 'again'} ${what}: they come from both sides of the start, so both have to be free`); }
   for (const [who, x, y] of f.groups[0].who) {
     if (!f.rooms && (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10)) out.push(`${who} at ${x}, ${y} is off the screen at the start: within 21 u to the sides of the start (${sx}, ${sy}), 19 above and 10 below`);
     if (!f.sudden && f.ready === undefined && Math.min(...CHALLENGE.seats.slice(0, f.players ?? 1).map(([a, b]) => len(x - sx - a, y - sy - b))) <= (f.sees ?? CHALLENGE.near)) out.push(`${who} at ${x}, ${y} notices the wizards at once: farther than ${f.sees ?? CHALLENGE.near} u from the start${f.players ? ' and from 1.6 u to its right, where the second wizard stands' : ''}, or sudden`);
   }
-  if (!f.roams) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, ${f.rooms ? '' : 'or roams, '}or an act that brings them up out of the ground`);
+  if (!f.roams && !f.water) for (const [who, x, y] of [...f.groups.slice(1).flatMap((g) => (g.hatch ? [] : g.who)), ...again]) if (Math.abs(x - sx) < sees.side && y - sy > -sees.up) out.push(`${who} at ${x}, ${y} comes later and would appear in sight: ${sees.side} u or more to a side of the start, or ${sees.up} above it, ${f.rooms ? '' : 'or roams, '}or an act that brings them up out of the ground`);
   return out;
 }

@@ -17,7 +17,7 @@
 import { ARCH } from './archetypes';
 import { stride } from './battery-guard';
 import { BS } from './bout';
-import { T } from './config';
+import { BODY, T } from './config';
 import { DRUM_PHASE, DS, drumAt } from './drum';
 import { EL } from './elements';
 import { len } from './geom';
@@ -210,7 +210,7 @@ export function tickGateFight(w: World): void {
       return;
     }
     case GATE_PHASE.come:
-      if (stride(w, her, ...swingAt, 0, GATE_FIGHT.run) || st[GF.t] > T(GATE_FIGHT.come)) {
+      if (stride(w, her, ...swingAt, 0, GATE_FIGHT.run) || st[GF.t] > T(GATE_FIGHT.come / BODY.pace)) {
         place(w, her, ...swingAt);
         b.face[her] = atan2Turns(at[1] - swingAt[1], at[0] - swingAt[0]);
         go(w, GATE_PHASE.swing);

@@ -547,6 +547,13 @@ export const SHAPES = {
 
 export const BODY = {
   wizardHp: 100, wizardRadius: 0.45, walkSpeed: 5.5,
+  /**
+   * × how fast everybody moves, wizards, enemies, allies and beasts alike: walks, runs, charges, leaps and grabs (which reach as far and take
+   * longer), how fast a shield or a great bow turns after you, and what enemies shoot and throw, or a slower wizard couldn't get out of its way.
+   * Not spells, Blinks, hops, knockback, wind-ups or any clock. Speeds elsewhere are as at 1: what compares one with how a body really
+   * moves multiplies it by this. why: design/2027-01-02-one-pace-for-all-movement
+   */
+  pace: 1,
   /** Walking speed while you hold a channel or a charge, as a fraction of walkSpeed. */
   castWalk: 0.5,
   dummyHp: 400, dummyRadius: 0.5, dummyResetAfter: 3,

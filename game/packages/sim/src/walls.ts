@@ -27,7 +27,7 @@ import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -348,6 +348,23 @@ export function landAlong(w: World, x: number, y: number, dx: number, dy: number
 
 /** Scratch for collideWalls: this step's rock walls, in slot order. */
 const rocks = new Int32Array(MAX_WALLS);
+function findRocks(w: World): number { let nr = 0; for (let k = 0; k < MAX_WALLS; k++) if (solidWall(w.walls.type[k]) || isField(w, k)) rocks[nr++] = k; return nr; } // ice walls stop bodies too, and force fields the other team's
+/** Does no wall push body i out: a thing that stands, one who passes through stone, or one somebody carries? */
+const noWall = (w: World, i: number): boolean => { const b = w.bodies, foe = b.kind[i] === KIND.enemy; return b.kind[i] === KIND.dummy || (foe && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane)) || carriedOff(w, i); };
+/** Does body i cross walls? (the Landlord and the pike cross the edges of the lake: landlord.ts and pike.ts say where they go) */
+const climbsWalls = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && (w.bodies.arch[i] === ARCH.landlord || w.bodies.arch[i] === ARCH.pike || !!w.mode.overWalls?.(w, i));
+/** u less than a body stands from a wall it leans on: moving further than that in one tick could carry its middle past the wall, which then pushes it out on the far side. */
+const SLACK = 0.1;
+/** Where each body stood before anything moved this tick, for collideWalls (set anew every tick, for every slot: it is no state); whoever is further off than this, u, was set down elsewhere since. */
+const beganX = new Float64Array(MAX_BODIES), beganY = new Float64Array(MAX_BODIES), SAME = 2;
+/** Notes where everybody stands, before they move. */
+export function noteBegan(w: World): void { beganX.set(w.bodies.x); beganY.set(w.bodies.y); }
+/** Body i has just moved from (ox, oy) by its own speed, with the blows it took in it: no wall is passed that way. why: code/2027-01-02-no-blow-through-a-wall */
+export function holdAtWall(w: World, i: number, ox: number, oy: number): void {
+  const b = w.bodies;
+  if (len(b.x[i] - ox, b.y[i] - oy) < b.r[i] + STRUCT.wallThickness - SLACK || noWall(w, i) || climbsWalls(w, i) || !shovedThrough(w, i, ox, oy, findRocks(w))) return;
+  b.x[i] = ox; b.y[i] = oy;
+}
 
 /** Pushes body i out of the segment if it is within `min` of it. True if it moved. */
 function pushOut(b: { x: Bodies['x'] | number[]; y: Bodies['y'] | number[] }, i: number, min: number, x1: number, y1: number, x2: number, y2: number): boolean {
@@ -375,6 +392,23 @@ function shovedThrough(w: World, i: number, x: number, y: number, nr: number): b
   return false;
 }
 
+/** Puts body i, which walls push to and fro, back where it began this tick, but for what it moved along one of them without coming nearer to any. (ox, oy): where it had moved to. */
+function backAlong(w: World, i: number, ox: number, oy: number, min: number, nr: number): void {
+  const b = w.bodies, wl = w.walls, x = beganX[i], y = beganY[i], off = (k: number, px: number, py: number): number => segLen(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  b.x[i] = x; b.y[i] = y;
+  for (let q = 0; q < nr; q++) {
+    const k = rocks[q], ax = wl.x2[k] - wl.x1[k], ay = wl.y2[k] - wl.y1[k], l = len(ax, ay);
+    if (l < 1e-9 || off(k, ox, oy) >= min) continue;
+    const by = ((ox - x) * ax + (oy - y) * ay) / (l * l), nx = x + ax * by, ny = y + ay * by;
+    let nearer = false;
+    for (let p = 0; p < nr && !nearer; p++) { const d = off(rocks[p], nx, ny); nearer = d < min && d < off(rocks[p], x, y) - 1e-6; }
+    if (nearer) continue;
+    b.x[i] = nx; b.y[i] = ny;
+    if (!shovedThrough(w, i, x, y, nr)) return;
+    b.x[i] = x; b.y[i] = y;
+  }
+}
+
 /**
  * Rock walls push bodies out. Body by body, each through the rock walls in order (the room's own first,
  * then the cast ones by slot): each push moves the body, so the order matters and is kept. When a body
@@ -384,15 +418,13 @@ function shovedThrough(w: World, i: number, x: number, y: number, nr: number): b
  */
 export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Array): void {
   const b = w.bodies, wl = w.walls, tr = w.terrain;
-  let nr = 0;
-  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k]) || isField(w, k)) rocks[nr++] = k; // ice walls stop bodies too, and force fields the other team's
+  const nr = findRocks(w);
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane)) || carriedOff(w, i)) continue;
+    if (!alive(w, i) || noWall(w, i)) continue;
     const min = b.r[i] + STRUCT.wallThickness;
-    // (the Landlord and the pike cross the edges of the lake: landlord.ts and pike.ts say where they go)
-    const climbs = b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.landlord || b.arch[i] === ARCH.pike || !!w.mode.overWalls?.(w, i));
+    const climbs = climbsWalls(w, i);
     if (fromX && fromY && !climbs && shovedThrough(w, i, fromX[i], fromY[i], nr)) { b.x[i] = fromX[i]; b.y[i] = fromY[i]; }
     let n = climbs ? 0 : terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {
@@ -402,11 +434,16 @@ export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Arra
       q = -1;
       while (q + 1 < n && out[q + 1] <= k) q++;
     }
+    let pushes = 0, ox = b.x[i], oy = b.y[i];
     for (let q = 0; q < nr; q++) {
       const k = rocks[q];
       if (!solidWall(wl.type[k]) && b.team[i] === fieldTeam(w, k)) continue; // your team walks through your force field
-      if (w.post && i < MAX_SEATS && slip(w, i, k, min)) continue; // (a wizard walks through a guard post's door, inward)
-      pushOut(b, i, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+      if (w.post && i < MAX_SEATS && slip(w, i, k, min)) { ox = b.x[i]; oy = b.y[i]; continue; } // (a wizard walks through a guard post's door, inward)
+      if (pushOut(b, i, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) pushes++;
+    }
+    // (in a corner one wall can push somebody over the other, which then puts them out on its far side)
+    if (pushes > 1 && fromX && shovedThrough(w, i, ox, oy, nr)) {
+      if (len(beganX[i] - ox, beganY[i] - oy) < SAME) backAlong(w, i, ox, oy, min, nr); else { b.x[i] = ox; b.y[i] = oy; }
     }
   }
 }

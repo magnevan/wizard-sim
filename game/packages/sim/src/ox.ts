@@ -15,7 +15,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { boarThorns } from './boars';
 import { THING, thingOf } from './carry';
-import { STRUCT, T } from './config';
+import { BODY, STRUCT, T } from './config';
 import { angleDiff, len } from './geom';
 import { addKnock } from './hit';
 import type { Mode } from './mode';
@@ -315,7 +315,7 @@ function go(w: World, tx: number, ty: number, d: number, was: number): number {
   }
   // (never a curve so wide that he goes round and round the spot: also not as he comes about, when it lies inside the circle he would walk)
   const side = a[A.face] + 0.25 * st[S.about], round = !st[S.about] || len(a[A.toX] - x - cosTurns(side) * OX.curve, a[A.toY] - y - sinTurns(side) * OX.curve) < OX.curve + 0.3;
-  const v0 = OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10)), curve = !round ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
+  const v0 = (OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10))) * BODY.pace, curve = !round ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
   const v1 = wide > 0.02 ? Math.min(v0, curve * OX.turns * 6.2832) : v0, v = a[A.v] = Math.min(v1, a[A.v] + OX.gathers / 60);
   const turn = (v / curve / 6.2832) / 60;
   a[A.face] += st[S.about] ? st[S.about] * turn : Math.max(-turn, Math.min(turn, off));
@@ -397,7 +397,7 @@ function back(w: World): boolean {
 export function shoulder(w: World, x: number, y: number): boolean {
   const a = w.ox!.at, dx = x - a[A.x], dy = y - a[A.y], d = len(dx, dy);
   if (d < 1 || (d < 4 && clearAt(w.terrain, a[A.x], a[A.y], OX.r + OX.berth))) return false;
-  const v = Math.min(d, OX.slow / 60), turn = OX.turns / 60;
+  const v = Math.min(d, (OX.slow * BODY.pace) / 60), turn = OX.turns / 60;
   a[A.x] += (dx / d) * v; a[A.y] += (dy / d) * v; a[A.went] += v; a[A.v] = OX.slow;
   a[A.face] += Math.max(-turn, Math.min(turn, angleDiff(atan2Turns(dy, dx), a[A.face]))); a[A.face] -= Math.floor(a[A.face]);
   a[A.toX] = a[A.x]; a[A.toY] = a[A.y];

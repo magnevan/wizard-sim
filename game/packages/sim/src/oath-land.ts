@@ -10,7 +10,7 @@
  * why: design/2026-12-30-the-oath-on-its-land, code/2026-12-29-a-fight-room-on-a-land
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import type { Deeds } from './deeds';
 import { FORM, clearForm, doorNow, doorsLeft, doorsPush, doorsUp, dragged, dropForm, formNow, layForm, moveForm, tickDoors, withDoors, carriesDoor } from './doors';
 import { marker, nearest, taleEnded, wayTo, type FolkLine } from './folk';
@@ -189,7 +189,7 @@ function tickUp(w: World): void {
       const sx = (b.x[s] - b.x[i]) / (near || 1), sy = (b.y[s] - b.y[i]) / (near || 1), side = clearWay(w, b.x[i], b.y[i], b.x[i] - sy * 1.6, b.y[i] + sx * 1.6) ? 1 : -1;
       if (sx * ux + sy * uy > 0.1) { ux = -sy * side; uy = sx * side; }
     }
-    const turn = angleDiff(atan2Turns(uy, ux), b.face[i]), face = b.face[i] + Math.max(-0.012, Math.min(0.012, turn)), v = o.walks / 60;
+    const turn = angleDiff(atan2Turns(uy, ux), b.face[i]), face = b.face[i] + Math.max(-0.012, Math.min(0.012, turn)), v = (o.walks * BODY.pace) / 60;
     b.face[i] = face - Math.floor(face);
     b.x[i] += ux * v; b.y[i] += uy * v;
   }
@@ -253,7 +253,7 @@ function tickLevy(w: World): void {
   const n = q(w), b = w.bodies, o = OATH_LAND;
   for (let k = 0; k < SAVES.length; k++) {
     if (phaseOf(w, SAVES[k]) !== STOP_PHASE.laid) { if (phaseOf(w, SAVES[k]) === STOP_PHASE.ahead) n[L.file + k] = 0; continue; }
-    if (filesOff(w, k)) n[L.file + k] += Math.round((o.file.pace * 1000) / 60);
+    if (filesOff(w, k)) n[L.file + k] += Math.round((o.file.pace * BODY.pace * 1000) / 60);
   }
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     const k = w.trip!.stop[i] - 1;
@@ -388,7 +388,7 @@ function tickRow(w: World): void {
     for (let k = 0; k < c; k++) spawnEnemy(w, ARCH.skeleton, from.x + (k - (c - 1) / 2) * 1.3, from.y + (k % 2), { face: atan2Turns(site.y - from.y, site.x - from.x) });
   }
   if (standing) {
-    const [ux, uy, d] = goes(w, site), v = Math.min(d, (o.pace / 60) * dragged(w, FORM.row));
+    const [ux, uy, d] = goes(w, site), v = Math.min(d, ((o.pace * BODY.pace) / 60) * dragged(w, FORM.row));
     if (v > 1e-6 && doorsUp(w, FORM.row)) moveForm(w, FORM.row, f!.x + ux * v, f!.y + uy * v, f!.a);
     n[L.back] = atBack(w) ? n[L.back] + 1 : 0;
     if (n[L.back] > T(o.breaks)) dropForm(w, FORM.row, o.n);

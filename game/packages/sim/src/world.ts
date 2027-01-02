@@ -44,6 +44,7 @@ import { withEchoes } from './night-road';
 import { withOpenGround } from './open-ground';
 import type { RoadDeer } from './road-deer';
 import type { Watch } from './watch-fires';
+import type { Gang } from './gang';
 import type { Hurls } from './hurl';
 import type { Post } from './post';
 import type { Mine } from './mine';
@@ -492,6 +493,12 @@ export const EV = {
   weather: 178, weatherEnds: 179, skyBolt: 180, skyRock: 181, fireJumps: 182,
   /** Notes from the shades (shades.ts), of `who` at (x, y): one stands up, a follower sinks into the ground, a tall one's arm begins its sweep. */
   shadeRises: 183, shadeSinks: 184, shadeSweeps: 185,
+  /**
+   * Notes from the highwaymen (gang.ts): a rope is pulled taut by `who`; it is let fall; it caught seat `who` (`amount` 1: floored); a coach door is set down (`amount` 0), falls
+   * flat (1) or is broken (2), from end to end (x2, y2); the fencer `who` steps aside; the captain whistles: begins (`amount` 0), it is out (1), it is cut short (2); they lose heart;
+   * and any other plan of theirs, `amount` ten times its number (gang.ts PLAN): it is called, + 1 it is out, + 2 it is over, + 3 it has failed.
+   */
+  ropePulls: 190, ropeDrops: 191, ropeTrips: 192, coachDoor: 193, sidestep: 194, whistle: 195, loseHeart: 196, gangPlan: 197,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -1069,6 +1076,8 @@ export interface World {
   wilds: Sinks | null;
   /** Who throws whom, in a rated fight with a brute who throws (hurl.ts). */
   hurls: Hurls | null;
+  /** What the highwaymen are at, in a rated fight with some of them (gang.ts). */
+  gang: Gang | null;
   /** What a rated fight with a rule of its own keeps (twists.ts). */
   twist: Twist | null;
   /** The fight that is in no list (made.ts): the one that is on, or in the lobby the one the great door can be turned to. Fixed while it is on, so no part of a snapshot. */
@@ -1439,7 +1448,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, shades: null, twist: null, made: null, post: null, mine: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, shades: null, gang: null, twist: null, made: null, post: null, mine: null, piece: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, bell: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, trades: null, gear: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     weather: newWeather(),
     events: [], order: [],

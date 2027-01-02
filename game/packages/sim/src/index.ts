@@ -106,7 +106,7 @@ export * from './portals';
 export * from './foes';
 export { SPOT, SPOTS, TWIST, callsBones, type Bones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
 export { PIECE, boonsOf, pieceDoor, hasPiece, inRooms, layRooms, pieceSays, pieceWall, pieceWants, soonOf, stoodBy } from './set-piece';
-export { DOOR, GUARD_POST, POST_DOORS, postNow, type PostDoor } from './post';
+export { DOOR, GUARD_POST, POST_DOORS, doorHp, fallsBack, postNow, roomAt, type PostDoor } from './post';
 export { HURL, HURLED, hurlNow, inHand } from './hurl';
 export { challengeNow } from './challenge';
 export { CHALLENGE, FOE_ARCH } from './challenge-sizes';

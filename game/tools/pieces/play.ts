@@ -6,14 +6,13 @@ import * as config from '../../packages/sim/src/config';
 import { ARCHETYPES } from '../../packages/sim/src/archetypes';
 import { trialNamed } from '../../packages/client/src/trial-rules';
 import { plainInput } from '../../packages/client/src/match-log';
-import { writeFileSync } from 'node:fs';
 import { Camera, rockOf } from '../fights/film';
 import { measure } from '../fights/measure';
 import { Mind, SKILLS } from '../wizard/mind';
 import { LAYOUTS } from '../../packages/sim/src/challenges/layouts';
 import { fightsOf } from './companies';
 
-const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; from: number; rules: Record<string, number>; trial?: string; shard: number; of: number; film?: string };
+const o = JSON.parse(process.argv[2]) as { layouts: string[]; companies: string[]; ways: string[]; skill: keyof typeof SKILLS; n: number; from: number; rules: Record<string, number>; trial?: string; shard: number; of: number };
 for (const [path, v] of Object.entries(o.rules)) { const at = path.split('.'), last = at.pop()!, t = at.reduce((q, k) => (q as Record<string, unknown>)?.[k], { ...config, ARCHETYPES: Object.fromEntries(ARCHETYPES.map((a) => [a.id, a])) } as unknown) as Record<string, number> | undefined; if (typeof t?.[last] !== 'number') throw new Error(`no number ${path} in config.ts`); t[last] = v; }
 if (o.trial) { const t = trialNamed(o.trial); if (!t) throw new Error(`no trial ${o.trial} in trial-rules.ts`); for (const [id, v] of Object.entries(t.set)) findTunable(id)!.set(v); }
 const first = CHALLENGES.length, fights = fightsOf(o.layouts, o.companies);
@@ -35,6 +34,5 @@ for (let k = 0; k < o.n; k++) for (const f of fights) for (const way of o.ways) 
   }
   const over = challengeNow(w)!.over ?? 'unfinished', film = { ...cam.ground(w, rockOf(w)), began: 0, id: f.id, who: way, name: f.name, over }, m = measure(film);
   let up = 0; for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) up++;
-  if (o.film) writeFileSync(`${o.film}/${f.id.replace(':', '-')}-${way}-${seed}.json`, JSON.stringify(film));
   console.log(JSON.stringify({ layout: f.id.split(':')[0], company: f.id.split(':')[1], way, seed, over, secs: m.secs, lost: m.lost, by: m.by, felled: m.felled, swept: m.swept, stuck: m.stuck, level: m.level, up, held: inside / on, casts: film.casts.length, used: mind.used }));
 }

@@ -6,11 +6,15 @@ The tool: [`game/tools/pressure/`](../../game/tools/pressure/README.md). The pag
 
 ## In short
 
-- **Yes, and as more than a direction.** On the 32 fights the user has rated, 1,605 seconds of play, the measure puts a second before a big loss above any other second 83 % of the time. Chance of dying gets 76 %, the user's own list as a formula 75 %, Left 4 Dead's way 74 %, the number of enemies 65 %. Nothing was fitted.
+- **Yes, and as more than a direction.** On the 32 fights the user has rated, 1,605 seconds of play, the measure puts a second before a big loss above any other second 83 % of the time. Chance of dying gets 76 %, a formula made up from who is near and how much health is left 75 %, Left 4 Dead's way 74 %, the number of enemies 65 %. No weight was fitted; the ordinary wizard's pace and hand are fitted to the user's replays.
 - **It takes two curves.** One for what they are about to do to you, one for what you are about to do to them. Low on both is a grind, and no single number shows that. The user had thought of them as one and finds them better apart (2027-01-02).
-- **Waves do keep the curve level.** In fights the user won, the second half had half of the first half's pressure with everybody there at once, and as much as the first in waves. But how they are sent decides the rest: the same enemies can come as four small fights in a row, pile up, or climb to one peak.
-- **It measures danger, not fun.** The highest peak orders the "how hard" ratings at 0.80 and "how fun" at 0.21, which can be chance.
-- **Whether danger is what pressure feels like is still open.** Only the user can say, and the page asks for it: draw what you felt over a fight, then see the curve.
+- **It spikes where the user guessed**, for nearly everything they named: more archers, strong enemies, close ones, being surrounded, no cover, low health, no Concentration. Runes are the exception: without them you aren't in more danger for the next six seconds, you only lose your power.
+- **Rage and a call for help both hold the pressure up** when the first of two strong enemies falls, as the user guessed.
+- **Waves do keep the curve level.** In fights the user won, the second half had half of the first half's pressure with everybody there at once, and as much as the first in waves.
+- **It measures danger, not fun.** The highest peak orders the "how hard" ratings at 0.81 and "how fun" at 0.23. None of 18 traits of the curves follows fun better than luck would.
+- **Whether danger is what pressure feels like is still open.** Only the user can say. After a fight in the hall they can now [draw what they felt over the replay](../decisions/design/2027-01-02-draw-the-pressure-over-the-replay.md).
+
+**What it is for.** The user's aim, if it is built well: "a tool to help evaluate fun, and maybe dynamically adjust encounters" (2027-01-02).
 
 ## The definition
 
@@ -23,18 +27,18 @@ So the sim's state is copied every second and the next six seconds are played 48
 - **Ordinary** settles the arrows. A wizard who dodges at random is hit by some of the five, so they press, though a good player takes none. The same number for the best of a few futures says how much is left for a good player, and the distance between the two is what skill carries.
 - **Power** is the same for the enemies' health over the same seconds.
 
-Nothing on the user's list (numbers, distance, sight, ways out, being surrounded, runes, Concentration, health) is written into it. Each is tested below, as something that should come out.
+The user named what they would expect to spike it: numbers, distance, sight, ways out, being surrounded, runes, Concentration, health. None of that is written into it. Each is tested below, as something that should come out.
 
 ## Does it match what happened?
 
-Each fight was replayed exactly (no wrong hash in any of the 32). A "big loss" is a fifth of full health within the next five seconds: 224 of 1,605 seconds had one.
+Each fight was replayed exactly (no wrong hash in any of the 32). A "big loss" is a fifth of the health that is left, gone within the next five seconds: 224 of 1,605 seconds had one. (By a fifth of full health it is 159 seconds, and pressure gets 84 %, distance 71 %, the number of enemies 68 %.)
 
 | Measure | Ranks a second before a big loss above another |
 | --- | --- |
-| **Pressure** | **83 %** (77 to 89) |
+| **Pressure** | **83 %** (76 to 88) |
 | The same for the best of 4 futures | 84 % |
 | Chance of dying within 6 s | 76 % |
-| The user's list as a formula | 75 % |
+| A formula made up for comparison: who is near, and how much health is left | 75 % |
 | Left 4 Dead's way: recent harm that fades | 74 % |
 | Distance to the nearest | 71 % |
 | Health lost in the last 5 s | 69 % |
@@ -42,39 +46,41 @@ Each fight was replayed exactly (no wrong hash in any of the 32). A "big loss" i
 | Number of enemies | 65 % |
 
 - In the calmest quarter of seconds a big loss never followed; in the worst eighth it did 47 % of the time.
-- It is no better than distance at telling **when the user Blinks** (64 % against 68 % over 56 Blinks). They seem to act on what they see near them.
-- **Skill:** over five seconds an ordinary try keeps 70 % of the health, the user 90 %, which is the best of five to six tries.
+- It is no better than distance at telling **when the user Blinks** (66 % against 68 % over 56 Blinks). They seem to act on what they see near them.
+- **Skill:** over five seconds an ordinary try keeps 69 % of the health, the user 90 %, which is about the best of six tries.
 
-## The user's list, one thing at a time
+## Does it spike where the user guessed?
 
-One moment, one thing changed, 256 futures each. Less than 5 points apart may be the same.
+One moment, one thing changed, 256 futures each. Less than 5 points apart may be the same. Goblins stand in rows from 5 u back, archers all at 9 u. Measured on the sim before Blink needed open ground (#1447).
 
 | What | Pressure, % |
 | --- | --- |
-| Goblins: 1, 4, 8, 12, 40 | 4, 10, 16, 16, 20 |
-| Archers: 1, 4, 8, 16 | 7, 22, 36, 53 |
-| Dead knights: 1, 2, 3, 6 | 20, 36, 41, 61 |
-| Ten goblins at 2, 6, 11, 18 u | 21, 15, 11, 6 |
+| Goblins: 1, 4, 8, 12, 40 | 4, 10, 16, 16, 19 |
+| Archers: 1, 4, 8, 16 | 7, 23, 36, 53 |
+| Dead knights: 1, 2, 3, 6 | 20, 36, 42, 61 |
+| Brutes: 1, 2, 3, 6 | 15, 26, 34, 53 |
+| Ten goblins at 2, 6, 11, 18 u | 21, 16, 11, 6 |
 | Five archers at 2, 6, 11, 18 u | 45, 33, 26, 16 |
 | Twelve goblins from one side, all round | 17, 25 |
-| Three brutes from one side, all round | 37, 46 |
+| Three brutes from one side, all round | 37, 45 |
 | Six archers from one side, all round | 32, 33 |
 | Five archers in the open, behind a rock | 29, 6 |
-| Eight goblins, a brute, both | 17, 13, 38 |
-| Eight goblins, four archers, both | 17, 26, 43 |
+| Eight goblins, a brute, both | 17, 14, 38 |
+| Eight goblins, four archers, both | 17, 27, 43 |
 | Thirteen enemies at health 100, 50, 25, 10 | 52, 67, 78, 86 |
 | The same at Concentration 100, 40, 0 | 48, 56, 65 |
-| The same with a plain ward up, or none | 29, 51 |
-| The same with 0, 1, 3, 5, 7 runes | 18, 34, 52, 49, 49 |
+| The same with a plain ward up, or none | 29, 57 |
+| The same with 0, 1, 3, 7 runes | 18, 34, 52, 49 |
+| With no Concentration: 0 runes, 7 runes | 53, 62 |
 
-- **Weak ones converge**, as the user said: past about eight goblins more add nothing to the pressure, they only lower your power.
+- **Weak ones converge**, as the user said: past about eight goblins more add nothing to the pressure, they only lower your power (69 % for one, 42 % for twelve, 28 % for forty).
 - **Archers never do.**
 - **Strong ones hold it flat:** two dead knights press nearly twice as hard as one, and your power against them is close to nothing.
-- **Goblins make a brute worse** than the two added up, as they hold you where he can reach you. With archers they only add up.
+- **Goblins make a brute worse** than the two added up, as they hold you where he can reach you. With archers they do little more than add up.
 - These are single moments. Over whole fights in [110 to 200 random rooms](2027-01-02-random-rooms.md) the same things count for less: enemies all round cost 0.07 ± 0.05 health bars more than from one side, two kinds together 0.08 ± 0.05 more than one kind, as a wizard does something about them.
-- **Runes don't keep you safe within six seconds, they end the fight.** With none an ordinary wizard only walks, which is safer, while power falls to nothing.
+- **Runes don't keep you safe within six seconds, they end the fight.** A wizard with full Concentration and no runes is the safest of all (18 %), as it does nothing but Blink, ward and wall; casting takes time in which it doesn't get away. But its power is 1 %, so the danger doesn't end. Without Concentration, having no runes makes little difference.
 
-The same was done inside the user's own fights, at their 42 worst moments, where the next six seconds would cost 70 %. Changing one thing brought that to: no shooters 41 %, no big ones 53 %, no small ones 54 %, full health 56 %, everyone 5 u further off 57 %, full Concentration 64 %, no runes 64 %, every rune back 69 %, no Concentration 78 %.
+The same is being done inside the user's own fights, at their 42 worst moments, with one thing changed at a time.
 
 ## Waves
 
@@ -82,45 +88,36 @@ The same was done inside the user's own fights, at their 42 worst moments, where
 
 | | Fights | Curve by tenths, % | Second half to first | Fun |
 | --- | --- | --- | --- | --- |
-| Everybody at once | 21 | 23 30 28 27 27 21 18 17 12 5 | 0.5 | 2.3 |
-| In waves | 8 | 14 17 20 13 15 15 17 25 21 8 | 1.1 | 3.4 |
+| Everybody at once | 21 | 24 31 28 29 28 22 18 17 12 5 | 0.5 | 2.3 |
+| In waves | 8 | 14 17 20 13 15 15 16 27 21 9 | 1.1 | 3.4 |
 
-**The same 38 enemies, sent in different ways.** 28 goblins, 8 archers and 2 brutes, fought eight times each way by the scripted wizard at the user's level, 12 futures a second. The script trails the last archer for 20 to 35 s, where the user needed 7 s for the last two of a fight (the middle one of 29 won, #1452), so the last two fall by themselves after 7 s here. Without that rule, waiting for the last one looked far duller than it is.
+**The same 38 enemies, sent in different ways.** 28 goblins, 8 archers and 2 brutes, fought by the scripted wizard at the user's level. A first run of eight tries each way rested on too little (the shape of "the next wave when three are left" came from two lost tries), and its later waves always came in at the same spots. It is being run again with 16 tries.
 
-| Sent | Won | Health bars lost | Mean pressure | Highest point | Second half to first | The curve |
-| --- | --- | --- | --- | --- | --- | --- |
-| All at once | 8 | 0.5 | 31 % | 74 % | 0.5 | High at once, then falling |
-| When the last two fall | 8 | 0.5 | 8 % | 35 % | 1.6 | Level and low, four small fights in a row |
-| When 3 are left | 6 | 0.9 | 22 % | 79 % | 1.3 | Calm, one climb to a peak at 40 s, then down |
-| Every 8 s | 5 | 0.9 | 37 % | 89 % | 1.9 | The waves pile up into one high peak |
-| Every 15 s | 8 | 0.9 | 26 % | 83 % | 3.7 | The same pile, later |
-| A small pack whenever pressure is under 28 %, 2 s apart at least | 6 | 1.0 | 37 % | 90 % | 1.1 | Overshoots, twice |
-| The same, 5 s apart | 7 | 1.1 | 25 % | 92 % | 2.4 | Nothing for half a minute, then the pile |
-| The same, 8 s apart | 6, two unfinished at 130 s | 0.9 | 13 % | 71 % | 2.9 | The same, later and lower |
+- Waves are not easier by themselves: in [random rooms](2027-01-02-random-rooms.md) they cost the script no less health than the same enemies at once (+0.09 to +0.10 ± 0.09 bars).
+- Magicka 1's files mostly send the next group while one to three still stand (34 of 44 cases).
 
-- **Waves alone don't make a good curve; when the next one comes does.** A clock fits a wizard of one strength. For one who is slower, waves pile up and press harder than all at once, as they meet him with less health and Concentration.
-- **Waiting until a wave is beaten keeps it level, and low.** A wave alone is a small fight, met with runes and Concentration back, so the mean is a quarter of all at once.
-- **Sending the next while three still stand gave the one curve with a climb, a peak and an end,** at a price (two of eight lost). Magicka 1's files mostly send the next group while one to three still stand (34 of 44 cases).
-- **Steering by the pressure itself didn't work.** A pack needs about 10 s before it presses, so the rule keeps sending while nothing seems to happen, and waiting longer between packs only moves the pile. The first six tries had looked steady at 28 %; two more ended that. Two peaks and a slow climb came out blurred as well. It would have to look ahead by those 10 s, and count how much the wizard has left.
-- Eight tries can't settle which way costs more health. In [random rooms](2027-01-02-random-rooms.md) waves cost the script no less than the same enemies at once, though there the next wave also came early when the one before was beaten.
+**Two strong enemies.** Two dead knights, 20 tries each way, the middle try, pressure while the fight lasts: 12 % in the ten seconds before the first falls and 6 % in the ten after. If the last one then moves and strikes half as fast again, it is 15 % (more than without in 19 of 20 tries, less in none). If eight skeletons come when the first falls, 14 % (more in 16, less in 2). So the drop the user described is there, and rage does what they guessed it is for. Rage costs 0.61 health bars against 0.43 without, and two of the 20 tries; the call costs 0.57 and none.
 
-**Two strong enemies.** Two dead knights, 20 tries each way, pressure over ten seconds, the middle try: 12 % before the first falls and 5 % after. If the last one then moves and strikes half as fast again, 6 % (more than without in 8 of 20 tries, less in 2). If eight skeletons come when the first falls, 10 % (more in 15, less in 1). So the drop the user described is there, and a call for help fills most of it, while rage of this kind hardly shows: the last one is dead within about ten seconds.
+## Does the curve tell what is fun?
+
+Not yet. 18 traits of the two curves (height, peak, swings, how it ends, how long it is calm, how much of the danger reached the user, power against pressure) were held against the fun ratings of the 32 fights. The best follows fun at 0.32, and the best of 18 random traits would be that good half of the time. How hard and how fun go together at 0.50. An earlier guess, that fun was where the pressure got through, doesn't hold over all 32.
+
+One way to find out: the same enemies, sent in different ways, as fights the user rates. Then only the curve differs.
 
 ## Where it breaks
 
 - **Danger isn't feeling.** The measure is checked against health lost, not against what the user felt. A fight that looks deadly and isn't, or a wave you see coming, may press without any danger.
-- **"Ordinary" is a choice, and it sets the height, not the shape.** Three others were tried on six of the fights (295 seconds). Second by second the order matches the first one's at 0.98 for one who casts three times as often, 0.86 for one who only walks and 0.86 for one who stands still, and each sees the big losses coming as well (87 to 89 %, against 89 %). But standing still presses twice as hard and only walking two thirds as hard. So compare heights only between curves made by the same wizard.
+- **"Ordinary" is a choice, and it sets the height, not the shape.** Three others were tried on six of the fights (295 seconds), before the last corrections to the tool. Second by second the order matches the first one's at 0.98 for one who casts three times as often, 0.86 for one who only walks and 0.86 for one who stands still, and each sees the big losses coming as well (87 to 89 %, against 89 %). But standing still presses twice as hard and only walking two thirds as hard. So compare heights only between curves made by the same wizard.
 - **Six seconds is a choice too.** What takes longer, such as Concentration that runs out or runes that don't come back, shows only once it bites. That is why runes look harmless.
 - **A curve belongs to a fight as somebody played it**, not to the fight. To say something about a design it takes several tries, by the scripted wizard or people.
 - **It is noisy.** With 48 futures a point can be off by about 8 points, so shapes can be read and small bumps can't.
 - **The user's fights in waves were also other fights.** Half had a rule of their own (kegs, a stone to hold), were newer and were meant to be harder. That they were also more fun (3.4 against 2.3) can't be laid on the waves.
 - **One wizard, alone.** A friend who draws them off or heals isn't in it yet.
-- "Fun was where the pressure got through" (the share of the danger that reached the user follows fun at 0.62 in the 18 fights with real pressure) rests on one evening of solved fights. A guess to test.
 
 ## Looked at and left
 
 - **Chance of dying** is flat at nothing for most of a fight and then jumps.
-- **A formula from the list** needs a weight for each thing and for each pair of things, and pairs matter: eight goblins (17 %) and a brute (13 %) press 38 % together.
+- **A formula of who is near** needs a weight for each thing and for each pair of things, and pairs matter: eight goblins (17 %) and a brute (14 %) press 38 % together.
 - **Left 4 Dead's director** adds up harm already done and lets it fade. Good for pacing, blind to what is coming.
 - **Only a good player's futures** lose the arrows: what you can dodge disappears.
 
@@ -128,5 +125,6 @@ Sources: [Left 4 Dead's director](https://techraptor.net/content/10-years-of-lef
 
 ## Next
 
-1. The user draws the five fights, better right after playing one. If their line follows one of the other measures better, that one is the definition.
-2. If it holds: a fight's curve beside its guess when it is made. Waves sent by a drawn curve need a rule that looks ahead first.
+1. The user draws what they felt over the replay of new fights. Each report then carries the line, and `run.mjs report` says which measure follows it best. If another one does better, that one is the definition.
+2. Adjusting a fight as it runs: send the next group by looking ahead with the same futures, tried outside the game. Sending one whenever the pressure fell below a line overshot, as a group needs about 10 s before it presses.
+3. Fun: the same enemies sent in different ways, rated by the user.

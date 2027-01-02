@@ -201,5 +201,5 @@ def owl(sheet):
 
 TAU = 2 * np.pi
 # name: how it's made, its sheet of drawings, and how much its paint is deepened and strengthened for the game's light (and tinted: the robin's brown back goes as orange as its breast there)
-ALL = {'rabbit': (rabbit, 'furred', (1.35, .85)), 'hare': (hare, 'furred', (1.15, 1.)), 'squirrel': (squirrel, 'furred', (1.3, .95)), 'fox': (fox, 'furred', (1.3, .9)), 'hedgehog': (hedgehog, 'furred', (1.2, 1.)),
+ALL = {'rabbit': (rabbit, 'furred', (1.35, .85)), 'hare': (hare, 'furred', (1.15, 1.)), 'squirrel': (squirrel, 'furred', (1.3, .95)), 'fox': (fox, 'furred', (1.1, .74)), 'hedgehog': (hedgehog, 'furred', (1.2, 1.)),
        'robin': (robin, 'feathered', (1.5, .95, (.8, 1., 1.1))), 'tit': (tit, 'feathered', (1.55, 1.15)), 'finch': (finch, 'feathered', (1.7, 1.15)), 'owl': (owl, 'feathered', (1.25, 1.))}

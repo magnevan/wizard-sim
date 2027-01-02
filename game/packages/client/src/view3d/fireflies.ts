@@ -16,6 +16,7 @@ export class Fireflies {
   private readonly points: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private spots: { x: number; y: number; h: number; n: number }[] = [];
   private at = [NaN, NaN];
+  private looked = -99;
   private dim = new Map<string, number>();
 
   constructor(parent: THREE.Object3D) {
@@ -31,8 +32,9 @@ export class Fireflies {
   sync(ex: number, ey: number, t: number, hour: number, here: boolean, scares: readonly { x: number; y: number; r: number }[], free: (x: number, y: number) => boolean, ground: (x: number, y: number) => THREE.Vector3): void {
     const glow = here ? glowAt(hour) : 0; this.points.visible = glow > 0.01;
     if (!this.points.visible) { this.at = [NaN, NaN]; return; }
-    if (!(Math.hypot(this.at[0] - ex, this.at[1] - ey) < 3)) {
-      this.at = [ex, ey]; this.spots = [];
+    // (looked over again every 2 s: just after the party was moved, the ground there isn't known yet)
+    if (!(Math.hypot(this.at[0] - ex, this.at[1] - ey) < 3 && Math.abs(t - this.looked) < 2)) {
+      this.at = [ex, ey]; this.looked = t; this.spots = [];
       const r = Math.ceil(NEAR / APART), ci = Math.round(ex / APART), cj = Math.round(ey / APART);
       for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
         // (they keep together: a patch has many, and the next none)

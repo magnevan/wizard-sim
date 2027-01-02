@@ -206,7 +206,7 @@ function comes(a: Critter, K: Wild, dt: number, w: Around): void {
 const lureNear = (a: Critter, w: Around): { x: number; y: number } | undefined => w.lures.find((l) => Math.hypot(l.x - a.x, l.y - a.y) < WARY.hears);
 /** A spot of its own round where somebody heals, on ground it can stand on. */
 function beside(a: Critter, l: { x: number; y: number }, w: Around, rnd: () => number): [number, number] | null {
-  for (let n = 0; n < 16; n++) { const t = rnd() * Math.PI * 2, r = WARY.ring[0] + (WARY.ring[1] - WARY.ring[0]) * rnd(), x = l.x + Math.cos(t) * r, y = l.y + Math.sin(t) * r; if (w.free(x, y) && !w.wizards.some((z) => Math.hypot(z.x - x, z.y - y) < 0.9) && !w.all?.some((o) => o !== a && o.doing === 'drawn' && Math.hypot((o.to ? o.to[0] : o.x) - x, (o.to ? o.to[1] : o.y) - y) < 0.75)) return [x, y]; }
+  for (let n = 0; n < 16; n++) { const t = rnd() * Math.PI * 2, r = WARY.ring[0] + (WARY.ring[1] - WARY.ring[0]) * rnd(), x = l.x + Math.cos(t) * r, y = l.y + Math.sin(t) * r; if (w.free(x, y) && !w.wizards.some((z) => Math.hypot(z.x - x, z.y - y) < 0.9) && !w.all?.some((o) => o !== a && o.doing === 'drawn' && Math.hypot((o.to ? o.to[0] : o.x) - x, (o.to ? o.to[1] : o.y) - y) < 1)) return [x, y]; }
   return null;
 }
 function drawn(a: Critter, K: Wild, dt: number, w: Around, rnd: () => number): void {

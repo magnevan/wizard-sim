@@ -168,7 +168,7 @@ export class ChallengePanel {
   private bar = h('div', 'bar');
   private time = h('span', 'time');
   /** The pressure they felt: drawn while the go is shown again, and as it was drawn for this go. */
-  private pad = new LinePad();
+  private pad = new LinePad(() => this.host.covered());
   private line: FeltLine | null = null;
   private shown = '';
   /** The game master's fight as the card last had it. */
@@ -211,7 +211,7 @@ export class ChallengePanel {
     this.bar.append(h('i'));
     this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
     this.pad.strip.addEventListener('click', (e) => { const r = this.pad.strip.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
-    this.replay.append(this.pad.strip, this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP), 'skip'), this.button(`Back ${SKIP} s (←)`, () => this.seek(this.run.at - SKIP), 'back'));
+    this.replay.append(this.pad.strip, this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP), 'skip'), this.button(`Back ${SKIP} s (←)`, () => this.seek(this.run.at - SKIP), 'back'), h('span', 'pause', 'Click: pause'));
     const named = h('span', 'named'); named.append(this.signText, this.signTold, this.signRule, this.signHas);
     this.sign.append(named, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
@@ -367,6 +367,8 @@ export class ChallengePanel {
   private leave(): void {
     // (a box still being written in says so as it loses the keys, also where a friend began the next fight)
     if (this.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    // (the drawing of a rating that is saved goes with it, however the replay is left)
+    if (this.told && this.pad.on) this.drawn();
     const told = this.told;
     this.told = this.taken = null;
     this.hard = this.fun = 0; this.felt.clear(); this.could = null;
@@ -740,7 +742,7 @@ export class ChallengePanel {
     // a number, here, never leads to another room
     if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask && !this.logOf) this.digit(Number(n)); return; }
     if (e.repeat) return;
-    if (this.pad.waits && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); this.pad.go(); return; }
+    if (this.pad.on && (e.code === 'Space' || e.key === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); this.pad.press(); return; }
     if (ask === 'looks' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.looked(0); }
     // (with a comment begun, Enter alone is taken for a new line in it)
     else if (ask === 'rate' && e.key === 'Enter' && !this.words.get(this.run.fight!.id) && !this.card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); }

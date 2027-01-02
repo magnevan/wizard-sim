@@ -1,6 +1,7 @@
 /**
  * Draws the pressure a player felt while their fight is shown again: the mouse's height on the whole screen is how pressed they were, so their
- * eyes stay on the fight. A scale at the side says what the heights mean, and the line grows on a strip over the replay.
+ * eyes stay on the fight. A scale at the side says what the heights mean, and the line grows on a strip over the replay. A click stops the
+ * fight and the line: only then are there buttons, since reaching for one is no pressure.
  */
 import { FeltDrawing, type FeltLine } from './felt-line';
 import { h } from './panel-bar';
@@ -14,8 +15,9 @@ const GOLD = '#ffd860';
 export const LINE_CSS = `
 /* (it lies where enemies come down the screen: low, and seen through) */
 .cf-pad { display: none; width: min(520px, 44vw); height: 46px; cursor: pointer; pointer-events: auto; touch-action: none; border-radius: 5px; background: #0f0d1899; }
-.cf-sign .back, .cf-sign.drawing .skip, .cf-sign.drawing .bar { display: none; } .cf-sign.drawing .cf-pad { display: block; } .cf-sign.drawing .back { display: inline-block; }
-.cf-sign.drawing { flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 5px 10px; background: #1a172699; } .cf-sign.drawing .named { display: none; } .cf-sign.waits .named { display: flex; flex-basis: 100%; align-items: center; }
+.cf-sign .back, .cf-sign .pause, .cf-sign.drawing .skip, .cf-sign.drawing .bar, .cf-sign.waits .pause { display: none; } .cf-sign.drawing .cf-pad { display: block; } .cf-sign.waits .back, .cf-sign.drawing:not(.waits) .pause { display: inline-block; }
+.cf-sign.drawing:not(.waits) :is(.cf-pad, button) { pointer-events: none; } .cf-sign.drawing:not(.waits) > button { display: none; } .cf-sign .pause { color: #cdb9a0; }
+.cf-sign.drawing { flex-wrap: wrap; justify-content: center; gap: 4px 10px; padding: 5px 10px; background: #1a172699; } .cf-sign.drawing .named { display: none; } .cf-sign.waits { max-width: min(96vw, 840px); } .cf-sign.waits .named { display: flex; flex-basis: 100%; align-items: center; }
 .cf-felt { position: fixed; left: 2.5vw; top: ${100 * OVER}vh; bottom: ${100 * UNDER}vh; width: 6px; z-index: 20; border-radius: 3px; background: linear-gradient(#ff7a3c, #ffd860 50%, #6fae7c); pointer-events: none; font: 15px/1 'Palatino Linotype', Palatino, Georgia, serif; color: #f3e6cc; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 .cf-felt[hidden] { display: none; }
 .cf-felt span { position: absolute; left: 20px; transform: translateY(50%); white-space: nowrap; }
@@ -64,29 +66,33 @@ export class LinePad {
   private drawing: FeltDrawing | null = null;
   /** The fight waits for a press before it plays. */
   private held = false;
+  /** They stopped it themselves, rather than that it hasn't begun. */
+  private begun = false;
   /** 0 to 1, as the mouse is. */
   private level = 0;
 
-  constructor() {
+  /** `covered`: something lies over the game, and a press is meant for that. */
+  constructor(covered: () => boolean) {
     this.scale.hidden = true;
     this.scale.append(...WORDS.map((w, k) => { const s = h('span', '', w); s.style.bottom = `${(100 * k) / (WORDS.length - 1)}%`; return s; }), this.mark);
     for (const kind of ['pointermove', 'pointerdown'] as const) addEventListener(kind, (e) => {
       this.level = Math.min(1, Math.max(0, (1 - UNDER - e.clientY / innerHeight) / (1 - UNDER - OVER)));
-      if (kind === 'pointermove' || !this.waits || (e.target as Element).closest?.('.cf-sign')) return;
-      e.preventDefault(); e.stopImmediatePropagation(); this.go();
+      if (kind === 'pointermove' || !this.on || covered() || !(e.target instanceof HTMLCanvasElement) || e.target === this.strip) return;
+      e.preventDefault(); e.stopImmediatePropagation(); this.press();
     }, true);
   }
 
   get on(): boolean { return !!this.drawing; }
   get waits(): boolean { return this.on && this.held; }
   /** What they are told while they draw. */
-  get says(): string { return this.held ? 'Mouse up: more pressure. Mouse down: less. Click anywhere to begin.' : 'How much pressure were you under?'; }
+  get says(): string { return this.begun ? 'Click anywhere to go on. Going back draws that stretch again.' : 'Mouse up: more pressure. Mouse down: less. Click anywhere to begin.'; }
 
   /** `from`: the tick at which the replay begins; `old`: a line to draw over. */
-  begin(from: number, old: FeltLine | null): void { this.drawing = new FeltDrawing(from, old); this.held = true; this.scale.hidden = false; }
-  go(): void { this.held = false; }
+  begin(from: number, old: FeltLine | null): void { this.drawing = new FeltDrawing(from, old); this.held = true; this.begun = false; this.scale.hidden = false; }
+  /** Goes on, or stops. */
+  press(): void { this.held = !this.held; this.begun = true; }
   /** After a step of the replay. */
-  step(tick: number): void { this.drawing?.put(tick, this.level); }
+  step(tick: number): void { if (!this.held) this.drawing?.put(tick, this.level); }
   /** Every frame: `at` of `secs` of the replay. */
   frame(at: number, secs: number): void { if (!this.drawing) return; this.mark.style.bottom = `${100 * this.level}%`; paint(this.strip, this.drawing.line, secs, at); }
   /** Done: the line, or null where hardly anything was drawn. */

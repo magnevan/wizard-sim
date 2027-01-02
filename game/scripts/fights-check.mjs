@@ -156,9 +156,14 @@ async function alone() {
   await new Promise((r) => setTimeout(r, 600)); const waits = await tick(); await new Promise((r) => setTimeout(r, 400));
   if (await tick() !== waits) fail('the fight does not wait for the click');
   await still('draw-waits');
-  await p.mouse.move(640, 700); await p.mouse.down(); await p.mouse.up(); await says('How much pressure');
+  await p.mouse.move(640, 700); await p.mouse.down(); await p.mouse.up();
   const drawnTo = async (s, y) => { await p.mouse.move(640, y); await p.waitForFunction((t) => window.wizardSim.world.clock[0] >= t, { timeout: 120000, polling: 20 }, waits + s * 60); };
-  await drawnTo(1.5, 700); await drawnTo(3, 100); await still('draw'); await press('Done'); await until('How hard was it?');
+  await drawnTo(1.5, 700); await drawnTo(3, 100); await still('draw');
+  // a click stops it, and only then it can be left or gone back in; what the mouse does there isn't drawn
+  if (await p.evaluate(() => [...document.querySelectorAll('.cf-sign button')].some((b) => b.offsetParent !== null))) fail('there are buttons to reach for while the line is drawn');
+  await p.mouse.down(); await p.mouse.up(); await says('go on'); await p.mouse.move(640, 700); const held2 = await tick(); await new Promise((r) => setTimeout(r, 400));
+  if (await tick() !== held2) fail('a click does not stop the drawing');
+  await still('draw-stopped'); await press('Done'); await until('How hard was it?');
   if (!/Draw it again/.test(await text())) fail(`the card does not show the line: ${await text()}`);
   await still('drawn');
   await p.keyboard.down('Control'); await p.keyboard.press('Enter'); await p.keyboard.up('Control');

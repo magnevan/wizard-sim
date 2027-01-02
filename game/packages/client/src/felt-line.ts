@@ -18,7 +18,7 @@ export class FeltDrawing {
   private v: (number | null)[];
   private drawn = 0;
   /** `from`: the tick at which the replay begins. */
-  constructor(private from: number, old: FeltLine | null = null) { this.v = old?.from === from / T(1) ? [...old.v] : []; }
+  constructor(private from: number, old: FeltLine | null = null) { this.v = old?.from === from / T(1) ? [...old.v] : []; if (this.v.length) this.drawn = T(EVERY * FEWEST); }
 
   /** `level` (0 to 1) was felt at this tick. What was there is drawn over. */
   put(tick: number, level: number): void {

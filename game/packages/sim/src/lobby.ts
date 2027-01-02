@@ -10,6 +10,7 @@ import { CHALLENGES, NEXT_UP, ROUNDS, type Challenge } from './challenges';
 import { BODY, T } from './config';
 import { elementName } from './elements';
 import { len } from './geom';
+import { takeGear } from './guards';
 import { AIM_UNIT, CAMP_PRESS, type PlayerInput } from './input';
 import { MADE, checkpointOf, isMade } from './made';
 import type { Mode } from './mode';
@@ -23,7 +24,7 @@ export const LOBBY = {
   step: [{ out: 3.6, r: 3 }, { out: 2.9, r: 2.1 }],
   /** s without a key, a step or an aim after which a wizard counts as left alone: a friend who dropped out keeps no door shut. */
   awayAfter: 10,
-  /** u from the book within which it is read. */
+  /** u from the book within which it is read, and from the weapon rack. */
   reads: 3.4,
 } as const;
 /** The doors, the great one first, as the room's markers door-0 to door-6. */
@@ -53,7 +54,10 @@ export function onStep(w: World, s: number): number {
   for (let d = 0; d < LOBBY_DOORS; d++) { const q = stepAt(w, d); if (len(w.bodies.x[s] - q.x, w.bodies.y[s] - q.y) < q.r) return d; }
   return -1;
 }
-export const byBook = (w: World, s: number): boolean => { const q = w.def.markers.find((m) => m.id === 'book')!; return len(w.bodies.x[s] - q.x, w.bodies.y[s] - q.y) < LOBBY.reads; };
+const near = (w: World, s: number, id: 'book' | 'rack'): boolean => { const q = w.def.markers.find((m) => m.id === id)!; return len(w.bodies.x[s] - q.x, w.bodies.y[s] - q.y) < LOBBY.reads; };
+export const byBook = (w: World, s: number): boolean => near(w, s, 'book');
+/** At the weapon rack, where gear is to be chosen. */
+export const byRack = (w: World, s: number): boolean => near(w, s, 'rack');
 /** The door everybody stands before, and how far it has opened, 0 to 1. */
 export function doorOpening(w: World): { door: number; k: number } | null { const st = w.enc.state; return st[3] ? { door: st[3] - 1, k: Math.min(1, st[2] / T(LOBBY.opens)) } : null; }
 
@@ -64,7 +68,7 @@ export const LOBBY_MODE: Mode = {
   id: 'lobby',
   shaping: true,
   indoors: true,
-  setup: (w) => { for (const [x, y] of w.def.dummies) spawnBody(w, -1, KIND.dummy, TEAM.enemies, x, y, BODY.dummyHp, BODY.dummyRadius); },
+  setup: (w) => { for (const [x, y] of w.def.dummies) spawnBody(w, -1, KIND.dummy, TEAM.enemies, x, y, BODY.dummyHp, BODY.dummyRadius); for (const s of party(w)) takeGear(w, s); },
   press: (w, inputs) => {
     const idle = w.enc.next;
     for (const s of party(w)) {

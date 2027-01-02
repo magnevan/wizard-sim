@@ -40,7 +40,7 @@ const TELLS = {
 $('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${COL[k]}"></b>${NAME[k]}</span>`).join('');
 const touchy = matchMedia('(pointer:coarse)').matches, HELP = touchy ? 'Drag to run. Tap to shoot.' : 'WASD to run, click to shoot, Space for a burst, Shift to blink to the mouse, F or right-click to throw fire.';
 let w, seed = 1, mem, auto = '', roof = false, go = [0, 0], touch = null, shoot = null, wantsBurst = false, wantsBlink = false, fire = null, aims = false, mouse = null, view = { x: 0, y: 0, z: 20 }, over = 0, used = false;
-const again = () => { w = M.create(seed++); mem = { exit: 2, t: 0 }; over = 0; show(); };
+const again = () => { fire = shoot = null; aims = wantsBurst = wantsBlink = false; w = M.create(seed++); mem = { exit: 2, t: 0 }; over = 0; show(); };
 function show() { $('run').setAttribute('aria-pressed', auto === 'run'); $('fight').setAttribute('aria-pressed', auto === 'fight'); $('roof').setAttribute('aria-pressed', roof); $('fire').setAttribute('aria-pressed', aims); $('say').textContent = aims ? 'Now tap where the fire should land.' : used || auto ? '' : HELP; }
 $('again').onclick = again;
 $('burst').onpointerdown = () => { wantsBurst = true; }; $('blink').onpointerdown = () => { wantsBlink = true; }; // (pointerdown: a second finger gives no click while the first one runs)
@@ -50,7 +50,7 @@ $('run').onclick = () => { auto = auto === 'run' ? '' : 'run'; again(); }; $('fi
 const world = (e) => { const r = c.getBoundingClientRect(); return { x: view.x + (e.clientX - r.left - r.width / 2) / view.z, y: view.y + (e.clientY - r.top - r.height / 2) / view.z }; };
 let fires = false, lastGo = [1, 0]; // (the mouse is kept as a place on the screen: the yard moves under it)
 c.onpointerdown = (e) => {
-  c.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') { mouse = e; if (aims || e.button === 2) throws(e); else fires = true; return; }
+  c.setPointerCapture(e.pointerId); if (e.pointerType === 'mouse') { mouse = e; if (e.button) return; if (aims) throws(e); else fires = true; return; }
   if (touch) { tap(e); return; } // (another finger shoots while the first one runs)
   touch = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: performance.now(), far: false };
 };
@@ -61,7 +61,7 @@ c.onpointermove = (e) => {
   go = l < 8 ? [0, 0] : [x / l, y / l]; if (l >= 8) lastGo = go; if (l > 60) { touch.x = e.clientX - x / l * 60; touch.y = e.clientY - y / l * 60; }
 };
 c.onpointerup = (e) => { if (e.pointerType === 'mouse') { fires = false; return; } if (touch?.id !== e.pointerId) return; if (!touch.far && performance.now() - touch.at < 350) tap(e); touch = null; go = [0, 0]; };
-c.onpointercancel = (e) => { if (e.pointerType === 'mouse') fires = false; else if (touch?.id === e.pointerId) { touch = null; go = [0, 0]; } }; c.oncontextmenu = (e) => e.preventDefault();
+c.onpointercancel = (e) => { if (e.pointerType === 'mouse') fires = false; else if (touch?.id === e.pointerId) { touch = null; go = [0, 0]; } }; c.oncontextmenu = (e) => e.preventDefault(); c.onmousedown = (e) => { if (e.button === 2) throws(e); }; // (a pointer says nothing of a second button)
 const keys = new Set(), KEY = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 onkeydown = (e) => { if (e.code === 'Space') { wantsBurst = true; e.preventDefault(); } if (e.key === 'Shift' && !e.repeat) wantsBlink = true; if (e.code === 'KeyR') again(); if (e.code === 'KeyF' && mouse) throws(mouse); if (KEY[e.code]) { keys.add(e.code); used = true; show(); e.preventDefault(); } }; onkeyup = (e) => keys.delete(e.code); onblur = () => keys.clear();
 
@@ -101,7 +101,7 @@ function tells() {
   const y = w.you, n = w.gang.filter((q) => q.hp > 0 && !q.gone).length, done = y.out >= 0 || y.hp <= 0 || (w.order !== O.quiet && !n);
   const [a, b] = y.hp <= 0 ? ['They have your purse', `After ${Math.round(w.t)} s, with ${n} of them still standing.`] : y.out >= 0 && w.order !== O.run ? ['You got away', `By the ${M.EXITS[y.out].name} way after ${Math.round(w.t)} s, with ${n} of them still standing.`] : done ? ['The road is yours', `After ${Math.round(w.t)} s.`] : TELLS[w.order];
   if ($('plan').textContent !== a) $('plan').textContent = a; if ($('what').textContent !== b) $('what').textContent = b;
-  $('time').textContent = `${Math.max(0, Math.ceil(y.hp))} health, ${y.trips}× tripped, ${Math.floor(w.t)} s`; $('burst').textContent = y.burst > 0 ? 'Burst in ' + Math.ceil(y.burst) : 'Burst'; $('fire').textContent = y.fire > 0 ? 'Fire in ' + Math.ceil(y.fire) : 'Fire'; $('blink').textContent = y.mind < 40 ? 'Blink in ' + Math.ceil((40 - y.mind) / 5) : 'Blink';
+  $('time').textContent = `${Math.max(0, Math.ceil(y.hp))} health, ${y.trips}× tripped, ${Math.floor(w.t)} s`; $('burst').textContent = y.burst > 0 ? 'Burst in ' + Math.ceil(y.burst) : 'Burst'; $('fire').textContent = y.fire > 0 || y.mind < M.FIRE.costs ? 'Fire in ' + Math.ceil(Math.max(y.fire, (M.FIRE.costs - y.mind) / 5)) : 'Fire'; $('blink').textContent = y.mind < 40 ? 'Blink in ' + Math.ceil((40 - y.mind) / 5) : 'Blink';
   if (done && !over) over = w.t; return done;
 }
 let last = 0, due = 0;

@@ -26,9 +26,9 @@ topic: Enemies
 
 **Blink and the rope.** One Blink went over the rope and out, 12 times of 12. The user (chat, 2027-01-02): "It feels too easy that you can just blink over a rope." ... "I think I'd lean towards a tight rope catching blink, but there should be some sort of solution possible. Maybe you can burn the rope, maybe you can place some spells around the corners where they're being held." So:
 - They pull it tight as soon as you are near enough to Blink through, and it trips whoever does. You can see it tight before you try. The two who hold it stay behind the bank's corners, out of a bolt's way.
-- Fire is thrown, over the bank too. On the rope it burns it through in 3.5 s; on a corner it hurts who holds it there.
+- Fire is thrown, over the bank too. On the rope it burns it through in 3.5 s; on a corner it kills who holds it there, if they stay in it. The one who is left can hold the rope alone, but takes longer to get it ready.
 - While a rope burns the fencers stand in that gap and the bows are called out. Some 11 s after it caught fire there is a new one.
-- Blink also stops at the bank and at the coach.
+- Blink also stops at the bank and at the coach, and takes half a second before the next: two in a row went over a rope not yet pulled tight.
 
 Who only blinks now gets out 0 times of 12, who burns the rope 12 of 12 after about 13 s and with little health left. With fire, Blink and shooting back it is 12 of 12 in 10 to 12 s with most of it left, which is likely too easy still.
 

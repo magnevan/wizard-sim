@@ -80,7 +80,7 @@ export interface Bolt extends P { vx: number; vy: number; left: number; yours: b
 export const ORDER = { quiet: 0, shut: 1, bows: 2, clear: 3, guard: 4, all: 5, run: 6 } as const;
 export const SHOUT = ['', 'Shut the road!', 'Bows!', 'Get clear!', 'To me!', 'All of you, now!', 'Run!'];
 export interface World {
-  t: number; you: P & { vx: number; vy: number; hp: number; held: number; mind: number; burst: number; fire: number; shoot: number; lost: number; out: number; trips: number };
+  t: number; you: P & { vx: number; vy: number; hp: number; held: number; mind: number; burst: number; fire: number; /** s until you may Blink again: as long as they need to pull a rope tight, or two in a row would go over it. */ blink: number; shoot: number; lost: number; out: number; trips: number };
   gang: Body[]; teams: Team[]; kegs: Keg[]; bolts: Bolt[]; booms: (P & { r: number; t: number })[]; fires: (P & { t: number })[]; coach: number;
   order: number; /** s you have been at a way out that is shut. */ cornered: number; since: number; told: number; next: number; log: { t: number; order: number }[]; cap: number; guardRest: number; volley: number; volleys: number; reserve: number; rand: () => number; luck: boolean; /** How long this captain lets an order stand, of the usual. */ pace: number; /** s you have been about where you are. */ still: number; was: P;
 }
@@ -99,7 +99,7 @@ const PAIRS = [0, 1, 2], BANDS = [3, 4];
 /** `luck`: the rope goes to a way out picked by chance, and the bows to a post picked by chance: what the thinking has to beat. */
 export function create(seed: number, luck = false): World {
   let s = seed * 7919 + 13; const rand = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  const w: World = { t: 0, you: { x: -36, y: 0, vx: 0, vy: 0, hp: 100, held: 0, mind: 100, burst: 0, fire: 0, shoot: 0, lost: 0, out: -1, trips: 0 }, gang: [], teams: [], kegs: [{ x: -24.5, y: -5, lit: 0, gone: false }, { x: -24.5, y: 5, lit: 0, gone: false }, { x: 14.5, y: -8.5, lit: 0, gone: false }, { x: 16, y: 7.5, lit: 0, gone: false }, { x: -6, y: -9.5, lit: 0, gone: false }, { x: 7, y: 9.5, lit: 0, gone: false }], bolts: [], booms: [], fires: [], coach: 0, order: 0, cornered: 0, since: 0, told: 0, next: 0, log: [], cap: 0, guardRest: 0, volley: 0, volleys: 0, reserve: 2, rand, luck, pace: 1, still: 0, was: { x: 0, y: 0 } };
+  const w: World = { t: 0, you: { x: -36, y: 0, vx: 0, vy: 0, hp: 100, held: 0, mind: 100, burst: 0, fire: 0, blink: 0, shoot: 0, lost: 0, out: -1, trips: 0 }, gang: [], teams: [], kegs: [{ x: -24.5, y: -5, lit: 0, gone: false }, { x: -24.5, y: 5, lit: 0, gone: false }, { x: 14.5, y: -8.5, lit: 0, gone: false }, { x: 16, y: 7.5, lit: 0, gone: false }, { x: -6, y: -9.5, lit: 0, gone: false }, { x: 7, y: 9.5, lit: 0, gone: false }], bolts: [], booms: [], fires: [], coach: 0, order: 0, cornered: 0, since: 0, told: 0, next: 0, log: [], cap: 0, guardRest: 0, volley: 0, volleys: 0, reserve: 2, rand, luck, pace: 1, still: 0, was: { x: 0, y: 0 } };
   const add = (role: Role, x: number, y: number, team = -1): void => { w.gang.push({ id: w.gang.length, role, x, y, hp: HP[role], max: HP[role], vx: 0, vy: 0, down: 0, team, t: 0, rest: 1 + rand() * 2, does: 0, aim: { x, y }, out: false, waits: false, gone: false }); };
   w.teams.push(...[1, 2, 3].map((exit): Team => ({ kind: 'rope', exit, post: -1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } })), { kind: 'bows', exit: -1, post: 4, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } }, { kind: 'bows', exit: -1, post: 1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } });
   const upper = rand() < 0.5; w.teams[3].post = upper ? 4 : STACKS.findIndex((b) => b[0] < 0 && b[1] > 0) + 4; w.teams[4].post = upper ? 1 : 3; for (const k of BANDS) w.teams[k].at = POSTS[w.teams[k].post].out; w.pace = 0.8 + rand() * 0.4;
@@ -152,7 +152,7 @@ function commands(w: World): void {
   if (!live(cap)) { if (w.order !== O.run) call(w, O.run); return; }
   if (w.order === O.quiet) { if (y.x > -19 || w.gang.some((q) => q.hp < q.max)) call(w, O.shut); return; }
   if (w.order !== O.guard && w.guardRest <= 0 && dist(cap, y) < 5 && !indoors(cap) && clear(cap, y) && w.since > 7) return call(w, O.guard);
-  if (w.order !== O.run && w.order !== O.bows && w.since > 2 && bows && PAIRS.some((k) => w.teams[k].burnt > FIRE.rope - 0.5)) return call(w, O.bows); // (a rope burns: the bows hold that way out until a new one lies)
+  if (w.order !== O.run && w.order !== O.bows && w.since > 2 && bows && PAIRS.some((k) => w.teams[k].burnt > FIRE.rope - FIRE.lasts)) return call(w, O.bows); // (a rope burns: the bows hold that way out until a new one lies)
   w.cornered = PAIRS.some((k) => w.teams[k].near) ? w.cornered + DT : Math.max(0, w.cornered - DT);
   if (dist(w.was, y) > 7) { w.was = { x: y.x, y: y.y }; w.still = 0; } else w.still += DT;
   if (w.order === O.shut || w.order === O.all) {
@@ -309,11 +309,11 @@ function flames(w: World): void {
 export interface Input { mx: number; my: number; shoot?: P | null; burst?: boolean; blink?: P | null; fire?: P | null }
 export function step(w: World, inp: Input): void {
   const y = w.you; if (y.out >= 0 || y.hp <= 0) return;
-  w.t += DT; y.held -= DT; y.burst -= DT; y.fire -= DT; y.shoot -= DT; y.mind = Math.min(100, y.mind + 5 * DT); y.hp = Math.min(100, y.hp + 1.5 * DT);
+  w.t += DT; y.held -= DT; y.burst -= DT; y.fire -= DT; y.blink -= DT; y.shoot -= DT; y.mind = Math.min(100, y.mind + 5 * DT); y.hp = Math.min(100, y.hp + 1.5 * DT);
   if (w.order !== ORDER.quiet) w.coach = Math.min(1, w.coach + DT / 2);
   const l = Math.hypot(inp.mx, inp.my), v = y.held > 0 ? 0 : WALK / Math.max(1, l); y.vx = inp.mx * v; y.vy = inp.my * v;
   // Blink goes past the inn and the stacks, not over the bank or the coach, and a tight rope catches it.
-  if (inp.blink && y.mind >= 40 && y.held <= 0) { y.mind -= 40; const [ux, uy] = unit(inp.blink.x - y.x, inp.blink.y - y.y); let far = Math.min(BLINK, dist(inp.blink, y)); const from = { x: y.x, y: y.y }; for (; far > 0; far -= 0.5) { const p = { x: y.x + ux * far, y: y.y + uy * far }; if (![INN, ...SOLID].some((b) => inBox(b, p.x, p.y, 0.5)) && ![...BANK, ...(w.coach >= 1 ? [COACH] : [])].some((b) => cuts(b, y, p, 0.3))) break; }
+  if (inp.blink && y.mind >= 40 && y.blink <= 0 && y.held <= 0) { y.mind -= 40; y.blink = 0.5; const [ux, uy] = unit(inp.blink.x - y.x, inp.blink.y - y.y); let far = Math.min(BLINK, dist(inp.blink, y)); const from = { x: y.x, y: y.y }; for (; far > 0; far -= 0.5) { const p = { x: y.x + ux * far, y: y.y + uy * far }; if (![INN, ...SOLID].some((b) => inBox(b, p.x, p.y, 0.5)) && ![...BANK, ...(w.coach > 0 ? [COACH] : [])].some((b) => cuts(b, y, p, 0.3))) break; }
     y.x += ux * far; y.y += uy * far;
     for (const k of PAIRS) { const T = w.teams[k], e = EXITS[T.exit]; if (T.taut >= 1 && crosses(from, y, { x: e.x - e.uy * GAP, y: e.y - e.ux * GAP }, { x: e.x + e.uy * GAP, y: e.y + e.ux * GAP })) { y.x = e.x; y.y = e.y; trips(w, T); } }
   }

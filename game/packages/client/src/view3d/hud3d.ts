@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { EL, WELL, onwardDark, selfWorks, siteOf, wellAway, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
+import type { LandScene } from '../land-map';
 import { LetterPanel } from '../letter';
 import { HudCore, queueIds } from '../hud-core';
 import { gearNow } from '../gear-look';
@@ -75,6 +76,8 @@ export class Hud3D {
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
+  /** The scene of the land that is drawn, if it is one. */
+  land: LandScene | undefined;
   /** What somebody out there is saying (captions.ts). */
   get said(): Captions['said'] { return this.spoken.said; }
   /** Is that seat's wizard this screen's (View3D.isLocal)? */
@@ -215,7 +218,7 @@ export class Hud3D {
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
       view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, foot: block && { x0: block.x1 + m, y0: m, x1: this.sw - m, y1: this.sh - m }, prompt: this.asks.lies, own: this.self.lies,
-      others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
+      others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, land: this.land, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     this.asks.makeRoom(this.spoken.speaks);
     this.drawRune(c, t, toHud);

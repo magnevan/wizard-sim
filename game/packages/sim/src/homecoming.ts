@@ -18,7 +18,7 @@
  */
 import { stride } from './battery-guard';
 import { relightWestRoad } from './bend';
-import { T } from './config';
+import { BODY, T } from './config';
 import { LOOSE, RING_PHASE, RS, byRing, ringPhase, ringSergeant } from './court-ring';
 import { CF, FIGHT, LAST, courtBram, courtFriend } from './court-fight';
 import { EL } from './elements';
@@ -204,7 +204,7 @@ function follow(w: World): void {
   }
   if (now < 0) { pos[HP.pace] = 0; return; }
   // (a blink, or somebody else come foremost, counts as a tick at her fastest)
-  const pace = Math.max(0, Math.min(HOME.most, (now - pos[HP.now]) * T(1)));
+  const pace = Math.max(0, Math.min(HOME.most, ((now - pos[HP.now]) * T(1)) / BODY.pace));
   pos[HP.pace] += (pace - pos[HP.pace]) * 0.06;
   pos[HP.now] = now; pos[HP.far] = Math.max(pos[HP.far], now);
 }
@@ -329,7 +329,7 @@ function walkAlong(w: World, k: number): void {
   const s0 = nearestSeat(w, b.x[i], b.y[i]), most = s0 >= 0 && len(b.x[s0] - b.x[i], b.y[s0] - b.y[i]) > HOME.behind.past ? HOME.behind.most : HOME.most;
   const v = Math.min(most, Math.max(short > 1 ? HOME.walks : 0, pos[HP.pace] + HOME.pull * short));
   const [ox, oy] = wayAt(pos[HP.on + k], o.side), x = mx + ox, y = my + oy, away = len(x - b.x[i], y - b.y[i]), s = nearestSeat(w, x, y);
-  if (away < 2) { if (short > 0) pos[HP.on + k] = Math.min(HOME_LONG, pos[HP.on + k] + v / 60); }
+  if (away < 2) { if (short > 0) pos[HP.on + k] = Math.min(HOME_LONG, pos[HP.on + k] + (v * BODY.pace) / 60); }
   else if (s >= 0 && Math.min(len(b.x[s] - x, b.y[s] - y), len(b.x[s] - b.x[i], b.y[s] - b.y[i])) > HOME.unseen) { b.x[i] = x; b.y[i] = y; }
   if (away > 0.3) stride(w, i, x, y, 0.1, Math.min(most, v + away)); else watch(w, i);
   if (pos[HP.on + k] >= HOME_LONG - 0.5) walk[k] = WALK.there;

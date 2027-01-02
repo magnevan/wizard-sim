@@ -8,11 +8,12 @@ import { PLACES, challengeNow, type Challenge, type OwnPlace, type World } from 
 import { tag } from '../census';
 import { MOOD, MOOD_U, moodLit } from '../world/mood';
 import { kitModel, loadKitArt, useKitArt } from '../world/kit-render';
-import { FloorLight } from './floor-light';
+import { FloorLight, type FloorLamp, type LitPlace } from './floor-light';
 import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 import type { FxStage } from './fx/stage';
 import { PLACE_ART } from './places/art';
+import { lostPlaces } from './lost-places';
 import { sceneX, sceneZ } from './scene-map';
 
 /** Something that gives light: where (the fight's u), how high, its colour and how strong (a wall lamp some 40, a great fire 120), and how wide it is, u. */
@@ -37,7 +38,9 @@ export interface Place {
 export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): Place }
 
 /** Every place there is: its light (world/mood.ts), and its file. */
-export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {};
+export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  cistern: { mood: 'sunken', load: () => import('./places/cistern') },
+};
 /** The place this world's fight has of its own, if it is one that can be drawn. */
 export const lookOf = (w: World): OwnPlace | undefined => { const l = challengeNow(w)?.fight.look; return l && PLACES_OF[l] ? l : undefined; };
 export const moodOf = (l: OwnPlace): string => PLACES_OF[l]!.mood;
@@ -71,10 +74,10 @@ export class PlaceView {
     this.waits = true;
     return (this.coming = Promise.all([PLACES_OF[look!]!.load(), placeArt(look!)]).then(([m]) => {
       if (this.fight !== fight) return;
-      const p = (this.place = m.make(fight, this.stage.scene));
+      lostPlaces.delete(look!); const p = (this.place = m.make(fight, this.stage.scene));
       litByLamps(p.group); this.home.add(p.group); this.layLight(p.walls ?? fight.rocks ?? []);
       this.came();
-    }).catch((err) => console.error(`the place ${look} didn't load`, err)).finally(() => { if (this.fight === fight) this.waits = false; }));
+    }).catch((err) => { lostPlaces.add(look!); console.error(`the place ${look} didn't load`, err); }).finally(() => { if (this.fight === fight) this.waits = false; }));
   }
 
   /** How high the ground is at a spot of the world, u over the place's floor. */
@@ -94,22 +97,33 @@ export class PlaceView {
   }
 
   /** The floor plan light falls on: the walls, and ROUND u about them. */
+  private plan: Pick<LitPlace, 'size' | 'solid'> = { size: [1, 1], solid: () => false };
+  /** Its light is worked out elsewhere now (indoor-light.ts, on trial). */
+  aside = false;
+  /** What that needs; none until the place stands. */
+  lit(): LitPlace | undefined {
+    if (!this.on || !this.place) return undefined;
+    const [x0, y0] = this.corner, [px, py] = PLACES[this.fight!.place];
+    return { of: this.place, ...this.plan, from: [px + x0, py + y0], corner: [this.home.position.x + x0, this.home.position.z + y0], lamps: () => this.burning(), shut: () => this.closed() };
+  }
+  private burning(): FloorLamp[] { const [x0, y0] = this.corner; return this.asked.lamps.map((l) => ({ x: l.x - x0, y: l.y - y0, r: l.r ?? 0.3, color: new THREE.Color(l.color).multiplyScalar(l.strength) })); }
+  private closed(): [number, number, number, number][] { const [x0, y0] = this.corner; return this.asked.shut.map(([a, b, c, d]) => [(a + c) / 2 - x0, (b + d) / 2 - y0, Math.max(HALF, Math.abs(c - a) / 2), Math.max(HALF, Math.abs(d - b) / 2)]); }
   private layLight(rocks: readonly (readonly [number, number, number, number])[]): void {
     const xs = rocks.flatMap((r) => [r[0], r[2]]), ys = rocks.flatMap((r) => [r[1], r[3]]);
     const x0 = Math.min(-10, ...xs) - ROUND, y0 = Math.min(-10, ...ys) - ROUND, w = Math.max(10, ...xs) + ROUND - x0, h = Math.max(10, ...ys) + ROUND - y0;
     this.corner = [x0, y0]; this.key = ''; this.floor?.dispose();
     // (its edge is dark: past it the same would go on for ever)
-    this.floor = new FloorLight(w, h, (x, y) => x < 0.4 || y < 0.4 || x > w - 0.8 || y > h - 0.8 || rocks.some((r) => nearLine(x + x0, y + y0, r) < HALF));
+    this.plan = { size: [w, h], solid: (x, y) => x < 0.4 || y < 0.4 || x > w - 0.8 || y > h - 0.8 || rocks.some((r) => nearLine(x + x0, y + y0, r) < HALF) };
+    this.floor = new FloorLight(w, h, this.plan.solid);
   }
 
   private readonly light = (r: THREE.WebGLRenderer): void => {
     const f = this.floor, { lamps, shut } = this.asked, [x0, y0] = this.corner;
-    if (!this.on || !f || !MOOD.local) return;
+    if (!this.on || this.aside || !f || !MOOD.local) return;
     const key = JSON.stringify([lamps, shut]);
     if (key !== this.key) {
       this.key = key;
-      const all = lamps.map((l) => ({ x: l.x - x0, y: l.y - y0, r: l.r ?? 0.3, color: new THREE.Color(l.color).multiplyScalar(l.strength) }));
-      const doors = shut.map(([a, b, c, d]): [number, number, number, number] => [(a + c) / 2 - x0, (b + d) / 2 - y0, Math.max(HALF, Math.abs(c - a) / 2), Math.max(HALF, Math.abs(d - b) / 2)]);
+      const all = this.burning(), doors = this.closed();
       // (the light that walls throw back is the last picture's, so it takes a few rounds)
       for (let k = 0; k < 4; k++) f.render(r, all, doors);
     }

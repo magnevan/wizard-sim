@@ -195,8 +195,8 @@ const DEPTH_COPY = new THREE.ShaderMaterial({
   depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false,
 });
 
-/** What one step of handing shaders over compiles: `objects` as drawn in `scene` (`alone`: not their children), and with `textures` uploads theirs. */
-interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly THREE.Object3D[]; alone?: boolean; textures?: boolean }
+/** What one step of handing shaders over compiles: `objects` as drawn in `scene` (`alone`: not their children), with `textures` uploads theirs, and without those in `but`. */
+interface Group { scene: THREE.Scene; camera: THREE.Camera; objects: readonly THREE.Object3D[]; alone?: boolean; textures?: boolean; but?: ReadonlySet<THREE.Object3D> }
 /**
  * handOver: how many programs may be unfinished before it hands over more, how often it looks (ms), how many it asks at
  * a look, how long before it goes on anyway (ms); and how many new materials of the world go at once.
@@ -205,6 +205,12 @@ const HAND_OUT = 24, HAND_MS = 25, HAND_ASK = 8, HAND_WAIT = 500, HAND_MATS = 4;
 
 /** The program three last compiled for a material. */
 const wornProgram = (renderer: THREE.WebGLRenderer, m: THREE.Material): unknown => (renderer.properties.get(m) as { currentProgram?: unknown }).currentProgram;
+
+/** The pictures the programs of `mesh`, already made, read: its materials' own and those put into their shaders. */
+export function picturesIn(renderer: THREE.WebGLRenderer, mesh: THREE.Mesh): THREE.Texture[] {
+  return [mesh.material].flat().flatMap((m) => [...Object.values(m), ...Object.values((renderer.properties.get(m) as { uniforms?: Record<string, THREE.IUniform> }).uniforms ?? {}).map((u) => u?.value)])
+    .filter((v): v is THREE.Texture => !!(v as THREE.Texture | null)?.isTexture && !(v as THREE.Texture).isRenderTargetTexture && !!(v as THREE.Texture).image);
+}
 
 /** The lights that shine in a scene now. */
 export function lightsOf(scene: THREE.Object3D): THREE.Object3D[] {
@@ -299,6 +305,9 @@ export class FxStage {
 
   /** Stop handing over and waiting: another scene is about to load, whose own warm-up (rewarm) hands over what is left. */
   stopWarm(): void { this.turn++; this.first.clear(); }
+
+  /** What the next warm-up leaves out: meshes of the world whose shaders are made in play (far-shaders.ts). */
+  later: ReadonlySet<THREE.Object3D> = new Set();
 
   /** Compile again at the next render: a new scene brought its own materials. */
   rewarm(): void { this.pending = true; }
@@ -399,11 +408,12 @@ export class FxStage {
   private worldGroups(world: THREE.Scene, camera: THREE.Camera): Group[] {
     const seen = new Set<THREE.Material>(), firsts: THREE.Object3D[] = [], groups: Group[] = [];
     world.traverse((o) => {
+      if (this.later.has(o)) return;
       const mats = [(o as THREE.Mesh).material ?? []].flat();
       if (mats.some((m) => !seen.has(m))) { firsts.push(o); for (const m of mats) seen.add(m); }
     });
     for (let i = 0; i < firsts.length; i += HAND_MATS) groups.push({ scene: world, camera, objects: firsts.slice(i, i + HAND_MATS), alone: true });
-    return [...groups, { scene: world, camera, objects: world.children }];
+    return [...groups, { scene: world, camera, objects: world.children, but: this.later }];
   }
 
   /**
@@ -416,7 +426,7 @@ export class FxStage {
     let out: Prog[] = [];
     for (const [i, g] of groups.entries()) {
       const known = new Set(renderer.info.programs);
-      this.compileInto(renderer, g.camera, g.scene, g.objects, names, g.alone);
+      this.compileInto(renderer, g.camera, g.scene, g.objects, names, g.alone, g.but);
       if (g.textures) for (const o of g.objects) upload(renderer, o);
       const made = (renderer.info.programs ?? []).filter((p) => !known.has(p)) as unknown as Prog[];
       if (!made.length) continue;
@@ -436,11 +446,11 @@ export class FxStage {
   }
 
   /**
-   * Start compiling what `objects` wear (with `alone`, not their children) as drawn into a target in `scene`, whose
+   * Start compiling what `objects` wear (with `alone`, not their children; without those in `but`) as drawn into a target in `scene`, whose
    * lights and haze count. three compiles a scene; this stands in for one with only these in it.
    */
-  private compileInto(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, objects: readonly THREE.Object3D[], names?: Map<unknown, string>, alone = false): void {
-    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse(f); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
+  private compileInto(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene, objects: readonly THREE.Object3D[], names?: Map<unknown, string>, alone = false, but?: ReadonlySet<THREE.Object3D>): void {
+    const some = { traverse: (f: (o: THREE.Object3D) => void) => { for (const o of objects) if (alone) f(o); else o.traverse(but ? (c) => { if (!but.has(c)) f(c); } : f); }, traverseVisible: () => {} } as unknown as THREE.Object3D;
     const keep = renderer.getRenderTarget();
     renderer.setRenderTarget(this.anyTarget);   // (a program for a target differs from one for the canvas)
     try {

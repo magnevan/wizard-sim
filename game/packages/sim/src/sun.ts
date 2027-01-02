@@ -15,7 +15,7 @@
 import { ARCH } from './archetypes';
 import { canAct } from './cast';
 import { giveElement } from './casters';
-import { CASTING, T } from './config';
+import { BODY, CASTING, T } from './config';
 import { EL, N_EL } from './elements';
 import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
@@ -273,7 +273,7 @@ export function nextHat(w: World): number {
 }
 /** One step of body i's way off to `to`, `d` u from it, round the pit if that lies in the way. */
 function strides(w: World, site: SunSite, i: number, to: Spot, d: number, speed: number): void {
-  const b = w.bodies, step = Math.min(d, speed / 60), dx = (to.x - b.x[i]) / d, dy = (to.y - b.y[i]) / d;
+  const b = w.bodies, step = Math.min(d, (speed * BODY.pace) / 60), dx = (to.x - b.x[i]) / d, dy = (to.y - b.y[i]) / d;
   let x = b.x[i] + dx * step, y = b.y[i] + dy * step;
   const px = x - site.pit.x, py = y - site.pit.y, e = len(px, py) || 1, out = SUN.rim + 1;
   if (e < out) { x = site.pit.x + (px / e) * out; y = site.pit.y + (py / e) * out; }

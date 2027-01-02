@@ -1,0 +1,90 @@
+{
+ "slug": "gang-roper",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.1758
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 2.4206
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 1.2
+  },
+  "pull": {
+   "source": "pull",
+   "duration": 0.4
+  },
+  "hold": {
+   "source": "hold",
+   "duration": 0.5
+  },
+  "attack0": {
+   "source": "attack0",
+   "duration": 1.0667
+  },
+  "call": {
+   "source": "call",
+   "duration": 1
+  },
+  "death": {
+   "source": "fall",
+   "duration": 1
+  },
+  "rise": {
+   "source": "rise",
+   "duration": 1.8667
+  }
+ },
+ "attacks": [
+  {
+   "clip": "attack0",
+   "first": 0,
+   "hit": 0.55,
+   "last": 1.05,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 2.3,
+ "props": [],
+ "tris": 9000,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end"
+ ]
+}

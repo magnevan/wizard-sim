@@ -16,4 +16,6 @@ export const FOE_ARCH: Readonly<Record<Foe, number>> = {
   'fire pots': ARCH.firepot, drummer: ARCH.drummer, 'war drum': ARCH.wardrum, ballista: ARCH.boltcart, 'brute with rider': ARCH.carrier, beekeeper: ARCH.beekeeper,
   skeleton: ARCH.skeleton, 'dead knight': ARCH.deadKnight, necromancer: ARCH.necromancer, cultist: ARCH.cultist, 'cult bruiser': ARCH.cultBruiser, 'cult priest': ARCH.cultPriest,
   apprentice: ARCH.rival, wizard: ARCH.rival, 'master wizard': ARCH.rival,
+  shade: ARCH.shade, follower: ARCH.follower, 'tall shade': ARCH.tallShade,
+  crossbowman: ARCH.crossbow, roper: ARCH.roper, 'door woman': ARCH.doorwoman, fencer: ARCH.fencer, captain: ARCH.captain,
 };

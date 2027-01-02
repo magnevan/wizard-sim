@@ -14,7 +14,7 @@ const browser = await launchChrome({ headless: true, args });
 try {
   const p = await browser.newPage();
   await p.setViewport({ width: 1280, height: 800 });
-  await p.goto(`${ROOT}?timerloop=1${query}#${room}`);
+  await p.goto(`${ROOT}?timerloop=1&farshaders=0${query}#${room}`);
   await p.waitForFunction(() => !!window.wizardSim, { timeout: 300000, polling: 100 });
   await p.waitForFunction(() => !window.wizardSim.view.busy, { timeout: 300000, polling: 100 });
   await new Promise((r) => setTimeout(r, 2000));

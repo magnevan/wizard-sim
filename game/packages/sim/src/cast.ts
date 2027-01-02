@@ -40,7 +40,7 @@ import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
 import { blinkedIn, carries, tickGlass } from './gear';
-import { firstFoe, AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
+import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialArm, type World, firstFoe } from './world';
 
 /** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do; FRONT.infuse: none, since the blade has its own). Life lends resistance, Shield and Sigil keep their casts. */
 export const armMatches = (arm: number, q: readonly Element[]): boolean =>
@@ -105,11 +105,11 @@ function refundQueue(w: World, i: number): void {
   w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
 }
 
-/**
- * Can seat i cast Sigil now: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
- * why: design/2026-12-22-weapon-swap-takes-its-binding
- */
-export const sigilReady = (w: World, i: number): boolean => takesRunes(w, EL.fire) || freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
+/** Does seat i hold a weapon that holds a Binding? The next one it conjures takes that Binding over at once. why: design/2026-12-22-weapon-swap-takes-its-binding */
+const swaps = (w: World, i: number): boolean => !!w.seats.weapon[i] && !trialArm(w, i);
+
+/** Can seat i cast Sigil now: with a Binding free, also for what holds none (a light, runes into a carried weapon), or to swap a weapon that holds one. why: design/2027-01-02-sigil-needs-a-free-binding */
+export const sigilReady = (w: World, i: number): boolean => freeBindings(w, i) >= 1 || swaps(w, i);
 
 /** Is a Sigil of seat i's waiting for a Binding that is cooling down? It can be queued, and cast once the Binding is back. why: design/2026-12-27-sigil-queues-while-it-comes-back */
 export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
@@ -138,7 +138,7 @@ function pressElement(w: World, i: number, id: number): void {
   // With no free Binding, two Sigil presses close together are the double-tap, whatever the first one did.
   const bound = id === EL.sigil && freeBindings(w, i) < 1;
   const quick = bound && s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
-  // Sigil with no free Binding, none coming back and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
+  // Sigil with no free Binding, none coming back and no weapon that holds one to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
   // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
   if ((!cancels && !isStyle(id) && !queueable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !(sigilReady(w, i) || sigilWaits(w, i))))) {
     if (quick) {
@@ -267,8 +267,8 @@ export function waitLeft(w: World, i: number): Wait | null {
   const s = w.seats, q = queueOf(w, i), owe = owesOf(w, i).slice();
   if (!s.active[i] || !q.length) return null;
   if (w.bodies.downed[i]) return null;
-  // with a weapon in hand a Sigil can go at once, to swap it; for anything else it waits for a Binding too
-  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !w.seats.weapon[i];
+  // a weapon that holds a Binding can be swapped at once; anything else waits for a free one
+  const sigil = q.includes('sigil') && freeBindings(w, i) < 1, bound = sigil && !swaps(w, i);
   if (bound ? !sigilWaits(w, i) : !owing(w, i) && !(sigil && bindingComing(w, i))) return null;
   const casts = CASTS.slice(1).filter((c) => compile(q, c).shape !== 'none'), goes = (): boolean => casts.every((c) => loaded(w, i, c, owe));
   const have = s.runes.slice(i * N_EL, (i + 1) * N_EL), mult = openedRegen(w, i), R = regenOf(w, i);
@@ -365,9 +365,9 @@ function stylePays(w: World, i: number, spec: SpellSpec): boolean {
     if (spec.shape === 'blink' && (blinkLocked(w, i) > 0 || blinkShort(w, i))) return false;
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
-  // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
-  if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   if (spec.form === EL.sigil) {
+    // with no Binding free, a queued Sigil is only good for swapping a weapon that holds one
+    if (freeBindings(w, i) < 1 && !(spec.shape === 'weapon' && swaps(w, i))) return false;
     if (noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec)) return false;
     return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
   }
@@ -414,7 +414,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.drySigil[i] = 0; // a cast between two Sigil presses: no double-tap
   castTires(w, s.castLen[i]);
   const spec = specOf(w, i);
-  spendMote(w, i, spec.form);
+  if (spec.shape !== 'light') spendMote(w, i, spec.form);
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
@@ -498,7 +498,7 @@ const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) re
 /** Is the queued Force spell one that is held to aim: a beam, a spray, a stream, an arc, or a charged rock? */
 const goesOnAiming = (w: World, i: number): boolean => { const spec = compile(queueOf(w, i), 'force'); return spec.channel || spec.charge; };
 
-/** The target point for Place (and Blink, and a turret): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
+/** The target point for Place (and Blink, a turret and a floating light): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
 export function target(w: World, i: number): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
   const x = w.bodies.x[i], y = w.bodies.y[i], k = indoorsClip(w, x, y, x + w.seats.aimX[i], y + w.seats.aimY[i]);
@@ -542,7 +542,7 @@ function lockAim(w: World, i: number, into: Float64Array, self = false): void {
  */
 function asAimed<R>(w: World, i: number, from: Float64Array, spec: SpellSpec, f: () => R): R {
   const s = w.seats, k = i * AIM_AT, x = s.aimX[i], y = s.aimY[i], dx = from[k], dy = from[k + 1], nx = from[k + 2] - w.bodies.x[i], ny = from[k + 3] - w.bodies.y[i];
-  const keeps = spec.shape === 'arcwall' || spec.cast !== 'place' && spec.shape !== 'turret' && spec.shape !== 'blink' && Math.min(len(dx, dy), len(nx, ny)) <= SHAPES.selfBurst;
+  const keeps = spec.shape === 'arcwall' || spec.cast !== 'place' && spec.shape !== 'turret' && spec.shape !== 'light' && spec.shape !== 'blink' && Math.min(len(dx, dy), len(nx, ny)) <= SHAPES.selfBurst;
   const on = from[k + 4];
   s.aimX[i] = on >= 0 ? w.bodies.x[on] - w.bodies.x[i] : keeps ? dx : nx; s.aimY[i] = on >= 0 ? w.bodies.y[on] - w.bodies.y[i] : keeps ? dy : ny;
   try { return f(); } finally { s.aimX[i] = x; s.aimY[i] = y; }
@@ -655,7 +655,7 @@ function release(w: World, i: number, spec: SpellSpec, charge: number): void {
     blinkedIn(w, i, blinkCost(w, i) + had - w.seats.conc[i]);
     if (foes && CASTING.blinkLock > 0) w.seats.noBlink[i] = Math.max(w.seats.noBlink[i], w.clock[0] + T(Math.min(CASTING.blinkLockMax, CASTING.blinkLock * foes)));
   }
-  if (spec.shape !== 'blink' && spec.shape !== 'self') echoLater(w, i, charge);
+  if (spec.shape !== 'blink' && spec.shape !== 'self' && spec.shape !== 'light') echoLater(w, i, charge);
   w.events.push({ tick: w.clock[0], kind: 'cast', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: spec.title, look: spec.look });
 }
 
@@ -963,7 +963,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         break;
       }
       const queued = compile(runes, CASTS[c]);
-      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
+      if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell: nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       if (!asAimed(w, i, s.bufAim, queued, () => stylePays(w, i, queued))) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
         if (queued.shape === 'blink' && blinkLocked(w, i) > 0) { w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'locked', refused: 1 }); break; }

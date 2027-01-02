@@ -10,7 +10,7 @@ import { A, BELL_PHASE, LIDS, S, by, inYard, nearest, note, type BellSite } from
 import { COOK, bares, cookBody, dropsPot } from './bell-cook';
 import { TROLL, goes, trollAt, trollSwats } from './bell-troll';
 import { WALL } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { strike } from './enemies';
 import { len } from './geom';
 import { spawnEnemy } from './spawn';
@@ -80,10 +80,10 @@ function clears(w: World): void { const st = w.bell!.state, b = w.bodies; for (l
 
 /** One step of body i along the rush. False: something has stopped it. */
 function runs(w: World, i: number, dx: number, dy: number): boolean {
-  const b = w.bodies, u = RUSH.speed / 60;
+  const b = w.bodies, v = RUSH.speed * BODY.pace, u = v / 60;
   for (let n = 0; n < 4; n++) {
     const [d, k] = clipRay(w, b.x[i], b.y[i], dx, dy, u + b.r[i], -1, true);
-    if (k < 0 || d >= u + b.r[i]) { b.x[i] += dx * u; b.y[i] += dy * u; b.vx[i] = dx * RUSH.speed; b.vy[i] = dy * RUSH.speed; return true; }
+    if (k < 0 || d >= u + b.r[i]) { b.x[i] += dx * u; b.y[i] += dy * u; b.vx[i] = dx * v; b.vy[i] = dy * v; return true; }
     // (one that a wizard has raised gives way, unless it is a barrier)
     if (k >= MAX_WALLS || w.walls.owner[k] === TERRAIN || w.walls.type[k] === WALL.barrier) return false;
     damageWall(w, k, 400, 0, b.x[i], b.y[i], 0, 0, i);
@@ -143,9 +143,9 @@ export function tickLids(w: World, site: BellSite): void {
       };
       const on = !held && steps(c);
       for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i >= 0 && !b.frozen[i] && !b.stun[i]) steps(i); }
-      if (t % T(RUSH.pots / RUSH.speed) === 0) dropsPot(w, b.x[c] - dx * 1.2, b.y[c] - dy * 1.2);
+      if (t % T(RUSH.pots / RUSH.speed / BODY.pace) === 0) dropsPot(w, b.x[c] - dx * 1.2, b.y[c] - dy * 1.2);
       if (into) { st[S.rushHit] |= INTO; trollSwats(w); }
-      if (into || !on || (t / 60) * RUSH.speed > at[A.was]) { goesTo(w, RUSHES.crash); if (into || !on) note(w, EV.lidsCrash, b.x[c], b.y[c], into ? 1 : 0, c); b.vx[c] = b.vy[c] = 0; for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i >= 0) b.vx[i] = b.vy[i] = 0; } }
+      if (into || !on || (t / 60) * RUSH.speed * BODY.pace > at[A.was]) { goesTo(w, RUSHES.crash); if (into || !on) note(w, EV.lidsCrash, b.x[c], b.y[c], into ? 1 : 0, c); b.vx[c] = b.vy[c] = 0; for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i >= 0) b.vx[i] = b.vy[i] = 0; } }
       return;
     }
     default: if (t >= T(RUSH.crash)) goesTo(w, RUSHES.gather);

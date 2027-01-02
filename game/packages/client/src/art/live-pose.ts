@@ -70,6 +70,8 @@ const blowOf = (prop: string | undefined): string => prop === 'earthmaul' ? 'sma
 const SMASH_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -40], [0.8, 135, -15], [0.86, 40, 0], [0.9, -38, 0], [1.75, -38, 0]] as const;
 /** The sword's chop, the last of its chain: along the arms the blade would hide behind the hat, so it stands up over it, leaning to the right, until it comes down. */
 const CHOP_ARC = [[0.45, 80, 25], [0.6, 105, 30], [0.7, 125, 30], [0.8, 85, 12], [0.89, -12, 0], [1.05, -25, 0], [1.7, 30, 15]] as const;
+/** The sword's two cuts with a guard on the other arm: up on its free side, past the guard's edge at whoever is ahead, and up over the rim. */
+const RIM_ARC = [[0.2, 55, 50], [0.36, 80, 60], [0.5, 40, 30], [0.6, 4, 12], [0.62, 50, 15], [0.645, 80, 5], [0.7, 75, -30]] as const;
 /** The Sweep's haft: the smash's raise, then struck out level instead of down, held there through the spin. */
 const SWEEP_ARC = [[0.1, 70, 0], [0.4, 120, 10], [0.6, 170, -35], [0.72, 200, -40], [0.8, 135, -15], [0.86, 6, 0], [0.88, 0, 0], [1.1, -38, 0], [1.75, -38, 0]] as const;
 /** The timed Sweeps' spins (s, sim ARMS.sweepSpin). */
@@ -148,8 +150,8 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
     // the cut from right to left stays wound up at the left (0.7), the same way back cuts from there and ends high at the right (0.36), and from
     // there the blade goes up for the chop (smash, 55° left of the facing, so turned by that)
     chain: [
-      { clip: 'attack0', start: 0.2, cocked: 0.36, contact: 0.6, path: [[0, 0.6], [0.1, 0.69], [0.42, 0.7]] },
-      { clip: 'attack0', start: 0.69, cocked: 0.72, contact: 0.59, path: [[0, 0.59], [0.1, 0.42], [0.42, 0.36]] },
+      { clip: 'attack0', start: 0.2, cocked: 0.36, contact: 0.6, behind: RIM_ARC, path: [[0, 0.6], [0.1, 0.69], [0.42, 0.7]] },
+      { clip: 'attack0', start: 0.69, cocked: 0.72, contact: 0.59, behind: RIM_ARC, path: [[0, 0.59], [0.1, 0.42], [0.42, 0.36]] },
       { clip: 'smash', start: 0.45, cocked: 0.7, contact: 0.89, side: 55, arc: CHOP_ARC, path: [[0, 0.89], [0.14, 1], [0.3, 1.05], [0.57, 1.7]] },
     ],
     heavy: { clip: 'attack0', start: 0, cocked: 0.2, contact: 0.56 },
@@ -189,7 +191,7 @@ export const TIMED: Record<string, { key: string; strike: readonly TimedClip[]; 
     heavy: { clip: 'cast', start: 0.667, cocked: 0.8, contact: 0.917 }, sweep: { clip: 'cast', start: 0.667, cocked: 0.8, contact: 0.917 },
   },
 };
-interface TimedClip { clip: string; start: number; cocked: number; contact: number; set?: string; turn?: number; /** Degrees the body is turned by throughout. */ side?: number; /** The blade's own keys (as SMASH_ARC). */ arc?: readonly (readonly [number, number, number])[]; wind?: number; path?: readonly (readonly [number, number])[] }
+interface TimedClip { clip: string; start: number; cocked: number; contact: number; set?: string; turn?: number; /** Degrees the body is turned by throughout. */ side?: number; /** The blade's own keys (as SMASH_ARC). */ arc?: readonly (readonly [number, number, number])[]; /** Those keys with a guard on the other arm, which keeps the chest from turning all the way (LivePose.guardSquare). */ behind?: readonly (readonly [number, number, number])[]; wind?: number; path?: readonly (readonly [number, number])[] }
 /** Where a timed blow's clip is: `since` s after the press, `to` s before contact (NaN while held), wind-up `wind` s, snap `snap` s. */
 export function timedClipTime(c: TimedClip, since: number, to: number, wind: number, snap: number): number {
   if (to === to && to <= snap) return c.contact - (c.contact - c.cocked) * (snap > 0 ? to / snap : 0);
@@ -246,6 +248,8 @@ function bowFlex(p: LivePose): number {
 }
 /** The staff's blow takes the staff firmly over GRIP_IN (s) and lets it settle upright over GRIP_OUT as the blow ends. */
 const GRIP_IN = 0.12, GRIP_OUT = 0.35;
+/** How far a blow leaves a carried guard where the body faces (LivePose.guardSquare): carried along all the way with the shoulders it would go through hat and robe. */
+const GUARD_STEADY = 0.65;
 /** Blocking (livePose): the guard clip eases in over BLOCK_IN s and plays GUARD_RATE times fast to GUARD_HOLD of its length, held there. */
 const BLOCK_IN = 0.12, GUARD_HOLD = 0.75, GUARD_RATE = 2.5;
 const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
@@ -332,11 +336,11 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   // the wizard's changes of move blend from the pose on screen (model-pose blendPose); `settle` (a moveset's ready pose let go) eases slower
   let settle = 0, lift: number | undefined;
   if (s.kind === 'wizard') {
-    const p = wizardPose(), raised = s.block > 0 && s.guard && p.guardUp === undefined;
+    const p = wizardPose(), raised = s.block > 0 && s.guard && p.guardUp === undefined, sweeps = s.tb ? s.tb === 3 : s.blow === 2;
     // a two-handed weapon (the bow, the maul) carries the guard on its back
     return { ...p, drawBow: s.charge || bowFlex(p), ...inlays, hl: settle || BLEND_HL, ...(lift !== undefined && p.aim === undefined ? { aim: lift } : {}), ...(s.guard && twoHanded(s.weapon) ? { sling: 1 } : {}),
-      // a blow from behind a raised guard (sim FRONT.swing): the guard stays where it stops blows
-      ...(raised ? { guardUp: smooth01(Math.min(1, s.block / 60 / BLOCK_IN)), guardSquare: true } : {}) };
+      // a blow from behind a raised guard (sim FRONT.swing): the guard stays where it stops blows; a carried one goes along with a blow only in part (a Sweep turns the whole body, guard and all)
+      ...(raised ? { guardUp: smooth01(Math.min(1, s.block / 60 / BLOCK_IN)), ...(sweeps ? {} : { guardSquare: 1 }), ...(sweeps || p.legs || !meta.clips.brace ? {} : { legs: 'brace', tl: dur('brace') * GUARD_HOLD, turn: 0 }) } : p.grip && s.guard && !twoHanded(s.weapon) && !sweeps ? { guardSquare: GUARD_STEADY * p.grip } : {}) };
   }
   /** Down from a knock, or getting up from one (FALL, RISE); null once it is up, or it acts before it is. */
   function knockPose(): LivePose | null {
@@ -361,7 +365,10 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
     return face + Math.atan2(Math.sin(d), Math.cos(d)) * smooth01(k);
   }
   /** The Strike this one is: its place in the sim's chain, or in the combo the view counts. */
-  function strikeOf(tw: (typeof TIMED)[string]): TimedClip { const all = (s.chain && tw.chain) || tw.strike; return all[s.combo % all.length]; }
+  function strikeOf(tw: (typeof TIMED)[string]): TimedClip {
+    const all = (s.chain && tw.chain) || tw.strike, c = all[s.combo % all.length];
+    return s.guard && c.behind ? { ...c, arc: c.behind } : c;
+  }
   function wizardPose(): LivePose {
     const seat = X.robeOf(s.pal), c = meta.casts?.cast, props = wizardProps(s);
     // a moveset's blow (the jab): its path through the clip, then the ready pose held for its linger unless a cast or a
@@ -460,7 +467,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
       const tower = (s.guard === GUARD.bulwark || s.guard === GUARD.spike) && !!meta.clips.brace, mv = tower ? 'brace' : 'block', d = dur(mv), sec = s.block / 60;
       const t = Math.min(d * GUARD_HOLD, sec * GUARD_RATE), k = Math.min(1, sec / BLOCK_IN);   // up fast, then held
       const e = k * k * (3 - 2 * k);
-      return { move: mv, t, face, flash, seat, props, ...under, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: 1 - e, guardUp: e };
+      return { move: mv, t, face, flash, seat, props, ...under, move2: s.spd > 0 ? legs : 'walk', t2: s.spd > 0 ? step(legs) : 0, w2: 1 - e, guardUp: e, ...(tower && s.spd > 0 ? { guardSquare: e } : {}) };
     }
     // a Force cast: the push clip into its full stretch (halfway from the release to the clip's end), held while the
     // spell flows. Queuing runes plays nothing: the body only casts when the spell goes off.

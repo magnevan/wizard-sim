@@ -18,7 +18,7 @@
 import type { Deeds } from './deeds';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL, compile, type SpellSpec } from './compile';
-import { T } from './config';
+import { BODY, T } from './config';
 import { channelTick, clearLine, fireSpell } from './effects';
 import { EL, N_EL } from './elements';
 import type { FolkLine } from './folk';
@@ -501,7 +501,7 @@ function everything(w: World, site: ClassSite): void {
   const [t] = nearestTo(w, i);
   // he walks round the crystal between his spells
   if (st[S.does] === KNOWS.wards || st[S.does] === KNOWS.rocks) {
-    const ang = 0.25 + st[S.spot] * 0.27, gx = site.crystal.x + cosTurns(ang) * a.ring, gy = site.crystal.y + sinTurns(ang) * a.ring, d = len(gx - b.x[i], gy - b.y[i]), u = Math.min(d, a.pace / 60);
+    const ang = 0.25 + st[S.spot] * 0.27, gx = site.crystal.x + cosTurns(ang) * a.ring, gy = site.crystal.y + sinTurns(ang) * a.ring, d = len(gx - b.x[i], gy - b.y[i]), u = Math.min(d, (a.pace * BODY.pace) / 60);
     if (d > 0.05 && canAct(w, i)) { b.x[i] += ((gx - b.x[i]) / d) * u; b.y[i] += ((gy - b.y[i]) / d) * u; if (st[S.does] === KNOWS.wards) b.face[i] = atan2Turns(gy - b.y[i], gx - b.x[i]); }
   }
   switch (st[S.does]) {

@@ -43,8 +43,13 @@ export function taleStage(w: World): number {
   const t = taleOf(w);
   return !t ? 0 : taleEnded(w) ? 2 : t.turns?.on.some((id) => w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS] === STOP_PHASE.won) ? 1 : 0;
 }
+/** Where the trouble of a land comes from that has no story of its own. */
+const CAUSES = ['camp', 'barrow', 'dig'].map((id) => STOPS.findIndex((s) => s.id === id));
+/** The same for a land without a story: over once every place its trouble comes from is beaten. And the first of those, for whoever speaks of it. */
+export const plainCause = (w: World): string | undefined => { if (taleOf(w)) return undefined; for (const k of CAUSES) if (marker(w, STOPS[k].at)) return STOPS[k].id; return undefined; };
+export const plainOver = (w: World): boolean => !!plainCause(w) && CAUSES.every((k) => !marker(w, STOPS[k].at) || w.trip!.stops[k * STOP_SLOTS] === STOP_PHASE.won);
 /** Something a villager says now, for a screen: who, the words, and their body, or where a voice from behind the door comes from. */
-export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt }
+export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt; /** Shouted in a fight: a small box without a name, out of the way of what goes on. */ shout?: true }
 /** The nearest wizard on their feet to (x, y): the seat, or -1, and u to them. */
 export const nearest = (w: World, x: number, y: number): [number, number] => {
   let by = -1, d = Infinity;

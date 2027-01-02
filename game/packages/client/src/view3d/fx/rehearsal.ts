@@ -15,7 +15,7 @@ export const REHEARSAL: readonly string[] = [
   'fire+fire/area;cold+cold/force;arcane+arcane/force;earth+fire/force;life/place;water/self;ice/force;shield+earth/drag',
   'cold+cold/area;fire+fire/force;lightning+lightning/force;earth+cold/force;shield/place;fire/self;fire+fire/weapon;shield/force',
   'water+water/area;water+water/force;life+life/force;earth/force;cold/place;life/self;arcane/area',
-  'steam/area;steam/force;life+life/area;ice/area;steam/place;arcane/place;earth+water/force',
+  'steam/area;steam/force;life+life/area;ice/area;steam/place;arcane/place;earth+water/force;sigil/force',
 ];
 
 /** The tick the rehearsal's arrows are loosed. */

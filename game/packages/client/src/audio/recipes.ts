@@ -335,18 +335,6 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
   return { name: `hit:${el ?? 'plain'}`, layers, wet: 0 };
 }
 
-/** How high a hit sounds by its blow's place in a chain (sim FRONT.chain: cut, cut back, finisher), so that the same hit never comes twice running. */
-const CHAINED_RATE = [1, 1.12, 0.86];
-
-/** A heavier blow (sim FRONT.feel): the cut, a fist's weight under it, a low knock that grows with the harm, and more of both for a kill. why: design/2027-01-01-step-in-and-heavier-hits */
-export function composeHeavyHit(el: ElementName | null, amount: number, kills: boolean, rand: Rand = Math.random, at = -1): Plan {
-  const p = composeHit(el, amount, rand, false, true), k = Math.min(1, amount / 30), vary = (CHAINED_RATE[at] ?? 1) * (at < 0 ? 1 : 0.95 + 0.1 * rand());
-  for (const l of p.layers) l.rate *= vary;
-  if (at === 2) p.layers.push({ clip: 'chop-1', gain: 0.5, rate: 0.72, at: 0, attack: 0.002, hold: 0, release: 0.08 });
-  p.layers.push({ clip: takeOf('punch-heavy', rand), gain: 0.5 + 0.25 * k, rate: (kills ? 0.78 : 0.92) * vary, at: 0, attack: 0.002, hold: 0, release: 0.06 }, { clip: 'y-sub', gain: 0.25 + 0.3 * k + (kills ? 0.2 : 0), rate: (kills ? 0.85 : 1) * vary, at: 0.01, attack: 0.002, hold: 0, release: 0.08 });
-  return { ...p, name: `hit:heavy:${el ?? 'plain'}`, wet: kills ? 0.06 : 0.02 };
-}
-
 /** An archer's arrow landing: in a body, in soft ground, or against stone and timber. why: design/2026-12-22-arrows-sound-like-arrows */
 export const composeArrow = (on: 'body' | 'ground' | 'wall', rand: Rand = Math.random): Plan => said(on === 'body' ? 'hit:arrow' : 'impact:arrow', ARROWS[on], rand);
 const ARROWS = { body: ['arrow-body', 6, 0.56], ground: ['arrow-ground', 5, 0.22], wall: ['arrow-wall', 4, 0.37] } as const satisfies Record<string, Takes>;
@@ -634,10 +622,10 @@ export const WEAPON_MOVES = ['strike', 'sweep', 'heavy', 'block', 'parry', 'retr
 export type WeaponMove = typeof WEAPON_MOVES[number];
 
 /** A weapon move in the hands, tinted by what the weapon is made of. An element with a `tick` tints with that: its `hit` is too long to hear every swing. */
-export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand = Math.random, at = 0): Plan {
+export function composeMove(move: WeaponMove, el: ElementName | null, rand: Rand = Math.random): Plan {
   const tick = kitOf(el ?? undefined)?.tick;
   const tint = el && el !== 'sigil' && !tick?.length ? [[pick(ELEMENTS[el].hit, rand), 0.3 * ELEMENTS[el].gain, ELEMENTS[el].rate * 1.1] as [string, number, number]] : [];
-  const plan = moveOf(move, tint, rand, at);
+  const plan = moveOf(move, tint, rand);
   if (SWUNG.has(move)) plan.layers.push(sleeve(rand));
   if (tick?.length && TINTED.has(move)) plan.layers.push(...kitPlan('', tick, rand, 1, TICK_TINT).layers);
   return plan;
@@ -647,11 +635,9 @@ const TICK_TINT = 2.5;
 /** The moves whose blade is heard going through the air. */
 const SWUNG: ReadonlySet<WeaponMove> = new Set(['strike', 'sweep', 'heavy', 'retreat', 'miss']);
 const TINTED: ReadonlySet<WeaponMove> = new Set(['strike', 'sweep', 'heavy', 'retreat', 'dash']);
-function moveOf(move: WeaponMove, tint: [string, number, number][], rand: Rand, at: number): Plan {
+function moveOf(move: WeaponMove, tint: [string, number, number][], rand: Rand): Plan {
   switch (move) {
-    case 'strike': if (at === 2) return many('move:strike:last', 0, [takeOf('sword-sweep', rand), 0.36, 0.84], ['y-whoosh', 0.3, 0.8], ...tint);
-      if (at === 1) return many('move:strike:back', 0, [takeOf('sword-swing', rand), 0.27, 1.14], ...tint);
-      return many('move:strike', 0, [takeOf('sword-swing', rand), 0.27], ...tint);
+    case 'strike': return many('move:strike', 0, [takeOf('sword-swing', rand), 0.27], ...tint);
     case 'sweep': return many('move:sweep', 0, [takeOf('sword-sweep', rand), 0.27], ...tint);
     case 'heavy': return many('move:heavy', 0.02, [takeOf('sword-sweep', rand), 0.34, 0.86], ['chop-1', 0.55, 0.85, 0.03], ['y-sub', 0.42], ...tint);
     case 'block': return many('move:block', 0, ['shield-hit-3', 0.5, 0.9], ['punch-1', 0.4]);

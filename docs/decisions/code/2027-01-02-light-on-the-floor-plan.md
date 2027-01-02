@@ -25,3 +25,5 @@ source: "project thread, 2027-01-02: the user asked whether radiance cascades wo
 **Bodies take less.** A wizard stands in the middle of their own light, and a robe in it went white. So bodies take lamplight up to a limit, less and less of it the stronger it is (`moodLit`, `body`), where floors and walls take all of it. That holds wherever a mood has lamps.
 
 **Over the budget.** At most 32 lights, 10 shut doors and 24 bodies count; lights and bodies furthest out of view go first.
+
+**One light to a spot.** A spot of the map takes the light of one lamp alone, and a fire asks for a dozen in the same place, so lights of spells and wizards that stand in one spot go there as one with all their strength. A place on dark ground can have its spells and wizards give more (`gain`, `view3d/floor-light.ts`): the mine does.

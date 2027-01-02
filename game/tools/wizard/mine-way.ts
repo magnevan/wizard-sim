@@ -1,9 +1,9 @@
-/** The way out of a mine that falls in (sim mine.ts), for a script that can't read its plan: how far it is from anywhere in it, past what blocks it, and where to step or shoot next. */
-import { PLACES, mineBlock, mineNow, pieceWalls, type World } from '../../packages/sim/src';
+/** The way out of a mine that comes down (sim mine.ts), for a script that can't read its plan: how far it is from anywhere in it, past what blocks it, and where to step or shoot next. */
+import { PLACES, mineBlock, pieceWalls, type World } from '../../packages/sim/src';
 import { inRooms } from '../../packages/sim/src/set-piece';
 
-/** u a cell is wide, and what breaking through a block counts for, in u of walking: `rocks`, `timber`. */
-const CELL = 0.5, COSTS = { rocks: 34, timber: 16 };
+/** u a cell is wide, and what each health of a block counts for, in u of walking. */
+const CELL = 0.5, COSTS = 0.15;
 interface Field { x0: number; y0: number; w: number; h: number; far: Float64Array; to: Int32Array; into: Int8Array }
 const fields = new Map<string, Field>();
 
@@ -16,7 +16,7 @@ function fieldOf(w: World): Field {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, c = j * W + i;
     free[c] = +(inRooms(f.rooms!, x, y) && walls.every((l) => off(x, y, l) > 0.85));
-    way.blocks.forEach(({ kind, at: [x1, y1, x2, y2] }, k) => { if (shut[k] && x > x1 - 0.5 && x < x2 + 0.5 && y > y1 && y < y2) { cost[c] = COSTS[kind] / ((x2 - x1 + 1) / CELL) + 1; q.into[c] = k; } });
+    way.blocks.forEach(({ holds, at: [x1, y1, x2, y2] }, k) => { if (shut[k] && x > x1 - 0.5 && x < x2 + 0.5 && y > y1 && y < y2) { cost[c] = (COSTS * holds) / ((x2 - x1 + 1) / CELL) + 1; q.into[c] = k; } });
   }
   // (from the way out back to everywhere, nearest first)
   const open: number[] = [];
@@ -56,10 +56,7 @@ export function mineStep(w: World, x: number, y: number, far = true): { x: numbe
   // (at the way out already: on, to the right)
   return Math.hypot(gx - x, gy - y) < 0.6 ? { x: x + 2, y, breaks: -1 } : { x: gx, y: gy, breaks: -1 };
 }
-/** s until the roof falls on (x, y), at the pace it has now. */
-export function mineLeft(w: World, x: number): number {
-  const now = mineNow(w)!, way = w.mine!.fight.mine!, [px] = PLACES[w.mine!.fight.place];
-  let s = 0;
-  for (let k = now.fallen; k < way.sections.length; k++) { s += k === now.fallen ? now.next!.secs : way.sections[k][1]; if (x - px < way.sections[k][0]) return s; }
-  return Infinity;
-}
+
+/** The ways that aren't the shortest in each fight's mine, corner by corner, the fight's own u: round by the light (`long`), into the pocket and out again (`pocket`), or one after the other (`both`). */
+const DETOURS: Readonly<Record<string, Readonly<Record<'long' | 'pocket', readonly (readonly [number, number])[]>>>> = { 'out-of-the-mine': { long: [[13, 9], [13, -33], [48, -33], [59, -33], [59, 10]], pocket: [[-13.5, 9], [-13.5, -14.5], [-13.5, 9]] } };
+export function mineDetour(w: World, which: 'long' | 'pocket' | 'both'): [number, number][] { const { id, place } = w.mine!.fight, [px, py] = PLACES[place], d = DETOURS[id]; return (!d ? [] : which === 'both' ? [...d.pocket, ...d.long] : d[which]).map(([x, y]) => [px + x, py + y]); }

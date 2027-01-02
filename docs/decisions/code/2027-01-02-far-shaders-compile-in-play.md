@@ -20,7 +20,7 @@ Distance goes by mesh, not by material: a near mesh gets its material's program 
 
 Nothing is hidden meanwhile. A piece that comes into view before its turn is drawn at once and the page waits for its shader, at most as long as the loading screen would have.
 
-**Measured** on the laptop, prepared roads, 2 January: first load 48.9 s to 38.4 and 38.2 s (shaders 28.1 to 16 s, the first frames 1.1 to 4.1 s), return loads 24.7 to 23.6 and 24.3 s. The far shaders were done 31 s into play, and while walking no frame took over 50 ms after the first half second. A wide land isn't timed yet.
+**Measured** on the laptop, prepared roads, 2 January: first load 48.9 s to 38.4 and 38.2 s (shaders 28.1 to 16 s, the first frames 1.1 to 4.1 s), return loads 24.7 to 23.6 and 24.3 s. The far shaders were done 31 s into play, and while walking no frame took over 50 ms after the first half second. On the wide land `landb10beb84` a first load went from 54.8 and 49.6 s to 42.9 and 43.3 s, but a return load from 32.6 and 31.5 s to 36.5 and 36.1 s; why is being looked into ([load time](../../threads/load-time.md)).
 
 **Rejected.**
 - Hiding far pieces until they are ready, as newcomers are: a floor that isn't there is worse than a pause, and at 5.5 u/s the edge of the 120 u is about 15 s away.

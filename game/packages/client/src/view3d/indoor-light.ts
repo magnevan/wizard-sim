@@ -97,6 +97,7 @@ export class IndoorLight {
   sync(w: World, t: number, place: LitPlace, ground: (x: number, y: number) => THREE.Vector3, at: (i: number) => readonly [number, number], seen: Seen | undefined): void {
     const mine = (this.mine = hasPanel(w)), k = (this.k = mine ? TUNE.k : AS_IT_IS);
     if (!MOOD.local) { this.off(); return; }
+    const gain = place.gain ?? 1;
     this.on = true; this.lights.share = KEPT; this.lights.spells = k.spells;
     if (this.of !== place.of) {
       // (what was put down in the last place stands in the walls of this one)
@@ -117,12 +118,19 @@ export class IndoorLight {
       put(x, y, new THREE.Color(ROAM.color).multiplyScalar(PUT * k.put));
     }
     this.show(stand, ground);
-    for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.seats.active[s]) { const [x, y] = at(s); put(x, y, new THREE.Color(0xffc890).multiplyScalar(CARRIED * k.wizards * MOOD.carryK)); }
+    const held = this.lamps.length;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.seats.active[s]) { const [x, y] = at(s); put(x, y, new THREE.Color(0xffc890).multiplyScalar(CARRIED * gain * k.wizards * MOOD.carryK)); }
     // (a wizard's own light stands for them, and stops the others' as well)
     const b = w.bodies; this.bodies = [];
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.hp[i] > 0) { const [x, y] = at(i); this.bodies.push([x - fx, y - fy, Math.min(STOPS_MOST, b.r[i] * STOPS)]); }
     const o = this.lights.group.parent?.position ?? this.lights.group.position;
-    for (const q of this.lights.asked) this.lamps.push({ x: q.x + o.x - ox, y: q.z + o.z - oz, r: 0.35, color: q.color.clone().multiplyScalar(q.intensity * SPELL) });
+    // (a spot takes the light of one alone: the many of one spell, and a wizard's own with what they cast on themselves, go there as one)
+    const cast = this.lamps.slice(held);
+    for (const q of this.lights.asked) {
+      const x = q.x + o.x - ox, y = q.z + o.z - oz, color = q.color.clone().multiplyScalar(q.intensity * SPELL * gain), by = cast.find((l) => Math.hypot(l.x - x, l.y - y) < l.r);
+      if (by) by.color.add(color); else cast.push({ x, y, r: 0.35, color });
+    }
+    this.lamps.splice(held, Infinity, ...cast);
   }
 
   /** The lamps somebody put there: a small post with a bright head. */

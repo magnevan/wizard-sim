@@ -265,7 +265,7 @@ export function challengeNow(w: World): { fight: Challenge; secs: number; over?:
 
 /** Before anybody has noticed the wizards, each keeps to where they are. */
 function waits(w: World, i: number): Rest | undefined {
-  if (!w.enc.state[2] || keepsPost(w, i) || mineSleeps(w, i)) return [w.bodies.x[i], w.bodies.y[i]];
+  if (!w.enc.state[2] || keepsPost(w, i) || mineSleeps(w)) return [w.bodies.x[i], w.bodies.y[i]];
   const f = w.terrain.depth.length ? fightOf(w) : undefined;
   return f?.water && callerKeeps(w, f, i, f.groups.some((g, q) => !!g.next && (cameOf(w) & (1 << q)) !== 0));
 }
@@ -285,7 +285,7 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   hands: handsGear,
   pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.gang ? [w.gang] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.straw ? [w.straw] : []), ...(w.mine ? [w.mine.st] : []), ...(w.piece ? [w.piece] : []), ...(w.rivals ? [w.rivals] : [])],
   passes: aloft,
-  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetGang(w, i); forgetTwist(w, i); if (w.mine) w.mine.st.woke[i] = 0; },
+  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetGang(w, i); forgetTwist(w, i); },
   share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),
   regen: (w, i) => { const own = w.enc.state[2] ? twistRegen(w, i) : undefined, k = boon(w, i, 'runes'); return k === 1 ? own : (own ?? RUNES.regen) * k; },
   enemies: { restAt: waits },

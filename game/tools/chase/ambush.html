@@ -22,7 +22,7 @@ button:disabled{opacity:.4}button[aria-pressed=true]{background:#2b1526;color:#f
 <footer>
 <div id="key"></div>
 <div class="row"><button id="burst">Burst</button><button id="blink">Blink</button><button id="fire">Fire</button></div>
-<div class="row two"><button id="again">Start over</button><button id="run" aria-pressed="false">Watch somebody flee</button><button id="fight" aria-pressed="false">Watch somebody fight</button><button id="roof" aria-pressed="false">Look through the roof</button></div>
+<div class="row two"><button id="again">Start over</button><button id="run" aria-pressed="false">Watch somebody flee</button><button id="fight" aria-pressed="false">Watch somebody fight</button><button id="hunt" aria-pressed="false">Watch one go for the captain</button><button id="roof" aria-pressed="false">Look through the roof</button></div>
 </footer>
 <script type="module">
 import * as M from './ambush.js';
@@ -30,7 +30,7 @@ const $ = (i) => document.getElementById(i), c = $('c'), g = c.getContext('2d'),
 const COL = { captain: '#b8860b', fencer: '#1f6f8f', door: '#7a3fa0', crossbow: '#c2461f' }, NAME = { captain: 'captain', fencer: 'fencer', door: 'shield', crossbow: 'crossbow' };
 const TELLS = {
   [O.quiet]: ['An inn by the road', 'The road goes through the yard. Walk in.'],
-  [O.shut]: ['“Shut the road!”', 'A coach rolls across behind you.'],
+  [O.shut]: ['“Shut the road!”', 'A coach rolls across behind you. The one in gold gives the orders.'],
   [O.bows]: ['“Bows!”', 'The crossbows come out of the nearest doors, behind their shields.'],
   [O.clear]: ['“Get clear!”', 'They take cover. A fuse burns on a keg.'],
   [O.guard]: ['“To me!”', 'The captain calls them round him.'],
@@ -41,12 +41,12 @@ $('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${C
 const touchy = matchMedia('(pointer:coarse)').matches, HELP = touchy ? 'Drag to run. Tap to shoot.' : 'WASD to run, click to shoot, Space for a burst, Shift to blink to the mouse, F or right-click to throw fire.';
 let w, seed = 1, mem, auto = '', roof = false, go = [0, 0], touch = null, shoot = null, wantsBurst = false, wantsBlink = false, fire = null, aims = false, mouse = null, view = { x: 0, y: 0, z: 20 }, over = 0, used = false;
 const again = () => { fire = shoot = null; aims = wantsBurst = wantsBlink = false; w = M.create(seed++); mem = { exit: 2, t: 0 }; over = 0; show(); };
-function show() { $('run').setAttribute('aria-pressed', auto === 'run'); $('fight').setAttribute('aria-pressed', auto === 'fight'); $('roof').setAttribute('aria-pressed', roof); $('fire').setAttribute('aria-pressed', aims); $('say').textContent = aims ? 'Now tap where the fire should land.' : used || auto || w.order !== O.quiet ? '' : HELP; }
+function show() { $('run').setAttribute('aria-pressed', auto === 'run'); $('fight').setAttribute('aria-pressed', auto === 'fight'); $('hunt').setAttribute('aria-pressed', auto === 'hunt'); $('roof').setAttribute('aria-pressed', roof); $('fire').setAttribute('aria-pressed', aims); $('say').textContent = aims ? 'Now tap where the fire should land.' : used || auto || w.order !== O.quiet ? '' : HELP; }
 $('again').onclick = again;
 $('burst').onpointerdown = () => { wantsBurst = true; }; $('blink').onpointerdown = () => { wantsBlink = true; }; // (pointerdown: a second finger gives no click while the first one runs)
 $('fire').onpointerdown = () => { aims = !aims; show(); };
 for (const [i, f] of [['fire', () => { aims = !aims; show(); }], ['burst', () => { wantsBurst = true; }], ['blink', () => { wantsBlink = true; }]]) $(i).onkeydown = (e) => { if (e.code === 'Enter') f(); };
-$('run').onclick = () => { auto = auto === 'run' ? '' : 'run'; again(); }; $('fight').onclick = () => { auto = auto === 'fight' ? '' : 'fight'; again(); }; $('roof').onclick = () => { roof = !roof; show(); };
+$('run').onclick = () => { auto = auto === 'run' ? '' : 'run'; again(); }; $('fight').onclick = () => { auto = auto === 'fight' ? '' : 'fight'; again(); }; $('hunt').onclick = () => { auto = auto === 'hunt' ? '' : 'hunt'; again(); }; $('roof').onclick = () => { roof = !roof; show(); };
 const world = (e) => { const r = c.getBoundingClientRect(); return { x: view.x + (e.clientX - r.left - r.width / 2) / view.z, y: view.y + (e.clientY - r.top - r.height / 2) / view.z }; };
 let fires = false, lastGo = [1, 0]; // (the mouse is kept as a place on the screen: the yard moves under it)
 c.onpointerdown = (e) => {
@@ -88,19 +88,21 @@ function draw() {
   for (const q of out) if (q.role === 'crossbow' && q.does === 1) line(q, q.aim, '#c2461f55', 0.08);
   const body = (q, a) => { g.globalAlpha = a; const rad = q.role === 'captain' ? 0.62 : 0.5; dot(q, rad, q.down > 0 ? '#9a9a8a' : COL[q.role]); g.strokeStyle = '#fffdf4'; g.lineWidth = 0.1; g.stroke(); if (q.hp < q.max) { g.fillStyle = '#20301a55'; g.fillRect(q.x - 0.6, q.y + 0.75, 1.2, 0.16); g.fillStyle = '#20301a'; g.fillRect(q.x - 0.6, q.y + 0.75, 1.2 * Math.max(0, q.hp / q.max), 0.16); } g.globalAlpha = 1; };
   for (const q of out) body(q, 1);
+  if (w.word) { const q = w.gang[w.cap], a = Math.min(1, w.word.t / 0.3); line(q, { x: q.x + 0.5 * a, y: q.y - 1.5 * a }, '#b8860b', 0.28); dot({ x: q.x + 0.5 * a, y: q.y - 1.5 * a }, 0.24, '#fffdf4'); } // (an arm up, a hat in his hand)
   for (const s of M.shields(w)) { g.lineCap = 'butt'; line(s.a, s.b, '#4b2366', 0.36); g.lineCap = 'round'; }
   const [ix, iy, iw, ih] = M.INN; g.fillStyle = '#b5764d'; g.fillRect(ix, iy, iw, ih); g.strokeStyle = '#8e5637'; g.lineWidth = 0.12; g.beginPath(); for (let k = 1; k < 10; k++) { g.moveTo(ix, iy + k); g.lineTo(ix + iw, iy + k); } g.moveTo(ix, 0); g.lineTo(ix + iw, 0); g.stroke(); g.strokeStyle = '#4a2c1a'; g.lineWidth = 0.3; g.strokeRect(ix, iy, iw, ih);
-  for (const d of M.DOORS) { g.fillStyle = '#f2e6c8'; g.fillRect(d.x - (d.ux ? 0.3 : 1.2), d.y - (d.ux ? 1.2 : 0.3), d.ux ? 0.6 : 2.4, d.ux ? 2.4 : 0.6); }
+  for (const d of M.DOORS) { g.fillStyle = w.gang.some((q) => q.hp > 0 && !q.gone && M.dist(q, d) < 1.6) ? '#f2e6c8' : '#6b4423'; // (shut, but for them)
+    g.fillRect(d.x - (d.ux ? 0.3 : 1.2), d.y - (d.ux ? 1.2 : 0.3), d.ux ? 0.6 : 2.4, d.ux ? 2.4 : 0.6); }
   if (roof) for (const q of inside) body(q, 0.75);
   for (const s of w.bolts) line({ x: s.x - s.vx * 0.03, y: s.y - s.vy * 0.03 }, s, s.yours ? '#2b6cff' : '#5a1a08', 0.2);
   dot(y, 0.6, y.held > 0 ? '#fff' : '#2b6cff'); g.strokeStyle = '#1b3f99'; g.lineWidth = 0.16; g.stroke(); g.fillStyle = '#1b3f9944'; g.fillRect(y.x - 1, y.y + 0.95, 2, 0.24); g.fillStyle = '#1b3f99'; g.fillRect(y.x - 1, y.y + 0.95, 2 * Math.max(0, y.hp / 100), 0.24);
   g.setTransform(r, 0, 0, r, 0, 0); const cap = w.gang[w.cap], at = (p) => [(p.x - view.x) * z + W / 2, (p.y - view.y) * z + H / 2], left = w.gang.find((q) => q.hp > 0 && !q.gone);
-  if (w.order === O.quiet) { if (y.x > -33) bubble('Good evening. Your purse, please.', ...at(M.DOORS[0]), W, H); } else if (w.since < 2 || w.t - w.cry < 1.6) { const who = cap.hp > 0 ? cap : left; if (who) bubble(M.says(w), ...at(who), W, H); }
+  if (w.order === O.quiet) { if (y.x > -33) bubble('Good evening. Your purse, please.', ...at(M.DOORS[0]), W, H); } else if (w.word || w.lull > M.LULL - 1.5 || w.since < 1.2 || w.t - w.cry < 1.6) { const who = cap.hp > 0 ? cap : left; if (who) bubble(M.says(w), ...at(who), W, H); }
 
 }
 function tells() {
   const y = w.you, n = w.gang.filter((q) => q.hp > 0 && !q.gone).length, done = y.out >= 0 || y.hp <= 0 || (w.order !== O.quiet && !n);
-  const [a, b] = y.hp <= 0 ? ['They have your purse', `After ${Math.round(w.t)} s, with ${n} of them still standing.`] : y.out >= 0 && w.order !== O.run ? ['You got away', `By the ${M.EXITS[y.out].name} way after ${Math.round(w.t)} s, with ${n} of them still standing.`] : done ? ['The road is yours', `After ${Math.round(w.t)} s.`] : w.t - w.cry < 1.7 && w.order !== O.run ? ['“He is down! Now!”', 'A tight rope catches you, in a Blink too. Fire burns it through.'] : w.holds && w.order === O.bows ? ['“Hold the gap!”', 'Everybody near makes for the way out whose rope is failing.'] : TELLS[w.order];
+  const [a, b] = y.hp <= 0 ? ['They have your purse', `After ${Math.round(w.t)} s, with ${n} of them still standing.`] : y.out >= 0 && w.order !== O.run ? ['You got away', `By the ${M.EXITS[y.out].name} way after ${Math.round(w.t)} s, with ${n} of them still standing.`] : done ? ['The road is yours', `After ${Math.round(w.t)} s.`] : w.lull > 0 && w.order !== O.run ? ['You cut him short', 'Nobody hears the order. They hesitate while he ducks inside.'] : w.word ? ['He is about to shout', 'He steps out from behind his shield for it.'] : w.t - w.cry < 1.7 && w.order !== O.run ? ['“He is down! Now!”', 'A tight rope catches you, in a Blink too. Fire burns it through.'] : w.holds && w.order === O.bows ? ['“Hold the gap!”', 'Everybody near makes for the way out whose rope is failing.'] : TELLS[w.order];
   if ($('plan').textContent !== a) $('plan').textContent = a; if ($('what').textContent !== b) $('what').textContent = b;
   $('time').textContent = `${Math.max(0, Math.ceil(y.hp))} health, ${y.trips}× tripped, ${Math.floor(w.t)} s`; for (const i of ['burst', 'blink', 'fire']) $(i).disabled = y.held > 0 || (i === 'blink' && y.blink > 0); $('burst').textContent = y.burst > 0 ? 'Burst in ' + Math.ceil(y.burst) : 'Burst'; $('fire').textContent = y.fire > 0 ? 'Fire in ' + Math.ceil(y.fire) : 'Fire'; $('blink').textContent = y.mind < 40 ? 'Blink in ' + Math.ceil((40 - y.mind) / 5) : 'Blink';
   if (done && !over) over = w.t; return done;
@@ -111,7 +113,7 @@ function frame(now) {
   while (due >= M.DT * 1000) {
     due -= M.DT * 1000; if (tells()) continue; if (!used && !auto) continue;
     let inp;
-    if (auto === 'run') inp = M.player(w, mem, true); else if (auto === 'fight') inp = M.fighter(w);
+    if (auto === 'run') inp = M.player(w, mem, true); else if (auto) inp = M.fighter(w, auto === 'hunt');
     else { let v = go; if (keys.size) { v = [...keys].reduce((q, k) => [q[0] + KEY[k][0], q[1] + KEY[k][1]], [0, 0]); const l = Math.hypot(...v) || 1; v = [v[0] / l, v[1] / l]; if (v[0] || v[1]) lastGo = v; } inp = { mx: v[0], my: v[1], shoot: fires ? world(mouse) : shoot, burst: wantsBurst, blink: wantsBlink ? (mouse ? world(mouse) : { x: w.you.x + lastGo[0] * 16, y: w.you.y + lastGo[1] * 16 }) : null, fire }; }
     wantsBurst = wantsBlink = false; fire = null; M.step(w, inp);
   }

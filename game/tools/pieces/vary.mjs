@@ -1,4 +1,4 @@
-// Whether what we believe holds in rooms nobody drew: node tools/pieces/vary.mjs [--ask walls|sides|waves|more] [--kind big|small|bows] [--n 400] [--from 0] [--cores 4] [--trial new-combat-casters] [--out shots/tmp/vary.jsonl]
+// Whether what we believe holds in rooms nobody drew: node tools/pieces/vary.mjs [--ask walls|sides|waves|later|more] [--kind big|small|bows] [--n 400] [--from 0] [--cores 4] [--trial new-combat-casters, or '' for today's rules] [--out shots/tmp/vary.jsonl]
 // Every try has a room, enemies, number of wizards and way of playing of its own, and is played again with one thing changed: its walls, the sides they come from, all at once or in three waves, or more of the same against another kind.
 import { spawn } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';

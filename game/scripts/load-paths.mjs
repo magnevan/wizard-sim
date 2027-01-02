@@ -4,8 +4,9 @@
 // path's first run on a machine is the true cold one. Every load is written to --out as it ends, so a cut run keeps what it has.
 // loads.json also says when each shader program was handed to the driver and when the game first heard it was ready (`shaders`,
 // last ready first; ms since the page began), so what a load waits for can be named.
-// Usage (after npm run build): node scripts/load-paths.mjs [--room court] [--paths d3d11,vulkan,gl] [--rounds 1] [--out shots/load-paths] [--headed] [--limit 400] [--dist <another build's folder>] [--query "farshaders=0"] [--play 60] [--size 1600x900]
+// Usage (after npm run build): node scripts/load-paths.mjs [--room court] [--paths d3d11,vulkan,gl] [--rounds 1] [--out shots/load-paths] [--headed] [--limit 400] [--dist <another build's folder>] [--query "farshaders=0"] [--play 60] [--returns 1] [--size 1600x900]
 // A dealt land must be in the build or in kept-lands/, which is put into the build here: for one that isn't, the game rolls another road.
+// --returns loads that often again in the same profile: Chrome keeps only 6 MB of compiled shaders, so what one return finds depends on the load before it.
 // --play walks on for that many seconds after a load (the mouse held, a new way every 15 s) and keeps every frame over 50 ms (`play`), for what is still
 // compiled then (view3d/far-shaders.ts).
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +20,7 @@ const arg = (k, or) => { const i = process.argv.indexOf(`--${k}`); return i > 0 
 const room = arg('room', 'court'), rounds = Number(arg('rounds', '1')), out = resolve(arg('out', 'shots/load-paths')), limit = Number(arg('limit', '400')) * 1000;
 const paths = arg('paths', process.platform === 'win32' ? 'd3d11,vulkan,gl' : 'swiftshader').split(',');
 mkdirSync(out, { recursive: true });
-const query = arg('query', ''), play = Number(arg('play', '0')), [W, H] = arg('size', '1600x900').split('x').map(Number);
+const returns = Number(arg('returns', '1')), query = arg('query', ''), play = Number(arg('play', '0')), [W, H] = arg('size', '1600x900').split('x').map(Number);
 const rows = [], sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // In the page, before the game: notes each program's link and the first answer that it is ready, off the game's own questions.
@@ -116,7 +117,7 @@ try {
   for (let r = 1; r <= rounds; r++) for (const path of r % 2 ? paths : [...paths].reverse()) {
     const profile = mkdtempSync(join(tmpdir(), 'wizard-sim-load-'));
     await load(path, 'first', r, profile);
-    await load(path, 'return', r, profile);
+    for (let n = 1; n <= returns; n++) await load(path, n > 1 ? `return${n}` : 'return', r, profile);
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* disk-tidy takes it later */ }
   }
 } finally { await stop(); }

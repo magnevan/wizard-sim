@@ -97,7 +97,7 @@ Ranked by how many visits had no word at the start plus how many had none at the
 
 ## Lands without a story of their own
 
-Four of the 46 are about a camp, the old stones or a dig and have no tale with an end. Beat the place and nobody noticed. Now the land is over at that point, the quiet village is ringed on the map, and its people say so and share what they have put together. Two of the four (landb16165db, landb1a30184) have no village that is at peace from the start. There the village that had it worst says it, once it is free itself.
+Four of the 46 are about a camp, the old stones or a dig and have no tale with an end. Beat the place and nobody noticed. Now the land is over at that point, one village is ringed on the map, and its people say so and share what they have put together. Two of the four (landb16165db, landb1a30184) have no village that is at peace from the start. There the village that had it worst says it, once it is free itself.
 
 ## Not done
 

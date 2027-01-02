@@ -9,7 +9,7 @@ import { flame } from '../indoor-walls';
 import { waterNoise } from '../lake-water';
 import { Masonry } from '../masonry';
 import type { Place, PlaceFrame, PlaceLamp } from '../places';
-import { PIPE, PIPES, WATER, cisternStuffs, layCistern, solids, walkways } from './cistern-hall';
+import { PIPE, PIPES, THICK, WATER, cisternStuffs, layCistern, solids, walkways } from './cistern-hall';
 
 /** Its lamps (the fight's u), and what each hangs on or stands on. */
 const LIGHT = { color: 0xffac66, strength: 8 } as const;
@@ -101,6 +101,10 @@ class Cistern implements Place {
     const still = (m: THREE.Mesh): THREE.Mesh => { this.group.add(m); return m; };
     // (the dark all round, under everything)
     const dark = still(new THREE.Mesh(new THREE.PlaneGeometry(160, 120), new THREE.MeshBasicMaterial({ color: 0x07070b, fog: false }))); dark.rotation.x = -Math.PI / 2; dark.position.y = -2.7;
+    // (and the wall's outside goes down into it)
+    const shade = document.createElement('canvas'), sg = shade.getContext('2d')!, fall = sg.createLinearGradient(0, 0, 0, 64); shade.width = 4; shade.height = 64;
+    fall.addColorStop(0, 'rgba(7,7,11,0)'); fall.addColorStop(0.75, 'rgba(7,7,11,1)'); fall.addColorStop(1, 'rgba(7,7,11,1)'); sg.fillStyle = fall; sg.fillRect(0, 0, 4, 64);
+    const foot = still(new THREE.Mesh(new THREE.PlaneGeometry(60, 3), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shade), color: 0x000000, transparent: true, depthWrite: false, fog: false }))); foot.position.set(0, -1.15, y1 + THICK + 0.06); foot.renderOrder = 4;
     still(this.water(f));
     const worn = new THREE.CanvasTexture(wornPicture(f)); worn.colorSpace = THREE.SRGBColorSpace; worn.anisotropy = 4;
     const [wx0, wy0, wx1, wy1] = [x0 - 4, y0, x1, y1], over = still(new THREE.Mesh(new THREE.PlaneGeometry(wx1 - wx0, wy1 - wy0), new THREE.MeshBasicMaterial({ map: worn, transparent: true, depthWrite: false }))); over.rotation.x = -Math.PI / 2; over.position.set((wx0 + wx1) / 2, 0.042, (wy0 + wy1) / 2); over.renderOrder = -2;

@@ -16,7 +16,8 @@ type P = readonly [number, number, number];
 /** u: the water's face, and how far down stone goes under it. */
 export const WATER = -0.62, BED = -1.7;
 /** u: how high the walls stand, and the near one, which would hide the floor; their thickness; a pier's height before whoever stands behind it, and a column's. */
-const HIGH = 4.1, NEAR = 0.42, THICK = 1.15, PIER = 1.75, COLUMN = 2.7;
+export const THICK = 1.15;
+const HIGH = 4.1, NEAR = 0.42, PIER = 1.75, COLUMN = 2.7;
 /** u: how wide the long stones at a walkway's edge are, how far they stand out over the water, and how thick they are. */
 const EDGE = 0.46, OUT = 0.07, SLAB = 0.24;
 /** The pipes' middles on the far wall (x), and how high; their opening's radius. */
@@ -48,7 +49,7 @@ export function cisternStuffs(): Record<Stuff, THREE.Material> {
     wall, shade: dark, trim: trimStone({ moss: 0.5, foot: 0, color: 0xa2a5c8, alt: undefined }), cope: trimStone({ moss: 0.9, foot: 0, color: 0x8c90b4, alt: undefined }), grey: trimStone({ moss: 0.2, foot: 0, color: 0x8287a6, alt: undefined }),
     floor: wallStone({ moss: 0.16, foot: 0, color: 0x8a8eb0, relief: 1.4, mottle: 2, blocks: { l: 0.95, h: 0.62, joint: 0.011, shoulder: 0.035, tone: 0.4, dark: 0.55 } }),
     wood: leafless(lookMats().wood), slate: new THREE.MeshBasicMaterial({ color: 0x07080c }),
-    gold: new THREE.MeshStandardMaterial({ color: 0xb4793a, metalness: 0.45, roughness: 0.45, emissive: 0x4a2c10, emissiveIntensity: 0.5 }), iron: lanternIron(), ice: new THREE.MeshStandardMaterial(),
+    gold: new THREE.MeshStandardMaterial({ color: 0x8a6440, metalness: 0.35, roughness: 0.5, emissive: 0x3a2412, emissiveIntensity: 0.2 }), iron: lanternIron(), ice: new THREE.MeshStandardMaterial(),
   };
 }
 

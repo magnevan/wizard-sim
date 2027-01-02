@@ -22,7 +22,6 @@ The wizard's weapons are conjurations built in Blender (`tools/sprites-3d/wizpro
 - [ ] The user's verdict on the healing hands' weapons-1 look, rebuilt without beads (round `arms-4`, item `hands-w1`).
 - [x] The bow's Special: the user picked [Hail](../decisions/design/2026-12-15-ice-bow-hail.md) over the Splinter shot (2026-12-15); built in round `arms-6`.
 - [ ] A later balance pass (the user, 2026-12-15: "leave it for a later balance pass"; don't tune before it): the bow runs hot (its Strike and Heavy spam at about 14 damage a second, two thirds of the Shard stream, where the other weapons sit near half their spell); the wand's charged shot (7.9 to 6.7 DPS) and the whip's Heavy (9.5 to 8.8) dropped with the snapped charge stages.
-- [ ] The user says yes or no to Astra's sounds for the spear, the whip and changing weapons (in the recordings "Five weapons you carry"); yes: `NEW_ARM_SOUNDS` in `game/packages/client/src/audio/vary.ts`.
 - [ ] A whoosh at the swing's start: the sim has no event for it (the blow's sound already lands on contact).
 - [ ] The user's verdict on the maul's swing. Between quick Strikes it now rests on the shoulder after a smash, and at the swing's raise (hip height, at the side) after a swing (round `arms-7`).
 - [ ] Movesets for the sword, the whip and the focus.

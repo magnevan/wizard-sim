@@ -1,5 +1,5 @@
 // usage: node scripts/floor-light-cost.mjs [--dist packages/client/dist] [--rounds 6] [--size 1920x1200] [--soft]
-// What the barrow's light by radiance cascades (?indoorlight=cascades, view3d/floor-light.ts) costs the graphics card: all of the floor against
+// What the barrow's light by radiance cascades (view3d/floor-light.ts) costs the graphics card: all of the floor against
 // what is in view, with more lamps and bodies, a place of four times the floor and a wide screen; then what the light room's panel says while the
 // game runs at the screen's own pace, when the card takes its time. It needs a real graphics card with nothing else on it; --soft only shows that
 // it runs, and that the floor in view is lit as it is when all of it is worked out.
@@ -47,7 +47,7 @@ const args = soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] :
 const open = async (b, q, ready) => { const p = await b.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message)); await p.setViewport({ width, height }); await p.goto(url(q), { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(ready, { timeout: 600000, polling: 300 }); return p; };
 let browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: soft ? args : [...args, '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
 try {
-  const p = await open(browser, 'shot=barrow-fire&local=0&indoorlight=cascades', 'window.__ready === true || !!window.__error');
+  const p = await open(browser, 'shot=barrow-fire&local=0', 'window.__ready === true || !!window.__error');
   console.log(await p.evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown card'; }));
   const got = {}, names = Object.keys(CASES);
   // (there and back, so that a card that slows down or wakes up is the same for all)
@@ -57,7 +57,7 @@ try {
   await browser.close();
   if (!soft) {
     browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args });
-    const q = await open(browser, 'at=light&indoorlight=cascades#barrow', '!!document.querySelector(".lp:not([hidden])")');
+    const q = await open(browser, 'at=light#barrow', '!!document.querySelector(".lp:not([hidden])")');
     for (let k = 0; k < 4; k++) { await new Promise((ok) => setTimeout(ok, 8000)); console.log(`at the screen's pace, after ${8 * (k + 1)} s:`, await q.evaluate(() => document.querySelector('.lp > small').textContent)); }
   }
 } finally { await browser.close(); server.close(); }

@@ -8,7 +8,7 @@ import { CARRIED, LIGHT_BUDGET, NIGHT_LIGHT, SpellLights } from '../src/view3d/f
 describe("the spells' light by night", () => {
   it('is theirs by day, at dusk and under a roof, and stronger from nightfall on', () => {
     for (const h of [HOUR.dark, HOUR.sunrise, 1.5, HOUR.gold, HOUR.storm, HOUR.sunset, HOUR.dusk]) expect(nightK(moodAt(h)), `hour ${h}`).toBe(0);
-    for (const m of ['day', 'indoors', 'hall', 'golden', 'hollow', 'mountain'] as const) expect(nightK(MOODS[m]), m).toBe(0);
+    for (const m of ['day', 'hall', 'golden', 'hollow', 'mountain'] as const) expect(nightK(MOODS[m]), m).toBe(0);
     expect(nightK(moodAt(HOUR.late))).toBe(1); expect(nightK(moodAt(HOUR.night))).toBe(1); expect(nightK(MOODS.night)).toBe(1);
     const coming = [6.2, 6.4, 6.6, 6.8].map((h) => nightK(moodAt(h)));
     expect(coming).toEqual([...coming].sort((a, b) => a - b));

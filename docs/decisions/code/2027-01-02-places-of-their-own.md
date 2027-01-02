@@ -12,6 +12,6 @@ source: "project thread, 2027-01-02: the user asked for the guard post's real lo
 
 **Why not a room or a kit scene.** The fights to rate share one land, so that going from one to the next loads nothing but the fight. A land of its own per fight would bring the map pipeline, its bakes and a load of a minute or more, for a place of some 35 by 14 u that is built in a moment from a few hundred boxes.
 
-**Why the lamps' light is worked out once.** How rooms are lit is still on trial ([light on the floor plan](2027-01-02-light-on-the-floor-plan.md)). A place only says what burns and what is shut, so that the other way can be put in at one spot, in `PlaceView`, without touching a place. `?indoorlight=` does that now: `PlaceView.lit()` hands the place to the trial (`indoor-light.ts`), which lights it either way, with the light room's buttons beside the fight.
+**How it is lit.** A place only says what burns and what is shut. `PlaceView.lit()` hands that on with its walls, and the light indoors (`indoor-light.ts`, [light on the floor plan](2027-01-02-light-on-the-floor-plan.md)) does the rest, so that how rooms are lit can change without touching a place.
 
 **What it costs.** Going to such a fight and back changes the number of lamp maps the materials read, so they compile again once; that falls in the load. The masonry the hall of doors was built with (`view3d/masonry.ts`) is now shared with the places.

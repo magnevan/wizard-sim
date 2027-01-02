@@ -350,5 +350,5 @@ export class Weary {
   reset(): void { this.heard.clear(); }
 }
 
-/** Whether fights play the new recordings of the spear, the whip and changing weapons (`blow-thrust-*` to `arm-swap-*`): off until the user has heard them and said yes. The sound gallery plays them either way. */
+/** Whether fights play the spear's, the whip's and the swap's own clips (`blow-thrust-*` to `arm-swap-*`). Off: only the sound gallery plays them (content/audio/README.md). */
 export const NEW_ARM_SOUNDS: boolean = false;

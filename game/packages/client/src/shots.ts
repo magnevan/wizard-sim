@@ -493,6 +493,14 @@ const SHOTS: Record<string, Shot> = {
   'lobby-blast': { room: 'lobby', wiz: [[57.5, 31]], gob: [], face: 0.75, spell: 'cold+cold+arcane/area', at: [57, 26], ticks: 30 },
   'lobby-table': { room: 'lobby', wiz: [[16, 26], [14, 21]], gob: [], face: 0.5, stand: true, ticks: 20 },
   'barrow-gallery': { room: 'barrow', wiz: [[45, 32], [43, 33.5]], gob: [], face: 0.6, stand: true, ticks: 20 },
+  'barrow-fire': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [43, 10] }, { spell: 'x/wait', at: [43, 10] }], ticks: 50 },
+  'barrow-bolt': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/area', at: [43, 10] }, { spell: 'arcane+arcane/force', at: [38, 10] }], ticks: 50 },
+  // spells by night in the wilds: with &local=0&hour=7&kitnear=222,56,322,146&groundbake=0
+  'dark-fire': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
+  'dark-bolt': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 60 },
+  // on the way into the gallery, and into the hall: what is seen of them from outside
+  'barrow-into': { room: 'barrow', wiz: [[19, 31], [17.5, 32]], gob: [], face: 0, stand: true, ticks: 50 },
+  'barrow-into-hall': { room: 'barrow', wiz: [[52, 27.5], [50, 28.5]], gob: [], face: 0.75, stand: true, ticks: 50 },
   'barrow-tomb': { room: 'barrow', wiz: [[59.5, 31], [59.5, 33]], gob: [], face: 0, stand: true, ticks: 20 },
   'barrow-hall': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, stand: true, ticks: 20 },
   lengths: { room: 'lengths', wiz: [[465.5, 286]], gob: [], face: 0.25, stand: true, ticks: 20 },

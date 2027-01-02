@@ -14,7 +14,7 @@ import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
 import { itemRegen, itemRunes, oiled } from './worn';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
-import { createTerrain, type Terrain } from './terrain';
+import { terrainOf, type Terrain } from './terrain';
 import { EAGER_DEFS, ROOM_META } from './rooms.gen';
 import type { Challenge } from './challenges';
 import type { Mode, WorldOpts } from './mode';
@@ -1404,7 +1404,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
   const [ww, wh, snap] = navWindow(dims), win = mode.navRoom ? [dims.gw, dims.gh, snap] : [ww, wh, snap], winCells = win[0] * win[1];
   const w: World = {
-    dims, def, terrain: createTerrain(def, mode.wades), mode, starts: def.starts,
+    dims, def, terrain: terrainOf(def, mode.wades), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells), wear: u16(mode.wades ? cells : 0) }, live: liveCells(cells),

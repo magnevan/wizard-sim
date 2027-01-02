@@ -2,7 +2,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { AIM_UNIT, ARCH, EV, KIND, MAX_SEATS, NO_INPUT, SHADE, T, armOf, createWorld, hashWorld, loadRoom, quantize, restore, smoky, snapshot, spawnEnemy, step, sunk, type PlayerInput, type World } from '../src';
 import { solidShare } from '../src/shades';
-import { AI } from '../src/world';
+import { putThorns } from '../src/thorns';
+import { AI, WARD } from '../src/world';
 
 beforeAll(async () => { await loadRoom('challenge'); });
 const MID = [-74, -51] as const;
@@ -56,6 +57,14 @@ describe('a shade', () => {
     expect(most).toBe(SHADE.smoke.up);
     expect(rose).toBeGreaterThan(T(5));
   });
+
+  it('reaches a wizard in stone armour, whose slabs take it', () => {
+    const { w, ids: [i] } = lawn([ARCH.shade, 0, -5]);
+    w.seats.ward[0] = WARD.stone; w.seats.wardBy[0] = 0; w.seats.wardHp[0] = w.seats.wardMax[0] = 60;
+    const all = (): number => w.seats.ward[0] === WARD.stone ? w.seats.wardHp[0] : 0, was = all();
+    until(w, 8, () => w.bodies.ai[i] === AI.cooldown);
+    expect(all()).toBeLessThan(was);
+  });
 });
 
 describe('a follower', () => {
@@ -77,6 +86,14 @@ describe('a follower', () => {
     expect(until(w, 2, () => !sunk(w, i), (t) => place(w, 16 + (t / 60) * 5.5, 8))).toBe(true);
     expect(Math.abs(w.bodies.y[i] - MID[1] - 8)).toBeLessThan(0.6);
   });
+
+  it('comes round a wall that stands across the footsteps', () => {
+    const { w, ids: [i] } = lawn([ARCH.follower, -7, 0]);
+    run(w, T(1.6), (t) => place(w, (t / 60) * 5.5, 0));
+    w.bodies.x[i] = MID[0] - 2; w.bodies.y[i] = MID[1];
+    putThorns(w, 0, { x1: MID[0] + 1, y1: MID[1] - 3, x2: MID[0] + 1, y2: MID[1] + 3 });
+    expect(until(w, 8, () => Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]) < 2.5, () => place(w, 12, 0))).toBe(true);
+  });
 });
 
 describe('a tall shade', () => {
@@ -90,6 +107,21 @@ describe('a tall shade', () => {
       return hit;
     };
     expect([struck(6), struck(1.8)]).toEqual([true, false]);
+  });
+
+  it('strikes a wizard once in a sweep, whether they run with it or against it, and does not let them through', () => {
+    const wrong: string[] = [];
+    for (const from of [-3.5, -5, -6.5]) for (const way of [-1, 0, 1]) {
+      const { w, ids: [i] } = lawn([ARCH.tallShade, 0, from]), b = w.bodies, move = quantize({ ...NO_INPUT, moveX: way * 127, aimX: way * 200 });
+      until(w, 6, () => { const a = armOf(w, i); return !!a && a.u >= 0; }, () => place(w, 0, 0));
+      const side = (): number => { const a = armOf(w, i)!, turn = Math.atan2(b.y[0] - b.y[i], b.x[0] - b.x[i]) / (2 * Math.PI) - a.at; return Math.sign((turn - Math.round(turn)) * (a.to - a.at || 1)); };
+      const before = side();
+      let hits = 0, after = before;
+      while (b.ai[i] === AI.dash) { const was = (b.hp[0] = b.maxHp[0]); if (armOf(w, i)!.u < 0.97) after = side(); step(w, [move, NO_INPUT, NO_INPUT, NO_INPUT]); if (b.hp[0] < was) hits++; }
+      const d = Math.hypot(b.x[0] - b.x[i], b.y[0] - b.y[i]);
+      if (hits > 1 || (before > 0 && after < 0 && !hits && d > SHADE.arm.inner && d < SHADE.arm.long)) wrong.push(`${from} ${way}: ${hits}`);
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('says so when it begins to sweep', () => {

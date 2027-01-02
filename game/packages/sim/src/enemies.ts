@@ -51,7 +51,7 @@ import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, wal
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { shunsFire } from './trades';
-import { shadeWork, sweepArm, type ShadeHands } from './shades';
+import { shadeWork, solidShare, sunk, sweepArm, type ShadeHands } from './shades';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, TERRAIN, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { metInFight } from './fighting';
@@ -117,6 +117,7 @@ const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i]
 /** Can body i (an enemy or an ally) fight body t: a wizard still up or an ally for an enemy (not one the mode spares, while it lies floored), a live enemy that fights for an ally? */
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
+  if (sunk(w, t)) return false;
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
   if (k === KIND.enemy) return b.team[t] !== b.team[i] && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive && w.mode.enemies?.feuds?.(w, i, t) === true;
   return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !isApart(w, t) && !ARCHETYPES[b.arch[t]].shrugs && !(b.down[t] && w.mode.spares?.(w, t)));
@@ -187,8 +188,10 @@ function setAi(w: World, i: number, state: number): void { const b = w.bodies; b
 export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
+  const share = solidShare(w, t);
+  if (!share) return;
   metInFight(w, src, t);
-  let d = dmg;
+  let d = dmg * share;
   // A conjured guard (guards.ts): a parry or a Bulwark block stops the blow; resistance cuts it.
   if (t < MAX_SEATS && s.guard[t]) {
     const land = guardMelee(w, t, src, dmg, dx, dy);

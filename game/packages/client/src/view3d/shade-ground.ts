@@ -38,15 +38,15 @@ float limb(vec3 p, vec3 a, vec3 b, float ra, float rb) { vec3 ab = b - a; float 
 // how thick the smoke is at p, in the arm's own frame: x along it, y up, z to the side it goes
 float smoke(vec3 p, float way) {
   float end = LONG * vArm.z, x = p.x;
-  float d = min(limb(p, vec3(0.2, 3.5, 0.0), vec3(1.7, 2.7, 0.15 * way), 0.34, 0.27), limb(p, vec3(1.7, 2.7, 0.15 * way), vec3(min(3.4, end), 0.3, 0.0), 0.27, 0.3));
+  float d = min(limb(p, vec3(0.2, 3.3, 0.0), vec3(1.5, 3.5, -1.3 * way), 0.36, 0.3), limb(p, vec3(1.5, 3.5, -1.3 * way), vec3(min(3.2, end), 0.3, 0.0), 0.3, 0.36));
   float bend = sin(x * 0.9 + uClock * 2.0) * 0.14;
-  if (end > 3.4) d = min(d, limb(p - vec3(0.0, 0.0, bend), vec3(3.4, 0.3, 0.0), vec3(end - 0.9, 0.24, 0.0), 0.34, 0.22));
-  for (int i = 0; i < 4; i++) { float s = float(i) - 1.5; d = min(d, limb(p - vec3(0.0, 0.0, bend), vec3(end - 1.0, 0.22, 0.05 * s), vec3(end + 0.15 - 0.12 * s * s, 0.1, 0.42 * s), 0.13, 0.02)); }
+  if (end > 3.2) d = min(d, limb(p - vec3(0.0, 0.0, bend * smoothstep(3.2, 4.2, x)), vec3(3.2, 0.3, 0.0), vec3(end - 0.9, 0.26, 0.0), 0.37, 0.33));
+  for (int i = 0; i < 4; i++) { float s = float(i) - 1.5; d = min(d, limb(p - vec3(0.0, 0.0, bend), vec3(end - 1.0, 0.24, 0.16 * s), vec3(end + 0.15 - 0.12 * s * s, 0.14, 0.5 * s), 0.2, 0.08)); }
   // what it drags after it, low over the ground
   float drag = clamp(-p.z * way / 1.5, 0.0, 1.0), low = step(p.z * way, 0.1) * smoothstep(3.0, 4.2, x) * (1.0 - smoothstep(end - 1.0, end, x)) * (1.0 - smoothstep(0.1, 0.75, p.y)) * (1.0 - drag) * vArm.w;
   if (d > 0.9 && low <= 0.0) return 0.0;
   float n = vnoise3(vec3(p.x * 1.9, p.y * 2.2 - uClock * 0.9, p.z * 2.4) + vAt.w) * 0.65 + vnoise3(vec3(p.x * 4.1, p.y * 3.4 - uClock * 1.6, p.z * 4.3) + vAt.w) * 0.35;
-  return max(1.0 - smoothstep(-0.16, 0.3, d + (n - 0.45) * 0.75), low * smoothstep(0.35, 0.8, n) * 0.55);
+  return max(1.0 - smoothstep(-0.16, 0.3, d + (n - 0.45) * 0.42), low * smoothstep(0.35, 0.8, n) * 0.55);
 }
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro); float scene = sceneDist(rd);
@@ -55,7 +55,8 @@ void main() {
   vec3 g = ro + rd * scene - vAt.xyz; float far = length(g.xz), turn = atan(g.z, g.x);
   float on = mod((turn - vArm.x) * way + 3.14159, 6.28318) - 3.14159, span = abs(vArm.y - vArm.x), edge = 0.7 / max(far, 1.0);
   float over = smoothstep(0.0, edge, on) * (1.0 - smoothstep(span - edge, span, on)) * smoothstep(INNER - 0.4, INNER + 0.5, far) * (1.0 - smoothstep(LONG - 0.9, LONG + 0.1, far)) * (1.0 - smoothstep(0.8, 1.6, abs(g.y)));
-  float ground = over * vArm.z * (0.24 + 0.16 * vnoise3(vec3(g.xz * 0.9, uClock * 0.5)));
+  float along = on * far, under = exp(-along * along * 2.2) * step(abs(on), 1.5) * smoothstep(2.0, 3.2, far) * (1.0 - smoothstep(LONG * vArm.z - 0.4, LONG * vArm.z + 0.4, far)) * (1.0 - smoothstep(0.8, 1.6, abs(g.y)));   // (and the ground the arm lies on, darkest beside it)
+  float ground = max(0.5 * under, over * mix(1.35, 0.6, clamp(on / span, 0.0, 1.0)) * (0.24 + 0.16 * vnoise3(vec3(g.xz * 0.9, uClock * 0.5)))) * vArm.z;
   // the arm
   float c = cos(vArm.x), s = sin(vArm.x); vec3 o = ro - vAt.xyz, lo = vec3(-0.4, -0.15, -1.9), hi = vec3(LONG * vArm.z + 0.5, 4.1, 1.9);
   o = vec3(o.x * c + o.z * s, o.y, -o.x * s + o.z * c); vec3 r = vec3(rd.x * c + rd.z * s, rd.y, -rd.x * s + rd.z * c);
@@ -76,7 +77,7 @@ void main() {
 const PRINT_VERT = /* glsl */ `
 in vec4 aAt, aWay;
 out vec3 vWorld; flat out vec4 vAt, vWay;
-void main() { vAt = aAt; vWay = aWay; vWorld = vAt.xyz + position * vec3(0.55, 0.6, 0.55); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`;
+void main() { vAt = aAt; vWay = aWay; vWorld = vAt.xyz + position * vec3(0.65, 0.6, 0.65); gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0); }`;
 const PRINT_FRAG = /* glsl */ `
 #include <packing>
 ${DEPTH}
@@ -88,7 +89,7 @@ void main() {
   vec3 rd = normalize(vWorld - cameraPosition), g = cameraPosition + rd * sceneDist(rd) - vAt.xyz;
   if (abs(g.y) > 0.5 || uGraded > 0.5) discard;
   vec2 q = vec2(g.x * vWay.x + g.z * vWay.y, -g.x * vWay.y + g.z * vWay.x);
-  float sole = length((q - vec2(0.1, 0.0)) / vec2(0.24, 0.13)), heel = length((q + vec2(0.24, 0.0)) / vec2(0.11, 0.1)), a = (1.0 - smoothstep(0.55, 1.25, min(sole, heel))) * vAt.w;
+  float sole = length((q - vec2(0.12, 0.0)) / vec2(0.29, 0.16)), heel = length((q + vec2(0.29, 0.0)) / vec2(0.13, 0.12)), a = (1.0 - smoothstep(0.55, 1.25, min(sole, heel))) * vAt.w;
   if (a < 0.004) discard;
   fxColor = vec4(vec3(0.008, 0.005, 0.014) * a, a);
 }`;

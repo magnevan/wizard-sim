@@ -12,6 +12,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
+import { keepOut } from './body-ticks';
 import { clearLine } from './effects';
 import { angleDiff, len } from './geom';
 import { clearWay } from './nav';
@@ -29,27 +30,28 @@ export const SHADE = {
   rise: { aims: 0.35, slides: 12, beside: 1, reaches: 1.6, stays: 1.6, walks: 1.2 },
   /** Followers: u/s; u between two footsteps; u they keep from the next one ahead; u from you at which one goes for you; s under the ground at a blink; s you have stood before they come straight. */
   steps: { pace: 6.8, every: 0.5, apart: 3, near: 2.2, under: 1, stood: 0.5, straight: 9 },
-  /** The arm: how far it reaches, and how near it can't, u; turns it goes round, s it takes; u from it at which the tall one begins. */
-  arm: { long: 9, inner: 2.4, turns: 0.4, secs: 0.9, from: 8, rests: 0.5 },
+  /** The arm: how far it reaches, and how near it can't, u; turns it goes round, s it takes; u from it at which the tall one begins; half its thickness, u. */
+  arm: { long: 9, inner: 2.4, turns: 0.4, secs: 0.9, from: 8, rests: 0.5, half: 0.35 },
 };
 
 /** Footsteps kept of each wizard. */
 export const STEPS = 128;
 /**
  * Per seat: how many footsteps so far, ticks they have stood, where they were a tick ago. Per footstep, in a ring: where, and whether they blinked there. Per body: the footstep a follower makes for, plus one (0: it has
- * yet to find them), and whose; ticks it is still under the ground; the way a tall one's arm points as its sweep begins (turns), and which way it goes round.
+ * yet to find them; below 0: something stands between it and that one), and whose; ticks it is still under the ground; the way a tall one's arm points as its sweep begins (turns), and which way it goes round.
+ * `spared`: until which tick no arm strikes this body again, so that one sweep strikes it once.
  */
 export interface Shades {
   n: Int32Array; stood: Int32Array; px: Float64Array; py: Float64Array;
   x: Float64Array; y: Float64Array; jump: Uint8Array;
   at: Int32Array; of: Int8Array; under: Int32Array;
-  from: Float64Array; way: Int8Array;
+  from: Float64Array; way: Int8Array; spared: Int32Array;
 }
 export const newShades = (): Shades => ({
   n: new Int32Array(MAX_SEATS), stood: new Int32Array(MAX_SEATS), px: new Float64Array(MAX_SEATS), py: new Float64Array(MAX_SEATS),
   x: new Float64Array(MAX_SEATS * STEPS), y: new Float64Array(MAX_SEATS * STEPS), jump: new Uint8Array(MAX_SEATS * STEPS),
   at: new Int32Array(MAX_BODIES), of: new Int8Array(MAX_BODIES), under: new Int32Array(MAX_BODIES),
-  from: new Float64Array(MAX_BODIES), way: new Int8Array(MAX_BODIES),
+  from: new Float64Array(MAX_BODIES), way: new Int8Array(MAX_BODIES), spared: new Int32Array(MAX_BODIES),
 });
 
 const is = (w: World, i: number, arch: number): boolean => !!w.shades && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch;
@@ -79,9 +81,9 @@ export function footsteps(w: World, s: number, most = STEPS - 1): ([number, numb
 }
 
 /** Slot i is somebody else's now. */
-export function forgetShade(w: World, i: number): void { const q = w.shades!; q.at[i] = q.under[i] = 0; }
+export function forgetShade(w: World, i: number): void { const q = w.shades!; q.at[i] = q.under[i] = q.spared[i] = 0; }
 
-/** Once a tick, before the enemies: the wizards' footsteps. */
+/** Once a tick, before the enemies: the wizards' footsteps, and followers come up again, whether or not they see anybody. */
 export function tickShades(w: World): void {
   const q = w.shades!, b = w.bodies;
   for (let s = 0; s < MAX_SEATS; s++) {
@@ -93,6 +95,12 @@ export function tickShades(w: World): void {
     if (q.n[s] && !jumped && len(x - q.x[last], y - q.y[last]) < SHADE.steps.every) continue;
     const c = s * STEPS + (q.n[s] % STEPS);
     q.x[c] = x; q.y[c] = y; q.jump[c] = jumped ? 1 : 0; q.n[s]++;
+  }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (!q.under[i] || --q.under[i]) continue;
+    const c = q.of[i] * STEPS + ((q.at[i] - 1) % STEPS);
+    b.x[i] = q.x[c]; b.y[i] = q.y[c];
+    w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.shadeRises });
   }
 }
 
@@ -128,14 +136,14 @@ function smokeWork(w: World, i: number, t: number, live: boolean, slow: number, 
     if (b.aiT[i] < T(a.windup)) return true;
     for (let s = 0; s < b.kind.length; s++) {
       const ex = b.x[s] - b.x[i], ey = b.y[s] - b.y[i], e = len(ex, ey);
-      if (e <= r.reaches && h.prey(i, s) && clearLine(w, b.x[i], b.y[i], b.x[s], b.y[s], b.team[i])) h.strike(i, s, a.damage * b.dmgMult[i], a.knockback, ex / (e || 1), ey / (e || 1));
+      if (e <= r.reaches + keepOut(w, s) - b.r[s] && h.prey(i, s) && clearLine(w, b.x[i], b.y[i], b.x[s], b.y[s], b.team[i])) h.strike(i, s, a.damage * b.dmgMult[i], a.knockback, ex / (e || 1), ey / (e || 1));
     }
     h.state(i, AI.cooldown);
     return true;
   }
   h.turn(i, atan2Turns(dy, dx));
   if (b.ai[i] === AI.cooldown) {
-    if (d > r.reaches) h.go(i, b.x[t], b.y[t], r.walks * slow, t);
+    if (d > r.reaches + keepOut(w, t) - b.r[t]) h.go(i, b.x[t], b.y[t], r.walks * slow, t);
     if (b.aiT[i] >= T(r.stays)) h.state(i, AI.approach);
     return true;
   }
@@ -164,19 +172,19 @@ function smokeWork(w: World, i: number, t: number, live: boolean, slow: number, 
 
 function stepWork(w: World, i: number, t: number, slow: number, h: ShadeHands): boolean {
   const q = w.shades!, b = w.bodies, o = SHADE.steps;
-  if (q.under[i]) {
-    if (--q.under[i]) return true;
-    const c = q.of[i] * STEPS + ((q.at[i] - 1) % STEPS);
-    b.x[i] = q.x[c]; b.y[i] = q.y[c];
-    w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.shadeRises });
-    return true;
-  }
+  if (q.under[i]) return true;
   if (b.ai[i] !== AI.approach || t >= MAX_SEATS) return false;
   const n = q.n[t], d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]), first = Math.max(0, n - STEPS + 1);
   if (d < o.near || (q.stood[t] > T(o.stood) && d < o.straight)) { q.at[i] = 0; return false; }
   const spot = (k: number): number => t * STEPS + (k % STEPS);
-  if (q.of[i] !== t || q.at[i] - 1 < first) q.at[i] = 0;
+  if (q.of[i] !== t || Math.abs(q.at[i]) - 1 < first) q.at[i] = 0;
   q.of[i] = t;
+  const round = (): boolean => { h.turn(i, atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i])); h.go(i, b.x[t], b.y[t], o.pace * slow, t); return true; };
+  if (q.at[i] < 0) { // (round what stands there, toward the wizard, until that footstep can be walked to)
+    const c = spot(-q.at[i] - 1);
+    if (!clearWay(w, b.x[i], b.y[i], q.x[c], q.y[c])) return round();
+    q.at[i] = -q.at[i];
+  }
   if (!q.at[i]) { // to the nearest of their footsteps
     let best = -1, bd = Infinity;
     for (let k = first; k < n; k++) { const c = spot(k), e = len(q.x[c] - b.x[i], q.y[c] - b.y[i]); if (e <= bd) { bd = e; best = k; } }
@@ -187,13 +195,14 @@ function stepWork(w: World, i: number, t: number, slow: number, h: ShadeHands): 
   while (q.at[i] < n && len(q.x[spot(q.at[i] - 1)] - b.x[i], q.y[spot(q.at[i] - 1)] - b.y[i]) < o.every) {
     q.at[i]++;
     if (!q.jump[spot(q.at[i] - 1)]) continue;
-    q.under[i] = T(o.under);
+    q.under[i] = T(o.under); b.burn[i] = 0;
     w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.shadeSinks });
     return true;
   }
   let gap = Infinity;
-  for (let j = MAX_SEATS; j < b.kind.length; j++) if (j !== i && is(w, j, ARCH.follower) && b.hp[j] > 0 && q.of[j] === t && q.at[j] && (q.at[j] > q.at[i] || (q.at[j] === q.at[i] && j < i))) gap = Math.min(gap, (q.at[j] - q.at[i]) * o.every);
+  for (let j = MAX_SEATS; j < b.kind.length; j++) if (j !== i && is(w, j, ARCH.follower) && b.hp[j] > 0 && q.of[j] === t && q.at[j] > 0 && (q.at[j] > q.at[i] || (q.at[j] === q.at[i] && j < i))) gap = Math.min(gap, (q.at[j] - q.at[i]) * o.every);
   const c = spot(q.at[i] - 1);
+  if (!clearWay(w, b.x[i], b.y[i], q.x[c], q.y[c])) { q.at[i] = -q.at[i]; return round(); }
   h.turn(i, atan2Turns(q.y[c] - b.y[i], q.x[c] - b.x[i]));
   h.go(i, q.x[c], q.y[c], o.pace * slow * Math.max(0.25, Math.min(1, gap / o.apart)), -1);
   return true;
@@ -215,15 +224,16 @@ function armWork(w: World, i: number, t: number, live: boolean, slow: number, h:
   if (d > o.inner) h.go(i, b.x[t], b.y[t], a.speed * slow, live ? t : -1);
   return true;
 }
-/** The arm of tall one i goes round: whoever it passes over this tick is struck. */
+/** The arm of tall one i goes round: whoever it passes over this tick is struck, and whoever walked into it. */
 export function sweepArm(w: World, i: number, h: ShadeHands): void {
   const q = w.shades!, b = w.bodies, a = ARCHETYPES[b.arch[i]], o = SHADE.arm, now = (o.turns * b.aiT[i]) / T(o.secs), was = (o.turns * (b.aiT[i] - 1)) / T(o.secs);
   for (let s = 0; s < b.kind.length; s++) {
-    if (!h.prey(i, s)) continue;
+    if (w.clock[0] < q.spared[s] || !h.prey(i, s)) continue;
     const dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy);
     if (d < o.inner || d > o.long + b.r[s]) continue;
     const at = angleDiff(atan2Turns(dy, dx), q.from[i]) * q.way[i];
-    if (at < was || at >= now || !clearLine(w, b.x[i], b.y[i], b.x[s], b.y[s], b.team[i])) continue;
+    if (at < was - o.half / (2 * Math.PI * d) || at >= now || !clearLine(w, b.x[i], b.y[i], b.x[s], b.y[s], b.team[i])) continue;
+    q.spared[s] = w.clock[0] + T(o.secs);
     h.strike(i, s, a.damage * b.dmgMult[i], a.knockback, (-dy / d) * q.way[i], (dx / d) * q.way[i]);
   }
   if (b.aiT[i] >= T(o.secs)) h.state(i, AI.cooldown);

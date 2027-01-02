@@ -105,11 +105,11 @@ float figure(vec3 p) {
   d = join(d, length((p - vB[0]) * vec3(1.0, 0.92, 1.0)) - 0.37, 0.26);
   vec3 back = normalize(vB[2] - vB[0]), peak = vB[0] + vec3(back.x * 0.35, 0.74, back.z * 0.35);
   float hat = 1e3;
-  if (vForm.z > 0.5) {   // a wizard's hat: a wide brim, and a point that leans back
-    vec3 rim = p - vB[0] - vec3(0.0, 0.2, 0.0), top = vB[0] + vec3(back.x * 0.5, 1.25, back.z * 0.5);
-    hat = max(length(rim.xz) - 0.88, abs(rim.y + 0.16 * length(rim.xz)) - 0.13);
-    hat = min(hat, limb(p, vB[0] + vec3(0.0, 0.2, 0.0), top, 0.46, 0.02));
-    d += 0.14 * smoothstep(-1.1, 0.1, p.y - vB[0].y);   // (narrower under it)
+  if (vForm.z > 0.5) {   // a wizard's hat: a wide brim, and a point that bends back
+    vec3 rim = p - vB[0] - vec3(0.0, 0.2, 0.0), mid = vB[0] + vec3(back.x * 0.2, 1.0, back.z * 0.2), top = vB[0] + vec3(back.x * 1.1, 1.75, back.z * 1.1);
+    hat = max(length(rim.xz) - 0.84, abs(rim.y + 0.12 * length(rim.xz)) - 0.13);
+    hat = min(hat, join(limb(p, vB[0] + vec3(0.0, 0.2, 0.0), mid, 0.47, 0.27), limb(p, mid, top, 0.27, 0.12), 0.1));
+    d += 0.2 * smoothstep(-1.1, 0.1, p.y - vB[0].y);   // (narrower under it)
   } else d = join(d, limb(p, vB[0] + vec3(0.0, 0.16, 0.0), peak, 0.27, 0.03), 0.18);
   float arms = 1e3;
   for (int i = 0; i < 2; i++) {
@@ -120,9 +120,15 @@ float figure(vec3 p) {
   float robe = d; d = join(d, arms, 0.14);
   if (min(d, hat) > 0.8) return min(d, hat) - 0.4;   // (further off than the noise reaches: most of a ray's steps)
   // the lower, the more of it the noise eats: not of its arms, nor when ice holds it together
-  float low = (1.0 - smoothstep(0.15, 1.5, p.y - vAt.y)) * smoothstep(-0.1, 0.15, arms - robe);
+  float low = (1.0 - smoothstep(0.15, 1.5, p.y - vAt.y)) * smoothstep(-0.1, 0.15, arms - robe) * (1.0 - 0.7 * smoothstep(1.3, 1.9, vForm.x));
   // (the hat keeps its shape: it is what you know yourself by)
-  return min(hat * (hat < 0.0 ? 7.0 : 2.4) + vQ2.w * 0.7 + 0.14 * sin(p.x * 7.0 + p.y * 5.0 - uClock * 3.0), d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.3, 0.7, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7);
+  return min(hat * (hat < 0.0 ? 5.0 : 2.4) + vQ2.w * 0.7 + 0.14 * sin(p.x * 7.0 + p.y * 5.0 - uClock * 3.0), d + (vnoise3(vec3(p.x * 3.4, p.y * 1.4 - uClock * 1.3 * (1.0 - vLo.w), p.z * 3.4) + vAt.w) - 0.42 + 0.3 * low) * mix(0.3, 0.7, low) * (1.0 - 0.75 * vLo.w) + vQ2.w * 0.7);
+}
+
+// how much p is on the band round a follower's hat, or on the edge of its brim: seen from above, black on black, nothing else tells the hat from a head
+float trim(vec3 p) {
+  vec3 o = p - vB[0]; float r = length(o.xz), y = o.y;
+  return max((1.0 - smoothstep(0.05, 0.13, abs(y - 0.46))) * smoothstep(0.2, 0.36, r) * (1.0 - smoothstep(0.55, 0.7, r)), 0.8 * smoothstep(0.66, 0.8, r) * (1.0 - smoothstep(0.1, 0.3, abs(y - 0.1))));
 }
 
 // the eyes' light where the ray passes them: rgb, and how much of it covers
@@ -138,10 +144,10 @@ vec4 eyes(vec3 ro, vec3 rd, float far) {
   vec4 c = vec4(0.0);
   for (int i = 0; i < 2; i++) {
     float side = float(i) * 2.0 - 1.0; vec3 o = p - at - left * side * mix(0.17, 0.12, big); vec2 q = vec2(dot(o, right), dot(o, up)) / mix(0.38, 0.27, big);
-    float halo = pow(max(0.0, 1.0 - length(q)), 2.6);
+    float halo = pow(max(0.0, 1.0 - length(q)), 3.6);
     q.x *= side * turn; q = mat2(0.82, 0.57, -0.57, 0.82) * q;   // slanted down toward the nose
-    float eye = (1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, (q.x > 0.0 ? 0.15 : 0.19) * max(blink, 0.3))))) * smoothstep(0.0, 0.4, blink);
-    c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.55, 0.5, 0.42) * halo * beat * mix(1.0, 0.5, big), eye);
+    float eye = (1.0 - smoothstep(0.75, 1.0, length(q / vec2(0.34, mix(0.19, 0.15, smoothstep(-0.25, 0.25, q.x)) * max(blink, 0.3))))) * smoothstep(0.0, 0.4, blink);
+    c += vec4(vec3(1.9, 1.75, 1.25) * eye + vec3(0.34, 0.31, 0.27) * halo * beat * mix(1.0, 0.5, big), eye);
   }
   return c * lit;
 }
@@ -155,11 +161,13 @@ void main() {
     vec3 p = ro + rd * t;
     // the figure is only where the smoke is thickest: no surface, its outline as soft as the rest (ice draws it in)
     float body = (1.0 - smoothstep(mix(-0.22, -0.06, ice), mix(0.32, 0.05, ice), figure(p))) * smoothstep(0.0, 0.7, vQ1.w), g = max(fog(p), body * mix(1.0, 2.5, ice)) * mix(1.0, 0.75, vForm.y);
+    g = max(g, vForm.y * smoothstep(0.0, 0.7, vQ1.w) * (1.0 - smoothstep(0.16, 0.52, length((p - vB[0]) * vec3(1.0, 1.25, 1.0)) + 0.12 * sin(p.x * 6.0 + p.z * 5.0 + uClock * 2.0))));   // (smoke is thick behind the eyes)
     if (g > 0.0) {
       // black where it is thick; its thin edges a cold violet, or it is lost on dark ground
       float a = (1.0 - exp(-g * mix(5.5, 6.5, ice) * dt)) * smoothstep(0.0, 0.6, g);
       vec3 c = mix(vec3(0.04, 0.033, 0.066), vec3(0.003, 0.002, 0.006), smoothstep(0.05, 0.75, g));
       c = mix(c, vec3(0.05, 0.2, 0.36) + vec3(0.3, 0.45, 0.55) * smoothstep(0.9, 0.1, body), ice * body) + 0.6 * vQ3.w * body;
+      if (vForm.z > 0.5) c += vec3(0.05, 0.037, 0.092) * trim(p) * (1.0 - vForm.y);
       col += (1.0 - acc) * a * c; acc += (1.0 - acc) * a;
       if (acc > 0.97) break;
     }
@@ -264,7 +272,7 @@ export class ShadesView {
     const hi = v.copy(at);
     for (const q of this.near) hi.max(q);
     hi.x += wide; hi.y += TALL * (1 + 0.25 * gone); hi.z += wide;
-    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 1.15); hi.y = Math.max(hi.y, b.y + 1.6); hi.z = Math.max(hi.z, b.z + 1.15); }
+    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 1.15); hi.y = Math.max(hi.y, b.y + 1.95); hi.z = Math.max(hi.z, b.z + 1.15); }
     set('aHi', hi, face);
   }
 

@@ -11,7 +11,7 @@ export function stageDark(w: World, view: View3D, what: DarkShot, ticks: number)
   for (let s = 1; s < MAX_SEATS; s++) { b.kind[s] = KIND.none; w.seats.active[s] = 0; }
   w.enc.state[2] = 1; // (the fight is on)
   const put = (arch: number, dx: number, dy: number): number => devSpawnEnemy(w, arch, x + dx, y + dy);
-  const who = tall ? [put(ARCH.tallShade, -5.5, -3.5)] : walks ? [0, 1, 2, 3].map((k) => put(ARCH.follower, -9 - k * 1.5, 2)) : [0, 1, 2, 3, 4].map((k) => put(ARCH.shade, -9 + k * 4, -7 - (k % 2) * 2));
+  const who = tall ? [put(ARCH.tallShade, -4, -1)] : walks ? [0, 1, 2, 3].map((k) => put(ARCH.follower, -9 - k * 1.5, 2)) : [0, 1, 2, 3, 4].map((k) => put(ARCH.shade, -9 + k * 4, -7 - (k % 2) * 2));
   let n = 0;
   const next = (): void => {
     const a = (n * 5.5) / 60 / 6;

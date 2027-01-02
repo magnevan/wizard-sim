@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, sunk, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
 import { LOAD_TOP } from './furrow-fx';
 import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
@@ -144,7 +144,7 @@ export class HudMarks {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || b.downed[i]) continue;
-      if (i === this.own || !barred(w, i)) continue;
+      if (i === this.own || !barred(w, i) || sunk(w, i)) continue;
       const chill = Math.min(1, b.chill[i]), burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i) + (v.lift?.(i) ?? 0));
       if (Number.isNaN(p.x)) continue;

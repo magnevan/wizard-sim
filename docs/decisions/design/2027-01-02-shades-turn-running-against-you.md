@@ -21,9 +21,9 @@ fights-line: Shades are smoke until they stand up beside you
 
 - One who never casts and only runs circles loses 0.5 to 0.6 health bars in 10 s in the four fights of the [first round](../../../game/packages/sim/src/challenges/shades-1.ts). The fights that the user found dull cost 0.3 to 0.45, the fun ones 0.6 to 1.
 - On the [page with dots](../../../game/tools/shades/README.md), all three kinds together: one who reads them won 12 of 12, one who circles 5, one who stands still none.
-- The one at the user's level won the three kinds alone 6 of 6 each, and the three together 4 of 6.
+- The one at the user's level won the three kinds alone 8 of 8 each, and the three together 6 of 8.
 
-**Trade-offs.** Three things to learn, so each has a fight alone first. A shade that is smoke shrugs off most of a spell, which could feel like a wasted cast: it still loses 30 %, and the smoke lies low, with only its eyes sharp, so the two states look different. At most two stand up at one wizard at a time, which makes a big pack long rather than deadly.
+**Trade-offs.** Three things to learn, so each has a fight alone first. A shade that is smoke shrugs off most of a spell, which could feel like a wasted cast: it still loses 30 %, a burn it caught while solid goes on in full, and the smoke lies low, with only its eyes sharp, so the two states look different. At most two stand up at one wizard at a time, which makes a big pack long rather than deadly.
 
 **The warning is longer everywhere:** a shade's wind-up went from 0.55 to 0.75 s, so the ones in the dark town are a little easier to step away from.
 

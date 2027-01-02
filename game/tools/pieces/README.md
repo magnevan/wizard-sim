@@ -19,13 +19,14 @@ The library of what a fight is made of: the ground, the enemies, the set pieces 
 
 ## Measuring everything again
 
-After a change to how enemies move. 2,112 fights, some 50 minutes on four cores, and twice, the second time with `--from 16` so that it plays other tries:
+After a change to how enemies move. The whole grid twice, the second time with `--from 8` so that it plays other tries: 3,168 fights, some two hours on three cores.
 
 ```
-node tools/pieces/run.mjs --layouts open,gap5,gap3,flanked,corridor,ends,door,doors,shut,pillars,refuge,cover --companies goblins,skeletons,grabbers,fire,brutes,knights,menders,cult,archers,mixed,necromancer --ways free --n 16 --film shots/tmp/film --out shots/tmp/a.jsonl
+node tools/pieces/run.mjs --layouts open,gap5,gap3,flanked,corridor,ends,door,doors,shut,pillars,refuge,cover --companies goblins,skeletons,grabbers,fire,brutes,knights,menders,cult,archers,mixed,necromancer --ways free --n 8 --film shots/tmp/film --out shots/tmp/a.jsonl
+node tools/pieces/run.mjs --layouts open,gap5,gap3,flanked,corridor,ends,door,doors,shut,pillars,refuge,cover --companies goblins,skeletons,grabbers,fire,brutes,knights,menders,cult,archers,mixed,necromancer --ways free --n 16 --from 8 --film shots/tmp/film2 --out shots/tmp/b.jsonl
 node tools/pieces/page.mjs --keep shots/tmp/a.jsonl shots/tmp/b.jsonl
 node tools/pieces/run.mjs --layouts gap3 --companies mixed --ways blocks --n 12 --film shots/tmp/filmb --out shots/tmp/blocks.jsonl
-node tools/pieces/films.mjs shots/tmp/film shots/tmp/a.jsonl shots/tmp/filmb shots/tmp/blocks.jsonl
+node tools/pieces/films.mjs shots/tmp/film2 shots/tmp/b.jsonl shots/tmp/filmb shots/tmp/blocks.jsonl
 ```
 
 ## How far to trust it

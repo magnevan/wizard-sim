@@ -318,7 +318,7 @@
     "shut:goblins"
    ],
    "size": "22 by 25 steps, no doors.",
-   "much": "Two dead knights. The script won half, as in every closed room."
+   "much": "Two dead knights. The script won about half, as in most closed rooms."
   },
   {
    "id": "pillars",
@@ -343,7 +343,7 @@
    "name": "Somewhere to fall back to",
    "says": "You start in the open and can give it up for a walled yard: one side to watch and no way out.",
    "with": "Waves, so there is a moment to decide in.",
-   "bad": "Goblins and archers. You never need the yard.",
+   "bad": "Goblins, who never drive you into it. Archers alone, who do less harm here than in the open.",
    "cost": "Falling back must buy time and not safety.",
    "played": "In the guard post, falling back was what won it: \"In this one I was able to save it by retreating.\"",
    "sure": "near",
@@ -834,10 +834,10 @@
   "knights": "2 dead knights, 6 skeletons",
   "necromancer": "A necromancer, a dead knight, 6 skeletons"
  },
- "holdsays": "Left alone, the script backs off and picks them off as they come. Told to keep going back into a gap 3 steps wide, it is done in half the time and pays for it: 33 seconds and 0.45 health bars against shields and bows, where backing off takes about 65 seconds and 0.3. So holding costs health and wins you time. It is worth it when something else is running out.",
+ "holdsays": "Left alone, the script backs off and picks them off as they come. Told to keep going back into a gap 3 steps wide, it is done in little more than half the time and pays for it: 33 seconds and 0.45 health bars against shields and bows, where backing off takes about 57 seconds and 0.3. So holding costs health and wins you time. It is worth it when something else is running out.",
  "groundless": "Not measured yet: water, which soaks and slows; bridges; thorns, which stop even a Blink but can be burnt; and ground that opens up or falls away during the fight. Slopes only look different.",
  "piecesays": "Sorted by the question they put to you. One is enough for a good fight. A second only helps if it pulls you the other way. None of them has been measured against each kind of enemy or ground yet, so the advice here is ours.",
- "others": "Also in the game, and not in the table: the brute with a rider (the strongest single enemy tested), the ballista (dangerous from the first second), the wheel bearer (a shieldbearer with a bigger shield), the beekeeper (one is nothing, three hurt), the hedge boar and the rootwalker.",
+ "others": "Also in the game, and not in the table: the fire shaman (measured, and no ground clearly changes him), the brute with a rider (the strongest single enemy tested), the ballista (dangerous from the first second), the wheel bearer (a shieldbearer with a bigger shield), the beekeeper (one is nothing, three hurt), the hedge boar and the rootwalker.",
  "arrivesays": "The bar is the harm they do, with one side as 1. Measured with an older and simpler script, before enemies surrounded you by themselves, so the gaps are probably smaller now.",
  "many": [
   [

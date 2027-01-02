@@ -127,7 +127,8 @@ interface Act { name: string; els: readonly number[]; button: number; hold: numb
 /** What it is doing: part of the copy too, so a try can go on from here. */
 interface Doing { act: Act | null; keys: number[]; key: number; hold: number; rest: number; way: number; side: 1 | -1; /** Where the cursor is, u from the wizard, and how long the button has waited for it. */ cx: number; cy: number; late: number; /** Its last act was a bout of blows. */ blows?: boolean }
 const WAYS: readonly Pilot[] = [{}, { gap: 9 }, { aim: 'back', gap: 2.5 }, { aim: 'back' }, { gap: 2.5 }].map((q) => ({ ...PILOTS.person, casts: false, ...q }) as Pilot);
-const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
+export const AWAY = WAYS.length, STAY = AWAY + 8;
+const DROP = 100;
 
 /** Every later group of a made fight, marked as come (challenge.ts CAME). */
 const ALL_CAME = 0x7fff00;

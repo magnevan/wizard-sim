@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pressure in fights</title>
+<meta name="claude:search" content="An interactive study of pressure in a wizard game's fights. Plays recorded fights as dots with two curves, what the enemies do to you and what you do to them, lets a person draw the pressure they felt before seeing the computed curve, and has a fight builder where a scripted wizard fights waves while the curves are drawn live. White chart paper with a dark field, red above the line and blue below.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="page.css">
+</head><body>
+<header class="band">
+  <h1>Pressure: what the next six seconds would cost you</h1>
+  <p class="lead">Every second, the page plays the next six seconds 48 times as a wizard who doesn’t plan ahead. Red trails are futures that hurt.</p>
+</header>
+<section id="watch" class="field">
+  <div class="stage"><canvas id="arena" aria-label="The fight seen from above, with 24 possible next moves of the wizard"></canvas><p id="nowline" class="over"></p></div>
+  <div class="paper"><svg id="curve" role="img" aria-label="Pressure above the line, power below it"></svg>
+  <ul class="key"><li><span class="k p1"></span><b>Pressure.</b> How much of the health you have left an ordinary wizard would lose.</li><li><span class="k p6"></span><b>What a wizard as good as you would still lose.</b> So the pale part is what skill carries: five arrows that you can dodge are pale, not gone.</li><li class="pw"><span class="k w"></span><b>Power.</b> How much of their health you would take in the same seconds. Low on both is the grind.</li><li><span class="k tickmark"></span>Health you lost in the fight <span class="k gem"></span>Your Blinks</li></ul></div>
+  <div class="bar"><button id="play" type="button">Pause</button><select id="pick" aria-label="Which fight"></select><label class="tick"><input type="checkbox" id="ghosts" checked> Futures</label><label class="tick"><input type="checkbox" id="power" checked> Power curve</label></div>
+</section>
+
+<section id="doubts" class="band">
+  <h2>Your doubts, and what it does with them</h2>
+  <div class="cols">
+    <div><h3>A sure death just past the cutoff</h3><p>It averages over one second ahead, two, and so on to six. What comes later counts for less, and no second is a cliff.</p></div>
+    <div><h3>10 health or 90</h3><p>It counts health, not death, and against what you have left. From 100 to 90 is a tenth. From 20 to 10 is half.</p></div>
+    <div><h3>It depends on what you do</h3><p>So it asks an ordinary wizard, 48 times. You are better. Over five seconds one such try keeps 70 % of the health, and you kept 90 %, about the best of six tries.</p></div>
+  </div>
+</section>
+
+<section id="draw" class="band tint">
+  <h2>Draw what you felt, before you see the curve</h2>
+  <p>This is what I need from you. Your fight plays once while you hold a finger on the pad. Up is more pressure, down is less. The line moves along by itself. Then you see the computed curve, and which way of measuring fits your line best.</p>
+  <div class="chips" id="traces"></div>
+  <div id="pad" hidden>
+    <div class="stage"><canvas id="arena2" aria-label="Your fight, seen from above"></canvas><p id="count" class="over"></p></div>
+    <div id="touch" tabindex="0" role="slider" aria-label="How much pressure you felt" aria-valuemin="0" aria-valuemax="100" aria-valuenow="20"><span class="hi">As bad as it got</span><span class="lo">Calm</span><svg id="line"></svg></div>
+    <div class="bar light"><button id="begin" type="button">Start the fight</button><button id="stop" type="button" class="quiet" hidden>Stop, don’t count this</button><button id="again" type="button" class="quiet" hidden>Draw it again</button><button id="skip" type="button" class="quiet">Show the curve without drawing</button></div>
+    <div id="verdict"></div>
+  </div>
+</section>
+
+<section id="found" class="band">
+  <h2>It sees your big losses coming</h2>
+  <p>I ran it on all 32 fights you have rated, 1,605 seconds of play, and compared it with what happened to you next. Given two moments, it picks the more dangerous one <b>83 %</b> of the time. Your own list turned into a formula gets 75 %, Left 4 Dead’s way 74 %, counting enemies 65 % and a coin 50 %. Nothing was tuned to fit that.</p>
+  <div class="cols">
+    <div><h3>Chance that you lost a fifth of your health within 5 s</h3><svg id="bins" role="img" aria-label="Chance of a big loss by level of pressure"></svg><p class="small">Your seconds in eight equal groups by pressure.</p></div>
+    <div><h3>The highest point of a fight follows how hard you rated it, hardly how fun</h3><svg id="hard" role="img" aria-label="Highest pressure against your ratings"></svg><p class="small">One dot a fight, higher is more pressure.</p></div>
+    <div><h3>A guess: fun was where the pressure got through</h3><svg id="solved" role="img" aria-label="Share of the pressure that reached you, against fun"></svg><p class="small">How much of what an ordinary wizard would lose you lost too, in the 18 fights with real pressure. No fight that you gave a 4 is below 30 %. Most of the low ones came in one evening, such as 50 enemies outrun with Haste, so it needs testing.</p></div>
+  </div>
+</section>
+
+<section id="list" class="band tint">
+  <h2>Your list, one thing at a time</h2>
+  <p>None of this was written into the measure. I set up one moment, changed one thing and played the futures. Red is pressure, blue below is power. Each bar is 256 futures. Bars less than 5 points apart may be the same.</p>
+  <div class="cols" id="lab"></div>
+  <h3 style="margin-top:38px;max-width:34em">At your 42 worst moments, what would have taken the pressure off?</h3>
+  <p>I went back into your own fights at their peaks, changed one thing and played the futures again.</p>
+  <div class="bars wide" id="worst"></div>
+  <p class="small" id="worstsay"></p>
+</section>
+
+<section id="waves" class="band">
+  <h2>Waves keep the curve level</h2>
+  <div class="cols">
+    <div><h3>Everybody at once, 21 fights you won</h3><svg id="own1" role="img" aria-label="Mean pressure through fights with everybody there at the start"></svg><p class="small" id="own1say"></p></div>
+    <div><h3>In waves, 8 fights you won</h3><svg id="own2" role="img" aria-label="Mean pressure through fights in waves"></svg><p class="small" id="own2say"></p></div>
+  </div>
+  <p id="ownsay"></p>
+  <h3 style="margin-top:34px">The same 38 enemies, sent in different ways</h3>
+  <p id="simsay"></p>
+  <div class="cols half" id="sims"></div>
+  <h3 style="margin-top:34px">Two strong enemies, and what rage does</h3>
+  <p id="twosay"></p>
+  <div class="bars wide" id="two"></div>
+  <p class="small" id="twonote"></p>
+</section>
+
+<section id="build" class="field">
+  <div class="band inner"><h2>Build a fight and watch its curves</h2>
+  <p>The game’s own rules run in this page. Set up to three waves and see the opening pressure. Then let the scripted wizard, fitted to your replays, fight it. As above, the last two fall after 7 s.</p>
+  <div class="chips" id="presets"></div></div>
+  <div class="two"><div><div class="stage"><canvas id="arena3" aria-label="The fight you built, seen from above"></canvas><p id="benchline" class="over">Loading the game's rules</p></div>
+  <div class="bar"><button type="button" id="go" disabled>Fight it</button></div>
+  <div class="paper"><svg id="curve3" role="img" aria-label="Pressure and power of the fight you built"></svg><p class="key" id="runs"></p></div></div>
+  <form id="set" autocomplete="off"></form></div>
+</section>
+
+<section id="all33" class="band"><h2>All your rated fights</h2><p>The most fun first. Tap one to play it above.</p><div class="grid" id="all"></div></section>
+
+<section id="limits" class="band tint">
+  <h2>Where it breaks</h2>
+  <ul id="breaks"></ul>
+  <h2 style="margin-top:40px">What I need from you</h2>
+  <ul>
+    <li><b><a href="#draw">Draw the five fights</a>, about four minutes.</b> It is the only way to learn whether danger and felt pressure are the same thing.</li>
+    <li><b>Better still, draw one right after playing it.</b> Play any fight in the hall and send the report as usual, and I add it here the same day.</li>
+  </ul>
+  <p class="small" style="margin-top:28px">Ideas borrowed from <a href="https://techraptor.net/content/10-years-of-left-4-dead">Left 4 Dead’s director</a>, <a href="https://arxiv.org/pdf/1506.01257">survival by random futures</a>, <a href="https://arxiv.org/pdf/2108.02403">rating danger in traffic</a>, <a href="https://arxiv.org/abs/1512.06789">limited decision makers</a>, <a href="https://arxiv.org/pdf/2107.12061">AI players and difficulty</a> and <a href="https://www.antoniosliapis.com/papers/ranktrace_relative_and_unbounded_affect_annotation.pdf">drawing what you feel</a>.</p>
+</section>
+<script type="module" src="found.js"></script>
+<script type="module" src="page.js"></script>
+</body></html>

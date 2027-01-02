@@ -60,6 +60,12 @@ const WHO = {
     attacks: { batter: [0, 1.42, 2.4], swat: [0, 0.68, 1.4], sitswat: [0, 0.57, 1.2] }, props: { ladle: ['RightHand', false] } },
   'bell-cook': { file: 'cook', tall: 3, own: true, tris: 12000, moves: { ...same('idle', 'hammer', 'splash', 'swing', 'rush', 'bare', 'plead', 'drop', 'dazed', 'getup'), death: 'fall' },
     attacks: { splash: [0, 0.7, 1.4], swing: [0, 0.55, 1.1] }, props: { ladle: ['RightHand', false], lid: ['LeftHand', false] } },
+  // (the coachmen on the roads, sim gang.ts, client view3d/gang.ts: gang_moves.py, and the crossbowman with the lake robber's own moves. Her door is the game's to draw)
+  'gang-crossbow': { file: 'gang-crossbow', lift: 1.35, tall: 2.45, own: true, tris: 9000, moves: { idle: 'stand', ...same('shoot', 'reload', 'shove', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.9, 1.3] },
+  'gang-roper': { file: 'gang-roper', lift: 1.35, tall: 2.3, own: true, tris: 9000, moves: { ...same('idle', 'pull', 'hold', 'attack0', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.55, 1.05] },
+  'gang-doorwoman': { file: 'gang-doorwoman', lift: 1.35, tall: 2.65, own: true, tris: 9000, moves: { idle: 'bare', walk: 'barewalk', ...same('set', 'lift', 'attack0', 'call'), death: 'fall', rise: 'rise' }, runs: 'barerun', attack: [0, 0.75, 1.4] },
+  'gang-fencer': { file: 'gang-fencer', lift: 1.35, tall: 2.65, own: true, tris: 9000, moves: { ...same('idle', 'attack0', 'lunge', 'step', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.4, 0.95], props: { sword: ['RightHand', true] } },
+  'gang-captain': { file: 'gang-captain', lift: 1.35, tall: 2.8, own: true, tris: 10000, moves: { ...same('idle', 'attack0', 'whistle', 'call'), death: 'fall', rise: 'rise' }, attack: [0, 0.8, 1.5] },
 };
 
 const KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array };
@@ -135,6 +141,15 @@ function tintSkin(px) {
   }
 }
 
+/** The bytes of a .glb: its text, and its pack behind it. */
+function glb(out, pack) {
+  let text = Buffer.from(JSON.stringify(out)); text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]);
+  const head = Buffer.alloc(20), mid = Buffer.alloc(8);
+  head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + pack.size, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16);
+  mid.writeUInt32LE(pack.size, 0); mid.write('BIN\0', 4);
+  return Buffer.concat([head, text, mid, ...pack.parts]);
+}
+
 async function make(folder, slug) {
   const who = WHO[slug], { doc, read, image } = open(join(folder, `${who.file}.glb`)), pack = new Pack();
   let tris = 0;
@@ -152,6 +167,7 @@ async function make(folder, slug) {
     const side = colour.has(i) ? COLOUR : REST;
     const { data, info } = await sharp(image(i)).resize(side, side, { fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     if (i === skin && !who.own) tintSkin(data);
+    if (who.lift && colour.has(i)) for (let k = 0; k < data.length; k++) data[k] = Math.round(255 * (1 - (1 - data[k] / 255) ** who.lift)); // (the darks only: dark cloth, seen small on grass)
     const jpg = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
     images.push({ bufferView: pack.view(jpg), mimeType: 'image/jpeg' });
   }
@@ -177,7 +193,7 @@ async function make(folder, slug) {
       const at = still ? t.slice(0, 1) : t, key = at.join();
       if (!times.has(key)) times.set(key, pack.add(at, 'SCALAR', { bounds: true }));
       const turn = c.target.path === 'rotation', data = still ? v.slice(0, w) : v;
-      const output = pack.add(turn ? Int16Array.from(data, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767)) : data, turn ? 'VEC4' : 'VEC3', { normalized: turn });
+      const output = pack.add(turn ? Int16Array.from(data, (x) => Math.round(Math.max(-1, Math.min(1, x)) * 32767)) : data, turn ? 'VEC4' : c.target.path === 'weights' ? 'SCALAR' : 'VEC3', { normalized: turn });
       channels.push({ sampler: samplers.length, target: c.target });
       samplers.push({ input: times.get(key), output, interpolation: s.interpolation ?? 'LINEAR' });
     }
@@ -191,11 +207,7 @@ async function make(folder, slug) {
   const nodes = [...doc.nodes, { name: 'turn', children: doc.scenes[doc.scene ?? 0].nodes, scale: [scale, scale, scale] }];
   const out = { asset: { version: '2.0', generator: 'wizard-sim export-made.mjs' }, scene: 0, scenes: [{ name: 'Scene', nodes: [nodes.length - 1] }], nodes, meshes, skins,
     materials: doc.materials, textures: doc.textures, samplers: doc.samplers, images, animations, accessors: pack.accessors, bufferViews: pack.bufferViews, buffers: [{ byteLength: pack.size }] };
-  let text = Buffer.from(JSON.stringify(out)); text = Buffer.concat([text, Buffer.alloc((4 - (text.length % 4)) % 4, 32)]);
-  const head = Buffer.alloc(20), mid = Buffer.alloc(8);
-  head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + pack.size, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16);
-  mid.writeUInt32LE(pack.size, 0); mid.write('BIN\0', 4);
-  const file = Buffer.concat([head, text, mid, ...pack.parts]);
+  const file = glb(out, pack);
   writeFileSync(join(OUT, `${slug}.glb`), file);
   const meta = { slug, fps: 24, clips, attacks: Object.entries(who.attacks ?? (who.attack ? { attack0: who.attack } : {})).map(([clip, [first, hit, last]]) => ({ clip, first, hit, last, cut: null })),
     casts: {}, yaw: {}, release: {}, soft: [], height: who.tall, props: Object.entries(who.props ?? {}).map(([name, [bone, drop]]) => ({ node: `${name} carrier`, name, bone, drop })), tris, bones: skins[0].joints.map((j) => nodes[j].name) };
@@ -214,7 +226,22 @@ function fly(folder, name) {
   mkdirSync(GEAR, { recursive: true }); writeFileSync(join(GEAR, `${name}.glb`), Buffer.concat([head, text, file.subarray(20 + n)]));
 }
 
+/** A thing the game draws by itself, in gear/ beside the bodies: file, whose export brings it along, and how wide, high and deep it is, u; it stands on its foot over the middle. */
+const THINGS = { 'coach-door': { with: 'gang-doorwoman', size: [1.8, 2.4, 0.26] } };
+async function thing(folder, name) {
+  const { doc, read, image } = open(join(folder, `${name}.glb`)), pack = new Pack(), prim = doc.meshes[0].primitives[0], at = read(prim.attributes.POSITION), size = THINGS[name].size;
+  for (let c = 0; c < 3; c++) {
+    let lo = Infinity, hi = -Infinity; for (let k = c; k < at.length; k += 3) { lo = Math.min(lo, at[k]); hi = Math.max(hi, at[k]); }
+    for (let k = c; k < at.length; k += 3) at[k] = ((at[k] - (c === 1 ? lo : (lo + hi) / 2)) / (hi - lo)) * size[c];
+  }
+  const attributes = { POSITION: pack.add(at, 'VEC3', { target: 34962, bounds: true }), NORMAL: pack.add(read(prim.attributes.NORMAL), 'VEC3', { target: 34962 }), TEXCOORD_0: pack.add(read(prim.attributes.TEXCOORD_0), 'VEC2', { target: 34962 }) };
+  const indices = pack.add(Uint16Array.from(read(prim.indices)), 'SCALAR', { target: 34963 }), images = [{ bufferView: pack.view(await sharp(image(0)).resize(REST, REST).removeAlpha().jpeg({ quality: 88 }).toBuffer()), mimeType: 'image/jpeg' }];
+  const out = { asset: { version: '2.0', generator: 'wizard-sim export-made.mjs' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name, mesh: 0 }], meshes: [{ primitives: [{ attributes, indices, material: 0 }] }], materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }], textures: [{ source: 0 }], images, accessors: pack.accessors, bufferViews: pack.bufferViews, buffers: [{ byteLength: pack.size }] };
+  writeFileSync(join(GEAR, `${name}.glb`), glb(out, pack)); console.log(name, `${prim.indices && read(prim.indices).length / 3} triangles`);
+}
+
 const list = slugs.length ? slugs : Object.keys(WHO);
 for (const slug of list) await make(folder, slug);
+for (const name of Object.keys(THINGS)) if (list.includes(THINGS[name].with)) await thing(folder, name);
 for (const name of Object.keys(FLY)) if (list.includes(FLY[name][1])) fly(folder, name);
 execFileSync(process.platform === 'win32' ? 'python' : 'python3', [join(HERE, 'strides.py'), ...list], { stdio: 'inherit' });

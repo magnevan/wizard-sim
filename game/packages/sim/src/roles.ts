@@ -23,13 +23,13 @@ const meets = new Uint8Array(MAX_BODIES), meetX = new Float64Array(MAX_BODIES), 
 /** The wizard each was given its work for: one who goes for another since then (enemies.ts picks after planFan) has none this tick. */
 const whose = new Int32Array(MAX_BODIES);
 /** How finely they look ahead, s. */
-const STEP = 0.25, MOST = 24;
+export const STEP = 0.25; const MOST = 24;
 /** Who is nearer than this to the wizard goes for them, u. */
 const CLOSE = 2;
 /** How far round the wizard one has to go to be a horn (turns), and the most of it it makes for at once. */
 const HORN = 0.06, TURN = 0.17;
 /** Where the wizard is after each step, from where they are, if they go on as they do. */
-const goX = new Float64Array(MOST + 1), goY = new Float64Array(MOST + 1);
+export const goX = new Float64Array(MOST + 1), goY = new Float64Array(MOST + 1);
 
 export function clearRoles(): void { meets.fill(0); }
 
@@ -43,7 +43,7 @@ export const standsOff = (w: World, i: number): boolean => { const c = ARCHETYPE
 export const walks = (w: World, t: number): boolean => len(w.bodies.vx[t], w.bodies.vy[t]) >= BODY.walkSpeed * 0.4;
 
 /** Works out how wizard t goes on: round the middle of `pack` as they do now, or straight on if they leave it; who stands could set off. */
-function foresee(w: World, t: number, pack: readonly number[]): number {
+export function foresee(w: World, t: number, pack: readonly number[]): number {
   const b = w.bodies, n = Math.max(1, Math.min(MOST, Math.floor(HUNT.soon / STEP)));
   if (!walks(w, t)) { for (let k = 1; k <= n; k++) { goX[k] = BODY.walkSpeed * k * STEP; goY[k] = 0; } return n; }
   let mx = 0, my = 0;

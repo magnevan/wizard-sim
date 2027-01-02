@@ -27,6 +27,7 @@ import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
+import { flees, forgetGang, gangBeaten, newGang, ofGang, tellGang } from './gang';
 import { aloft, forgetHurl, newHurls } from './hurl';
 import { strike } from './enemies';
 import { THORNS, putThorns } from './thorns';
@@ -45,11 +46,14 @@ const LATE_CHOICE = 2;
 const fightOf = (w: World): Challenge | undefined => { const n = w.enc.state[1] & NONE; return n === MADE ? w.made ?? undefined : CHALLENGES[n]; };
 const cameOf = (w: World): number => w.enc.state[1] >> CAME;
 
-/** Those still to beat (a war drum is none). */
+/** Everybody fight `f` can bring. */
+const everyone = (f: Challenge): Foes[] => [...f.groups.flatMap((g) => g.who), ...(f.sends?.groups.flat() ?? []), ...(f.again?.who ?? []), ...(f.push?.flow.groups.flat() ?? [])];
+
+/** Those still to beat (a war drum is none, and a highwayman who runs for it neither). */
 function left(w: World): number {
   const b = w.bodies;
   let n = 0;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.hp[i] > 0 && !standsBy(b.arch[i])) n++;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.hp[i] > 0 && !standsBy(b.arch[i]) && !flees(w, i)) n++;
   return n;
 }
 
@@ -192,6 +196,8 @@ function director(w: World): void {
   if (w.post && tickPost(w, st[2] > 0, (group, n, x, y) => climb(w, group, n, x, y))) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; st[3] = 1; return; }
   if (!st[2]) { if (f.sudden || (f.ready !== undefined && w.clock[0] >= T(f.ready)) || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
+  if (gangBeaten(w) && f.groups.every((g) => g.who.every(([who]) => ofGang(FOE_ARCH[who])))) st[1] |= ((1 << f.groups.length) - 1) << CAME;
+  tellGang(w, cameOf(w) === (1 << f.groups.length) - 1 && !f.sends && !f.push && !f.again);
   if (f.outside && tickOutside(w, cameOf(w) === (1 << f.groups.length) - 1)) st[1] |= ((1 << f.groups.length) - 1) << CAME;
   if (f.push) return pushOn(w, f, f.push);
   if (f.sends) sent(w, f, f.sends);
@@ -225,16 +231,16 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   shaping: true,
   hunts: true,
   indoors: (w) => { const f = fightOf(w); return !!(f?.indoors || f?.rooms); },
-  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f && hasPiece(f)) w.piece = newPiece(); },
+  state: (w, opts) => { w.gear = newGear(); w.wilds = newSinks(); w.made = madeFight(opts.checkpoint) ?? null; const f = w.made ?? CHALLENGES.find((q) => q.id === opts.checkpoint); if (f?.hurls) w.hurls = newHurls(); if (f && everyone(f).some(([who]) => ofGang(FOE_ARCH[who]))) w.gang = newGang(); if (f?.twist) w.twist = newTwist(); if (f?.post || f?.doors?.some((d) => d.bar)) w.post = newPost(); if (f && hasPiece(f)) w.piece = newPiece(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = w.made ? MADE : CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
   director,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   press: (w, inputs) => pressGear(w, inputs, !w.enc.state[2] || w.clock[0] < T(LATE_CHOICE)),
   hands: handsGear,
-  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.piece ? [w.piece] : [])],
+  pools: (w) => [w.wilds!, w.gear!, ...(w.hurls ? [w.hurls] : []), ...(w.gang ? [w.gang] : []), ...(w.twist ? [w.twist] : []), ...(w.post ? [w.post] : []), ...(w.piece ? [w.piece] : [])],
   passes: aloft,
-  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetTwist(w, i); },
+  onSpawn: (w, i) => { forgetGear(w, i); forgetHurl(w, i); forgetGang(w, i); forgetTwist(w, i); },
   share: (w, i, src) => (w.twist ? mightShare(w, i, src) : 1) * (w.piece ? pieceShare(w, i, src) : 1),
   regen: (w, i) => { const own = w.enc.state[2] ? twistRegen(w, i) : undefined, k = boon(w, i, 'runes'); return k === 1 ? own : (own ?? RUNES.regen) * k; },
   enemies: { restAt: waits },

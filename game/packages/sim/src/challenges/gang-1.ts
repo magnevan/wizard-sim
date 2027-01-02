@@ -1,0 +1,51 @@
+import type { Foe, Foes, Round } from './challenge';
+
+/** `n` of a kind side by side, `gap` u apart, the middle one at x, y; `up`: one behind the other up the screen instead, for who walks in from a side. */
+const row = (who: Foe, n: number, x: number, y: number, gap: number, up = false): Foes[] => Array.from({ length: n }, (_, k): Foes => { const o = Math.round((k - (n - 1) / 2) * gap * 10) / 10; return up ? [who, x, y + o] : [who, x + o, y]; });
+
+/** The highwaymen (gang.ts), from a small ambush to the whole gang. why: design/2027-01-02-highwaymen-who-fight-by-a-plan */
+export const GANG_1: Round = {
+  made: '2027-01-02', by: 'Claude', fights: [
+    {
+      id: 'rope-across-the-road', name: 'A rope across the road', place: 'crossroads', start: [0, 3], sudden: true, roams: true,
+      rule: 'Two of them carry a rope, and pull it taut across your way. Walk into it and you stumble, run into it and you fall. Blink goes past it, and a hit on either of them drops it.',
+      groups: [
+        { who: [...row('roper', 2, 0, -9, 5), ...row('crossbowman', 2, 0, -12, 9)] },
+        { left: 2, who: [...row('roper', 2, 25, 0, 4, true), ['fencer', 24, 3]] },
+        { left: 2, who: [['fencer', -24, -2], ['fencer', 24, 2], ...row('crossbowman', 2, -26, 2, 5, true)] },
+      ],
+      aim: { feel: 'Clever', most: 'habit', beside: 'far' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'Keep running and watch for the rope, or stop for a moment and bring one of the two down.', why: 'Nobody has met them yet. Running in circles, which won the goblin crowd, is what the rope is for.' },
+    },
+    {
+      id: 'behind-the-coach-door', name: 'Behind the coach door', place: 'crossroads', start: [0, 3], sudden: true, roams: true,
+      groups: [
+        { who: [['door woman', 0, -9], ...row('crossbowman', 3, 0, -12, 6)] },
+        { at: 16, who: [['fencer', 24, 0], ...row('roper', 2, 25, 3, 4, true)] },
+        { left: 2, who: [['door woman', -24, 0], ...row('crossbowman', 2, -26, 0, 4, true), ['fencer', 24, 0]] },
+      ],
+      aim: { feel: 'Tested', most: 'far', beside: 'cover' },
+      guess: { looks: 3, hard: 3, fun: 3, choice: 'Break the door, which Fire does fastest, or go round it with the others shooting at your back.', why: 'Archers are the hardest enemy for the player already; these stand on all sides and one of them has cover.' },
+    },
+    {
+      id: 'the-captains-whistle', name: "The captain's whistle", place: 'crossroads', start: [0, 3], sudden: true, roams: true,
+      rule: 'When the captain whistles they all come at once for a few seconds. Floor him, freeze him or stun him while he draws breath and nothing comes of it. Beat him and the others run.',
+      groups: [
+        { who: [['captain', 0, -14], ['door woman', 0, -10], ...row('crossbowman', 3, 0, -12, 8), ...row('roper', 2, 0, -9, 6), ['fencer', -7, -8], ['fencer', 7, -8]] },
+        { at: 14, who: [...row('roper', 2, 25, 2, 4, true), ['crossbowman', 26, -3], ['fencer', -24, 2]] },
+      ],
+      aim: { feel: 'Clever', most: 'react', beside: 'helped' },
+      guess: { looks: 4, hard: 4, fun: 4, choice: 'Cut through the gang to the captain and end it, or thin them out first and bear the whistles.', why: 'The whole gang at once, with a way to end it early that lies behind all of them.' },
+    },
+    {
+      id: 'held-up-in-the-street', name: 'Held up in the street', place: 'village', sudden: true, roams: true,
+      groups: [
+        { who: [...row('roper', 2, 0, -5, 5), ['fencer', -8, 0], ['fencer', 8, 0]] },
+        { at: 12, who: [...row('crossbowman', 2, 24, 0, 5, true), ['door woman', 23, 0]] },
+        { at: 26, who: [...row('roper', 2, -24, 0, 4, true), ['fencer', -24, 2], ['fencer', 24, 2], ['crossbowman', -26, 0]] },
+      ],
+      aim: { feel: 'Stretched', most: 'close', beside: 'habit' },
+      guess: { looks: 3, hard: 4, fun: 4, choice: 'Use the spells they can\'t step aside from, or make them step first and then strike.', why: 'Four fencers, who step out of a beam, in a street with little room to run.' },
+    },
+  ],
+};

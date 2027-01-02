@@ -159,7 +159,7 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.oathSword]: 'deadKnight', [ARCH.oathSpear]: 'deadKnight', [ARCH.oathShield]: 'deadKnight',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'king',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.chief]: 'brute', [ARCH.beekeeper]: 'beekeeper',
-  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', [ARCH.highwayman]: 'highwayman', [ARCH.pike]: 'pike', [ARCH.bellTroll]: 'troll', // (ARCH.wolf: one of the stag's, all smoke)
+  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', [ARCH.highwayman]: 'highwayman', [ARCH.crossbow]: 'highwayman', [ARCH.pike]: 'pike', [ARCH.bellTroll]: 'troll', // (ARCH.wolf: one of the stag's, all smoke)
 };
 
 /** Bodies who fall with a brute's weight. */

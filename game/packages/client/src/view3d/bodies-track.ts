@@ -40,6 +40,7 @@ import { isDoor } from './oath';
 import { LOOKS } from './oath-people';
 import { BELL_BODY, bellBody } from './bell-people';
 import { BOAR, boarMove, isBoar } from './boar-moves';
+import { GANG_MODELS } from './gang';
 import { HIGHWAYMAN_MODEL } from './highwayman-moves';
 import { PIKE_MODEL } from './pike-moves';
 
@@ -125,7 +126,7 @@ export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.warlord]: WAR_MODELS.lord, [ARCH.vidar]: CLASS_MODELS.vidar, [ARCH.pupil]: CLASS_MODELS.pupil, [ARCH.reader]: WAR_MODELS.reader, [ARCH.sunpriest]: SUN_MODELS.priest, [ARCH.bucketer]: 'raider-hooded~bucket', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.bellTroll]: BELL_BODY.troll.model, [ARCH.bellCook]: BELL_BODY.cook.model, [ARCH.bellLid]: BELL_BODY.lid.model,
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
-  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, ...GANG_MODELS, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
 /** The models whoever is of that kind can be drawn with (modelOf), to fetch them before the first one comes: till then they stand there as grey shapes. */
 export const foeModels = (arch: number): readonly string[] => WARBAND[arch] ?? (FOE_MODEL[arch] ? [FOE_MODEL[arch]!] : []);

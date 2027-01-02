@@ -149,6 +149,7 @@ import { model } from '../art/model-pose';
 import { Bodies3D, leaping } from './bodies';
 import { foeModels } from './bodies-track';
 import { foesAhead } from './foes-ahead';
+import { Dashes } from './dash';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { type FxStage, lightsOf, picturesIn, setGrade } from './fx/stage';
@@ -446,7 +447,7 @@ export class View3D implements GameView {
     };
     this.folk = new Townsfolk(this.scene);
     this.spells = new Spells3D(this.scene, (x, z) => this.kit.heightAt(x, z));
-    this.spells.nudge = this.smooth;
+    this.spells.nudge = this.dash;
     this.batteryView = new BatteryView(this.scene, this.spells.stage.scene);
     this.stories = new Stories({
       scene: this.scene, fx: this.spells.stage.scene, through: this.spells.stage.through, renderer: this.renderer, bodies: this.bodies, kit: this.kit, camera: this.camera,
@@ -914,6 +915,8 @@ export class View3D implements GameView {
   }
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
+  /** Blinks run by the body (dash.ts), on top of the rollback's corrections: where everybody is drawn. */
+  private dash = new Dashes();
   private still = new Stillness();
   beforeStep(w: World): void {
     if (this.still.before(w)) return;
@@ -926,6 +929,7 @@ export class View3D implements GameView {
     const b = w.bodies;
     if (w.trip) for (const e of w.events) if (e.kind === 'hit' && e.src !== undefined && e.src >= MAX_SEATS && e.who >= MAX_SEATS && b.arch[e.src] === ARCH.necromancer && !this.wounds.has(e.who)) this.wounds.set(e.who, { by: e.src, tick: e.tick });
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
+    this.dash.afterStep(w);
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     if (w.trip || w.oath || hasTwist(w, 'bones') || this.deadRise) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
     if (this.kit.ready) this.stories.afterStep(w);
@@ -937,11 +941,12 @@ export class View3D implements GameView {
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.wildlife?.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.gang?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.dash.replayStep(w); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.wildlife?.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.gang?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
     this.smooth.after(w, performance.now());
+    this.dash.replayed(w, this.smooth);
     this.spells.rewind(w);
     this.torchbearers?.rewind(w.clock[0]);
     this.magic?.rewind(w); this.gang?.rewind(w.clock[0]);
@@ -951,7 +956,7 @@ export class View3D implements GameView {
   /** Where body i is drawn (sim u), `alpha` of the way from the last step to this one, with any rollback correction. */
   drawnAt(w: World, i: number, alpha: number): [number, number] {
     const b = w.bodies, seat = wayfarerSeat(w, i, alpha);
-    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.smooth.x[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.smooth.y[i] + (seat?.[1] ?? 0)];
+    return [this.prevX[i] + (b.x[i] - this.prevX[i]) * alpha + this.dash.x[i] + (seat?.[0] ?? 0), this.prevY[i] + (b.y[i] - this.prevY[i]) * alpha + this.dash.y[i] + (seat?.[1] ?? 0)];
   }
 
   /** Where each seated wizard stands in the scene. */
@@ -1015,6 +1020,7 @@ export class View3D implements GameView {
       }
     }
     this.smooth.ease(real);
+    this.dash.frame(w, w.clock[0] + alpha, this.smooth);
     this.follow(w);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
@@ -1075,7 +1081,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? this.stories.bodyFx(w, i, alpha, more, x, y) ?? momentBodyFx(w, i, more) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? gangBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => this.dash.bodyFx(w, i, w.clock[0] + alpha, ground) ?? (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? this.stories.bodyFx(w, i, alpha, more, x, y) ?? momentBodyFx(w, i, more) ?? pikeBodyFx(w, i, alpha) ?? highwaymanBodyFx(w, i, alpha) ?? gangBodyFx(w, i, alpha) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? furrowBodyFx(w, i, alpha) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y) ?? this.dash.pullUp(w, i, w.clock[0] + alpha);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || this.spells.weather.hides(w, i) || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1090,12 +1096,12 @@ export class View3D implements GameView {
     const held = w.trip ? bonds(w) : [], dead = new Set(held.map(([, i]) => i)); this.bodies.risen = held.length ? (i) => dead.has(i) : null;
     const line = this.hud.said;   // (as the box had it a frame ago)
     nowSays(line ? { key: line.key, text: line.text, x: sceneX(line.x), z: sceneZ(line.y), body: line.body } : null, (tickOf(w) + alpha) / 60);
-    prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
+    prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.dash); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
-      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? [this.friendLook.seat] : this.sharers(w), cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? [this.friendLook.seat] : this.sharers(w), cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha), dashLate: (who, tick) => this.dash.late(who, tick),
       bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),

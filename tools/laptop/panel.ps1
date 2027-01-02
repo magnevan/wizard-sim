@@ -79,7 +79,7 @@ $about = @{
   along = 'Goes on beside writing and reading; results made so are marked. Not beside a game: then it waits.'
 }
 function Get-Mode { if (Test-Path -LiteralPath $paused) { return 'off' }; if (Test-Path -LiteralPath $finish) { return 'finish' }; if ((Test-Path -LiteralPath $mode) -and (Get-Content -LiteralPath $mode -Raw) -like 'along*') { return 'along' }; return 'away' }
-# The user's press starts a runner at once, also without the scheduled task. It ends by itself when nothing waits.
+# The user's press starts a runner at once, also without the scheduled task. It stays for a day, or until Off.
 function Start-Runner {
   if (Test-Runner) { return }
   $node = (Get-Content -LiteralPath (Join-Path $Folder 'queue.json') -Raw | ConvertFrom-Json).node
@@ -100,7 +100,7 @@ function Set-Label($t) {
   $label.Height = $high; foreach ($c in @($buttons.Values) + $note) { $c.Top += $by }
   $form.Height += $by; if ($script:shown) { $form.Top = [Math]::Max([System.Windows.Forms.Screen]::FromControl($form).WorkingArea.Top, $old - $form.Height) }
 }
-$script:gone = 0; $script:shown = $false; $script:hidden = $false
+$script:gone = 0; $script:silent = 0; $script:shown = $false; $script:hidden = $false
 function Update-Panel {
   if (Test-Path -LiteralPath $show) { Remove-Item -LiteralPath $show -Force; $script:hidden = $false; [void][QuietForm]::ShowWindow($form.Handle, 4) }
   # A runner that ended without tidying up doesn't keep the screensaver off.
@@ -115,9 +115,11 @@ function Update-Panel {
   if ($file) {
     $script:gone = 0; $quiet = [int]((Get-Date) - $file.LastWriteTime).TotalMinutes
     $text = if (Test-Path -LiteralPath $now) { [IO.File]::ReadAllText($now) } else { 'Starting' }
-    if ($quiet -ge 7) { $text = "No sign of life for $quiet minutes. Off ends it." }
+    # (after the laptop slept, the runner needs half a minute to give a sign again)
+    if ($quiet -ge 7) { $script:silent++ } else { $script:silent = 0 }
+    if ($script:silent -gt 30) { $text = "No sign of life for $quiet minutes. Off ends it." }
     Set-Label $text
-  } else { $script:gone++; Set-Label 'Nothing runs now.'; if ((-not $Keep -or $script:hidden) -and $script:gone -gt 5) { $form.Close() } }
+  } else { $script:gone++; Set-Label 'The queue isn''t running. One of the last two buttons starts it.'; Set-Text $note ''; if ((-not $Keep -or $script:hidden) -and $script:gone -gt 5) { $form.Close() } }
 }
 $press = {
   param($from, $e)

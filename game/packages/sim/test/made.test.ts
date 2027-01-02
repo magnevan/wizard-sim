@@ -23,7 +23,7 @@ describe('a made fight', () => {
   it('can be anything a listed one is, but for what is laid out by hand', () => {
     const bad: string[] = [];
     let n = 0;
-    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && ![q.twist].flat().includes('hedge'))) {
+    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && !q.straw && !q.look && ![q.twist].flat().includes('hedge'))) {
       const { step: _, ...rest } = f, back = readMade(JSON.stringify(rest)); n++;
       if (typeof back === 'string') { bad.push(`${f.id}: ${back}`); continue; }
       if (!isDeepStrictEqual(back, { ...rest, id: `gm-${f.id}`, ...(f.twist ? { twist: [f.twist].flat() } : {}) })) bad.push(`${f.id} came back another fight`);

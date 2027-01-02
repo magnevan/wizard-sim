@@ -1,4 +1,5 @@
 /** Every fight to rate, a round to a file, the newest round first. */
+import { BARN_1 } from './barn-1';
 import type { Challenge, Round } from './challenge';
 import { GROUNDS_1 } from './grounds-1';
 import { RULES_1 } from './rules-1';
@@ -13,7 +14,6 @@ import { PAIRS_1 } from './pairs-1';
 import { ROUND_1 } from './round-1';
 import { PLANS_1 } from './round-1-plans';
 import { THORNS_1, THORNS_2 } from './thorns-1';
-import { BARN_1 } from './barn-1';
 import { POST_1 } from './post-1';
 import { MIGHT_1 } from './might-1';
 import { ROOMS_1 } from './rooms-1';

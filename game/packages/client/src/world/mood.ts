@@ -320,6 +320,8 @@ vec3 lampLight(vec3 wp, vec3 nW) {
 `;
 
 const patched = new WeakSet<THREE.Material>();
+/** The shader changes made here: a shared material that was let go of keeps its own, and isn't changed twice when it is used again. */
+const litBy = new WeakSet<THREE.Material['onBeforeCompile']>();
 /** The same materials, to go through: held weakly, since the shader change of a building's material keeps the whole scene it stood in. */
 let patchedRefs: WeakRef<THREE.Material>[] = [];
 const patch = (m: THREE.Material): void => { patched.add(m); patchedRefs.push(new WeakRef(m)); m.addEventListener('dispose', () => patched.delete(m)); };
@@ -346,6 +348,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
   patch(m);
+  if (litBy.has(m.onBeforeCompile)) { m.needsUpdate = true; return; }
   const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
@@ -353,12 +356,14 @@ export function moodLit(m: THREE.Material, own = false): void {
     if (!MOOD.local && !MOOD.hours) return;
     if (!MOOD.local) Object.assign(sh.uniforms, HEIGHT_U);
     const pars = MOOD.local ? LOCAL_PARS : HOURS_PARS;
+    if ((own ? sh.vertexShader : sh.fragmentShader).includes(pars)) return;   // (changed here before, and by another over that)
     if (own) { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${pars}`); return; }
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${pars}`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       { vec3 mdW = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz);
         reflectedLight.directDiffuse += lampLight(mdW, inverseTransformDirection(normal, viewMatrix)) * material.diffuseColor * RECIPROCAL_PI; }`);
   };
+  litBy.add(m.onBeforeCompile);
   m.customProgramCacheKey = () => `${key()}|md${MOOD.local ? 1 : MOOD.hours ? 2 : 0}`;
   m.needsUpdate = true;
 }

@@ -4,7 +4,7 @@
  * DOM over the view, written only when something changed.
  * why: design/2026-12-29-friends-queued-runes
  */
-import { EL, KIND, MAX_SEATS, PHASE, QUEUE_MAX, elementName, sigilWaits, type World } from '@wizard-sim/sim';
+import { EL, isRival, KIND, MAX_SEATS, PHASE, QUEUE_MAX, elementName, sigilWaits, type World } from '@wizard-sim/sim';
 import { ensureHudStyle, hudUrl } from './hud-style';
 
 /** s the row takes to go once the spell is off. */
@@ -15,10 +15,12 @@ const ICON = 24, ROW_H = 26, LEAST = 0.7;
 /** What a row shows: element ids, which are still waited for, and how far it is gone (0 there, 1 gone). */
 export interface Row { els: number[]; ghosts: boolean[]; lit: boolean; gone: number }
 
+/** A friend on their feet, or an enemy wizard, whose queue is how you see his spell coming. */
+const shows = (w: World, i: number): boolean => (w.bodies.kind[i] === KIND.wizard && !w.bodies.downed[i]) || (isRival(w, i) && w.bodies.hp[i] > 0);
 /** Seat i's runes to show: the queue, else the spell being wound up or charged; `lit` for the spell, an Arcane burst or nova too, which charges with its runes still queued. */
 export function runesOf(w: World, i: number): Omit<Row, 'gone'> {
   const s = w.seats, at = i * QUEUE_MAX, n = s.queueLen[i];
-  if (w.bodies.kind[i] !== KIND.wizard || w.bodies.downed[i]) return { els: [], ghosts: [], lit: false };
+  if (!shows(w, i)) return { els: [], ghosts: [], lit: false };
   if (n) {
     const els = Array.from(s.queue.subarray(at, at + n));
     return { els, ghosts: els.map((id, k) => s.owe[at + k] > 0 || (id === EL.sigil && sigilWaits(w, i))), lit: s.weaponArm[i] > 0 && s.chargeT[i] > 0 };
@@ -37,7 +39,7 @@ export class RuneRow {
   private timer = 0;
 
   update(w: World, i: number, t: number): Row {
-    const s = w.seats, now = runesOf(w, i), began = this.began(w, i), stands = w.bodies.kind[i] === KIND.wizard && !w.bodies.downed[i];
+    const s = w.seats, now = runesOf(w, i), began = this.began(w, i), stands = shows(w, i);
     this.phase = s.phase[i]; this.timer = s.timer[i];
     if (now.els.length) { this.last = now; this.queued = s.queueLen[i] > 0; this.from = -1; return { ...now, gone: 0 }; }
     if (this.last.els.length && this.from < 0) {

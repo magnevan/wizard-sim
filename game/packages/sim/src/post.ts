@@ -16,7 +16,7 @@ import { T } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { segLen } from './walls';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World } from './world';
+import { firstFoe, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World } from './world';
 
 export const GUARD_POST = {
   /** u from the bar that counts as standing by it, and s there that shut or open the door. */
@@ -156,7 +156,7 @@ function behindDoor(w: World, x1: number, x2: number): boolean {
 export function losing(w: World, s: number): boolean {
   const p = w.post!, b = w.bodies;
   let about = 0;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 7 && !behindDoor(w, b.x[i], b.x[s])) about += ARCHETYPES[b.arch[i]].heavy ? 4 : 1;
+  for (let i = firstFoe(w); i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < 7 && !behindDoor(w, b.x[i], b.x[s])) about += ARCHETYPES[b.arch[i]].heavy ? 4 : 1;
   return about > 5 || (p.n[PN.group] > 0 && roomAt(w, p.hatch[0]) === roomAt(w, b.x[s])) || b.hp[s] < b.maxHp[s] * 0.4;
 }
 

@@ -15,7 +15,7 @@ export type OwnPlace = 'post' | 'cistern' | 'barn';
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
   | 'powder goblin' | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest' | 'shade' | 'follower' | 'tall shade'
-  | 'crossbowman' | 'roper' | 'door woman' | 'fencer' | 'captain';
+  | 'crossbowman' | 'roper' | 'door woman' | 'fencer' | 'captain' | 'apprentice' | 'wizard' | 'master wizard';
 /**
  * Where a fight can be: open, level ground along the first road through the wilds (the trip room, which this one is made from), as the
  * place its fights count from. About 13 u to every side are free but for what stands there; challenge.test.ts holds every fight to what is.
@@ -172,6 +172,8 @@ export interface Challenge {
   readonly rooms?: readonly Hall[];
   readonly doors?: readonly Door[];
   readonly dark?: true;
+  /** It is night there (the client's world/hours.ts). Only how it looks. */
+  readonly night?: true;
   /** A place of its own, drawn instead of the land it is at (the client's view3d/places.ts). Only how it looks: what is in the way there are its `rocks`. */
   readonly look?: OwnPlace;
   readonly things?: readonly Thing[];

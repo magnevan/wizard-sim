@@ -9,8 +9,8 @@ import { DERIVED_ROOMS, derivedRooms, loadSceneRooms, sceneRoom } from './scene-
 /** Terrain: IntGrid value identifier -> the character in a room's terrain rows. 0 (unpainted) is floor. */
 export const TERRAIN_CHARS = { floor: '.', rock: '#', void: '_', low: '~' };
 export const FLOOR = TERRAIN_CHARS.floor, ROCK = TERRAIN_CHARS.rock, VOID = TERRAIN_CHARS.void, LOW = TERRAIN_CHARS.low;
-/** Rock and void both stop everything; void is outside the room's outline and is drawn as nothing. */
-export const isBlocked = (ch) => ch === ROCK || ch === VOID || ch === LOW;
+/** Rock and void both stop everything, and so does `=`, the water of a dealt land that nobody gets to (tools/wilds/shut-water.mjs); void is outside the room's outline and is drawn as nothing. */
+export const isBlocked = (ch) => ch === ROCK || ch === VOID || ch === LOW || ch === '=';
 
 /**
  * Ground: IntGrid value identifier -> the character in a room's ground rows. 0 (unpainted) is '.'.

@@ -82,6 +82,7 @@ npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
 npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python; `--wide 2` for wide lands, 80 s each); the public game gets its own every four hours
 npm run deal:lands -- --count 0 --wide 2 --story lamps   # wide lands that tell one story, by its trouble in tools/wilds/land-story.mjs; how a finished story gets into the menu and the random lands: docs/decisions/design/2026-12-29-stories-are-easy-to-find.md
+node scripts/land-stops.mjs --list 10 packages/client/public/lands/<id>.json   # what stops a wizard on a dealt land where nothing is drawn, and what looks solid and is walked into, counted by what it was
 npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones. A dev server rolls from lands dealt or fetched there for a day, then from the public game's
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
@@ -100,7 +101,7 @@ node tools/pieces/run.mjs --layouts open,door --ways free --n 8 # the same enemi
 node tools/pieces/page.mjs # the library of fight pieces as a page (the same README)
 node tools/wizard/like.mjs shots/tmp/now                              # does it fight, lose and find fights hard as the player did? (films from run.mjs --film; tools/wizard/README.md)
 node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)
-node tools/chase/build.mjs # a page with goblins as dots that chase you by the game's rules; try.mjs beside it measures a rule on a runner (tools/chase/README.md)
+node tools/chase/build.mjs # a page with goblins as dots that chase you by the game's rules; try.mjs beside it measures a rule on a runner (tools/chase/README.md); watch/watch.mjs shows whether anybody can see a gang's plan
 node tools/casters/build.mjs # a page of small fights with a caster in each, as it is today and as proposed (tools/casters/README.md)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
 npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,

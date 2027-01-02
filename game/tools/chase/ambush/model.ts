@@ -1,0 +1,349 @@
+/**
+ * An ambush of highwaymen in a place made for it, as plain shapes: a model of its own, not the game's rules, for finding out what the fight should
+ * be before it is built. README.md in the folder above, "The ambush". Lengths in u, times in s, y down the screen.
+ *
+ * THE PLACE    A yard with a bank round it and a coaching inn in the middle. Four ways out. You go round the inn, they go through it.
+ * THE ORDERS   Few and long, each a whole change in who is in the open: SHUT, BOWS, CLEAR, GUARD, ALL, and RUN when the captain falls.
+ */
+export type Box = readonly [x: number, y: number, w: number, h: number];
+export type P = { x: number; y: number };
+export const WALK = 5.5, DT = 1 / 30;
+const IX = 12, IY = 5, OX = 27, OY = 14, GAP = 3;
+export const INN: Box = [-IX, -IY, IX * 2, IY * 2];
+/** Where the two of a pair lie in wait at a way out: outside, behind the bank on either side of the gap. */
+export const lurks = (k: number): [P, P] => { const e = EXITS[k], f = (p: P): P => ({ x: p.x + e.ux * 2.5 + Math.sign(p.x - e.x) * 1.5, y: p.y + e.uy * 2.5 + Math.sign(p.y - e.y) * 1.5 }); return [f(e.a), f(e.b)]; };
+/** The ways out: the middle of each gap, where the two with a rope stand in it, and where out is. */
+export const EXITS = [
+  { name: 'west', x: -OX, y: 0, a: { x: -OX, y: -GAP + 0.7 }, b: { x: -OX, y: GAP - 0.7 }, ux: -1, uy: 0 },
+  { name: 'north', x: 4, y: -OY, a: { x: 4 - GAP + 0.7, y: -OY }, b: { x: 4 + GAP - 0.7, y: -OY }, ux: 0, uy: -1 },
+  { name: 'east', x: OX, y: 0, a: { x: OX, y: -GAP + 0.7 }, b: { x: OX, y: GAP - 0.7 }, ux: 1, uy: 0 },
+  { name: 'south', x: -4, y: OY, a: { x: -4 - GAP + 0.7, y: OY }, b: { x: -4 + GAP - 0.7, y: OY }, ux: 0, uy: 1 },
+] as const;
+/** The bank, and stacks to hide behind. */
+export const BANK: Box[] = [
+  [-OX - 2, -OY - 2, OX + 2 + 4 - GAP, 2], [4 + GAP, -OY - 2, OX + 2 - 4 - GAP, 2], [-OX - 2, OY, OX + 2 - 4 - GAP, 2], [-4 + GAP, OY, OX + 2 + 4 - GAP, 2],
+  [-OX - 2, -OY, 2, OY - GAP], [-OX - 2, GAP, 2, OY - GAP], [OX, -OY, 2, OY - GAP], [OX, GAP, 2, OY - GAP],
+];
+export const STACKS: Box[] = [[-21, -9, 3.4, 1.4], [-21.5, 8, 3.4, 1.4], [18, -9.5, 3.4, 1.4], [17.5, 8, 3.4, 1.4]];
+export const DOORS = [{ x: -IX, y: 0, ux: -1, uy: 0 }, { x: 4, y: -IY, ux: 0, uy: -1 }, { x: IX, y: 0, ux: 1, uy: 0 }, { x: -4, y: IY, ux: 0, uy: 1 }] as const;
+const SOLID = [...BANK, ...STACKS], COACH: Box = [-OX - 1.1, -GAP, 2.2, GAP * 2];
+
+const inBox = (b: Box, x: number, y: number, m: number): boolean => x > b[0] - m && x < b[0] + b[2] + m && y > b[1] - m && y < b[1] + b[3] + m;
+function cuts(b: Box, p: P, q: P, m: number): boolean {
+  let t0 = 0, t1 = 1;
+  for (const [s, d, lo, hi] of [[p.x, q.x - p.x, b[0] - m, b[0] + b[2] + m], [p.y, q.y - p.y, b[1] - m, b[1] + b[3] + m]]) {
+    if (Math.abs(d) < 1e-9) { if (s <= lo || s >= hi) return false; continue; }
+    const a = (lo - s) / d, c = (hi - s) / d; t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+  }
+  return t0 < t1;
+}
+export const clear = (p: P, q: P, m = 0, inn = true): boolean => !(inn && cuts(INN, p, q, m)) && !SOLID.some((b) => cuts(b, p, q, m));
+export const indoors = (p: P): boolean => inBox(INN, p.x, p.y, 0);
+export const dist = (p: P, q: P): number => Math.hypot(p.x - q.x, p.y - q.y);
+
+// Ways on foot: corners seen from each other, and for the gang the inn's doors as well.
+const M = 0.55, nodes: P[] = [];
+for (const b of [INN, ...STACKS]) for (const sx of [0, 1]) for (const sy of [0, 1]) nodes.push({ x: b[0] + sx * b[2] + (sx ? 1 : -1) * (M + 0.25), y: b[1] + sy * b[3] + (sy ? 1 : -1) * (M + 0.25) });
+for (const e of EXITS) nodes.push({ x: e.x - e.ux * 1.2, y: e.y - e.uy * 1.2 }, { x: e.x + e.ux * 3.2, y: e.y + e.uy * 3.2 });
+for (const i of [-1, 1]) for (const j of [-1, 1]) nodes.push({ x: i * (OX + 3), y: j * (OY + 3) }); // (behind the bank)
+const outer = nodes.length;
+for (const d of DOORS) nodes.push({ x: d.x + d.ux * 0.9, y: d.y + d.uy * 0.9 }, { x: d.x - d.ux * 0.9, y: d.y - d.uy * 0.9 });
+/** Can one walk straight from p to q? Through a door only from before it to behind it; in the inn freely. */
+function free(p: P, q: P, gang: boolean): boolean {
+  const pi = indoors(p), qi = indoors(q);
+  if (pi && qi) return true;
+  if (pi !== qi) return gang && DOORS.some((d) => { const o = pi ? q : p, n = pi ? p : q; return Math.abs((o.x - d.x) * d.uy) + Math.abs((o.y - d.y) * d.ux) < 1.5 && Math.abs((n.x - d.x) * d.uy) + Math.abs((n.y - d.y) * d.ux) < 1.5 && (o.x - d.x) * d.ux + (o.y - d.y) * d.uy > 0 && (o.x - d.x) * d.ux + (o.y - d.y) * d.uy < 3; });
+  return clear(p, q, M - 0.05) || (dist(p, q) < 3 && clear(p, q, 0.02)); // (close by a wall one may always step away from it)
+}
+/** `d`: how far between two nodes; `next`: the first node on the way. */
+function table(gang: boolean): { d: number[][]; next: number[][]; n: number } {
+  const n = gang ? nodes.length : outer, d = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 0 : free(nodes[i], nodes[j], gang) ? dist(nodes[i], nodes[j]) : Infinity)));
+  const next = d.map((row) => row.map((_, j) => j));
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (d[i][k] + d[k][j] < d[i][j] - 1e-9) { d[i][j] = d[i][k] + d[k][j]; next[i][j] = next[i][k]; }
+  return { d, next, n };
+}
+const GANGWAY = table(true), YOURS = table(false);
+/** How far it is on foot from p to q, and the next point on the way. */
+export function route(p: P, q: P, gang: boolean): { far: number; to: P } {
+  if (free(p, q, gang)) return { far: dist(p, q), to: q };
+  const { d, next, n } = gang ? GANGWAY : YOURS; let far = Infinity, to = q;
+  const ends: [number, number][] = []; for (let j = 0; j < n; j++) if (free(nodes[j], q, gang)) ends.push([j, dist(nodes[j], q)]);
+  for (let i = 0; i < n; i++) { const a = dist(p, nodes[i]); if (a >= far || (a > 0.35 && !free(p, nodes[i], gang))) continue; for (const [j, e] of ends) if (a + d[i][j] + e < far) { far = a + d[i][j] + e; to = a > 0.35 ? nodes[i] : i === j ? q : nodes[next[i][j]]; } }
+  return { far, to };
+}
+
+export type Role = 'crossbow' | 'roper' | 'door' | 'fencer' | 'captain';
+export interface Body extends P { id: number; role: Role; hp: number; max: number; vx: number; vy: number; down: number; team: number; t: number; rest: number; /** Fencer: 1 winds up, 2 lunges. Crossbow: 1 aims. */ does: number; aim: P; out: boolean; waits: boolean; gone: boolean }
+export interface Team { kind: 'rope' | 'bows'; exit: number; post: number; ready: number; taut: number; rest: number; called: number; /** Bows: where the band stands or has walked to, once out. */ at: P }
+export interface Keg extends P { lit: number; gone: boolean }
+export interface Bolt extends P { vx: number; vy: number; left: number; yours: boolean }
+export const ORDER = { quiet: 0, shut: 1, bows: 2, clear: 3, guard: 4, all: 5, run: 6 } as const;
+export const SHOUT = ['', 'Shut the road!', 'Bows!', 'Get clear!', 'To me!', 'All of you, now!', 'Run!'];
+export interface World {
+  t: number; you: P & { vx: number; vy: number; hp: number; held: number; mind: number; burst: number; shoot: number; lost: number; out: number; trips: number };
+  gang: Body[]; teams: Team[]; kegs: Keg[]; bolts: Bolt[]; booms: (P & { r: number; t: number })[]; coach: number;
+  order: number; /** s you have been at a way out that is shut. */ cornered: number; since: number; told: number; next: number; log: { t: number; order: number }[]; cap: number; guardRest: number; volley: number; volleys: number; reserve: number; rand: () => number; luck: boolean; /** How long this captain lets an order stand, of the usual. */ pace: number; /** s you have been about where you are. */ still: number; was: P;
+}
+const HP: Record<Role, number> = { crossbow: 60, roper: 75, door: 120, fencer: 110, captain: 220 };
+const RUN: Record<Role, number> = { crossbow: 6.6, roper: 7, door: 6.6, fencer: 6, captain: 6.2 };
+export const DOORHALF = 1.7, KEGR = 4.5, BURST = 4, BLINK = 16;
+
+/** Where those with a bow wait and come out: behind a stack, or in one of the inn's doors. `hide`, and the middle of where they stand once out. */
+export const POSTS: { hide: P; out: P }[] = [
+  ...DOORS.map((d) => ({ hide: { x: d.x - d.ux * 1.6, y: d.y - d.uy * 1.6 }, out: { x: d.x + d.ux * 1.7, y: d.y + d.uy * 1.7 } })),
+  ...STACKS.map((b) => { const x = b[0] + b[2] / 2, y = b[1] + b[3] / 2, s = Math.sign(y); return { hide: { x, y: y + s * 1.6 }, out: { x: x - Math.sign(x) * 3.2, y: y - s * 0.3 } }; }),
+];
+
+/** The teams by number: three pairs with a rope, two bands of bows. */
+const PAIRS = [0, 1, 2], BANDS = [3, 4];
+/** `luck`: the rope goes to a way out picked by chance, and the bows to a post picked by chance: what the thinking has to beat. */
+export function create(seed: number, luck = false): World {
+  let s = seed * 7919 + 13; const rand = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const w: World = { t: 0, you: { x: -36, y: 0, vx: 0, vy: 0, hp: 100, held: 0, mind: 100, burst: 0, shoot: 0, lost: 0, out: -1, trips: 0 }, gang: [], teams: [], kegs: [{ x: -24.5, y: -5, lit: 0, gone: false }, { x: -24.5, y: 5, lit: 0, gone: false }, { x: 14.5, y: -8.5, lit: 0, gone: false }, { x: 16, y: 7.5, lit: 0, gone: false }, { x: -6, y: -9.5, lit: 0, gone: false }, { x: 7, y: 9.5, lit: 0, gone: false }], bolts: [], booms: [], coach: 0, order: 0, cornered: 0, since: 0, told: 0, next: 0, log: [], cap: 0, guardRest: 0, volley: 0, volleys: 0, reserve: 2, rand, luck, pace: 1, still: 0, was: { x: 0, y: 0 } };
+  const add = (role: Role, x: number, y: number, team = -1): void => { w.gang.push({ id: w.gang.length, role, x, y, hp: HP[role], max: HP[role], vx: 0, vy: 0, down: 0, team, t: 0, rest: 1 + rand() * 2, does: 0, aim: { x, y }, out: false, waits: false, gone: false }); };
+  w.teams.push(...[1, 2, 3].map((exit): Team => ({ kind: 'rope', exit, post: -1, ready: 0, taut: 0, rest: 0, called: 0, at: { x: 0, y: 0 } })), { kind: 'bows', exit: -1, post: 4, ready: 0, taut: 0, rest: 0, called: 0, at: { x: 0, y: 0 } }, { kind: 'bows', exit: -1, post: 1, ready: 0, taut: 0, rest: 0, called: 0, at: { x: 0, y: 0 } });
+  const upper = rand() < 0.5; w.teams[3].post = upper ? 4 : STACKS.findIndex((b) => b[0] < 0 && b[1] > 0) + 4; w.teams[4].post = upper ? 1 : 3; for (const k of BANDS) w.teams[k].at = POSTS[w.teams[k].post].out; w.pace = 0.8 + rand() * 0.4;
+  add('captain', 0, 0);
+  for (const k of PAIRS) for (const p of lurks(w.teams[k].exit)) add('roper', p.x, p.y, k);
+  for (const k of BANDS) { const h = POSTS[w.teams[k].post].hide; add('door', h.x, h.y, k); add('crossbow', h.x - 1.1, h.y, k); add('crossbow', h.x + 1.1, h.y, k); }
+  add('fencer', -IX + 2, 0); add('fencer', -4, IY - 2);
+  return w;
+}
+
+const live = (q: Body): boolean => q.hp > 0 && !q.gone;
+const unit = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y) || 1; return [x / l, y / l]; };
+function solid(p: P, r: number, gang: boolean, w: World): void {
+  for (const b of [INN, ...SOLID]) {
+    if (!inBox(b, p.x, p.y, r)) continue;
+    const l = p.x - b[0] + r, e = b[0] + b[2] + r - p.x, t = p.y - b[1] + r, d = b[1] + b[3] + r - p.y, m = Math.min(l, e, t, d);
+    if (m === l) p.x -= l; else if (m === e) p.x += e; else if (m === t) p.y -= t; else p.y += d;
+  }
+  if (!gang && w.coach >= 1 && Math.abs(p.y) < GAP + 0.5 && Math.abs(p.x + OX) < 1.8) p.x = p.x > -OX ? -OX + 1.8 : -OX - 1.8;
+}
+/** Towards `to` on foot, at `pace` u/s; true once there. */
+function goes(q: Body, to: P, pace = RUN[q.role]): boolean {
+  const r = route(q, to, true), d = dist(q, r.to);
+  if (r.far < 0.2) { q.vx = q.vy = 0; return true; }
+  const v = Math.min(pace, d / DT), [ux, uy] = unit(r.to.x - q.x, r.to.y - q.y); q.vx = ux * v; q.vy = uy * v;
+  return false;
+}
+/** s the wizard needs on foot to each way out. */
+export const yourWay = (w: World, k: number): number => route(w.you, { x: EXITS[k].x - EXITS[k].ux, y: EXITS[k].y - EXITS[k].uy }, false).far / WALK;
+const innerDoor = (q: P): P => { let best: P = DOORS[0], d = Infinity; for (const o of DOORS) { const e = route(q, { x: o.x - o.ux * 2, y: o.y - o.uy * 2 }, true).far; if (e < d) { d = e; best = { x: o.x - o.ux * 2.2, y: o.y - o.uy * 2.2 }; } } return best; };
+
+export function hurt(w: World, q: Body, much: number): void {
+  if (q.role === 'roper') q.rest = 100; q.hp -= much; q.down = q.role === 'captain' ? 0.3 : 0.9; q.does = 0;
+  if (q.role === 'captain' && q.hp > 0 && w.order !== ORDER.run && w.guardRest <= 0 && (w.since > 7 || (w.since > 2 && q.hp < q.max * 0.6))) call(w, ORDER.guard);
+}
+function call(w: World, order: number): void { w.order = order; w.since = 0; w.told = 0; w.log.push({ t: w.t, order }); w.volley = 0; w.volleys = 0; if (order === ORDER.guard) w.guardRest = 22; }
+function strike(w: World, much: number): void { w.you.hp -= much; w.you.lost += much; }
+function boom(w: World, k: Keg): void {
+  k.gone = true; w.booms.push({ x: k.x, y: k.y, r: KEGR, t: 0 });
+  if (dist(w.you, k) < KEGR && clear(w.you, k)) strike(w, 30);
+  for (const q of w.gang) if (live(q) && dist(q, k) < KEGR && !indoors(q)) hurt(w, q, 70);
+  for (const o of w.kegs) if (!o.gone && o !== k && dist(o, k) < KEGR) o.lit = Math.max(o.lit, 2.1);
+}
+
+/** The captain's mind: one order at a time, each until it has worked or has had its time. */
+function commands(w: World): void {
+  const y = w.you, cap = w.gang[w.cap], O = ORDER, shots = w.gang.filter((q) => live(q) && q.role === 'crossbow').length, bows = shots > (w.reserve ? 1 : 0), fencers = w.gang.filter((q) => live(q) && q.role === 'fencer').length, near = w.kegs.filter((k) => !k.gone && dist(k, y) < 9).length;
+  w.since += DT; w.guardRest -= DT;
+  if (w.order !== O.run && w.since > 3 && !fencers && shots < 2 && !w.reserve) return call(w, O.run); // (nobody left to fight with)
+  if (!live(cap)) { if (w.order !== O.run) call(w, O.run); return; }
+  if (w.order === O.quiet) { if (y.x > -19 || w.gang.some((q) => q.hp < q.max)) call(w, O.shut); return; }
+  if (w.order !== O.guard && w.guardRest <= 0 && dist(cap, y) < 5 && !indoors(cap) && clear(cap, y) && w.since > 7) return call(w, O.guard);
+  w.cornered = PAIRS.some((k) => w.teams[k].taut > 0) ? w.cornered + DT : Math.max(0, w.cornered - DT);
+  if (dist(w.was, y) > 7) { w.was = { x: y.x, y: y.y }; w.still = 0; } else w.still += DT;
+  if (w.order === O.shut || w.order === O.all) {
+    const lasts = (w.order === O.shut ? 12 : 10) * w.pace;
+    if ((y.held > 0 && w.since > 2) || (w.cornered > 0.25 && w.since > 4)) return call(w, bows || !w.reserve ? O.bows : O.all);
+    if (w.since > lasts || (w.since > 4 && !fencers) || (w.since > 4.5 && (w.still > 3 || (w.order === O.shut && shots < 4)))) return call(w, near && w.since > 7 ? O.clear : bows || !w.reserve ? O.bows : O.all);
+  } else if (w.order === O.clear) { if (w.since > 4.6) return call(w, bows || !w.reserve ? O.bows : O.all); }
+  else if (w.order === O.bows) { if (w.volleys >= 3 || w.since > 13) return call(w, near && w.kegs.filter((k) => !k.gone).length > 3 && fencers ? O.clear : O.all); }
+  else if (w.order === O.guard && w.since > 8) return call(w, O.all);
+}
+
+/** Which way out each pair lies in wait at: they share the ways out so that you find one without a rope as late as can be. */
+function shares(w: World, men: Body[][]): void {
+  const open = [1, 2, 3], yours = open.map((k) => yourWay(w, k)), able = PAIRS.filter((k) => men[k].length), now = w.teams;
+  if (w.luck) { for (const k of able) if (now[k].taut <= 0) now[k].exit = open[Math.floor(w.rand() * 3)]; return; }
+  if (PAIRS.every((k) => men[k].length === 2)) return; // (each keeps its own while all of them stand)
+  const far = PAIRS.map((k) => open.map((e) => (men[k].length ? Math.min(99, Math.max(...men[k].map((q) => route(q, EXITS[e], true).far))) / RUN.roper : 99)));
+  let best = -Infinity, pick: number[] = [];
+  const tries = (at: number[]): void => {
+    if (at.length < able.length) { for (const e of [0, 1, 2]) if (!at.includes(e)) tries([...at, e]); return; }
+    // For each way out how many s before you somebody is there; one that nobody goes to is the better left open the further you have to it.
+    const early = open.map((_, e) => { const n = at.indexOf(e); return n < 0 ? yours[e] - 7 : Math.min(1.5, yours[e] - far[able[n]][e]) - (men[able[n]].length < 2 ? 1.5 : 0); });
+    const v = Math.min(...early) + 0.2 * early.reduce((p, q) => p + q, 0) - at.reduce((p, e, n) => p + (open[e] === now[able[n]].exit ? 0 : 0.8), 0);
+    if (v > best) { best = v; pick = at; }
+  };
+  tries([]);
+  able.forEach((k, n) => { if (now[k].taut <= 0) now[k].exit = open[pick[n]]; });
+}
+/** The ropes: slack on the ground while you are far, pulled tight across the gap when you are about to go through it. */
+function ropes(w: World): void {
+  const y = w.you, men = PAIRS.map((k) => w.gang.filter((q) => live(q) && q.team === k));
+  w.teams[0].called -= DT;
+  const lone = PAIRS.filter((k) => men[k].length === 1); if (lone.length > 1) { men[lone[1]][0].team = lone[0]; men[lone[0]].push(...men[lone[1]].splice(0)); } // (two who are left make a pair)
+  if (w.order !== ORDER.quiet && w.teams[0].called <= 0) { w.teams[0].called = w.luck ? 8 : 0.3; shares(w, men); }
+  for (const k of PAIRS) {
+    const T = w.teams[k], e = EXITS[T.exit]; T.rest -= DT;
+    const all = men[k].length > 0 && men[k].every((q) => q.down <= 0 && dist(q, e) < GAP + 4);
+    // (one who is left ties the other end to a post, which takes a while)
+    T.ready = all ? T.ready + DT * (men[k].length > 1 ? 1 : 0.5) : 0;
+    const gap = (y.x - e.x) * -e.ux + (y.y - e.y) * -e.uy, off = Math.abs((y.x - e.x) * e.uy) + Math.abs((y.y - e.y) * e.ux), due = gap > -0.3 && gap < 3.6 && off < GAP + 1.5;
+    if (T.ready > 0.5 && T.rest <= 0 && (due || (T.taut > 0 && gap < 6))) T.taut = Math.min(1, T.taut + DT / 0.35); else T.taut = 0;
+    if (T.taut >= 1 && gap < 0.7 && gap > -0.6 && off < GAP && y.held <= 0) { y.held = 1.9; y.trips++; y.x += -e.ux * 2.4; y.y += -e.uy * 2.4; T.rest = 1.3; T.taut = 0; }
+  }
+}
+
+/** The first order: those behind the stack rise at your back and shoot once, and then make for the inn. */
+const springs = (w: World, T: Team): boolean => w.order === ORDER.shut && w.log.length === 1 && T.post > 3 && (w.volleys < 2 || dist(T.at, w.you) < 9) && w.since < 9;
+/** Where a band of bows waits for its order: the post from where it will see you, near but not too near, and from another side than the others. */
+function posts(w: World): void {
+  const y = w.you, hides = w.order !== ORDER.bows && w.order !== ORDER.guard; let other: P | null = null;
+  for (const k of BANDS) {
+    const T = w.teams[k], men = w.gang.filter((q) => live(q) && q.team === k); T.called -= DT;
+    if (!men.length) continue;
+    if (hides && !springs(w, T)) T.at = POSTS[T.post].out; else if (!men.some((q) => q.does === 1) && men.some((q) => dist(q, T.at) < 3) && !(w.order === ORDER.quiet) && (!clear(T.at, y, 0.3) || dist(T.at, y) > 11)) { const [ux, uy] = unit(route(T.at, y, true).to.x - T.at.x, route(T.at, y, true).to.y - T.at.y); T.at = { x: T.at.x + ux * 4 * DT, y: T.at.y + uy * 4 * DT }; } // (no sight of you from there: they walk up behind the door)
+    if (springs(w, T)) { other = T.at; continue; }
+    if (hides && T.post > 3 && men.some((q) => dist(q, y) < 10)) { other = POSTS[T.post].out; continue; } // (they stay down behind the stack until you are away from it)
+    if (w.order !== ORDER.quiet && T.called <= 0 && (hides || (T.ready === 0 && w.since < 1))) {
+      T.called = w.luck ? 4 : 0.8; let best = -Infinity, pick = T.post;
+      POSTS.forEach((p, j) => {
+        if (j > 3) return; // (a stack is where they wait for you to come; after that it is the inn)
+        if (w.teams.some((o, m) => m !== k && o.kind === 'bows' && o.post === j && w.gang.some((q) => live(q) && q.team === m))) return;
+        const d = dist(p.out, y), a = other ? ((p.out.x - y.x) * (other.x - y.x) + (p.out.y - y.y) * (other.y - y.y)) / (d * dist(other, y) + 1e-6) : 0;
+        const v = w.luck ? w.rand() : (clear(p.out, y) ? 2 : 0) - Math.max(0, 6 - d) * 0.6 - Math.max(0, d - 11) * 0.35 - Math.max(0, a) * 1.5 - route(men[0], p.hide, true).far * 0.05 + (j === T.post ? 0.4 : 0);
+        if (v > best) { best = v; pick = j; }
+      });
+      if (T.post !== pick) T.at = POSTS[pick].out; T.post = pick;
+    }
+    other = POSTS[T.post].out;
+  }
+}
+
+/** Where the captain stands: before the inn's doors and at its corners. */
+const STANDS: P[] = [...DOORS.map((o) => ({ x: o.x + o.ux * 1.6, y: o.y + o.uy * 1.6 })), ...[-1, 1].flatMap((i) => [-1, 1].map((j) => ({ x: i * (IX + 1.2), y: j * (IY + 1.2) })))];
+function acts(w: World, q: Body): void {
+  const y = w.you, O = ORDER, T = w.teams[q.team];
+  if (q.down > 0) { q.down -= DT; q.vx = q.vy = 0; return; }
+  q.rest -= DT;
+  if (w.order === O.run) { const e = EXITS[[1, 2, 3].sort((a, b) => route(q, EXITS[a], true).far - route(q, EXITS[b], true).far)[0]]; const off = { x: e.x + e.ux * 3.2, y: e.y + e.uy * 3.2 }; if (goes(q, off) || dist(q, off) < 2) q.gone = true; return; }
+  if (w.order === O.quiet) { q.vx = q.vy = 0; return; }
+  if (w.since < 0.25 + (q.id * 0.37 % 0.5)) { q.vx *= 0.8; q.vy *= 0.8; return; } // (each a moment after the word)
+  const toYou = unit(y.x - q.x, y.y - q.y), d = dist(q, y);
+  if (q.role === 'captain') {
+    const v = (p: P): number => { const e = dist(p, y); return (clear(p, y) ? (w.order === O.guard ? -6 : 5) : 0) + Math.min(e, 13) * 0.5 - Math.max(0, 9 - e) * 1.5 - route(q, p, true).far * 0.15; };
+    if (d < 5 && q.rest <= 0 && !indoors(q) && clear(q, y)) { q.rest = 9; w.bolts.push({ x: q.x, y: q.y, vx: toYou[0] * 22, vy: toYou[1] * 22, left: 6, yours: false }); y.x += toYou[0] * 2.5; y.y += toYou[1] * 2.5; }
+    if (w.since < 1.1 && d > 5 && !indoors(q)) { q.vx = q.vy = 0; return; } // (stands still and points)
+    q.t -= DT;
+    if (q.t <= 0 || d < 8) { let at = STANDS[0]; for (const p of STANDS) if (v(p) > v(at)) at = p; if (v(at) > v(q.aim) + 1.5) q.aim = at; q.t = 1.5; }
+    goes(q, q.aim); return;
+  }
+  if (q.role === 'roper' && q.rest > 90) { if (goes(q, lurks(T.exit)[dist(q, lurks(T.exit)[0]) < dist(q, lurks(T.exit)[1]) ? 0 : 1]) || q.rest < 98.5) q.rest = 0; return; } // (struck: back behind the bank)
+  if (q.role === 'roper') { const e = T.taut > 0 ? EXITS[T.exit] : { a: lurks(T.exit)[0], b: lurks(T.exit)[1] }, men = w.gang.filter((o) => live(o) && o.team === q.team), m = men.indexOf(q), swap = men.length > 1 && dist(men[0], e.b) + dist(men[1], e.a) < dist(men[0], e.a) + dist(men[1], e.b); goes(q, men.length > 1 ? ((m === 0) !== swap ? e.a : e.b) : dist(q, e.a) < dist(q, e.b) ? e.a : e.b); return; }
+  if (q.role === 'fencer') {
+    if (q.does === 2) { q.t += DT; q.vx = q.aim.x * 15; q.vy = q.aim.y * 15; if (d < 1 && q.out) { q.out = false; strike(w, 10); } if (q.t > 0.24) { q.does = 0; q.rest = 2.2; } return; }
+    if (q.does === 1) { q.t += DT; q.vx = q.vy = 0; if (q.t > 0.45) { q.does = 2; q.t = 0; q.out = true; } else if (q.t < 0.3) q.aim = { x: toYou[0], y: toYou[1] }; return; }
+    // (out of a bolt's way)
+    const shot = w.bolts.find((s) => s.yours && dist(s, q) < 5 && (q.x - s.x) * s.vx + (q.y - s.y) * s.vy > 0 && Math.abs((q.x - s.x) * s.vy - (q.y - s.y) * s.vx) / Math.hypot(s.vx, s.vy) < 0.8);
+    if (shot && q.waits) { q.waits = false; q.does = 2; q.t = 0.05; q.out = false; const [sx, sy] = unit(shot.vx, shot.vy); q.aim = { x: -sy * 0.8, y: sx * 0.8 }; return; }
+    if (w.since > 6 && !q.waits) q.waits = true;
+    if (w.order === O.clear) { goes(q, innerDoor(q), 7); return; }
+    if (w.order === O.bows && y.held <= 0) { // out of the line of fire, on the side away from the bows
+const from = BANDS.map((k) => POSTS[w.teams[k].post].out).reduce((p, o) => ({ x: p.x + (o.x - y.x) / (dist(o, y) + 1), y: p.y + (o.y - y.y) / (dist(o, y) + 1) }), { x: 0, y: 0 }), [ux, uy] = unit(-from.x, -from.y), mate = w.gang.filter((o) => live(o) && o.role === 'fencer').indexOf(q) % 2 - 0.5;
+      const at = { x: y.x + ux * 5 - uy * mate * 7, y: y.y + uy * 5 + ux * mate * 7 }; if (clear(at, y)) goes(q, at); else q.vx = q.vy = 0; return;
+    }
+    if (w.order === O.guard) { const c = w.gang[w.cap], [ux, uy] = unit(y.x - c.x, y.y - c.y), mate = w.gang.filter((o) => live(o) && o.role === 'fencer').indexOf(q) - 0.5; if (!indoors(c) && d > 3) { goes(q, { x: c.x + ux * 3 - uy * mate * 2.4, y: c.y + uy * 3 + ux * mate * 2.4 }); return; } }
+    if (d < 3.4 && q.rest <= 0 && clear(q, y)) { q.does = 1; q.t = 0; return; }
+    // Drive: from the side away from the nearest rope, one at each shoulder.
+    const e = PAIRS.filter((k) => w.gang.some((p) => live(p) && p.team === k)).map((k) => EXITS[w.teams[k].exit]).sort((a, b) => route(y, a, false).far - route(y, b, false).far)[0], way = e ? route(y, e, false).to : { x: y.x + y.vx, y: y.y + y.vy }, [ux, uy] = unit(way.x - y.x, way.y - y.y), side = w.gang.filter((o) => live(o) && o.role === 'fencer').indexOf(q) % 2 ? 1 : -1;
+    const at = { x: y.x - ux * 1.6 - uy * 2 * side, y: y.y - uy * 1.6 + ux * 2 * side }; goes(q, clear(at, y) ? at : y); return;
+  }
+  // The bows and the one who carries their door.
+  const P0 = POSTS[T.post], men = w.gang.filter((o) => live(o) && o.team === q.team), bows = men.filter((o) => o.role === 'crossbow'), m = bows.indexOf(q);
+  const cap = w.gang[w.cap], near = BANDS.map((k) => ({ k, far: Math.min(...w.gang.filter((o) => live(o) && o.team === k).map((o) => route(o, cap, true).far)) })).sort((a, b) => a.far - b.far)[0]?.k, guard = w.order === O.guard && near === q.team; let out = T.at; // (one band guards him, the other stays hidden)
+  if (guard && !indoors(cap)) { const [ux, uy] = unit(y.x - cap.x, y.y - cap.y); out = { x: cap.x + ux * 1.5, y: cap.y + uy * 1.5 }; }
+  if (w.order !== O.bows && !guard && !springs(w, T)) { q.does = 0; q.out = false; if (goes(q, { x: P0.hide.x + (q.role === 'door' ? 0 : m ? 1 : -1), y: P0.hide.y })) q.waits = true; return; }
+  const [ux, uy] = unit(y.x - out.x, y.y - out.y);
+  if (q.role === 'door') { q.out = goes(q, { x: out.x + ux * 0.9, y: out.y + uy * 0.9 }) || dist(q, out) < 1.6; return; }
+  const wide = q.does === 1 || !men.some((o) => o.role === 'door') ? 2.3 : 1, s = m ? 1 : -1;
+  q.out = goes(q, { x: out.x - uy * wide * s - ux * 0.4, y: out.y + ux * wide * s - uy * 0.4 }) || dist(q, out) < 3;
+  if (q.does === 1) { q.t += DT; if (q.t < 0.65) { const lead = 0.15 + d / 17 * 0.8; q.aim = { x: y.x + y.vx * lead, y: y.y + y.vy * lead }; } }
+}
+
+/** All the bows shoot on one word: when most are out and see you, they step from behind the door, aim for a second, and let go together. */
+function volleys(w: World): void {
+  if (w.order !== ORDER.bows && w.order !== ORDER.guard && !BANDS.some((k) => springs(w, w.teams[k]))) { w.volley = 0; for (const q of w.gang) if (q.role === 'crossbow') q.does = 0; return; }
+  const bows = w.gang.filter((q) => live(q) && q.role === 'crossbow' && q.down <= 0), set = bows.filter((q) => q.out && clear(q, w.you));
+  w.volley += DT;
+  if (w.volley < 0) return;
+  if (!bows.some((q) => q.does === 1)) { if (set.length && (set.length >= bows.length * 0.7 || w.volley > (w.you.held > 0 ? 0.15 : 1.1))) { for (const q of set) { q.does = 1; q.t = 0; } w.volley = 0; } return; }
+  if (w.volley > 0.85) { for (const q of bows) { if (q.does !== 1) continue; q.does = 0; const [ux, uy] = unit(q.aim.x - q.x, q.aim.y - q.y); w.bolts.push({ x: q.x + ux * 0.5, y: q.y + uy * 0.5, vx: ux * 17, vy: uy * 17, left: 24, yours: false }); } w.volleys++; w.volley = -1.3; }
+}
+
+/** The doors they carry, as lines: each between its band and you while it is out. */
+export const shields = (w: World): { a: P; b: P; by: Body }[] => w.gang.filter((q) => live(q) && q.role === 'door' && q.out && q.down <= 0 && clear(q, w.you)).map((q) => { const [ux, uy] = unit(w.you.x - q.x, w.you.y - q.y), x = q.x + ux * 0.6, y = q.y + uy * 0.6; return { a: { x: x - uy * DOORHALF, y: y + ux * DOORHALF }, b: { x: x + uy * DOORHALF, y: y - ux * DOORHALF }, by: q }; });
+export function crosses(p: P, q: P, a: P, b: P): boolean { const s = (k: P, l: P, m: P): number => (l.x - k.x) * (m.y - k.y) - (l.y - k.y) * (m.x - k.x); return s(p, q, a) * s(p, q, b) < 0 && s(a, b, p) * s(a, b, q) < 0; }
+
+export interface Input { mx: number; my: number; shoot?: P | null; burst?: boolean; blink?: P | null }
+export function step(w: World, inp: Input): void {
+  const y = w.you; if (y.out >= 0 || y.hp <= 0) return;
+  w.t += DT; y.held -= DT; y.burst -= DT; y.shoot -= DT; y.mind = Math.min(100, y.mind + 5 * DT); y.hp = Math.min(100, y.hp + 1.5 * DT);
+  if (w.order !== ORDER.quiet) w.coach = Math.min(1, w.coach + DT / 2);
+  const l = Math.hypot(inp.mx, inp.my), v = y.held > 0 ? 0 : WALK / Math.max(1, l); y.vx = inp.mx * v; y.vy = inp.my * v;
+  // Blink goes past the inn and the stacks, not over the bank or the coach.
+  if (inp.blink && y.mind >= 40 && y.held <= 0) { y.mind -= 40; const [ux, uy] = unit(inp.blink.x - y.x, inp.blink.y - y.y); let far = Math.min(BLINK, dist(inp.blink, y)); for (; far > 0; far -= 0.5) { const p = { x: y.x + ux * far, y: y.y + uy * far }; if (![INN, ...SOLID].some((b) => inBox(b, p.x, p.y, 0.5)) && ![...BANK, ...(w.coach >= 1 ? [COACH] : [])].some((b) => cuts(b, y, p, 0.3))) break; } y.x += ux * far; y.y += uy * far; }
+  y.x += y.vx * DT; y.y += y.vy * DT; solid(y, 0.45, false, w);
+  if (inp.shoot && y.shoot <= 0 && y.held <= 0) { y.shoot = 0.75; const [ux, uy] = unit(inp.shoot.x - y.x, inp.shoot.y - y.y); w.bolts.push({ x: y.x, y: y.y, vx: ux * 24, vy: uy * 24, left: 18, yours: true }); }
+  if (inp.burst && y.burst <= 0 && y.held <= 0) { y.burst = 5; w.booms.push({ x: y.x, y: y.y, r: BURST, t: -1 }); for (const q of w.gang) if (live(q) && dist(q, y) < BURST + 0.5 && clear(q, y)) hurt(w, q, 60); }
+  commands(w); ropes(w); posts(w);
+  if (w.order === ORDER.all && w.since > 0.9 && w.reserve > 0) { for (let k = 0; k < w.reserve; k++) { const q = w.gang[w.gang.length - 1]; w.gang.push({ ...q, id: w.gang.length, role: 'fencer', hp: 110, max: 110, x: -2 + k * 4, y: 0, down: 0, team: -1, does: 0, rest: 1, gone: false, aim: { x: 0, y: 0 } }); } w.reserve = 0; }
+  for (const q of w.gang) if (live(q)) { acts(w, q); q.x += q.vx * DT; q.y += q.vy * DT; }
+  for (const a of w.gang) if (live(a) && !indoors(a)) { const at = (q: P): boolean => DOORS.some((o) => dist(o, q) < 2); for (const b of w.gang) if (b.id > a.id && live(b) && !indoors(b) && !at(a) && !at(b)) { const d = dist(a, b); if (d < 0.8 && d > 1e-6) { const [ux, uy] = unit(a.x - b.x, a.y - b.y), m = (0.8 - d) / 2; a.x += ux * m; a.y += uy * m; b.x -= ux * m; b.y -= uy * m; } } if (!DOORS.some((d) => dist(d, a) < 1.5)) solid(a, 0.3, true, w); }
+  volleys(w);
+  if (w.order === ORDER.clear && w.since > 0.8) for (const k of w.kegs.filter((o) => !o.gone).sort((a, b) => dist(a, y) - dist(b, y)).slice(0, 2)) if (!k.lit && w.since < 1 && dist(k, y) < 10) k.lit = 0.01;
+  for (const k of w.kegs) if (k.lit && !k.gone) { k.lit += DT; if (k.lit > 2.4) boom(w, k); }
+  const doors = shields(w);
+  w.bolts = w.bolts.filter((s) => {
+    const p = { x: s.x, y: s.y }; s.x += s.vx * DT; s.y += s.vy * DT; s.left -= Math.hypot(s.vx, s.vy) * DT;
+    if (s.left <= 0 || !clear(p, s)) return false;
+    if (!s.yours) { if (dist(s, y) < 0.75) { strike(w, 12); return false; } return true; }
+    for (const d of doors) if (crosses(p, s, d.a, d.b)) { d.by.hp -= 15; return false; }
+    for (const k of w.kegs) if (!k.gone && dist(k, s) < 0.8) { boom(w, k); return false; }
+    for (const q of w.gang) if (live(q) && !indoors(q) && dist(q, s) < 0.85 && !(q.does === 2 && !q.out)) { hurt(w, q, 30); return false; }
+    return true;
+  });
+  w.booms = w.booms.filter((o) => (o.t += DT) < 0.5);
+  for (let k = 0; k < 4; k++) { const e = EXITS[k]; if ((y.x - e.x) * e.ux + (y.y - e.y) * e.uy > 2.5 && (k || w.order !== ORDER.quiet)) y.out = k; }
+}
+
+/** Somebody with a head on their shoulders: makes for the way out that looks open, shoots who stands in it, and bursts when they close in. `soft`: never strikes. */
+export function player(w: World, mem: { exit: number; t: number }, soft = false, blinks = false): Input {
+  const y = w.you; mem.t -= DT;
+  if (w.order === ORDER.quiet) { mem.exit = 1 + Math.floor(w.rand() * 3); mem.t = 2; return { mx: 1, my: 0 }; }
+  const foes = w.gang.filter((q) => live(q) && !indoors(q) && clear(q, y)).sort((a, b) => dist(a, y) - dist(b, y)), roped = (k: number): boolean => w.gang.some((q) => live(q) && q.role === 'roper' && dist(q, EXITS[k]) < 5 && clear(q, y));
+  if (mem.t <= 0) { mem.t = 0.4; let best = Infinity, pick = mem.exit; for (const k of [1, 2, 3]) { const s = yourWay(w, k) + (roped(k) ? 7 : 0) + (k === mem.exit ? -1 : 0) + w.rand() * 1.5; if (s < best) { best = s; pick = k; } } mem.exit = pick; }
+  const e = EXITS[mem.exit], r = route(y, { x: e.x + e.ux * 3.2, y: e.y + e.uy * 3.2 }, false); let [mx, my] = unit(r.to.x - y.x, r.to.y - y.y);
+  const block = roped(mem.exit) && dist(e, y) < 9; if (block && !soft) { const a = w.t * 0.9; mx = Math.cos(a) * 0.9; my = Math.sin(a) * 0.9; }
+  for (const k of w.kegs) if (k.lit && !k.gone && dist(k, y) < KEGR + 1.5) { const [ux, uy] = unit(y.x - k.x, y.y - k.y); mx = ux + mx * 0.3; my = uy + my * 0.3; }
+  for (const f of foes) if (f.role === 'fencer' && dist(f, y) < 2.6) { const [ux, uy] = unit(y.x - f.x, y.y - f.y); mx += ux * 0.5; my += uy * 0.5; }
+  // (over the rope: through the gap in one Blink, from as far as it carries)
+  const past = { x: e.x + e.ux * 3.2, y: e.y + e.uy * 3.2 }, blink = blinks && y.mind >= 40 && dist(past, y) < BLINK && clear(past, y, 0.35) ? past : null;
+  if (soft) return { mx, my, blink };
+  const at = (block ? foes.find((f) => f.role === 'roper' && dist(f, e) < 6) : null) ?? foes.find((f) => dist(f, y) < 13);
+  return { mx, my, shoot: at ? { x: at.x + at.vx * 0.2, y: at.y + at.vy * 0.2 } : null, burst: foes.filter((f) => dist(f, y) < BURST).length >= 2, blink };
+}
+
+/** Somebody who stays and fights: goes for whoever is in the open, keeps off at arm's length of a spell, walks round the inn to find them, and out of an aimed shot. */
+export function fighter(w: World): Input {
+  const y = w.you; if (w.order === ORDER.quiet) return { mx: 1, my: 0 };
+  const foes = w.gang.filter((q) => live(q) && !indoors(q) && clear(q, y)).sort((a, b) => dist(a, y) - dist(b, y)), at = foes.find((f) => f.role === 'captain' && dist(f, y) < 15) ?? foes[0];
+  let mx: number, my: number;
+  if (at) { const [ux, uy] = unit(at.x - y.x, at.y - y.y), d = dist(at, y), in_ = d > 9 ? 0.9 : d < 5 ? -0.9 : 0, s = Math.sin(w.t * 0.9) > 0 ? 1 : -1; mx = ux * in_ - uy * s * 0.8; my = uy * in_ + ux * s * 0.8; }
+  else { const a = Math.atan2(y.y / 9, y.x / 18) + 0.5, r = route(y, { x: Math.cos(a) * 18, y: Math.sin(a) * 9 }, false); [mx, my] = unit(r.to.x - y.x, r.to.y - y.y); }
+  for (const k of w.kegs) if (k.lit && !k.gone && dist(k, y) < KEGR + 1.5) { const [ux, uy] = unit(y.x - k.x, y.y - k.y); mx = ux; my = uy; }
+  const near = at && w.kegs.some((k) => !k.gone && dist(k, y) < KEGR + 0.5 && dist(k, y) + dist(k, at) < dist(y, at) + 1);
+  return { mx, my, shoot: at && !near ? { x: at.x + at.vx * 0.3, y: at.y + at.vy * 0.3 } : null, burst: foes.filter((f) => dist(f, y) < BURST).length >= 2 || (foes[0] !== undefined && dist(foes[0], y) < 2) };
+}

@@ -7,7 +7,7 @@
  * why: code/2026-12-21-painted-hud-dom, design/2026-12-29-the-screen-round-your-wizard
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, blinkLocked, elementId, flameFought, flameOn, freeBindings, fullMask, goesOff, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, blinkLocked, elementId, flameFought, flameOn, freeBindings, fullMask, goesOff, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, wallShut, type World, firstFoe } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { BindingRings } from './binding-rings';
 import { CapView, capClasses, regenSigns } from './hud-cap';
@@ -163,7 +163,7 @@ export class PaintedHud {
     const w = this.world;
     if (!w || this.mode !== 'none') return false;
     const b = w.bodies, x = b.x[this.seat], y = b.y[this.seat];
-    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    for (let i = firstFoe(w); i < b.kind.length; i++) {
       if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !ARCHETYPES[b.arch[i]].passive && !w.battery?.raid[i] && !goesOff(w, i) && Math.hypot(b.x[i] - x, b.y[i] - y) < ENGAGED) return false;
     }
     return true;

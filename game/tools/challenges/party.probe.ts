@@ -7,7 +7,7 @@
  */
 import { appendFileSync } from 'node:fs';
 import { it } from 'vitest';
-import { ARCHETYPES, CHALLENGES, KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step, type Challenge, type Foes, type PlayerInput } from '../../packages/sim/src';
+import { firstFoe, isRival, ARCHETYPES, CHALLENGES, KIND, MAX_SEATS, NO_INPUT, challengeNow, createWorld, loadRoom, step, type Challenge, type Foes, type PlayerInput } from '../../packages/sim/src';
 import * as config from '../../packages/sim/src/config';
 import { PILOTS, newMem, pilot } from '../packs/bench';
 
@@ -42,7 +42,7 @@ function play(id: string, way: string, t: Terms, seed: number) {
   let lost = 0, falls = 0, tick = 0, health = 0;
   for (; tick < CAP * 60 && !challengeNow(w)!.over; tick++) {
     const foes: number[] = [];
-    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    for (let i = firstFoe(w); i < b.kind.length; i++) {
       if (b.kind[i] !== KIND.enemy) { known[i] = -1; continue; }
       if (known[i] !== b.arch[i]) { known[i] = b.arch[i]; b.maxHp[i] *= t.health; b.hp[i] *= t.health; b.dmgMult[i] *= t.blow; if (ARCHETYPES[b.arch[i]].hp < 900) health += b.maxHp[i]; }
       if (b.hp[i] > 0) foes.push(i);
@@ -56,7 +56,7 @@ function play(id: string, way: string, t: Terms, seed: number) {
     for (const e of w.events) {
       if (e.who >= 0 && e.who < P && e.text === 'downed') falls++;
       const from = e.by ?? e.src ?? -1;
-      if (e.kind === 'hit' && e.who >= 0 && e.who < P && e.amount && from !== e.who) { const k = from >= MAX_SEATS ? ARCHETYPES[b.arch[from]].name : from >= 0 ? 'friend' : 'ground'; by[k] = (by[k] ?? 0) + e.amount / b.maxHp[e.who] / P; }
+      if (e.kind === 'hit' && e.who >= 0 && e.who < P && e.amount && from !== e.who) { const k = from >= MAX_SEATS || isRival(w, from) ? ARCHETYPES[b.arch[from]].name : from >= 0 ? 'friend' : 'ground'; by[k] = (by[k] ?? 0) + e.amount / b.maxHp[e.who] / P; }
     }
   }
   return { secs: tick / 60, over: challengeNow(w)!.over, lost, falls: falls / P, by, health, each };

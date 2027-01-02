@@ -22,6 +22,7 @@ import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './l
 import { PLACES } from './roads.mjs';
 import { MINE, cliffAt, mineAt } from './mine.mjs';
 import { armsAlong, layRoadside } from './roadside.mjs';
+import { shutWater } from './shut-water.mjs';
 import { cheapest, smooth } from './ways.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
@@ -758,7 +759,7 @@ if (wood) for (let k = 0; k < N; k++) if (roadD[k] < 3.7 && walk[k] && 'GR'.incl
 for (const e of edges) for (let i = 1; i < (e.out ? OUT.walked / 2 - 1 : e.pts.length); i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (!joined(a, b)) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
 
 /** What lies on the ground there: under a bridge (D) the river and its banks go on, and the bridge is laid over them (compile.py `deck`). */
-const lies = (k) => (kind[k] === 'D' ? (wet[k] ? 'W' : 'G') : kind[k]), bare = (k) => ('RC'.includes(kind[k]) ? 'G' : lies(k)), onLedge = (k) => (ledge[k] && bare(k) === 'G' ? 'L' : bare(k)), glyphOf = (k) => `${lies(k)}${level[k]}`, groundOf = (k) => `${onLedge(k)}${level[k]}`;
+const lies = (k) => (kind[k] === 'D' ? (wet[k] ? 'W' : 'G') : kind[k]), bare = (k) => ('RC'.includes(kind[k]) ? 'G' : lies(k)), onLedge = (k) => (ledge[k] && bare(k) === 'G' ? 'L' : bare(k)), glyphOf = (k) => `${lies(k)}${level[k]}`, groundOf = (k) => `${onLedge(k)}${level[k]}`, laidOf = (k) => (shut[k] && kind[k] === 'W' ? `V${level[k]}` : groundOf(k));
 let crosses = 0;
 /** The compiler's order of grounds, by height and then by kind (their letters below follow it): at a corner point the two higher of four may not lie across from each other. */
 const rank = (k) => (level[k] + 20) * 100 - (lies(k) === 'W' ? 60 : 0) + 'FKTBGLSENQPOH'.indexOf(onLedge(k));
@@ -787,17 +788,19 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], N: ['drowned', 'old paving in the lake', 'weathered', true], Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], O: ['pit', 'the pit', 'hidden'], H: ['hollow', 'the floor of the hollow', 'meadow', true] };
+// ---- a river one can wade ends where the open ground beside it does: `shut`, its water from there on
+const shut = shutWater({ row: W + 1, walk, water: kind.map((q) => q === 'W'), still, openD, bankD: away((k) => !wet[k]), rank: Array.from({ length: N }, (_, k) => rank(k)) });
+const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], N: ['drowned', 'old paving in the lake', 'weathered', true], Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], V: ['water-shut', 'the water nobody gets to', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], O: ['pit', 'the pit', 'hidden'], H: ['hollow', 'the floor of the hollow', 'meadow', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψωбгджзийклпфцчшщъыьэюя'], seen = new Map(), terraces = [], corners = [];
-for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
+for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [laidOf(k), rank(k) - 0.5 * shut[k]]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
   if (!GLYPHS[seen.size]) throw new Error('more grounds than letters');
   seen.set(key, GLYPHS[seen.size]);
-  terraces.push({ id: `t-${slug}-${lv < 0 ? `m${-lv}` : lv}`, glyph: seen.get(key), name: `${what}, shelf ${lv}`, h: +(lv * STEP - (key[0] === 'W' ? DEEP : 0)).toFixed(2), mat, edge: 'open', ...(on ? {} : { walk: false }), ...('WPO'.includes(key[0]) ? { shots: 'over' } : key[0] === 'L' ? { shots: 'down' } : {}), ...('QPK'.includes(key[0]) ? { worked: true } : {}) });
+  terraces.push({ id: `t-${slug}-${lv < 0 ? `m${-lv}` : lv}`, glyph: seen.get(key), name: `${what}, shelf ${lv}`, h: +(lv * STEP - ('WV'.includes(key[0]) ? DEEP : 0)).toFixed(2), mat, edge: 'open', ...(on ? {} : { walk: false }), ...('WPO'.includes(key[0]) ? { shots: 'over' } : key[0] === 'V' ? { shut: true } : key[0] === 'L' ? { shots: 'down' } : {}), ...('QPK'.includes(key[0]) ? { worked: true } : {}) });
 }
 for (let j = 0; j <= H; j++) {
   let row = '';
-  for (let i = 0; i <= W; i++) row += seen.get(groundOf(id(i, j)));
+  for (let i = 0; i <= W; i++) row += seen.get(laidOf(id(i, j)));
   corners.push(row);
 }
 
@@ -1142,7 +1145,7 @@ for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x >
 const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
 strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, off: { by: 4.5, lines: edges.filter((e) => e.out).map((e) => e.pts.slice(OUT.walked / 2 - 8).filter((_, i) => i % 3 === 0).map((p) => at(...p))) }, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
-console.log(`${brush({ loose: (k) => !!necked[k], walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return (hollow && dist([hollow.x, hollow.y], [x, y]) < 39) || (strong && dist([strong.x, strong.y], [x, y]) < 44) ? 'none' : d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
+console.log(`${brush({ shut, rank: (k) => rank(k) - 0.5 * shut[k], deep: DEEP, stony: dressed?.name === 'pass', turned: Math.max(0, ...(dressed?.hem ?? []).map((q) => (Array.isArray(q) ? q[1] : 0))), loose: (k) => !!necked[k], walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return (hollow && dist([hollow.x, hollow.y], [x, y]) < 39) || (strong && dist([strong.x, strong.y], [x, y]) < 44) ? 'none' : d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track === 'fort' || e.track === 'mine') { [part.filter((p) => p[1] < e.mid[1] - 26), part.filter((p) => p[1] > e.mid[1] + 25)].forEach((run, r) => { if (run.length > 2) line(`track-${q}-${k}-${r}`, run, 1.9, 'the track'); }); continue; } // (on the fort's slope there is snow, and in it what the wagon has worn)

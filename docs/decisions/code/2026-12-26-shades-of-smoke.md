@@ -7,6 +7,8 @@ topic: 3D view
 
 **Decision.** `view3d/bodies.ts` still poses a goblin for every shade and hides it; `view3d/shades.ts` reads seven of its bones and marches one ray through the smoke, which is thickest within a distance field on those bones and has no surface, with the eyes as a glow on it: one instanced box per shade, one draw for all. Walk, blows, knockdowns and freezing so come from the goblin's clips and stay in step with the sim, and a real model can take over by not hiding it.
 
+**Only the blows come from the bones since 2027-01-02.** Between them a shade glides: its head and neck keep the height they have on average and its arms hang, as the goblin's walk looked goofy on it. A follower uses none of them: the same seven points lie along the way it came (`ShadesView.wind`), a wave through them that nearly stands still on the ground. why: design/2027-01-02-hurt-shades-slip-away
+
 **The tail** is three points that lag behind the body, kept from frame to frame in the view only. The noise stands still in the world, so the fog looks left behind instead of carried along.
 
 **The grade's mask.** The colour grade leaves alone what the effects' mask covers. Thin dark fog in the mask showed as a brown speckled ring, so only the thick of the fog and the eyes are written to it.

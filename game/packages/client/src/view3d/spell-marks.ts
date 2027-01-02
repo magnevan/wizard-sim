@@ -3,7 +3,7 @@
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
-import { burstLineHalf, CELL, challengeNow, EL, EV, MAX_SEATS, PLACES, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { burstLineHalf, CELL, challengeNow, EL, EV, MAX_SEATS, PLACES, specOf, ZONE, type SimEvent, type World, inSeat } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
 import { healingSprays } from './fx/life';
@@ -113,7 +113,7 @@ export class MarksFromSim {
   }
 
   private heard(w: World, e: SimEvent): void {
-    const t = w.clock[0] / 60, seat = e.who >= 0 && e.who < MAX_SEATS && !!w.seats.active[e.who], id = `${e.who}:${e.x.toFixed(1)}:${e.y.toFixed(1)}`;
+    const t = w.clock[0] / 60, seat = e.who >= 0 && e.who < MAX_SEATS && inSeat(w, e.who), id = `${e.who}:${e.x.toFixed(1)}:${e.y.toFixed(1)}`;
     const x = sceneX(e.x), z = sceneZ(e.y), look = e.look ?? 0;
     if (e.kind === 'zap' && e.x2 === e.x && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) {   // (a bolt out of the sky: effects.ts strike)
       const at = sceneZ(e.y2);

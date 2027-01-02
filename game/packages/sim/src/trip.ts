@@ -10,11 +10,12 @@
  * round and come at you from the other side, where you were backing off to. An archer keeps the ground he stands on. Some keep coming
  * for as long as whoever calls or wakes them stands (Crew.again), and some stand with you (Stop.with).
  *
- * The shadow town is a stop of another kind. Shades keep coming while any of its lamps is dark, and none crosses into a lit lamp's
- * light. Fire lights a lamp for good. With all of them lit the shades are gone.
+ * The shadow town is a stop of another kind. Its shades (shades.ts) come three times, and with the last of them gone it is over. In a
+ * lit lamp's light they can't be smoke. Fire lights a lamp; those who stand in its light drink it empty, and a tall one's arm puts it out. Shades anywhere else on the roads are
+ * never smoke and stay out of the light. why: design/2027-01-02-the-dark-town-is-a-fight
  *
  * With everybody down the party gets up where the stop's road begins, and the stop goes back to how it was, but for lamps lit
- * and goblins beaten. All of it lives in w.trip and runs inside step().
+ * and whoever is beaten (in the town, those who had come last come again, all of them). All of it lives in w.trip and runs inside step().
  */
 import { newRafts } from './rafts';
 import { deedsBring, type Deeds, type Kept } from './deeds';
@@ -36,9 +37,10 @@ import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
 import { canAct } from './cast';
 import { EL, elementName, N_EL } from './elements';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { carterLight } from './carter-state';
 import { byStones, inLamps, LAMPS, withLamps } from './lamps';
+import { armOf, isShade as shadeKind, SHADE, sunk } from './shades';
 import { FEEDER_CREW, feederOf, feederSpot, shadeBit, shadePrey, shadeRound, sweptWatch, watchAnew, watchSpawn, WATCH, watchLights, watchShade } from './watch-fires';
 import { walkDark } from './stag-walk';
 import { taken } from './hunt';
@@ -120,23 +122,31 @@ export const TRIP = {
   town: {
     /** u from its middle that the shades come out at. */
     wakes: 27,
-    /** u round a lit lamp that no shade enters. */
+    /** u round a lit lamp that no shade is smoke in. */
     light: 6.5,
     /** Lamps lit when you come. */
     lit: 2,
-    /** Shades that stand round each dark lamp, and one more for each friend; u at which they notice you. They hunt like the rest once it burns. */
-    round: 3, sees: 13,
-    /** At most so many hunting shades at once, and more for each friend; how many come together; s between, sooner by a share for each friend. */
-    most: 4, perFriend: 2, pack: 2, every: 4, sooner: 0.15,
+    /** u at which the shades who stand round the dark lamps notice you, and s with nobody after you before they all come. */
+    sees: 13, idle: 5,
+    /**
+     * They come this many times: how many of each kind, for one wizard, and how many more for each round beyond that (rounds). The first stand round the
+     * dark lamps when you come; the others follow when no more than `rest` are left, `gap` s later, `apart` s one after the other.
+     */
+    comes: [{ shade: [3, 1] }, { follower: [2, 1], shade: [1, 0.5] }, { tallShade: [1, 0.25], follower: [0, 0.5], shade: [2, 1] }] as readonly Partial<Record<'shade' | 'follower' | 'tallShade', readonly [number, number]>>[],
+    rest: 1, gap: 2.5, apart: 0.5,
+    /** With them gone, s between the dark lamps that catch by themselves. */
+    dawns: 0.6,
     /** s of Fire a lamp takes to catch; it cools as fast once the Fire has been off it for `cools` s. */
     catches: 2.5, cools: 1.2,
+    /** s that one shade in a lamp's light takes to put it out, two of them half as long; with none there it is back to its full light `mends` times as fast. */
+    drains: 9, mends: 1.5,
   },
   /**
-   * Hours (day.ts HOUR) at these shares of the road. The first is every prepared road's: gold, then the sunset, and dusk by the time
+   * Hours (day.ts HOUR) at these shares of the road. The first is every prepared road's: gold, then the sunset, and night by the time
    * the town is near. A dealt land without that town has any of them: out before sunrise, a morning, a grey spell that passes, a late start.
    */
   hours: [
-    [[0, HOUR.clear], [0.4, HOUR.clear + 0.45], [0.62, HOUR.dusk], [1, HOUR.dusk]],
+    [[0, HOUR.clear], [0.35, HOUR.clear + 0.45], [0.5, HOUR.dusk], [0.6, HOUR.late], [1, HOUR.late]],
     [[0, 0.55], [0.3, HOUR.sunrise], [0.6, HOUR.gold], [1, HOUR.gold]],
     [[0, HOUR.sunrise], [0.35, HOUR.gold], [1, HOUR.gold]],
     [[0, HOUR.gold], [0.25, HOUR.gold], [0.45, HOUR.storm], [0.7, HOUR.storm], [0.9, HOUR.clear], [1, HOUR.clear]],
@@ -333,7 +343,7 @@ function spot(w: World, i: number): [number, number] {
 export function lurks(w: World, i: number): boolean {
   if (chairLurks(w, i) || barnLurks(w, i)) return true;
   if (!w.trip || w.bodies.kind[i] !== KIND.enemy || !w.trip.stop[i]) return false;
-  if (isShade(w, i)) return lampOf(w, i) >= 0 && shadeTarget(w, i) < 0;
+  if (isShade(w, i)) return shadeWaiting(w, i) && shadeTarget(w, i) < 0;
   const p = placeOf(w, i);
   return !!p && !(w.trip.stops[slot(w.trip.stop[i] - 1, SS.up)] & (1 << p[2]));
 }
@@ -1002,7 +1012,7 @@ export const lampAt = (w: World, n: number): Spot | undefined => run(w, 'lamp')[
 /** How near a lamp is to burning, 0 to 1. */
 export const lampHeat = (w: World, n: number): number => (!w.trip ? 0 : w.trip.lamps[n] ? 1 : Math.min(1, w.trip.heat[n * 2] / T(TRIP.town.catches)));
 export const lampLit = (w: World, n: number): boolean => !!w.trip && w.trip.lamps[n] === 1;
-/** Every light that keeps the shades out: the town's lit lamps, and the one on Bo's cart (carter.ts). */
+/** Every light that shades know: the town's lit lamps, and the one on Bo's cart (carter.ts). */
 function lightsNow(w: World): { x: number; y: number; r: number }[] {
   const all: { x: number; y: number; r: number }[] = [], c = carterLight(w);
   for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m) all.push({ x: m.x, y: m.y, r: TRIP.town.light }); }
@@ -1012,7 +1022,9 @@ function lightsNow(w: World): { x: number; y: number; r: number }[] {
 }
 /** Is this point in a lit lamp's light, with `more` u added to it? */
 export const inLight = (w: World, x: number, y: number, more = 0): boolean => lightsNow(w).some((m) => len(m.x - x, m.y - y) < m.r + more);
-const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.shade;
+const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && shadeKind(w.bodies.arch[i]);
+/** Is body i one of the shadow town's shades? Every other on the roads stays out of the light (Mode.staysOut). */
+const townShade = (w: World, i: number): boolean => isShade(w, i) && w.trip!.stop[i] === TOWN + 1;
 
 /** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's, and `from` is the first one's `place`. */
 function standFolk(w: World, name: string, tag: number, from = 0): void {
@@ -1030,10 +1042,28 @@ const standTown = (w: World): void => standFolk(w, 'folk', TOWN + 1, TOWNSFOLK.f
 /** u from a dark lamp that its shades stand. */
 const ROUND = 1.9;
 /** The dark lamp shade i still stands round, or -1: `place` is 0 for a shade that hunts, else its lamp + 1. */
-const lampOf = (w: World, i: number): number => (w.trip!.place[i] && !w.trip!.lamps[w.trip!.place[i] - 1] ? w.trip!.place[i] - 1 : -1);
+const lampOf = (w: World, i: number): number => (townShade(w, i) && w.trip!.place[i] && !w.trip!.lamps[w.trip!.place[i] - 1] ? w.trip!.place[i] - 1 : -1);
+/** Does it stand there, whole, with nobody noticed? */
+const shadeWaiting = (w: World, i: number): boolean => lampOf(w, i) >= 0 && w.bodies.hp[i] >= w.bodies.maxHp[i];
+/** Who comes the `n`th time, from 0: in the smallest town too two at first, and a tall one at the end. */
+function townComes(w: World, n: number): number[] {
+  const of = TRIP.town.comes[n], more = rounds(w, TOWN) - TRIP.base;
+  return (['tallShade', 'follower', 'shade'] as const).flatMap((kind) => { const c = of?.[kind]; return c ? Array.from({ length: Math.max(kind === 'tallShade' ? 1 : n ? 0 : 2, Math.floor(c[0] + c[1] * more)) }, () => ARCH[kind] as number) : []; });
+}
+/** The first who come stand round the dark lamps, shared out between them. False: none is dark. */
+function layShades(w: World): boolean {
+  const t = w.trip!, dark: number[] = [], who = townComes(w, 0);
+  for (let n = 0; n < MAX_LAMPS; n++) if (lampAt(w, n) && !t.lamps[n]) dark.push(n);
+  for (let k = 0; dark.length && k < who.length; k++) {
+    const n = dark[k % dark.length], m = lampAt(w, n)!, here = Math.ceil((who.length - (k % dark.length)) / dark.length), a = Math.floor(k / dark.length) / here;
+    const i = foe(w, who[k], m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, (a + 0.5) % 1);
+    if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
+  }
+  return dark.length > 0;
+}
 /** The lamps, each a body that only Fire touches, and the townsfolk in the light of the ones that burn. */
 function layTown(w: World): void {
-  const t = w.trip!, guards = TRIP.town.round + rounds(w, TOWN);
+  const t = w.trip!;
   for (let n = 0; n < MAX_LAMPS; n++) {
     const m = lampAt(w, n);
     if (!m) continue;
@@ -1041,54 +1071,105 @@ function layTown(w: World): void {
     const i = spawnEnemy(w, ARCH.lamp, m.x, m.y);
     if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n; }
   }
-  for (let n = 0; n < MAX_LAMPS; n++) {
-    const m = lampAt(w, n);
-    for (let k = guards - 1; m && !t.lamps[n] && k >= 0; k--) {
-      const a = k / (guards), i = foe(w, ARCH.shade, m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, (a + 0.5) % 1);
-      if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
-    }
-  }
+  layShades(w);
   standTown(w);
 }
+/** How many times the town's shades have come so far, from 1, and how many times they do. */
+export const townCome = (w: World): number => 1 + w.trip!.stops[slot(TOWN, SS.came)];
+export const TOWN_COMES = TRIP.town.comes.length;
+/** Is one of this kind in the town now? */
+const townHas = (w: World, arch: number): boolean => { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.arch[i] === arch && townShade(w, i) && alive(w, i)) return true; return false; };
 
-function tickTown(w: World): void {
-  const t = w.trip!, b = w.bodies, mid = markerOf(w.def, 'town')!, near = wizardNear(w, mid.x, mid.y), of = TRIP.town;
-  let dark = 0, shades = 0;
+/** How near the town's lit lamp n is to going out, 0 to 1: shades in its light drink it. */
+export const lampFails = (w: World, n: number): number => (lampLit(w, n) ? w.trip!.heat[n * 2] / T(TRIP.town.drains) : 0);
+
+/** Fire on the dark lamps; the shades who stand in the light of the lit ones, and the arm of a tall one over them. Fire on a lit one gives it all its light again. (`heat`, while a lamp is lit, is how far it is drained.) */
+function tickTownLamps(w: World): void {
+  const t = w.trip!, b = w.bodies, of = TRIP.town;
+  for (let n = 0; n < MAX_LAMPS; n++) {
+    const m = lampLit(w, n) ? lampAt(w, n) : undefined;
+    if (!m) continue;
+    let by = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (townShade(w, i) && alive(w, i) && !sunk(w, i) && len(m.x - b.x[i], m.y - b.y[i]) < of.light) by++;
+    t.heat[n * 2] = Math.max(0, t.heat[n * 2] + (by || -of.mends));
+    if (t.heat[n * 2] >= T(of.drains)) { t.lamps[n] = 0; t.heat[n * 2] = t.heat[n * 2 + 1] = 0; }
+  }
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (b.kind[i] !== KIND.enemy) continue;
-    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0 && !watchShade(w, i)) shades++;
-    if (b.arch[i] !== ARCH.lamp || t.stop[i] !== TOWN + 1) continue;
+    if (b.kind[i] !== KIND.enemy || t.stop[i] !== TOWN + 1) continue;
+    if (b.arch[i] === ARCH.tallShade) {
+      const arm = armOf(w, i);
+      if (!arm || arm.u < 0) continue;
+      for (let n = 0; n < MAX_LAMPS; n++) {
+        const m = lampLit(w, n) ? lampAt(w, n) : undefined, d = m ? len(m.x - b.x[i], m.y - b.y[i]) : 0;
+        if (m && d > SHADE.arm.inner && d < SHADE.arm.long && Math.abs(angleDiff(atan2Turns(m.y - b.y[i], m.x - b.x[i]), arm.at)) < SHADE.arm.half / (2 * Math.PI * d)) { t.lamps[n] = 0; t.heat[n * 2] = t.heat[n * 2 + 1] = 0; }
+      }
+      continue;
+    }
+    if (b.arch[i] !== ARCH.lamp) continue;
     // (only Fire gets this far, so anything it felt since the last tick is Fire)
     const n = t.place[i], h = n * 2;
     if (b.lastHit[i] > 0 || b.burn[i] > 0) t.heat[h + 1] = T(of.cools);
-    if (t.heat[h + 1]) { t.heat[h + 1]--; t.heat[h]++; } else if (t.heat[h]) t.heat[h]--;
-    if (t.heat[h] >= T(of.catches)) t.lamps[n] = 1;
+    if (t.lamps[n]) { if (t.heat[h + 1]) t.heat[h] = t.heat[h + 1] = 0; } else {
+      if (t.heat[h + 1]) { t.heat[h + 1]--; t.heat[h]++; } else if (t.heat[h]) t.heat[h]--;
+      if (t.heat[h] >= T(of.catches)) { t.lamps[n] = 1; t.heat[h] = t.heat[h + 1] = 0; }
+    }
     b.lastHit[i] = 0; b.burn[i] = 0; b.burnPool[i] = 0; b.hp[i] = b.maxHp[i];
-    if (!t.lamps[n]) dark++;
   }
-  const p = slot(TOWN, SS.phase), c = slot(TOWN, SS.t);
-  if (t.stops[p] === STOP_PHASE.laid) { if (near > of.wakes) return; t.stops[p] = STOP_PHASE.fight; t.stops[c] = T(of.every); }
-  if (!dark) {
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isShade(w, i) && !watchShade(w, i)) b.hp[i] = 0;
-    won(w, TOWN);
-    return;
+}
+/** `came`: how many times they have come after the first; `next`: who of those now coming is next, + 1; `t`: ticks toward the next of whatever that is. */
+function tickTown(w: World): void {
+  const t = w.trip!, mid = markerOf(w.def, 'town')!, near = wizardNear(w, mid.x, mid.y), of = TRIP.town;
+  tickTownLamps(w);
+  const p = slot(TOWN, SS.phase), c = slot(TOWN, SS.t), came = slot(TOWN, SS.came), next = slot(TOWN, SS.next);
+  if (t.stops[p] === STOP_PHASE.laid) { if (near > of.wakes) return; t.stops[p] = STOP_PHASE.fight; t.stops[slot(TOWN, SS.met)] = 1; t.stops[c] = 0; }
+  if (near === Infinity) return;
+  let hunts = 0, waits = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) { if (!townShade(w, i) || !alive(w, i)) continue; if (shadeWaiting(w, i) && shadeTarget(w, i) < 0) waits++; else { hunts++; t.place[i] = 0; } }
+  const last = t.stops[came] >= of.comes.length - 1;
+  if (!t.stops[next]) {
+    if (waits) { // (nobody has to go and look for the last of them)
+      if (hunts) t.stops[c] = 0;
+      else if (++t.stops[c] >= T(of.idle)) { t.stops[c] = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (townShade(w, i)) t.place[i] = 0; }
+      return;
+    }
+    if (last) { if (!hunts) won(w, TOWN); return; }
+    if (hunts > of.rest) { t.stops[c] = 0; return; }
+    if (++t.stops[c] < T(of.gap)) return;
+    t.stops[c] = 0; t.stops[came]++; t.stops[next] = 1;
   }
-  const more = rounds(w, TOWN), most = Math.max(1, of.most + of.perFriend * more);
-  if (++t.stops[c] < T(of.every / (1 + of.sooner * more)) || shades >= most || near === Infinity) return;
-  t.stops[c] = 0;
-  // from the dark places nearest a wizard, but never on top of one
+  if (t.stops[c]-- > 0) return;
+  const who = townComes(w, t.stops[came]), q = t.stops[next] - 1;
+  t.stops[c] = T(of.apart);
+  if (q >= who.length) { t.stops[next] = 0; t.stops[c] = 0; return; }
+  // out of the dark places nearest a wizard, one after the other, but never on top of one
   const from: [number, number, number][] = [];
   for (const m of run(w, 'shade')) { const d = wizardNear(w, m.x, m.y); if (d > 7 && !inLight(w, m.x, m.y)) from.push([d, m.x, m.y]); }
-  from.sort((q, r) => q[0] - r[0] || q[1] - r[1] || q[2] - r[2]);
-  for (let n = 0; n < Math.min(Math.max(1, of.pack + more), most - shades, from.length); n++) { const i = foe(w, ARCH.shade, from[n][1], from[n][2]); if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; } }
+  if (!from.length) return;
+  from.sort((u, v) => u[0] - v[0] || u[1] - v[1] || u[2] - v[2]);
+  const [, x, y] = from[q % Math.min(3, from.length)], i = foe(w, who[q], x, y);
+  if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = 0; t.stops[next]++; }
+}
+/** With its shades gone, the town's lamps catch one after the other, and those the shades drank from burn up again. */
+function lampsCatch(w: World): void {
+  const h = w.trip!.heat;
+  for (let n = 0; n < MAX_LAMPS; n++) if (h[n * 2] && lampLit(w, n)) h[n * 2]--;
+  if (w.clock[0] % T(TRIP.town.dawns)) return;
+  for (let n = 0; n < MAX_LAMPS; n++) if (lampAt(w, n) && !lampLit(w, n)) { w.trip!.lamps[n] = 1; h[n * 2] = h[n * 2 + 1] = 0; return; }
+}
+/** The party fell: those who had come last come again, all of them. */
+function townAgain(w: World, came: number): void {
+  const t = w.trip!, b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (townShade(w, i)) b.kind[i] = KIND.none;
+  t.stops[slot(TOWN, SS.came)] = came; t.stops[slot(TOWN, SS.next)] = came || !layShades(w) ? 1 : 0;
 }
 
-/** A shade goes for the nearest wizard who isn't in the light. */
+/** The town's shades go for the nearest wizard, in the light or not; any other for the nearest who isn't in it. */
 function shadeTarget(w: World, i: number): number {
   const b = w.bodies;
-  let best = -1, d = lampOf(w, i) >= 0 && b.hp[i] >= b.maxHp[i] ? TRIP.town.sees : watchShade(w, i) ? WATCH.sees : Infinity;
+  const town = townShade(w, i);
+  let best = -1, d = shadeWaiting(w, i) ? TRIP.town.sees : watchShade(w, i) ? WATCH.sees : Infinity;
   for (let s = 0; s < MAX_SEATS; s++) {
-    if (!w.seats.active[s] || !alive(w, s) || inLight(w, b.x[s], b.y[s])) continue;
+    if (!w.seats.active[s] || !alive(w, s) || (!town && inLight(w, b.x[s], b.y[s]))) continue;
     const e = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
     if (e < d) { d = e; best = s; }
   }
@@ -1116,6 +1197,7 @@ function shadeWaits(w: World, i: number): Post | undefined {
     const at: Post | undefined = g >= 0 ? roundLight(w, i, b.x[g], b.y[g]) ?? [b.x[g], b.y[g]] : to < 0 ? shadeRound(w, i) : undefined;
     if (at) { const [x, y] = clearWay(w, b.x[i], b.y[i], at[0], at[1]) ? at : wayTo(w, i, at[0], at[1]); return at[2] === undefined ? [x, y] : [x, y, at[2]]; }
   }
+  if (townShade(w, i) && (to >= 0 || lampOf(w, i) < 0)) return undefined;
   if (to >= 0) return roundLight(w, i, b.x[to], b.y[to]);
   const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
   if (m) { const a = (len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0) + TRIP.circles.ahead; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, TRIP.circles.pace]; }
@@ -1219,22 +1301,24 @@ function wizardFallen(w: World, m: Spot): number {
 /** Whoever is left at stop k goes back to what they did, whole. */
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
+  const came = t.stops[slot(k, SS.came)];
   settle(w, k); watchAnew(w, k);
+  if (k === TOWN) { townAgain(w, came); return; }
   if (w.trades) { w.trades.kind.fill(0); w.trades.of.fill(0); } // (nobody's bones lie there, if it starts over)
   if (k === STONES) dropThorns(w);
   if (k === GATED) darkGate(w);
   if (k === CARRIED) layHaul(w, midOf(w, k)!, WITH + k);
-  let home = t.stops[slot(k, SS.fell)] >= TRIP.eases && k !== TOWN ? 2 : 0; // of those still standing: whoever has fallen stays down anyway
+  let home = t.stops[slot(k, SS.fell)] >= TRIP.eases ? 2 : 0; // of those still standing: whoever has fallen stays down anyway
   for (let i = MAX_BODIES - 1; i >= MAX_SEATS; i--) {
     if (b.kind[i] !== KIND.enemy || t.stop[i] !== k + 1) continue;
     if (home && t.place[i] && LIGHT.includes(b.arch[i])) { b.kind[i] = KIND.none; home--; continue; }
     // (whom a horn blower or a beekeeper called goes again, and they can call as often as before)
-    if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
+    if (t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
     if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
-    if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
-    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i], b.arch[i]);
+    if (closes(w, k, t.place[i]) || arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2) { b.kind[i] = KIND.none; continue; }
+    if (t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i], b.arch[i]);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
-    const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && (elementOf(w, i) !== el || wardedAt(w, k) === i)) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
+    const el = placeOf(w, i)?.[4]; if (el && (elementOf(w, i) !== el || wardedAt(w, k) === i)) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }
 }
 /** Whoever of stop k is far from their place, where nobody sees them go, is back at it: they had run for help, or were on their way to the fight. */
@@ -1320,6 +1404,7 @@ function director(w: World): void {
   for (const k of stopsOf(w)) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     if (m && k === TOWN && inLamps(w) && townByDay(w)) continue;
+    if (m && k === TOWN && t.stops[p] === STOP_PHASE.won && !(inLamps(w) && taleEnded(w))) lampsCatch(w);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k === FORT || k === MINE || k === PIT || k === DROWNED) { if (k === FORT ? inWar(w) : k === MINE ? inClass(w) : k === PIT ? inSun(w) : inLakeTale(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : k === MINE ? minePhase(w) : k === PIT ? pitPhase(w) : lakePhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
@@ -1419,13 +1504,13 @@ export function stopsNow(w: World): StopNow[] {
   for (let k = 0; w.trip && k < ALL; k++) {
     const m = midOf(w, k);
     if (!m) continue;
-    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], waits = k === TOWN ? townShades(w) : comers(w, k).length, coming = toFetch(w, k).length;
-    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : (w.trip.added[(k - STOPS.length) * 2] - 1) / spotEvery(w), phase, met: !!w.trip.stops[slot(k, SS.met)], size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
+    const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], waits = k === TOWN ? townComes(w, 0).length : comers(w, k).length, coming = toFetch(w, k).length;
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : (w.trip.added[(k - STOPS.length) * 2] - 1) / spotEvery(w), phase, met: !!w.trip.stops[slot(k, SS.met)], size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: k === TOWN ? (phase === STOP_PHASE.won ? 0 : townLater(w).length) : later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
   }
   return out;
 }
-/** Shades that stand round the dark lamps when the party comes to the town. */
-const townShades = (w: World): number => (TRIP.town.round + rounds(w, TOWN)) * (run(w, 'lamp').length - TRIP.town.lit);
+/** The town's shades who are still to come: the rest of those coming now, and every later time's. */
+const townLater = (w: World): number[] => { const { stops } = w.trip!, now = stops[slot(TOWN, SS.came)], next = stops[slot(TOWN, SS.next)]; return TRIP.town.comes.flatMap((_, k) => (k > now ? townComes(w, k) : k === now && next ? townComes(w, k).slice(next - 1) : [])); };
 
 /** A kind of enemy at a stop: how many, `coming` of them only if a runner fetches them and `later` of them once it has begun, and what one of them has, tuned as they are. */
 export interface FoesAt { arch: number; n: number; coming: number; later: number; health: number; damage: number; speed: number }
@@ -1439,7 +1524,7 @@ export function foesAt(w: World, k: number): FoesAt[] {
     f.health = mean(f.health, health); f.damage = mean(f.damage, a.damage * hurts); f.speed = mean(f.speed, a.speed * speed); f.n++; f.coming += coming; f.later += after;
   };
   if (w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.ahead) {
-    const kinds = k === TOWN ? Array.from({ length: townShades(w) }, () => ARCH.shade as number) : comers(w, k).map((c) => c.arch);
+    const kinds = k === TOWN ? townComes(w, 0) : comers(w, k).map((c) => c.arch);
     for (const arch of kinds) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed); }
   } else for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || standsBy(b.arch[i])) continue;
@@ -1448,6 +1533,7 @@ export function foesAt(w: World, k: number): FoesAt[] {
   }
   for (const { arch } of toFetch(w, k)) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed, 1); }
   for (const { arch } of later(w, k)) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed, 0, 1); }
+  if (k === TOWN && w.trip.stops[slot(k, SS.phase)] !== STOP_PHASE.won) for (const arch of townLater(w)) { const [hp, hurts, speed] = tuned(w, arch); one(arch, ARCHETYPES[arch].hp * hp, hurts, speed, 0, 1); }
   return out.sort((p, q) => q.n - p.n || p.arch - q.arch);
 }
 
@@ -1511,7 +1597,7 @@ export const moves = {
   tune: (w: World, f: number, stat: number, by: number): boolean => {
     const t = w.trip, b = w.bodies, arch = FOES[f];
     if (!t || arch === undefined || !FOE_STATS[stat] || !Number.isInteger(by) || Math.abs(by) > TUNE_STEPS) return false;
-    // (the town's shades keep coming while it is on, so they would change under the party's hands)
+    // (the town's shades come more than once while it is on, so they would change under the party's hands)
     if (arch === ARCH.shade && t.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight) return false;
     t.foes[f * FOE_STATS.length + stat] = by;
     const [hp, dmg, speed] = tuned(w, arch);
@@ -1714,6 +1800,9 @@ export const TRIP_MODE: Mode = withBell(withOath(withLake(withSun(withFurrow(wit
   pools: (w) => [w.trip!, w.pack!, w.items!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
   onSpawn: (w, i) => { watchSpawn(w, i); if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   swept: sweptFires,
+  shades: true,
+  lamplit: (w, x, y) => inLight(w, x, y),
+  staysOut: (w, i) => !townShade(w, i),
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
   spares: (w, i) => w.bodies.kind[i] === KIND.ally || isChief(w, i) || isWarded(w, i),
@@ -1728,7 +1817,7 @@ export const TRIP_MODE: Mode = withBell(withOath(withLake(withSun(withFurrow(wit
 }, {
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
   lurks: (w, i) => lurks(w, i) || goesOff(w, i), middle: midOf, tag: OUT, left: (w, id) => id === 'calm-turid' && bellTaken(w), // (she goes home, to wait for him there)
-  town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
+  town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, come: townCome, has: townHas },
 })))), lurks))))));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */

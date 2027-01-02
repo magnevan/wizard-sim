@@ -13,7 +13,7 @@ import { alive, KIND, MAX_SEATS, type World } from './world';
 /** What one of them is doing. `out` and `in`: in the doorway, on the way through it. `rises`: up again from crouching; `frees`: up from sitting tied. */
 export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15, sleeps: 16 } as const;
 export type Pt = readonly [number, number];
-/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `item`: with it the item of the land's story (story-gift.ts), `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies, `{way:<stop>}` where that stop does. */
+/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `item`: with it the item of the land's story (story-gift.ts), `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies, `{way:<stop>}` where that stop does; the words for the places themselves: placesIn. */
 export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[]; readonly takes?: readonly [ItemId, number]; readonly paid?: boolean; readonly item?: true;
   /** On the land of the oath: only said if a knight has been won, or only if none has. */
   readonly knights?: boolean }
@@ -70,6 +70,14 @@ export function trouble(w: World, own: number, tells: readonly { readonly stop: 
   let best = 0, d = Infinity;
   for (let k = 0; k < STOPS.length; k++) if (left(k)) { const q = road.middle(w, k)!, e = len(q.x - m.x, q.y - m.y); if (e < d) { d = e; best = k + 1; } }
   return best;
+}
+/** The stops that are a village, in the order one speaks for the others. */
+export const VILLAGES = ['calm', 'calm2', 'village', 'besieged', 'taken'] as const;
+const villageAt = (id: string): string => `{village:${id}}`;
+/** A line's words for places, as said by somebody at `own` of the stop `told`: `{place}` is what the stop is called, `{village}` the village it is, `{home}` the one they live in, `{there}` where the land's other village is. A village's name is left as `{village:<stop>}`: the names come from the land's scene (client village-names.ts). why: design/2027-01-02-villages-are-named-after-what-lies-there */
+export function placesIn(w: World, text: string, own: string, told: { readonly id: string; readonly name: string } | undefined): string {
+  const is = (id: string | undefined): boolean => VILLAGES.some((v) => v === id), other = VILLAGES.find((id) => id !== own && marker(w, id));
+  return text.replace('{place}', told ? (is(told.id) ? told.name.replace(/^the (\w+ )?village/, villageAt(told.id)) : told.name) : '').replace('{village}', villageAt(told?.id ?? own)).replace(/\{home\}/g, villageAt(own)).replace('{there}', other ? `in ${villageAt(other)}` : 'down the road');
 }
 export const WAYS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'] as const;
 /** Which way stop `to` lies from the marker `from`, in a word. */

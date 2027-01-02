@@ -1,6 +1,6 @@
 /** What a wizard does in a fight, counted the same way for a person's replayed fight and for a scripted wizard's, so the two can be set side by side. */
 import type { Tally } from '../../packages/sim/src/tally';
-import { ARCHETYPES, KIND, MAX_SEATS, PHASE, challengeNow, type PlayerInput, type World } from '../../packages/sim/src';
+import { firstFoe, isRival, ARCHETYPES, KIND, MAX_SEATS, PHASE, challengeNow, type PlayerInput, type World } from '../../packages/sim/src';
 
 export interface Seen {
   /** Seconds since the enemies noticed the wizard; health bars lost; falls; who took them. */
@@ -27,14 +27,14 @@ export function watcher(w: World, seat = 0, fight: () => { secs: number; over?: 
       const now = fight(), t = w.clock[0], on = !!now && now.secs > 0 && !now.over;
       if (on && began < 0) { began = t; for (const c of early) c[0] = (c[0] - t) / 60; casts.push(...early); }
       const hp = Math.max(0, b.hp[seat]), foes: number[] = [];
-      for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
+      for (let i = firstFoe(w); i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
       const to = (x: number, y: number) => foes.reduce((a, i) => Math.min(a, Math.hypot(b.x[i] - x, b.y[i] - y)), 99), d = to(b.x[seat], b.y[seat]);
       for (const e of w.events) {
         if (e.who === seat && e.text === 'downed') falls++;
         if (on && e.who === seat && e.text === 'guardbreak') kept.fell++;
         if (e.kind === 'cast' && e.who === seat && e.text && !now?.over) (began < 0 ? early : casts).push([began < 0 ? t : (t - began) / 60, e.text, Math.round(hp), +d.toFixed(1)]);
         const from = e.by ?? e.src ?? -1;
-        if (on && e.kind === 'hit' && e.who === seat && e.amount && from >= MAX_SEATS) { const k = ARCHETYPES[b.arch[from]].name; by[k] = +((by[k] ?? 0) + e.amount / b.maxHp[seat]).toFixed(3); }
+        if (on && e.kind === 'hit' && e.who === seat && e.amount && (from >= MAX_SEATS || isRival(w, from))) { const k = ARCHETYPES[b.arch[from]].name; by[k] = +((by[k] ?? 0) + e.amount / b.maxHp[seat]).toFixed(3); }
       }
       if (on) {
         n++; if (w.seats.guardT[seat] > 0) kept.raised++; lost += Math.max(0, was - hp) / b.maxHp[seat]; near += Math.min(d, 30); if (d < 4) close++;

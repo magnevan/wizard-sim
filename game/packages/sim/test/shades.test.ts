@@ -96,6 +96,30 @@ describe('a follower', () => {
   });
 });
 
+describe('a hurt shade', () => {
+  const hurt = (w: World, i: number, k = 0.4): void => { w.bodies.hp[i] = w.bodies.maxHp[i] * k; };
+  it.each([ARCH.shade, ARCH.follower, ARCH.tallShade])('of kind %i slips away once as smoke, is gone, and comes back no better off', (arch) => {
+    const { w, ids: [i] } = lawn([arch, 0, -5]), b = w.bodies;
+    run(w, 20, () => place(w, 0, 0)); hurt(w, i); run(w, 2, () => place(w, 0, 0));
+    expect(smoky(w, i)).toBe(true); expect(solidShare(w, i)).toBe(SHADE.smoke.share);
+    const near = Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]);
+    expect(until(w, 2, () => sunk(w, i), () => place(w, 0, 0))).toBe(true);
+    expect(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])).toBeGreaterThan(near + 2);
+    expect(solidShare(w, i)).toBe(0);
+    expect(until(w, 4, () => !sunk(w, i), () => place(w, 0, 0))).toBe(true);
+    expect(Math.abs(Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) - SHADE.slips.back)).toBeLessThan(0.5);
+    expect(b.hp[i]).toBeCloseTo(b.maxHp[i] * 0.4);
+    hurt(w, i, 0.1); let gone = false; run(w, T(2), () => { place(w, 0, 0); gone ||= sunk(w, i); });
+    expect(gone).toBe(false);
+  });
+  it('stays where ice holds it, and a blow that is enough ends it on its way', () => {
+    const { w, ids: [i, j] } = lawn([ARCH.shade, 0, -5], [ARCH.shade, 3, -5]), b = w.bodies;
+    run(w, 5); b.frozen[i] = T(3); hurt(w, i); hurt(w, j); run(w, 5);
+    expect(smoky(w, i)).toBe(false); expect(smoky(w, j)).toBe(true);
+    b.hp[j] = 0; run(w, 2); expect(b.kind[j]).not.toBe(KIND.enemy);
+  });
+});
+
 describe('a tall shade', () => {
   it('sweeps its arm over who stands off from it, and past who stands close', () => {
     const struck = (y: number): boolean => {

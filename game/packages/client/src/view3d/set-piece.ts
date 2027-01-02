@@ -43,7 +43,7 @@ const shapeOf = (p: Part): THREE.BufferGeometry => {
   }
 };
 /** Words on a plate, as a picture for a sprite. */
-function plate(text: string): THREE.Sprite {
+export function plate(text: string): THREE.Sprite {
   const c = document.createElement('canvas'), g = c.getContext('2d')!, font = "600 40px 'Palatino Linotype', Palatino, Georgia, serif";
   g.font = font; c.width = Math.ceil(g.measureText(text).width) + 36; c.height = 62;
   g.fillStyle = '#1a1726d0'; g.beginPath(); g.roundRect(1, 1, c.width - 2, c.height - 2, 14); g.fill();

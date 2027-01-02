@@ -55,8 +55,8 @@ const open = async (join_, name) => {
   await p.setViewport({ width: 1100, height: 700 });
   p.on('pageerror', (e) => fail(`${name}: page error: ${e.message}`));
   await p.goto(`${ROOT}?join=${join_}${OPTS}`, { waitUntil: 'domcontentloaded' });
-  await p.waitForSelector('#lb-name');
-  await p.$eval('#lb-name', (e, n) => { e.value = n; e.dispatchEvent(new Event('input')); }, name);
+  // (found and filled in one go: who joins a match that is on sees the lobby for a moment only)
+  await p.waitForFunction((n) => { const e = document.querySelector('#lb-name'); if (!e) return false; e.value = n; e.dispatchEvent(new Event('input')); return true; }, { timeout: 60_000, polling: 20 }, name);
   return p;
 };
 /** A click by script: a real one waits for the page to be drawn, which a page behind another never is. */

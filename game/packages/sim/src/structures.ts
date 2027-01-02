@@ -45,6 +45,7 @@ import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from '
 import { conjureGuard, wardPoints } from './guards';
 import { chainEnds } from './hands';
 import { carries } from './gear';
+import { lightsOut } from './lights';
 import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_SKIES, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, anyRunes, bindMax, carriedArm, carriedGuard, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, takesRunes, trialArm, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
@@ -501,6 +502,7 @@ export function dismissBinding(w: World, seat: number, p: number): boolean {
 /** Everything seat's magic holds up is gone, and every ward and buff on its wizard, and those it gave soldiers: it has slept. No Binding has to come back after it. */
 export function letAllGo(w: World, seat: number): void {
   const s = w.seats, dv = w.devices, wl = w.walls;
+  lightsOut(w, seat);
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat) dv.type[k] = DEVICE.none;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] === seat) wl.type[k] = WALL.none;
   for (let k = 0; k < MAX_SKIES; k++) if (w.weather.owner[k] === seat) endSky(w, k);

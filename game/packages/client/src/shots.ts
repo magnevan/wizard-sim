@@ -501,6 +501,10 @@ const SHOTS: Record<string, Shot> = {
   'dark-none': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'x/wait', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
   'dark-fire': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'fire+fire+fire/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 70 },
   'dark-bolt': { room: 'trip3', wiz: [[608.1, 345.9], [606.1, 347.0]], gob: [[607, 334], [609, 333], [610.5, 335], [605.5, 335.5]], face: 0.75, casts: [{ spell: 'lightning+lightning+lightning/force', at: [608, 336] }, { spell: 'x/wait', at: [606, 336] }], ticks: 60 },
+  // a floating light, alone and with a friend's spell passing through it: with the same query, and mood=day for the day
+  'light-plain': { room: 'trip3', wiz: [[608.1, 345.9], [603.6, 343.5]], gob: [[607, 332], [610.5, 333]], face: 0.75, casts: [{ spell: 'sigil/force', at: [613, 338.5] }, { spell: 'x/wait', at: [613, 338.5] }], ticks: 80 },
+  'light-life': { room: 'trip3', wiz: [[608.1, 345.9], [603.6, 343.5]], gob: [[607, 332], [610.5, 333]], face: 0.75, casts: [{ spell: 'sigil/force', at: [613, 338.5] }, { spell: 'life+life/force', at: [613, 338.5] }], ticks: 80 },
+  'light-fire': { room: 'trip3', wiz: [[608.1, 345.9], [603.6, 343.5]], gob: [[607, 332], [610.5, 333]], face: 0.75, casts: [{ spell: 'sigil/force', at: [608, 340.5] }, { spell: 'fire+fire/force', at: [608, 340.5] }], ticks: 80 },
   // on the way into the gallery, and into the hall: what is seen of them from outside
   'barrow-into': { room: 'barrow', wiz: [[19, 31], [17.5, 32]], gob: [], face: 0, stand: true, ticks: 50 },
   'barrow-into-hall': { room: 'barrow', wiz: [[52, 27.5], [50, 28.5]], gob: [], face: 0.75, stand: true, ticks: 50 },

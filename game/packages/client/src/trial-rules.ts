@@ -2,9 +2,10 @@
  * Trials of other rules as one switch, for the fights room (challenge-panel.ts): the same fight by today's rules or by a trial's.
  * A trial is a set of knobs of the Tune panel and nothing else, so a recording and a report carry it as they do any other tuning.
  * It is on for the fights room and its lobby alone: never saved with the player's own tuning, and put back on leaving them or as a match starts.
+ * In a match whoever leads picks one, and it goes to every page with the match's tuning (net/netplay.ts). why: code/2027-01-02-a-trial-goes-with-the-matchs-tuning
  * To add one, add a line to TRIALS. why: design/2026-12-31-a-blink-priced-by-distance
  */
-import { findTunable } from '@wizard-sim/sim';
+import { findTunable, type Tunable } from '@wizard-sim/sim';
 import { NEW_COMBAT, NEW_COMBAT_1, SETS } from './tune/sets';
 
 export interface Trial {
@@ -40,6 +41,8 @@ const BUILT = { ...FRONT_LINE, 'front.any': 2, 'front.infuse': 0.25, 'front.step
 /** The same, and the Bulwark is held up with Concentration. why: design/2027-01-02-a-shield-for-who-stays */
 const PAID = { ...BUILT, 'front.pays': 0.5, 'front.gear': 2 };
 
+type Tuning = Readonly<Record<string, number>>;
+
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
 export const TRIALS: readonly Trial[] = [
   { id: 'new-combat-casters', name: NEW_COMBAT.name, says: 'As the one below, and each caster has one job: a wall of fire across your way, a frost cloud that comes after you, mending the big ones, a wide glass before the archers, or calling up the dead you have beaten. Extra Cold makes enemies stay slowed for longer, up to 20 seconds.', set: NEW_COMBAT.set },
@@ -72,9 +75,29 @@ export const trialNamed = (id: string): Trial | undefined => TRIALS.find((t) => 
 const BESIDE = [...new Set(SETS.flatMap((s) => Object.keys(s.set)))].filter((id) => !KNOBS.includes(id));
 
 /** The rules that are on: TODAY, a trial (also where the Tune panel turned the same knobs), or null where those knobs stand otherwise or one of the panel's sets changes more. */
-export function rulesOn(): Trial | null {
-  if (BESIDE.some((id) => { const k = findTunable(id)!; return k.get() !== k.def; })) return null;
-  return [TODAY, ...TRIALS].find((t) => KNOBS.every((id) => { const k = findTunable(id)!; return k.get() === (t.set[id] ?? k.def); })) ?? null;
+export const rulesOn = (): Trial | null => among((k) => k.get());
+/** The same of a tuning that need not be on. */
+export const rulesIn = (map: Tuning): Trial | null => among((k) => map[k.id] ?? k.def);
+/** (asked in every frame, so the knobs are looked up once) */
+let knobs: { of: Tunable[]; beside: Tunable[] } | null = null;
+function among(at: (k: Tunable) => number): Trial | null {
+  knobs ??= { of: KNOBS.map((id) => findTunable(id)!), beside: BESIDE.map((id) => findTunable(id)!) };
+  if (knobs.beside.some((k) => at(k) !== k.def)) return null;
+  const now = knobs.of.map((k) => [k.id, k.def, at(k)] as const);
+  return [TODAY, ...TRIALS].find((t) => now.every(([id, def, v]) => v === (t.set[id] ?? def))) ?? null;
+}
+
+/** The tuning `own` under a trial's rules, as playBy would leave it. */
+export function ruledBy(own: Tuning, t: Trial): Record<string, number> {
+  const out = { ...own };
+  for (const id of [...KNOBS, ...BESIDE]) delete out[id];
+  return { ...out, ...t.set };
+}
+/** `own` was under a trial as `was`, and then somebody turned it to `now`: what is their own of that. A knob they haven't touched is as it was. */
+export function ownAfter(own: Tuning, was: Tuning, now: Tuning): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of new Set([...Object.keys(own), ...Object.keys(was), ...Object.keys(now)])) { const v = now[id] === was[id] ? own[id] : now[id]; if (v !== undefined) out[id] = v; }
+  return out;
 }
 
 /** The knobs the switch has turned: what each was before, and what it was turned to. */

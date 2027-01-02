@@ -17,9 +17,9 @@ export const SESSION = {
 const BEFORE = 'new-combat', CASTERS = ['shaman', 'cult priest', 'necromancer'];
 const byRules = (r: FightRating, f: Challenge, rules: string): boolean => (r.trial ?? '') === rules || (rules === SESSION.rules && r.trial === BEFORE && !f.groups.some((g) => g.who.some(([who]) => CASTERS.includes(who))));
 
-/** The newest rating given alone by these rules. */
-export const sessionRated = (all: readonly FightRating[], f: Challenge, rules = SESSION.rules): FightRating | undefined =>
-  all.filter((r) => r.id === f.id && byRules(r, f, rules) && r.setup === setupOf(f) && r.players === 1 && !r.cheats).at(-1);
+/** The newest rating given by these rules and so many players. */
+export const sessionRated = (all: readonly FightRating[], f: Challenge, rules = SESSION.rules, players = 1): FightRating | undefined =>
+  all.filter((r) => r.id === f.id && byRules(r, f, rules) && r.setup === setupOf(f) && r.players === players && !r.cheats).at(-1);
 
 /** The next of them still to rate: after the one just fought, or else the first. Undefined: all are. */
 export function sessionNext(all: readonly FightRating[], last: Challenge | null, rules = SESSION.rules): Challenge | undefined {

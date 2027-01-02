@@ -396,6 +396,23 @@ async function hall(n) {
   await a.evaluate(() => [...document.querySelectorAll('.cf-sign button')].find((b) => b.innerText.trim() === 'Leave').click());
   await says(a, 'Back to the fight'); await click(a, 'To the hall of doors');
   await each((p) => wait(p, 'came back to the hall', () => window.wizardSim.world.mode.id === 'lobby' && !window.wizardSim.view.busy, 60));
+  if (n > 1) {
+    // (the host picks New combat in the book: the hall begins anew by it on both pages, the friend can only read which it is, and the fight behind the door goes by it)
+    const sign = (x) => [...document.querySelectorAll('.cf-sign')].some((s) => !s.hidden && s.innerText.includes(x)), b = pages[1], rules = 'New combat, with a sword of your runes and a shield you hold up';
+    await each((p) => wait(p, 'showed the rules of the hall', sign, 20, 'Rules in the hall: Today'));
+    await b.keyboard.press('x'); await says(b, 'Whoever hosts picks them'); await b.keyboard.press('Escape');
+    if (await b.evaluate(() => [...document.querySelectorAll('.cf-sign button')].some((x) => x.offsetParent !== null))) fail('the friend is offered to change the rules');
+    await a.keyboard.press('x'); await says(a, 'The book of fights'); await click(a, rules); // (no picture here: it would hold up a page that has just begun a match, and the friend would drop it)
+    await each((p) => wait(p, 'had the rules in force', () => window.wizardSim.world.mode.id === 'lobby' && !window.wizardSim.view.busy && [0, 1].every((s) => window.wizardSim.world.seats.weapon[s] > 0), 40));
+    await says(a, rules); await a.keyboard.press('Escape');
+    await each((p) => wait(p, 'named the rules', sign, 20, rules));
+    await each((p) => wait(p, 'had the great door turned again', () => window.wizardSim.world.enc.state[1] > 0, 20));
+    await Promise.all(pages.map((p) => walk(p)));
+    // (how hard it looks was asked the first time)
+    await each((p) => wait(p, 'came to the fight again', () => window.wizardSim.world.mode.id === 'challenge', 60));
+    await each((p) => wait(p, 'named the rules in the fight', sign, 20, `trial: ${rules}`)); await b.screenshot({ path: join(out, 'fights-hall-rules-fight.png') });
+    if ((await each((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length))).some(Boolean)) fail('desyncs by the picked rules');
+  }
   if (n > 1) { const off = await each((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)); if (off.some(Boolean)) fail(`desyncs in the hall: ${off.join(', ')}`); }
   console.log(`the hall of doors, ${n === 1 ? 'alone' : 'with a friend'}: book, door, fight and back`);
   await each((p) => p.close());

@@ -18,17 +18,18 @@ const from = { m: 'abc123', f: 0, e: 0 }, said = { id: 'gm-pair', at: '', looks:
 describe('peer messages', () => {
   it('lets our own messages through', () => {
     const bad: string[] = [];
-    for (const m of [host, { ...host, rejoin: true }, { t: 'join', match: 'abc123', version: 3, maps: 7, tuning: 0 }, start, { ...start, prev: 'old', checkpoint: 'gate', party: { v: 1, pools: { fire: 2 } }, cheats }, { ...start, checkpoint: fight }])
+    for (const m of [host, { ...host, rejoin: true }, { t: 'join', match: 'abc123', version: 3, maps: 7, tuning: 0 }, start, { ...start, prev: 'old', checkpoint: 'gate', party: { v: 1, pools: { fire: 2 } }, cheats }, { ...start, checkpoint: fight, own: { a: 1 } }])
       if (parseLobby(m) !== m) bad.push(JSON.stringify(m));
     for (const m of [
       { t: 'bye', m: 'abc123', f: 1 }, { t: 'lost', m: 'abc123', f: 0, e: 0, seat: 1, have: -1, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [0, 2], tick: 60 }, empty: [-1, -1, 30] },
       { t: 'rejoin', m: 'abc123', peer: 'bbbb', to: 'aaaa', n: 1, version: 3, build: 'x1', maps: 7, tuning: 0 }, { t: 'resume', m: 'abc123', f: 0, e: 0, seat: 1, at: 90, since: 40, left: 30, peer: 'bbbb' },
-      { t: 'tune', m: 'abc123', n: 1, at: 80, map: { a: 1 } }, welcome, { ...welcome, checkpoint: fight, made: { n: 1, by: 0, fight } },
+      { t: 'tune', m: 'abc123', n: 1, at: 80, map: { a: 1 }, own: {} }, welcome, { ...welcome, checkpoint: fight, made: { n: 1, by: 0, fight } },
       { t: 'made', ...from, made: { n: 1, by: 0, fight } },
     ]) if (parseControl(m) !== m) bad.push(JSON.stringify(m));
     expect(bad).toEqual([]);
     // (a rating is read out to the game master: nothing but what a rating has goes through)
-    expect(parseControl({ t: 'rated', ...from, rating: { ...said, trial: 'x\n- a line of their own', extra: 'x' } })).toEqual({ t: 'rated', ...from, rating: said });
+    expect(parseControl({ t: 'rated', ...from, rating: { ...said, trial: 'new-combat', extra: 'x' } })).toEqual({ t: 'rated', ...from, rating: { ...said, trial: 'new-combat' } });
+    expect(parseControl({ t: 'rated', ...from, rating: { ...said, trial: 'x\n- a line of their own' } })).toBeNull();
   });
 
   it('turns away malformed ones', () => {
@@ -38,7 +39,7 @@ describe('peer messages', () => {
       { ...start, party: { v: 1, pools: { fire: 1e9 } } }, { ...start, delay: 1e6 }, { ...start, cheats: { ...cheats, runes: [1] } }, { ...start, cheats: { ...cheats, flags: [0, 0, 0, 'x'] } }, { t: 'nope', match: 'abc123' }, { ...start, checkpoint: 'x'.repeat(300) }, { ...start, checkpoint: 'made:{"id":1}' }];
     for (const m of lobby) if (parseLobby(m)) passed.push(JSON.stringify(m));
     const control = [{ t: 'bye', m: 'abc123' }, { t: 'bye', m: 'abc123', f: 9 }, { t: 'bye', m: 'abc123', f: 0.5 }, { t: 'lost', m: 'abc123', f: 0, seat: 1, have: 5, tail: '***' },
-      { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail: 'A'.repeat(1 << 20), side: { live: [0], tick: 60 } }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [9], tick: 60 } }, { t: 'tune', m: 'abc123', n: 1, at: 80, map: [] },
+      { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail: 'A'.repeat(1 << 20), side: { live: [0], tick: 60 } }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [9], tick: 60 } }, { t: 'tune', m: 'abc123', n: 1, at: 80, map: [] }, { t: 'tune', m: 'abc123', n: 1, at: 80, map: {}, own: { a: 'x' } },
       { ...welcome, seat: 2 }, { ...welcome, gone: [null, null, null] }, { ...welcome, gone: [{ from: 0, until: NaN }] }, { ...welcome, snap: 'A'.repeat(5 << 20) },
       { ...welcome, tunes: [{ n: 0, at: 0 }] }, { ...welcome, m: undefined },
       { ...welcome, checkpoint: 'made:{}' }, { ...welcome, made: 'gate' }, { t: 'made', ...from, made: { n: 1, by: 9, fight } }, { t: 'made', ...from, made: { n: 1, by: 0, fight: 'gate' } }, { t: 'made', ...from, made: { n: 0, by: 0, fight } },

@@ -1,5 +1,6 @@
 ---
-status: proposed
+status: superseded
+superseded-by: [design/2027-01-02-principles-not-a-table]
 date: 2027-01-02
 topic: Enemies
 ---

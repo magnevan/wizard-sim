@@ -97,6 +97,7 @@ node tools/fights/board.mjs <groups.json> <out.html> # filmed fights as storyboa
 node tools/fights/pressures.mjs <films> # what a filmed fight asked of the wizard: each pressure, best and worst moment, ending (tools/fights/README.md)
 node tools/wizard/run.mjs --skills player,expert --fights two-stones --n 4 # made fights played by a wizard that thinks ahead, at a level of skill (tools/wizard/README.md)
 node tools/pieces/run.mjs --layouts open,door --ways free --n 8 # the same enemies on each layout of the fight library (tools/pieces/README.md)
+node tools/pieces/vary.mjs --ask sides --n 200 # a belief about fights, tested in random rooms (the same README)
 node tools/pieces/page.mjs # the library of fight pieces as a page (the same README)
 node tools/wizard/like.mjs shots/tmp/now                              # does it fight, lose and find fights hard as the player did? (films from run.mjs --film; tools/wizard/README.md)
 node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)

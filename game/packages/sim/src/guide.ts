@@ -23,7 +23,7 @@ import { GLASS } from './battery-glass';
 import { letGo } from './battery-guard';
 import type { Blow } from './blows';
 import { BS } from './bout';
-import { T } from './config';
+import { BODY, T } from './config';
 import { DRUM_PHASE, DS, drumOver } from './drum';
 import { turnToward } from './enemies';
 import { gateFightOn, gateSpot } from './gate-fight';
@@ -275,7 +275,7 @@ function recruit(w: World, i: number): void {
 /** The hindmost's pace along the route (u/s, never back), eased; a blink counts as a tick at LEAD.most, and another wizard falling hindmost as nothing. */
 function keepPace(st: Int32Array, pos: Float64Array, o: number, p: number, hind: { s: number; seat: number }): number {
   if (hind.seat >= 0 && st[o + LS.seat] === hind.seat + 1) {
-    const now = Math.min(LEAD.most, Math.max(0, (hind.s - pos[p + LP.was]) * T(1)));
+    const now = Math.min(LEAD.most, Math.max(0, ((hind.s - pos[p + LP.was]) * T(1)) / BODY.pace));
     pos[p + LP.pace] += (now - pos[p + LP.pace]) * (now > pos[p + LP.pace] ? LEAD.ease : LEAD.slows);
   }
   st[o + LS.seat] = hind.seat + 1; pos[p + LP.was] = hind.s;
@@ -391,7 +391,7 @@ function tickLeader(w: World, n: number, r: LeadRoute): void {
   }
 
   // stuck against something: taken up the route a little
-  if (Math.abs(goal - s) > 1 && len(b.vx[i], b.vy[i]) > 0 && Math.abs(s - pos[p + LP.s]) < 0.02 * Math.min(1, b.speedMult[i])) {
+  if (Math.abs(goal - s) > 1 && len(b.vx[i], b.vy[i]) > 0 && Math.abs(s - pos[p + LP.s]) < 0.02 * BODY.pace * Math.min(1, b.speedMult[i])) {
     if (++st[o + LS.stuck] > T(LEAD.stuck)) { st[o + LS.stuck] = 0; const [x, y] = routePoint(r, s + Math.sign(goal - s) * 1.5); b.x[i] = x; b.y[i] = y; s += Math.sign(goal - s) * 1.5; }
   } else st[o + LS.stuck] = 0;
 

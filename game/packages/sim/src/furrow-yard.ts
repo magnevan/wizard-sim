@@ -17,7 +17,7 @@ import type { Kept } from './deeds';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { clearBoarThorns, countThorns, witherThorns } from './boars';
 import { THING, atKeys, carriedBy, giveThing, moveThing, thingOf } from './carry';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL } from './elements';
 import { strike } from './enemies';
 import { len } from './geom';
@@ -327,7 +327,7 @@ function fernFrom(ox: OxNow, site: YokeSite, k: number): [number, number] {
   return [lx + ux * u, ly + uy * u];
 }
 function tickFerns(w: World, site: YokeSite, ox: OxNow): void {
-  const { state: st, at } = w.yoke!, b = w.bodies, every = T(by(YOKE.ferns.every, w)), pace = by(YOKE.ferns.pace, w) / 60;
+  const { state: st, at } = w.yoke!, b = w.bodies, every = T(by(YOKE.ferns.every, w)), pace = (by(YOKE.ferns.pace, w) * BODY.pace) / 60;
   if (st[S.ferns]++ % every === 0) for (let k = 0; k < by(YOKE.ferns.most, w); k++) {
     const n = Math.floor(st[S.ferns] / every), slot = (n + k) % by(YOKE.ferns.most, w), q = fernSlot(slot);
     if (st[q + F.body]) continue;

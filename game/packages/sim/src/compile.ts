@@ -45,7 +45,8 @@ export type Shape =
   | 'self' | 'blink'
   | 'wave' | 'ring' | 'arcwall' | 'drawnwall' | 'ward' | 'guard' // Shield
   | 'turret' | 'orbitals' | 'motes' | 'glyph' | 'lineglyph' | 'weapon' | 'aura' // Sigil
-  | 'none'                                                // no spell: the cast does nothing (Sigil alone on Force)
+  | 'light'                                               // Sigil alone on Force: the floating light (lights.ts)
+  | 'none'                                                // no spell: the cast does nothing
   | 'todo';                                               // in the rules, not in the engine yet
 
 /** The S2 shape change that bends a spell (only the leading one applies). */
@@ -113,7 +114,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
     heal, scald, freeze, channel: false, charge: false, wall: 0, sub: steam(d.sub),
   };
   if (!queue.length) { if (cast === 'conjure') spec.shape = 'swing'; return spec; } // an empty Weapon cast: a plain staff swing
-  if (d.id === 'none') { spec.shape = 'none'; return spec; } // a queue whose cast is no spell (Sigil alone on Force)
+  if (d.id === 'none') { spec.shape = 'none'; return spec; }
   const lookName = d.look as string | null;
   if (lookName === 'scald') spec.look = EL.water;
 
@@ -160,7 +161,7 @@ export function compile(queue: readonly Element[], cast: Cast, opts: { drag?: bo
       if (d.form === 'water' && !scald && (cast === 'force' || cast === 'area' || cast === 'conjure')) spec.mod = 'push'; // the Water burst pushes too
       return spec;
     case 'sigil':
-      if (cast === 'force') spec.shape = 'turret'; // Sigil alone has no Force spell (resolved as 'none' above)
+      if (cast === 'force') spec.shape = d.sub ? 'turret' : 'light';
       else if (cast === 'area') spec.shape = d.sub ? 'orbitals' : 'motes';
       else if (cast === 'place') spec.shape = d.drag ? 'lineglyph' : 'glyph'; // Sigil alone: the snare glyph
       else if (FRONT.arms && FRONT.gear >= 3) { if (has('life')) spec.shape = 'none'; else { spec.shape = 'weapon'; spec.sub = EL.fire; spec.title = d.sub ? 'Infused weapon' : 'Plain weapon'; } } // the runes go into the weapon you carry (structures.ts)

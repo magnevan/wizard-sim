@@ -13,7 +13,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import { barnBeaten } from './barn';
-import { T } from './config';
+import { BODY, T } from './config';
 import { spotHad, spotKept, turnsHad, turnsKept, type Deeds, type Kept } from './deeds';
 import { EL, N_EL } from './elements';
 import { strike, turnToward } from './enemies';
@@ -272,7 +272,7 @@ function passesOn(w: World, i: number): boolean {
 function shift(w: World, x: number, y: number, speed: number, anyhow = false): boolean {
   const c = w.trip!.chair, dx = x - c[S.x], dy = y - c[S.y], d = len(dx, dy);
   if (d < 0.05) return false;
-  const step = Math.min(d, speed / 60), nx = c[S.x] + (dx / d) * step, ny = c[S.y] + (dy / d) * step;
+  const step = Math.min(d, (speed * BODY.pace) / 60), nx = c[S.x] + (dx / d) * step, ny = c[S.y] + (dy / d) * step;
   if (!anyhow && wallAt(w, nx, ny, 0.8) >= 0 && wallAt(w, c[S.x], c[S.y], 0.8) < 0) return false;
   c[S.x] = nx; c[S.y] = ny;
   return true;

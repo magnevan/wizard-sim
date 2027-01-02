@@ -5,7 +5,7 @@
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
+import { BODY, KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
@@ -189,10 +189,10 @@ export class TwistView {
         o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.set(0.5 * size, great ? 9 : 4, 0.5 * size); o.updateMatrix(); this.beams.setMatrixAt(beams, o.matrix); this.beams.setColorAt(beams++, LIGHT);
       }
       if (q.kind[k] === SPOT.mark) {
-        const v = TWIST.volleys, u = Math.min(1, s / v.falls);
+        const v = TWIST.volleys, falls = v.falls / BODY.pace, u = Math.min(1, s / falls);
         if (u < 1) this.rings.soft(p, v.wide * 1.1, this.c.setRGB(...shadeNow()), (0.32 + 0.4 * u) * (0.55 + 0.45 * hourK(0)), k * 1.7); // (the arrows' own shade, thicker as they fall)
-        if (s > v.falls - FALLS) for (let e = 0; e < ARROWS; e++) {
-          const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, v.falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - v.falls - 0.7);
+        if (s > falls - FALLS) for (let e = 0; e < ARROWS; e++) {
+          const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - falls - 0.7);
           this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.2, 0, 0.1 + 0.05 * Math.sin(a)]);
         }
       }

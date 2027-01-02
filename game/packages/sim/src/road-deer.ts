@@ -8,7 +8,7 @@
  * why: design/2026-12-29-the-lamps
  */
 import { ARCH } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { isDark } from './day';
 import { marker, taleEnded } from './folk';
 import { angleDiff, len } from './geom';
@@ -151,7 +151,7 @@ export function tickRoadDeer(w: World): void {
         if (t < T(DEER.starts * DEER.tracks)) { const dx = b.x[q] - nx, dy = b.y[q] - ny, l = len(dx, dy) || 1; turns(w, n, b.x[q], b.y[q], 0.03); setP(w, n, P.toX, b.x[q] + (dx / l) * DEER.past); setP(w, n, P.toY, b.y[q] + (dy / l) * DEER.past); const back = DEER.backs / 60, ox = nx - (dx / l) * back, oy = ny - (dy / l) * back; if (clearWay(w, nx, ny, ox, oy)) { setP(w, n, P.x, ox); setP(w, n, P.y, oy); } }
         if (t >= T(DEER.starts)) { does(w, n, ROAD_DEER.charges); setP(w, n, P.face, atan2Turns(at(w, n, P.toY) - ny, at(w, n, P.toX) - nx)); }
       } else if (what === ROAD_DEER.charges) {
-        const dx = at(w, n, P.toX) - nx, dy = at(w, n, P.toY) - ny, l = len(dx, dy), step = DEER.speed / 60, ux = dx / (l || 1), uy = dy / (l || 1);
+        const dx = at(w, n, P.toX) - nx, dy = at(w, n, P.toY) - ny, l = len(dx, dy), step = (DEER.speed * BODY.pace) / 60, ux = dx / (l || 1), uy = dy / (l || 1);
         // (only smoke: what is hard ends its run)
         if (l <= step || clipRay(w, nx, ny, ux, uy, 2 + step, TEAM.enemies, true)[1] >= 0) { does(w, n, ROAD_DEER.stands); continue; }
         blows = true;
@@ -161,7 +161,7 @@ export function tickRoadDeer(w: World): void {
         if (seat < 0 || e > DEER.gone) { does(w, n, ROAD_DEER.away); continue; }
         if (t === 1) setP(w, n, P.toX, atan2Turns(ny - b.y[seat], nx - b.x[seat]) + ((n % 3) - 1) * 0.04); // (the way it runs, in turns)
         const a = at(w, n, P.toX); turns(w, n, nx + cosTurns(a), ny + sinTurns(a), 0.03);
-        setP(w, n, P.x, nx + cosTurns(at(w, n, P.face)) * DEER.flees / 60); setP(w, n, P.y, ny + sinTurns(at(w, n, P.face)) * DEER.flees / 60);
+        setP(w, n, P.x, nx + cosTurns(at(w, n, P.face)) * DEER.flees * BODY.pace / 60); setP(w, n, P.y, ny + sinTurns(at(w, n, P.face)) * DEER.flees * BODY.pace / 60);
       }
     }
   }

@@ -8,7 +8,7 @@
 import type { Kept } from './deeds';
 import { ARCH } from './archetypes';
 import { crowdBody, crowdDone } from './bystanders';
-import { T } from './config';
+import { BODY, T } from './config';
 import { carterPhase, CA as A, CARTER, CARTER_PHASE, CS as S, at, carterLight, carterWalks, st } from './carter-state';
 import { isDark } from './day';
 import { marker, taleEnded } from './folk';
@@ -71,7 +71,7 @@ function tickDeer(w: World): void {
     }
     return;
   }
-  const x = a[A.dx], y = a[A.dy], dx = a[A.x] - x, dy = a[A.y] - y, d = len(dx, dy) || 1, ux = dx / d, uy = dy / d, step = CARTER.speed / 60;
+  const x = a[A.dx], y = a[A.dy], dx = a[A.x] - x, dy = a[A.y] - y, d = len(dx, dy) || 1, ux = dx / d, uy = dy / d, step = (CARTER.speed * BODY.pace) / 60;
   a[A.dface] = atan2Turns(uy, ux);
   if (clipRay(w, x, y, ux, uy, 2 + step, TEAM.enemies, true)[1] >= 0 || !s[S.flame]) { end(); return; }
   if (runsOver(w, s[S.src] - 1, x, y, ux, uy, step, 0, DEER.hurts, DEER.throws)) { end(); return; }
@@ -130,7 +130,7 @@ export function tickCarter(w: World): void {
   if (nightPhase(w) !== 0) { s[S.goes] = 0; return; } // (they have made camp: he waits for them)
   tickLamp(w); tickDeer(w); tickShades(w);
   // to the shafts, and on
-  const hx = a[A.x] + cosTurns(a[A.face]) * CARTER.pulls, hy = a[A.y] + sinTurns(a[A.face]) * CARTER.pulls, d = len(hx - b.x[bo], hy - b.y[bo]), step = CARTER.pace / 60;
+  const hx = a[A.x] + cosTurns(a[A.face]) * CARTER.pulls, hy = a[A.y] + sinTurns(a[A.face]) * CARTER.pulls, d = len(hx - b.x[bo], hy - b.y[bo]), step = (CARTER.pace * BODY.pace) / 60;
   const light = carterLight(w), goes = !!light && near(w, a[A.x], a[A.y], true) < light.r + CARTER.with, to = marker(w, `bo-way-${s[S.leg] + 1}`);
   s[S.goes] = +goes;
   if (!to) { letGo(w); b.kind[bo] = KIND.none; const { x, y } = { x: a[A.x], y: a[A.y] }, face = a[A.face]; anew(w, P.there); a[A.x] = x; a[A.y] = y; a[A.face] = face; return; }

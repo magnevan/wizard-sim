@@ -397,12 +397,12 @@ function tickMotes(w: World): void {
 function tickVolleys(w: World, strike: Strike): void {
   const q = w.twist!, b = w.bodies, o = TWIST.volleys;
   for (let k = 0; k < SPOTS; k++) {
-    if (q.kind[k] !== SPOT.mark || q.st[k] < T(o.falls)) continue;
-    if (q.st[k] === T(o.falls)) for (let s = 0; s < MAX_SEATS; s++) {
+    if (q.kind[k] !== SPOT.mark || q.st[k] < T(o.falls / BODY.pace)) continue;
+    if (q.st[k] === T(o.falls / BODY.pace)) for (let s = 0; s < MAX_SEATS; s++) {
       const dx = b.x[s] - q.x[k], dy = b.y[s] - q.y[k], d = len(dx, dy);
       if (standing(w, s) && d <= o.wide + b.r[s] * 0.5) strike(w, q.what[k], s, o.damage, o.knock, d > 1e-6 ? dx / d : 0, d > 1e-6 ? dy / d : 1);
     }
-    if (q.st[k] > T(o.falls + 1)) q.kind[k] = SPOT.none; // (the arrows stand in the ground for a moment)
+    if (q.st[k] > T(o.falls / BODY.pace + 1)) q.kind[k] = SPOT.none; // (the arrows stand in the ground for a moment)
   }
   const bows: number[] = [];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (foe(w, i, ARCH.caster) && canAct(w, i)) bows.push(i);
@@ -410,7 +410,7 @@ function tickVolleys(w: World, strike: Strike): void {
   q.n[N.volley] = T(o.every);
   const [s] = nearestWizard(w, b.x[bows[0]], b.y[bows[0]]);
   if (s < 0) return;
-  const [lx, ly] = walkOf(w, s, o.falls), x = b.x[s], y = b.y[s], on = len(lx, ly), walks = on > BODY.walkSpeed * 0.4, ux = walks ? lx / on : 1, uy = walks ? ly / on : 0, n = Math.min(13, 2 + bows.length * 2), way = q.n[N.shot]++ % 3;
+  const [lx, ly] = walkOf(w, s, o.falls / BODY.pace), x = b.x[s], y = b.y[s], on = len(lx, ly), walks = on > BODY.walkSpeed * 0.4, ux = walks ? lx / on : 1, uy = walks ? ly / on : 0, n = Math.min(13, 2 + bows.length * 2), way = q.n[N.shot]++ % 3;
   const put = (k: number, px: number, py: number): void => lay(w, SPOT.mark, px, py, bows[k % bows.length]);
   if (way === 0) for (let k = 0; k < n; k++) { const side = ((k % 7) - 3) * 2.7, back = k < 7 ? 0 : 3; put(k, x + lx - uy * side - ux * back, y + ly + ux * side - uy * back); } // across the way they go
   else if (way === 1) { const a0 = atan2Turns(uy, ux); for (let k = 0; k < n; k++) { const a = a0 + ((k - (n - 1) / 2) * 0.82) / n; put(k, x + cosTurns(a) * 4.6, y + sinTurns(a) * 4.6); } } // all round them, open behind: the middle is safe

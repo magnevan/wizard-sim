@@ -12,7 +12,7 @@
  *   boltcart: pushes a great crossbow that turns slowly and shoots where it points.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { JOBS, SCREEN, T } from './config';
+import { BODY, JOBS, SCREEN, T } from './config';
 import { burstEvent, clearLine, disc } from './effects';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
@@ -188,7 +188,7 @@ POT_ELS[EL.fire - 1] = 1;
 const POT: Payload = { counts: POT_ELS, at: 0, heal: false, scald: false, freeze: false, spell: true, mod: null, look: EL.fire, formN: 1 };
 
 /** s a pot is in the air over `d` u. */
-export const potFlight = (d: number): number => JOBS.potAir + d / JOBS.potSpeed;
+export const potFlight = (d: number): number => (JOBS.potAir + d / JOBS.potSpeed) / BODY.pace;
 
 /** Body i throws a pot to its locked spot. The missile's (tx, ty) is where it lands and arcR the ticks it flies: the view draws the mark and the arc from them. */
 export function throwPot(w: World, i: number): void {
@@ -266,7 +266,7 @@ export const bowAt = (w: World, i: number): [number, number] => { const b = w.bo
 
 /** Which way it has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. Of someone inside the post, where they are from him. */
 export function aheadOf(w: World, i: number, t: number, x: number, y: number, live: boolean, wait: number): number {
-  const b = w.bodies, near = len(x - b.x[i], y - b.y[i]) < JOBS.greatPost + 0.6, [ox, oy] = near ? [b.x[i], b.y[i]] : bowAt(w, i), s = wait + len(x - ox, y - oy) / JOBS.greatSpeed;
+  const b = w.bodies, near = len(x - b.x[i], y - b.y[i]) < JOBS.greatPost + 0.6, [ox, oy] = near ? [b.x[i], b.y[i]] : bowAt(w, i), s = wait + len(x - ox, y - oy) / (JOBS.greatSpeed * BODY.pace);
   const [ax, ay] = live ? walkOf(w, t, s) : [0, 0];
   return atan2Turns(y + ay - oy, x + ax - ox);
 }
@@ -279,7 +279,8 @@ export function looseGreat(w: World, i: number): void {
   if (!clearLine(w, b.x[i], b.y[i], ox, oy, b.team[i])) { ox = b.x[i]; oy = b.y[i]; }
   const j = spawnMissile(w, i, GREAT, dx, dy, MISSILE.great, (a.damage * b.dmgMult[i]) / 14, 0, 0, ox - dx * back, oy - dy * back);
   if (j < 0) return;
-  m.vx[j] = dx * JOBS.greatSpeed; m.vy[j] = dy * JOBS.greatSpeed; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / JOBS.greatSpeed);
+  const v = JOBS.greatSpeed * BODY.pace;
+  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = 0.32; m.life[j] = T(JOBS.greatFlies / v);
 }
 
 /** Does enemy i shoot, throw or call from a distance: it starts by how far off its target is, not by the gap to it? */

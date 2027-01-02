@@ -7,7 +7,7 @@
  */
 import { ARCH } from './archetypes';
 import { canAct } from './cast';
-import { T } from './config';
+import { BODY, T } from './config';
 import { EL } from './elements';
 import { len } from './geom';
 import { clearWay } from './nav';
@@ -105,7 +105,7 @@ function drops(w: World, i: number): void {
 
 /** Goblin g leaves brute i's hand for just past wizard s, or as far that way as nothing stands in. */
 function looses(w: World, i: number, g: number): void {
-  const b = w.bodies, h = w.hurls!, [s, d] = nearestWizard(w, i), time = HURL.flies + HURL.perU * Math.min(HURL.to, d);
+  const b = w.bodies, h = w.hurls!, [s, d] = nearestWizard(w, i), time = (HURL.flies + HURL.perU * Math.min(HURL.to, d)) / BODY.pace;
   const [lx, ly] = s >= 0 ? walkOf(w, s, time * HURL.leads) : [0, 0], dx = s >= 0 ? b.x[s] + lx - b.x[i] : cosTurns(b.face[i]) * HURL.from, dy = s >= 0 ? b.y[s] + ly - b.y[i] : sinTurns(b.face[i]) * HURL.from;
   const e = len(dx, dy) || 1, ux = dx / e, uy = dy / e, far = Math.max(1, clipRay(w, b.x[i], b.y[i], ux, uy, Math.min(HURL.to + 2, e + HURL.past), b.team[i], true)[0] - b.r[g]);
   h.does[g] = HURLED.flies; h.t[g] = 0; h.time[g] = T(time); h.flown[g] = 1;

@@ -16,7 +16,7 @@
  */
 import { spotHad, spotKept, turnsHad, turnsKept, type Kept } from './deeds';
 import { ARCH } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { strike } from './enemies';
 import { angleDiff, len } from './geom';
 import { BEGAN, DRY, LAKE, ARM, aimFrom, airAt, armNow, calmLake, dryNow, inLake, lakeX, lakeY, layBox, layDisc, openTo, setArm, squareX, squareY, turnTo, whoAt } from './lake';
@@ -251,7 +251,7 @@ function roll(w: World, i: number): void {
 /** Round 1's place on his ring. */
 const ringAt = (w: World, a: number): readonly [number, number] => [squareX(w) + cosTurns(a) * LANDLORD.ring, squareY(w) + sinTurns(a) * LANDLORD.ring];
 function wadesOn(w: World, i: number): void {
-  const { state: st, at } = w.landlord!, [lo, hi] = LANDLORD.arc, step = LANDLORD.wades / 60 / (2 * Math.PI * LANDLORD.ring);
+  const { state: st, at } = w.landlord!, [lo, hi] = LANDLORD.arc, step = (LANDLORD.wades * BODY.pace) / 60 / (2 * Math.PI * LANDLORD.ring);
   let a = at[A.a] + st[S.way] * step;
   if (a > hi) { a = hi; st[S.way] = -1; } else if (a < lo) { a = lo; st[S.way] = 1; }
   at[A.a] = a;
@@ -409,9 +409,9 @@ export function tickLandlord(w: World): void {
       if (r === 1 && t === 1) driesRound(w);
       // (for the arm that stands in the square, or back there with it: north of it, so that he faces whoever watches; round it, not through it)
       runsInto(w, i, L.hurts); breaksThrough(w, i);
-      if (b.y[i] > squareY(w) && t < T(6)) { goes(w, i, squareX(w) + (b.x[i] < squareX(w) ? -4 : 4), squareY(w) - 0.5, L.comes); return; }
-      if (!goes(w, i, squareX(w), squareY(w) - HOLDS[r], L.comes) && t < T(6)) return;
-      if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8)) { b.face[i] = 0.25; return; }
+      if (b.y[i] > squareY(w) && t < T(6 / BODY.pace)) { goes(w, i, squareX(w) + (b.x[i] < squareX(w) ? -4 : 4), squareY(w) - 0.5, L.comes * BODY.pace); return; }
+      if (!goes(w, i, squareX(w), squareY(w) - HOLDS[r], L.comes * BODY.pace) && t < T(6 / BODY.pace)) return;
+      if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8 / BODY.pace)) { b.face[i] = 0.25; return; }
       b.x[i] = squareX(w); b.y[i] = squareY(w) - HOLDS[r]; b.face[i] = 0.25;
       makesRoom(w, i);
       does(w, LORD.grips);
@@ -460,7 +460,7 @@ export function tickLandlord(w: World): void {
     case LORD.sits: if (t >= T(L.sits)) away(w, i); return;
     case LORD.spent: if (t >= T(L.bares.winded)) away(w, i); return;
     case LORD.runs: {
-      const x = at[A.x], y = at[A.y], dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy) || 1, step = L.runs / 60;
+      const x = at[A.x], y = at[A.y], dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy) || 1, step = (L.runs * BODY.pace) / 60;
       const [free, k] = clipRay(w, b.x[i], b.y[i], dx / d, dy / d, b.r[i] + step + 0.1, TEAM.enemies, true);
       looks(w, i, x, y);
       if (k >= 0 && k < MAX_WALLS && free < b.r[i] + step + 0.1) {
@@ -469,7 +469,7 @@ export function tickLandlord(w: World): void {
         return;
       }
       runsInto(w, i, L.hurts);
-      if (goes(w, i, x, y, L.runs) || t > T(20)) { does(w, LORD.waits); st[S.bared] = 0; at[A.a] = atan2Turns(b.y[i] - squareY(w), b.x[i] - squareX(w)); st[S.way] = at[A.a] > 0.25 ? -1 : 1; }
+      if (goes(w, i, x, y, L.runs * BODY.pace) || t > T(20)) { does(w, LORD.waits); st[S.bared] = 0; at[A.a] = atan2Turns(b.y[i] - squareY(w), b.x[i] - squareX(w)); st[S.way] = at[A.a] > 0.25 ? -1 : 1; }
       return;
     }
     case LORD.waits: {
@@ -478,7 +478,7 @@ export function tickLandlord(w: World): void {
       if (bare && dryNow(w, DRY.bares).open > 0.3) st[S.bared]++; else st[S.bared] = 0;
       if (st[S.bared] >= T(L.bares.after)) { st[S.hit] = 0; st[S.rolls] = 0; does(w, LORD.charges); note(w, EV.lakeBares, b.x[i], b.y[i]); return; }
       if (!st[S.bared] && t < T(L.waits - L.bell)) {
-        let a = at[A.a] + (st[S.way] * (L.wades * 0.6)) / 60 / (2 * Math.PI * R);
+        let a = at[A.a] + (st[S.way] * (L.wades * 0.6) * BODY.pace) / 60 / (2 * Math.PI * R);
         if (a > 0.5 || a < 0) { a = Math.max(0, Math.min(0.5, a)); st[S.way] *= -1; }
         at[A.a] = a; b.x[i] = squareX(w) + cosTurns(a) * R; b.y[i] = squareY(w) + sinTurns(a) * R;
       }
@@ -492,7 +492,7 @@ export function tickLandlord(w: World): void {
       // back in along the lane, at whoever laid him bare
       const u = 3, x = squareX(w) + cosTurns(at[A.arm]) * u, y = squareY(w) + sinTurns(at[A.arm]) * u;
       const s = st[S.arm] - 1, gx = s >= 0 && stands(w, s) ? b.x[s] : x, gy = s >= 0 && stands(w, s) ? b.y[s] : y;
-      const there = goes(w, i, gx, gy, L.bares.speed);
+      const there = goes(w, i, gx, gy, L.bares.speed * BODY.pace);
       runsInto(w, i, L.bares.hurts);
       if (there || st[S.hit] || t > T(4)) { st[S.bared] = 0; does(w, LORD.spent); }
       return;

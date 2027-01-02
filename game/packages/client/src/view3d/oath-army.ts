@@ -6,7 +6,7 @@
  * why: design/2026-12-29-the-army-marches
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MARCH, MAX_BODIES, MAX_SEATS, OATH_PHASE, landDrum, marchNow, oathNow, oathSite, type MarchNow, type World } from '@wizard-sim/sim';
+import { BODY, ARCH, KIND, MARCH, MAX_BODIES, MAX_SEATS, OATH_PHASE, landDrum, marchNow, oathNow, oathSite, type MarchNow, type World } from '@wizard-sim/sim';
 import drumUrl from '../../../../content/assets/goblins/wardrum.glb?url';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
@@ -171,7 +171,7 @@ export class OathArmy {
     }
     const all = m?.stones ?? [];
     all.forEach((q) => {
-      const k = clamp(q.k + alpha / 60 / MARCH.stones.flies), from = ground(q.x, q.y).clone(), to = ground(q.x2, q.y2), a = from.y + PERCH + HANDS_UP, seed = q.x2 * 3.1 + q.y2;
+      const k = clamp(q.k + (alpha / 60 / MARCH.stones.flies) * BODY.pace), from = ground(q.x, q.y).clone(), to = ground(q.x2, q.y2), a = from.y + PERCH + HANDS_UP, seed = q.x2 * 3.1 + q.y2;
       const y = a + (to.y + 0.5 - a) * k + 4 * ARC * k * (1 - k), way = Math.atan2(q.y2 - q.y, q.x2 - q.x);
       o.rotation.set(0, -way, -k * (5.2 + 1.4 * hash(seed)), 'YXZ'); o.scale.setScalar(1);
       o.position.lerpVectors(from, to, k); o.position.y = y; o.translateY(-1.2); o.updateMatrix(); if (n < 8) this.stones.setMatrixAt(n++, o.matrix);

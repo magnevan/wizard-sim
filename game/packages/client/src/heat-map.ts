@@ -7,7 +7,7 @@
  * still meanwhile (a match goes on). F9 sends the picture as it is shown, with the numbers. why: code/2026-12-31-heat-map
  */
 import { h, type PanelButton } from './panel-bar';
-import { blame, blurred, enough, fairShare, gridOf, holds, intricate, median, pixels, redFrom, scattered, tint, took, triangleSize, worst, type Grid, type Holds, type Part } from './heat-grid';
+import { blame, blurred, enough, fairShare, gridOf, holds, intricate, low, median, pixels, redFrom, scattered, tint, took, triangleSize, worst, type Grid, type Holds, type Part } from './heat-grid';
 import { HeatProbe, perSquare, type ProbeView } from './view3d/heat-probe';
 
 export interface HeatHost {
@@ -23,7 +23,7 @@ export interface HeatHost {
 export type HeatView = 'time' | 'paints' | 'draws' | 'tris';
 const VIEWS: readonly [HeatView, string][] = [['time', 'Time'], ['paints', 'Overdraw'], ['draws', 'Draw calls'], ['tris', 'Triangles']];
 /** Times each square is timed, and each kind of thing left out of a dear one. */
-const ROUNDS = 7, TRIES = 9;
+const ROUNDS = 14, TRIES = 9;
 /** Squares that get a name. */
 const NAMED = 5;
 /** ms of a frame spent on asking, and timings left with the card at once: enough that it never idles, which would be timed too. */
@@ -51,9 +51,10 @@ const CSS = `
 /** What one look at a frame found. */
 interface Found {
   grid: Grid;
-  /** Each round's ms of each square, what an empty square costs taken off. */
+  /** Each round's ms of each square, with what an empty square costs. */
   tries: number[][];
-  ms: number[];
+  /** What the rounds so far come to. */
+  sound: Holds & { rest: number };
   whole: number[]; none: number[];
   round: number;
   /** Which kinds paint how much of each square (times a pixel), and all of them together. */
@@ -187,7 +188,7 @@ export class HeatMap {
     this.still.width = this.canvas.width = src.width; this.still.height = this.canvas.height = src.height;
     this.still.getContext('2d')!.drawImage(src, 0, 0);   // (in the same task as the drawing: after it the canvas is empty)
     const grid = gridOf(src.width, src.height), n = grid.squares.length;
-    const f: Found = this.found = { grid, tries: grid.squares.map(() => []), ms: grid.squares.map(() => NaN), whole: [], none: [], round: 0, kinds: new Map(), layers: [], named: new Map(), sending: 0, weighs: 0, done: false };
+    const f: Found = this.found = { grid, tries: grid.squares.map(() => []), sound: { ok: false, why: 'lost', ms: [], sum: NaN, doubt: NaN, rest: NaN }, whole: [], none: [], round: 0, kinds: new Map(), layers: [], named: new Map(), sending: 0, weighs: 0, done: false };
     this.root!.style.display = ''; this.paint(); yield;
     this.owner = probe.owners(); this.drawList = probe.draws; yield;
     this.painted = probe.paints(); f.layers = perSquare(this.painted, grid.squares); this.paint(); yield;
@@ -205,15 +206,14 @@ export class HeatMap {
         yield;
       }
       yield 'land';
-      const base = median(none);   // (NaN when the card's clock was disturbed all through: the round is lost)
       f.none.push(...none);
-      for (let k = 0; k < n; k++) if (got[k] - base > -Infinity) f.tries[k].push(got[k] - base);
-      f.ms = f.tries.map((t) => median(t)); f.round = r + 1;
+      for (let k = 0; k < n; k++) if (got[k] >= 0) f.tries[k].push(got[k]);   // (not when the card's clock was disturbed)
+      f.round = r + 1; f.sound = this.judge(f);
       this.paint(); yield;
     }
-    if (!this.sound().ok) { f.done = true; this.paint(); return; }   // (no use in naming noise)
+    if (!this.found!.sound.ok) { f.done = true; this.paint(); return; }   // (no use in naming noise)
     // what a kind costs before its first pixel (its triangles) goes with it in every square: it is no part of the square's saving
-    const dear = worst(f.ms, grid, NAMED), bare = new Map<string, number>();
+    const dear = worst(f.sound.ms, grid, NAMED), bare = new Map<string, number>();
     for (const kind of new Set(dear.flatMap((k) => this.parts(k).map((p) => p.kind)))) {
       const all: number[] = [], less: number[] = [];
       for (let i = 0; i < TRIES; i++) { probe.time('none', (ms) => { all[i] = ms; }); probe.time('none', (ms) => { less[i] = ms; }, new Set([kind])); yield; }
@@ -228,7 +228,7 @@ export class HeatMap {
       }
       yield 'land';
       // (try by try, so that a card that slows down slows both)
-      const b = blame(f.ms[k], parts.map((p, j) => ({ ...p, saves: took(less[j].map((ms, i) => full[i] - ms - (bare.get(p.kind) || 0)).filter((x) => !Number.isNaN(x))) })));
+      const b = blame(f.sound.ms[k], parts.map((p, j) => ({ ...p, saves: took(less[j].map((ms, i) => full[i] - ms - (bare.get(p.kind) || 0)).filter((x) => !Number.isNaN(x))) })));
       if (b) f.named.set(k, b);
       this.paint(); yield;
     }
@@ -259,9 +259,10 @@ export class HeatMap {
   }
 
   /** What the whole picture costs beyond an empty one, and whether the squares add up to it. */
-  private sound(): Holds & { rest: number } {
-    const f = this.found!, rest = median(f.whole) - median(f.none);
-    return { ...holds(f.tries, rest), rest };
+  private judge(f: Found): Found['sound'] {
+    // (the squares' low tries against the empty ones' low tries; the whole picture is timed too seldom for that)
+    const rest = median(f.whole) - median(f.none), base = low(f.none);
+    return { ...holds(f.tries.map((t) => t.map((ms) => ms - base)), rest), rest };
   }
 
   /** The kinds that paint in square k, what paints most there first. */
@@ -273,9 +274,9 @@ export class HeatMap {
   /** The squares the view shown names, dearest first, each with its words. */
   private listed(): { k: number; text: string }[] {
     const f = this.found!;
-    if (this.look === 'time') return !this.sound().ok ? [] : worst(f.ms, f.grid, NAMED).map((k) => {
-      const b = f.named.get(k), ms = `${f.ms[k].toFixed(2)} ms`;
-      return { k, text: !b ? ms : b.saves === null ? `${ms}, mostly ${b.kind}` : `${b.kind}: ${Math.min(b.saves, f.ms[k]).toFixed(2)} of ${ms}` };
+    if (this.look === 'time') return !this.found!.sound.ok ? [] : worst(f.sound.ms, f.grid, NAMED).map((k) => {
+      const b = f.named.get(k), ms = `${f.sound.ms[k].toFixed(2)} ms`;
+      return { k, text: !b ? ms : b.saves === null ? `${ms}, mostly ${b.kind}` : `${b.kind}: ${Math.min(b.saves, f.sound.ms[k]).toFixed(2)} of ${ms}` };
     });
     if (this.look === 'paints') return worst(f.layers, f.grid, NAMED).filter((k) => f.layers[k] >= 2).map((k) => ({ k, text: `painted ${f.layers[k].toFixed(1)} times, most by ${this.parts(k)[0]?.kind ?? 'unknown'}` }));
     if (this.look === 'tris' && this.edges) return worst(this.perEdge, f.grid, NAMED).map((k) => ({ k, text: `${sizeText(triangleSize(this.perEdge[k]))}, ${this.edgy(k)}` }));
@@ -287,7 +288,7 @@ export class HeatMap {
     const f = this.found; if (!f) return [];
     if (v === 'time') {
       if (!f.round) return ['Counting what is in the picture ...'];
-      const whole = median(f.whole), none = median(f.none), { why, sum, doubt, rest } = this.sound();
+      const whole = median(f.whole), none = median(f.none), { why, sum, doubt, rest } = this.found!.sound;
       if (why) return f.round < ROUNDS ? [] : [
         `No square is tinted, because the times can't be trusted: ${why === 'lost' ? 'too few of them came back from the graphics card.' : why === 'sum' ? `the squares add up to ${sum.toFixed(1)} ms, but the picture takes ${rest.toFixed(1)}.` : `each is off by about ${doubt.toFixed(2)} ms, more than most squares take.`}`,
         !this.timers ? 'This browser has no clock on the graphics card, so F8 can only time it roughly.'
@@ -297,7 +298,7 @@ export class HeatMap {
       return [
         `The picture takes the graphics card ${whole.toFixed(1)} ms. ${none.toFixed(1)} of it has no place on the screen (triangles, smoothing edges, full-screen copies). The sun's shadows come on top.`,
         ...(this.timers ? [] : ['This browser has no clock on the graphics card, so the times are rough.']),
-        ...(Math.abs(sum - rest) > 0.25 * rest ? [`The squares add up to ${sum.toFixed(1)} ms, not ${rest.toFixed(1)}, so trust which is worse more than by how much.`] : []),
+        `Each square may be off by about ${doubt.toFixed(2)} ms.`,
       ];
     }
     if (v === 'paints') return f.layers.length ? [
@@ -328,7 +329,7 @@ export class HeatMap {
     const keep = this.look, out: [string, string][] = [['heat map', `shown: ${VIEWS.find(([v]) => v === keep)![1]}, ${this.found.grid.cols} x ${this.found.grid.rows} squares, ${this.found.round} of ${ROUNDS} rounds`]];
     for (const [v, label] of VIEWS) { if (v === 'tris' && !this.edges) continue; this.look = v; out.push([`heat map, ${label.toLowerCase()}`, [...this.lines(v), ...(v === 'draws' ? [this.byKind().map(([k, n]) => `${k} ${n}`).join(', ')] : this.listed().map((l) => l.text))].join(' | ')]); }
     this.look = keep;
-    const s = this.sound(), n = (x: number) => x.toFixed(2);
+    const s = this.found!.sound, n = (x: number) => x.toFixed(2);
     out.push(['heat map, clock', `whole ${n(median(this.found.whole))}, empty ${n(median(this.found.none))}, squares together ${n(s.sum)}, one square ± ${n(s.doubt)}, sending a frame ${n(this.found.sending)}, work before each timing ${n(this.found.weighs)} ms`]);
     return out;
   }
@@ -390,7 +391,7 @@ export class HeatMap {
     if (d) out.push(`${nameOf(d)}, ${count(d.triangles)} triangles in its draw call`);
     if (this.painted) out.push(`painted ${at(this.painted) === 1 ? 'once' : `${at(this.painted)} times`}`);
     if (this.edges && this.look === 'tris') out.push(`triangles here: ${sizeText(triangleSize(this.dense![Math.min(this.edges.height - 1, Math.floor(v * this.edges.height)) * this.edges.width + Math.min(this.edges.width - 1, Math.floor(u * this.edges.width))]))}`);
-    if (f.round && this.sound().ok) { const t = took(f.tries[k]); out.push(`this square: ${t.ms.toFixed(2)} ms${Number.isFinite(t.pm) ? ` ± ${t.pm.toFixed(2)}` : ''}`); }
+    if (f.round && this.found!.sound.ok) out.push(`this square: ${f.sound.ms[k].toFixed(2)} ms ± ${f.sound.doubt.toFixed(2)}`);
     this.tip.textContent = out.join('\n');
     Object.assign(this.tip.style, { display: out.length ? 'block' : 'none', left: '0', top: '0' });
     const { offsetWidth: tw, offsetHeight: th } = this.tip;   // (measured where nothing squeezes it)
@@ -405,8 +406,8 @@ export class HeatMap {
     g.globalCompositeOperation = 'saturation'; g.globalAlpha = 0.75; g.fillStyle = '#808080'; g.fillRect(0, 0, c.width, c.height);
     g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     const place = (k: number): [number, number, number, number] => { const x = Math.round((k % cols) * c.width / cols), y = Math.round((rows - 1 - Math.floor(k / cols)) * c.height / rows); return [x, y, Math.round((k % cols + 1) * c.width / cols) - x, Math.round((rows - Math.floor(k / cols)) * c.height / rows) - y]; };
-    const red = redFrom(f.ms);
-    if (look === 'time') { if (f.round && this.sound().ok) for (let k = 0; k < squares.length; k++) { const [r, gr, b, a] = tint(f.ms[k] / red); g.fillStyle = `rgba(${r},${gr},${b},${a / 255})`; g.fillRect(...place(k)); } }
+    const red = redFrom(f.sound.ms);
+    if (look === 'time') { if (f.round && this.found!.sound.ok) for (let k = 0; k < squares.length; k++) { const [r, gr, b, a] = tint(f.sound.ms[k] / red); g.fillStyle = `rgba(${r},${gr},${b},${a / 255})`; g.fillRect(...place(k)); } }
     else { const over = this.pixels(look); if (over) { g.imageSmoothingEnabled = false; g.drawImage(over, 0, 0, c.width, c.height); g.imageSmoothingEnabled = true; } }
     const listed = this.listed(), px = Math.max(13, Math.round(c.width / 110));
     g.font = `600 ${px}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = Math.max(2, c.width / 900);
@@ -427,8 +428,8 @@ export class HeatMap {
     const stops = Array.from({ length: 7 }, (_, i) => i / 6);
     if (look === 'time') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => { const [r, gr, b, a] = tint(s); return `rgba(${r},${gr},${b},${Math.min(1, a / 170)})`; }).join(',')})`;
     else if (look === 'paints' || look === 'tris') scale.style.background = `linear-gradient(90deg, ${stops.map((s) => `rgb(${ramp(s).join(',')})`).join(',')})`;
-    if (look === 'draws' || look === 'time' && !this.sound().ok) scale.style.display = 'none';
-    const means = look === 'time' ? !this.sound().ok ? 'How long the graphics card works on each square of the picture.' : `How long the graphics card works on each square. Clear: cheap. Yellow: ${(red / 3).toFixed(2)} ms. Red: ${red.toFixed(2)} ms or more. For 60 fps they may take ${fairShare(squares.length).toFixed(2)} ms each on average.` : look === 'paints' ? `How many times each pixel is painted. Blue: once. Red: ${MOST_PAINTS} times or more.` : look === 'tris' ? 'How large the triangles are on the screen, with their edges drawn. Blue: 400 pixels or more each. Yellow: about 20. Red: 4 or fewer.' : 'A draw call is one order from the processor to the graphics card. The color tells what is drawn, and each shade of it is one order. A few big patches are good; confetti keeps the processor busy.';
+    if (look === 'draws' || look === 'time' && !this.found!.sound.ok) scale.style.display = 'none';
+    const means = look === 'time' ? !this.found!.sound.ok ? 'How long the graphics card works on each square of the picture.' : `How long the graphics card works on each square. Clear: cheap. Yellow: ${(red / 3).toFixed(2)} ms. Red: ${red.toFixed(2)} ms or more. For 60 fps they may take ${fairShare(squares.length).toFixed(2)} ms each on average.` : look === 'paints' ? `How many times each pixel is painted. Blue: once. Red: ${MOST_PAINTS} times or more.` : look === 'tris' ? 'How large the triangles are on the screen, with their edges drawn. Blue: 400 pixels or more each. Yellow: about 20. Red: 4 or fewer.' : 'A draw call is one order from the processor to the graphics card. The color tells what is drawn, and each shade of it is one order. A few big patches are good; confetti keeps the processor busy.';
     const busy = f.done ? 'Done.' : f.round < ROUNDS ? `Timing, round ${f.round + 1} of ${ROUNDS}${f.round ? `, about ${Math.ceil((performance.now() - this.began) / f.round * (ROUNDS - f.round) / 1000)} s left` : ''} ...` : `Finding out what is slow there: ${f.named.size} of ${NAMED} ...`;
     const legend = h('div', 'heat-kinds');
     if (look === 'draws') for (const [i, [kind, n]] of legendOf(this.byKind()).entries()) { const dot = h('i'), row = h('span', '', `${kind} ${n}`); dot.style.background = `rgb(${shade(i, 0).join(',')})`; row.prepend(dot); legend.append(row); }

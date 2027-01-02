@@ -96,7 +96,7 @@ export function forgetTrade(w: World, i: number): void {
 export function aimWall(w: World, i: number, t: number): void {
   const b = w.bodies, m = w.magic!, f = TRADE.fire, [wx, wy] = walkOf(w, t, casts[EL.fire].warns), v = len(wx, wy);
   let ux = wx, uy = wy;
-  if (v < BODY.walkSpeed * 0.2) {
+  if (v < BODY.walkSpeed * BODY.pace * 0.2) {
     ux = b.x[t] - b.x[i]; uy = b.y[t] - b.y[i];
     for (let j = MAX_SEATS; j < MAX_BODIES; j++) { const d = foe(w, j) ? len(b.x[t] - b.x[j], b.y[t] - b.y[j]) : 0; if (d > 1e-6 && d < 14) { ux += (b.x[t] - b.x[j]) / d; uy += (b.y[t] - b.y[j]) / d; } }
   }
@@ -216,7 +216,7 @@ export function carryGlass(w: World, i: number): void {
   const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2, was = atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]), old = [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] as const;
   const f = was + (t >= 0 && off <= g.covers * 1.5 ? Math.max(-g.turns / 60, Math.min(g.turns / 60, angleDiff(atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), was))) : 0);
   // (thrown away from it, he has it with him again in a moment)
-  const dx = b.x[i] + cosTurns(f) * g.held - x, dy = b.y[i] + sinTurns(f) * g.held - y, d = len(dx, dy), by = d > 1e-6 ? Math.min(1, g.pace / 60 / d) : 0;
+  const dx = b.x[i] + cosTurns(f) * g.held - x, dy = b.y[i] + sinTurns(f) * g.held - y, d = len(dx, dy), by = d > 1e-6 ? Math.min(1, (g.pace * BODY.pace) / 60 / d) : 0;
   setGlass(w, k, x + dx * by, y + dy * by, f);
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s]) continue;
@@ -257,7 +257,7 @@ export function tickTrades(w: World): void {
     q.cloud[i]--;
     const s = nearestTo(w, q.fx[i], q.fy[i]);
     if (s < 0) continue;
-    const dx = b.x[s] - q.fx[i], dy = b.y[s] - q.fy[i], d = len(dx, dy), by = d > 1e-6 ? Math.min(1, (d < TRADE.cold.r ? TRADE.cold.drifts : TRADE.cold.pace) / 60 / d) : 0;
+    const dx = b.x[s] - q.fx[i], dy = b.y[s] - q.fy[i], d = len(dx, dy), by = d > 1e-6 ? Math.min(1, ((d < TRADE.cold.r ? TRADE.cold.drifts : TRADE.cold.pace) * BODY.pace) / 60 / d) : 0;
     q.fx[i] += dx * by; q.fy[i] += dy * by;
   }
   if (!on) { q.kind.fill(0); q.of.fill(0); return; }

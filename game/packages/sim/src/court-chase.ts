@@ -14,7 +14,7 @@
  * All of it lives in w.chase. why: design/2026-12-24-the-chase-through-the-court
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { T } from './config';
+import { BODY, T } from './config';
 import { len } from './geom';
 import { routeAt } from './guide';
 import { HP, SISTER, beside, harborWay, hindmost } from './harbor-folk';
@@ -169,7 +169,7 @@ export function tickCourtChase(w: World): void {
     let pace: number = CHASE.pace;
     if (lot === 1 && h.slot[SISTER] >= 0) {
       // in their places behind the sister, whatever she runs at: never up to her
-      const off = h.s[SISTER] - CHASE.behind - (c.tag[i] - 1) * CHASE.gap - s, prey = h.slot[SISTER], run = len(b.vx[prey], b.vy[prey]);
+      const off = h.s[SISTER] - CHASE.behind - (c.tag[i] - 1) * CHASE.gap - s, prey = h.slot[SISTER], run = len(b.vx[prey], b.vy[prey]) / BODY.pace;
       pace = Math.max(0.5, run + Math.max(-CHASE.spurt, Math.min(CHASE.spurt, off * CHASE.gains)));
     }
     b.speedMult[i] = pace / (ARCHETYPES[b.arch[i]].speed * (1 - chillSlowOf(b.chill[i])));

@@ -21,7 +21,8 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 **What the room says.** Cells are the sim's CELL (0.5 u), taken at their centres:
 - each cell's surface is the terrace whose compiled floor covers it (the highest where two do), or a flight;
 - walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock,
-  or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over);
+  or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over),
+  or '=' for one with "shut": true: rock to everybody, and the river runs on through it (sim flow.ts);
   or 'o' for any other terrace nobody walks with "shots": "over" (a pit);
 - a terrace's "region" names it for the sim: the box round its cells;
 - an edge between two walkable cells stops everyone unless the scene walks over it: a kerb (0.3 m or less), steps, a
@@ -447,8 +448,10 @@ def export(name, r=None):
     # a pit: any other terrace nobody walks that asks for the same. It is no water ('o'): nothing wades, freezes or splashes there
     pit = np.array([t.get('mat') != 'water' and t.get('shots') == 'over' for t in terr])[surf] & ~walk
     low = (low_t[surf] & ~walk) | pit
+    # water nobody gets to: rock to everybody, but the current is reckoned over the whole river (sim flow.ts)
+    past = np.array([bool(t.get('mat') == 'water' and t.get('shut')) for t in terr])[surf] & ~walk
     rows = [''.join('/' if stair[y, x] else TIER_CHARS[tier[y, x]] for x in range(gw)) for y in range(gh)]
-    terrain = [''.join('.' if walk[y, x] else 'o' if pit[y, x] else '~' if low[y, x] else '#' for x in range(gw)) for y in range(gh)]
+    terrain = [''.join('.' if walk[y, x] else 'o' if pit[y, x] else '~' if low[y, x] else '=' if past[y, x] else '#' for x in range(gw)) for y in range(gh)]
 
     X = lambda cx: snap(cx * CELL - ox)
     Y = lambda cy: snap(cy * CELL - oy)

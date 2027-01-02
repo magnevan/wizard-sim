@@ -22,6 +22,7 @@ import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './l
 import { PLACES } from './roads.mjs';
 import { MINE, cliffAt, mineAt } from './mine.mjs';
 import { armsAlong, layRoadside } from './roadside.mjs';
+import { shutWater } from './shut-water.mjs';
 import { cheapest, smooth } from './ways.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
@@ -787,24 +788,15 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-// ---- a river one can wade ends where the open ground beside it does, or one would walk on and on in it with no way out: `shut`, its water from there on.
-// How far off open ground may be is as wide as the water is there, and a little. A lake is waded all over. why: code/2027-01-02-what-stops-a-wizard-is-seen
-const shut = new Uint8Array(N);
-{
-  const SPARE = 5, bankD = away((k) => !wet[k]), wide = Float32Array.from(bankD);
-  // (half its width, from the middle out to its edges)
-  for (let pass = 0; pass < 8; pass++) { const was = wide.slice(); for (let k = W + 1; k < N - W - 1; k++) if (wet[k]) wide[k] = Math.max(was[k], was[k - 1], was[k + 1], was[k - W - 1], was[k + W + 1]); }
-  for (let k = 0; k < N; k++) if (kind[k] === 'W' && !still(k) && openD[k] > 2 * wide[k] + SPARE) shut[k] = 1;
-  // (a few cells left over, or two kinds of water that only touch at a corner, go to the water one wades)
-  for (let again = true; again;) { again = false; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)], [e, f, g, h] = q.map((k) => shut[k]); if (e === g && f === h && e !== f) { for (const k of q) shut[k] = 0; again = true; } } }
-}
+// ---- a river one can wade ends where the open ground beside it does: `shut`, its water from there on
+const shut = shutWater({ row: W + 1, walk, water: kind.map((q) => q === 'W'), still, openD, bankD: away((k) => !wet[k]), rank: Array.from({ length: N }, (_, k) => rank(k)) });
 const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], N: ['drowned', 'old paving in the lake', 'weathered', true], Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], V: ['water-shut', 'the water nobody gets to', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], O: ['pit', 'the pit', 'hidden'], H: ['hollow', 'the floor of the hollow', 'meadow', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψωбгджзийклпфцчшщъыьэюя'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [laidOf(k), rank(k) - 0.5 * shut[k]]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
   if (!GLYPHS[seen.size]) throw new Error('more grounds than letters');
   seen.set(key, GLYPHS[seen.size]);
-  terraces.push({ id: `t-${slug}-${lv < 0 ? `m${-lv}` : lv}`, glyph: seen.get(key), name: `${what}, shelf ${lv}`, h: +(lv * STEP - ('WV'.includes(key[0]) ? DEEP : 0)).toFixed(2), mat, edge: 'open', ...(on ? {} : { walk: false }), ...('WPO'.includes(key[0]) ? { shots: 'over' } : key[0] === 'L' ? { shots: 'down' } : {}), ...('QPK'.includes(key[0]) ? { worked: true } : {}) });
+  terraces.push({ id: `t-${slug}-${lv < 0 ? `m${-lv}` : lv}`, glyph: seen.get(key), name: `${what}, shelf ${lv}`, h: +(lv * STEP - ('WV'.includes(key[0]) ? DEEP : 0)).toFixed(2), mat, edge: 'open', ...(on ? {} : { walk: false }), ...('WPO'.includes(key[0]) ? { shots: 'over' } : key[0] === 'V' ? { shut: true } : key[0] === 'L' ? { shots: 'down' } : {}), ...('QPK'.includes(key[0]) ? { worked: true } : {}) });
 }
 for (let j = 0; j <= H; j++) {
   let row = '';

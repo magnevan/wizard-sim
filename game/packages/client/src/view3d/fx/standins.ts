@@ -50,6 +50,7 @@ import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, hourK, type RGB } from './standins-batch';
 import { Blink } from './blink';
 import { Hedges, isHedge } from './hedge';
+import { hasPlace } from '../lost-places';
 import { Sigil, glyphProgress } from './sigil';
 import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
@@ -315,13 +316,13 @@ export class Standins {
 
   // ---- walls, waves, devices ----------------------------------------------------------------------------------------
   private walls(w: World, t: number, lights?: SpellLights | null): void {
-    const wl = w.walls, B = this.batch;
+    const wl = w.walls, B = this.batch, ownPlace = !w.piece && (!!w.post || hasPlace(w));
     for (let k = 0; k < MAX_WALLS; k++) {
       const ty = wl.type[k];
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
-      if (w.post && !w.piece && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (a guard post's walls and doors: view3d/post.ts)
+      if (ownPlace && ty === WALL.rock && wl.owner[k] === TERRAIN) continue; // (the walls and doors of a fight's own place: view3d/post.ts, places.ts)
       if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       if (pieceWall(w, k) || mineWall(w, k)) continue; // (a made room's, and what blocks a mine: view3d/set-piece.ts, mine.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)

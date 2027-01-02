@@ -20,11 +20,17 @@ topic: Enemies
 
 **The orders.** "Shut the road!", "Bows!" (as soon as you are tripped or cornered, else after a while, or when you stand and fight: both bands come out and shoot on one word), "Get clear!" (the fencers go indoors, powder near you is lit), "To me!" (you got to the captain), "All of you, now!" (two more fencers), and "Run!". One at a time, mostly 5 to 10 s each.
 
-**Measured** (the model, twelve fights each). A wizard who only flees, on foot, finds a rope at every way out and never gets away; from the same gang placed by chance, 11 of 12 get away within half a minute. One who shoots their way out is gone after about 35 s in most fights. Claudes without this project's notes name each role's job, and are 6 to 7 of 10 sure of the plan; for the game's present highwaymen it was 2 to 3.
+**Measured** (the model, twelve fights each). A wizard who only flees, on foot, finds a rope at every way out and never gets away; from the same gang placed by chance 12 of 12 do, within 15 s. One who shoots back gets out or beats them in 11 of 12, after 17 to 41 s. Before the rope caught Blink, Claudes without this project's notes named each role's job and were 6 to 7 of 10 sure of the plan; for the game's present highwaymen it was 2 to 3.
 
 **The trade-off.** It needs its own place, so highwaymen can't be dropped on any field as goblins can. And a wizard who camps in a corner never meets a rope.
 
-**Open: Blink.** One Blink through a gap goes over the rope: a wizard who does that is out in 5 to 11 s, 12 times of 12. No layout helps, since whoever sees the rope can Blink past it. Either getting away wins nothing, so there is a reason to stay, or a tight rope catches whoever Blinks over it. For the user to decide. In the model Blink stops at the bank and at the coach.
+**Blink and the rope.** One Blink went over the rope and out, 12 times of 12. The user (chat, 2027-01-02): "It feels too easy that you can just blink over a rope." ... "I think I'd lean towards a tight rope catching blink, but there should be some sort of solution possible. Maybe you can burn the rope, maybe you can place some spells around the corners where they're being held." So:
+- They pull it tight as soon as you are near enough to Blink through, and it trips whoever does. You can see it tight before you try. The two who hold it stay behind the bank's corners, out of a bolt's way.
+- Fire is thrown, over the bank too. On the rope it burns it through in 3.5 s; on a corner it kills who holds it there, if they stay in it. The one who is left can hold the rope alone, but takes longer to get it ready.
+- While a rope burns the fencers stand in that gap and the bows are called out. Some 11 s after it caught fire there is a new one.
+- Blink also stops at the bank and at the coach, and takes half a second before the next: two in a row went over a rope not yet pulled tight.
+
+Who only blinks now gets out 0 times of 12, who burns the rope 12 of 12 after about 13 s and with little health left. With fire, Blink and shooting back it is 12 of 12 in 10 to 12 s with most of it left, which is likely too easy still.
 
 **Still weak.** With half of them dead the plan is hard to see, and the captain's walking between shouts looks idle.
 

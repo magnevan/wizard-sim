@@ -67,7 +67,7 @@ export interface Skill {
   only?: readonly string[];
   /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
   ward?: string; aura?: string; weapon?: string; turret?: string;
-  /** Carries a guard of these runes ('SE') and holds it up whenever its hands are free or swinging and somebody near is in front of it, unless it is walking away. */
+  /** Carries a guard of these runes ('SE') and holds it up towards whoever is near whenever its hands are free or swinging, unless it is walking away. */
   shield?: string;
   /** Ticks between two bouts of blows; left out: as long as between spells. */
   swing?: number;
@@ -183,12 +183,12 @@ export class Mind {
       if (a.at >= 0) { const p = saw?.get(a.at); ax = (p ? p[0] : b.x[a.at]) - b.x[me]; ay = (p ? p[1] : b.y[a.at]) - b.y[me]; } else { ax = a.ox; ay = a.oy; }
       if (turn || long) { const c = Math.cos(turn), d = Math.sin(turn), m = 1 + long; [ax, ay] = [(ax * c - ay * d) * m, (ax * d + ay * c) * m]; }
     } else if (walks) { ax = mx / go * 5; ay = my / go * 5; } else { ax = s.cx; ay = s.cy; }
-    // behind its shield: with nothing else to do it faces whoever is nearest, and the shield goes up once it does
+    // behind its shield: with nothing else to do it holds the shield up and turns to whoever is nearest, unless it is walking away
     let front = -1;
     if (k.shield && w.seats.guard[me] && !guardDown(w, me) && !w.seats.queueLen[me] && (!a || a.name === 'blows')) {
       let d = 4; const at = (i: number): readonly number[] => saw?.get(i) ?? [b.x[i], b.y[i]];
       for (const i of foes) { const p = at(i), q = Math.hypot(p[0] - b.x[me], p[1] - b.y[me]) - b.r[i]; if (q < d) { d = q; front = i; } }
-      if (front >= 0) { const p = at(front), x = p[0] - b.x[me], y = p[1] - b.y[me], q = Math.hypot(x, y) || 1; if (!a && walks && mx * x + my * y < 0.7 * go * q) front = -1; else if (!a) { ax = x; ay = y; } if (front >= 0 && x * s.cx + y * s.cy < 0.6 * q * Math.hypot(s.cx, s.cy)) front = -1; }
+      if (front >= 0) { const p = at(front), x = p[0] - b.x[me], y = p[1] - b.y[me]; if (!a && walks && mx * x + my * y < 0) front = -1; else if (!a) { ax = x; ay = y; } }
     }
     const glide = k.hand > 1 ? 1 - 0.1 ** (1 / k.hand) : 1; s.cx += (ax - s.cx) * glide; s.cy += (ay - s.cy) * glide;
     if (a) {

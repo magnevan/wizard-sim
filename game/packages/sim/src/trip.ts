@@ -34,6 +34,7 @@ import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, haulGon
 import { elementOf, giveElement, type OwnCasts } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
+import { canAct } from './cast';
 import { EL, elementName, N_EL } from './elements';
 import { len } from './geom';
 import { carterLight } from './carter-state';
@@ -46,7 +47,7 @@ import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, ROUTE as WAY, route, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
-import { taleEnded, taleOf, wayTo as wayTo8, type FolkLine } from './folk';
+import { nearest, taleEnded, taleOf, wayTo as wayTo8, type FolkLine } from './folk';
 import { yokeHolds } from './furrow-yard';
 import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, offLoad, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
@@ -72,7 +73,7 @@ import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { crowdBody } from './bystanders';
 import { withVillagers } from './villagers';
-import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, STOP_PHASE, STOP_SLOTS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop, type WardedRound } from './trip-stops';
+import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, STOP_PHASE, STOP_MET, STOP_SLOTS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop, type WardedRound } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
 import { GOT, newItems } from './worn';
 
@@ -144,8 +145,8 @@ export const TRIP = {
 } as const;
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town'), OLDSTONES = STOPS.findIndex((s) => s.id === 'oldstones'), FORT = STOPS.findIndex((s) => s.id === 'fort'), MINE = STOPS.findIndex((s) => s.id === 'mine'), PIT = STOPS.findIndex((s) => s.id === 'pit'), DROWNED = STOPS.findIndex((s) => s.id === 'lake'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). At a warded one's stop (Stop.warded) `came` is the round he is at, `next` ticks he has been open, or has had nobody near, and `kept` sixteenths of the health he has that nothing but an opening takes. `hard` is 1 once somebody fell, or got under TRIP.easy, in this try. */
-const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11, kept: 12, hard: 13 } as const;
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). At a warded one's stop (Stop.warded) `came` is the round he is at, `next` ticks he has been open, or has had nobody near, and `kept` sixteenths of the health he has that nothing but an opening takes. At every other stop `kept` is ticks since the fight began, and once it is won ticks since that, for what is said then (stop-words.ts) and for how long the last of them has run; at the stop of the villager carried off `next` is ticks of the fight since they got away with him. `hard` is 1 once somebody fell, or got under TRIP.easy, in this try. */
+const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: STOP_MET, came: 8, next: 9, fell: 10, late: 11, kept: 12, hard: 13 } as const;
 const SLOTS = STOP_SLOTS;
 /** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
 export const RAN = { no: 0, off: 1, there: 2 } as const;
@@ -672,13 +673,16 @@ function hisRun(w: World): void {
   runFrom(w, by, at, PACKS.his);
   if (camp) runFrom(w, all.filter((j) => !by.includes(j)), camp, PACKS.camps);
 }
+/** Would more of stop k come as long as the last one there stands: those a runner can still fetch, or a crew that has yet to hear the one it follows? */
+const wouldCome = (w: World, k: number): boolean => toFetch(w, k).length > 0 || stopOf(w, k).crews.some((c, n) => arrival(c) === 2 && !!c.follows?.heard && !(w.trip!.stops[slot(k, SS.up)] & (1 << n)) && left(w, k, c.follows.crew) > 0);
 /** Is the last of stop k, whose fight is won by that, one who runs? Then he is no part of it any more. (Where a story has its own end for them, or a name for him, it is left to that.) */
 function lastRuns(w: World, k: number): boolean {
   const b = w.bodies;
-  if (k >= STOPS.length || !STOP_WORDS[STOPS[k].id]?.ends || k === GATED || packing(w, k) || left(w, k) !== 1 || moreCome(w, k) || chairAt(w, k) || bellKeeps(w, k)) return false;
+  if (k >= STOPS.length || !STOP_WORDS[STOPS[k].id]?.ends || k === GATED || packing(w, k) || left(w, k) !== 1 || moreCome(w, k) || wouldCome(w, k) || chairAt(w, k) || bellKeeps(w, k)) return false;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (w.trip!.stop[i] !== k + 1 || b.kind[i] !== KIND.enemy || !alive(w, i) || !LAST_RUNS.includes(b.arch[i])) continue;
     if ((w.sun && b.arch[i] === ARCH.cultist) || w.trip!.place[i] === stopOf(w, k).leads?.n || b.ai[i] === AI.grab || b.ai[i] === AI.dash) return false;
+    if (running(w, i) || !canAct(w, i) || b.root[i] || wizardNear(w, b.x[i], b.y[i]) > STOP_SAYS.d) return false; // (he shouts and runs where somebody hears and sees it)
     w.trip!.stop[i] = GOES + k;
     return true;
   }
@@ -686,15 +690,36 @@ function lastRuns(w: World, k: number): boolean {
 }
 /** Is body i the last of a beaten stop, on his way off? */
 export const goesOff = (w: World, i: number): boolean => !!w.trip && w.trip.stop[i] >= GOES && w.trip.stop[i] < GOES + ALL && w.bodies.kind[i] === KIND.enemy;
+/** The last of a stop on his way off: s after which he is gone as soon as he is on nobody's screen; the s over which he gets up to `most` times as fast, so that he doesn't have somebody at his heels for long; u that he looks for a place to run to; and how much a way straight from the nearest wizard is worth, u. */
+const GOING = { gone: 12, rises: 18, most: 1.7, from: 25, to: 110, away: 45 } as const;
 /** Scratch: who goes off this tick. */
 const GO: number[] = [];
+/** Where body i runs: a place by the road some way on from where he is, away from the nearest wizard, so he never comes to the end of it. */
+function goesTo(w: World, i: number): Spot {
+  const b = w.bodies, [s] = nearest(w, b.x[i], b.y[i]), dx = s < 0 ? 0 : b.x[i] - b.x[s], dy = s < 0 ? 0 : b.y[i] - b.y[s], l = len(dx, dy) || 1;
+  let to: Spot = midOf(w, w.trip!.stop[i] - GOES)!, best = -Infinity;
+  for (const m of run(w, 'way')) {
+    const x = m.x - b.x[i], y = m.y - b.y[i], d = len(x, y);
+    if (d < GOING.from || d > GOING.to) continue;
+    const e = wizardNear(w, m.x, m.y) - d * 0.3 + GOING.away * ((x * dx + y * dy) / (d * l));
+    if (e > best) { best = e; to = m; }
+  }
+  return to;
+}
 function tickGoing(w: World): void {
   const st = w.trip!.stops;
-  for (let k = 0; k < STOPS.length; k++) if (st[slot(k, SS.phase)] === STOP_PHASE.won && st[slot(k, SS.met)] && !STOPS[k].warded && st[slot(k, SS.kept)] && st[slot(k, SS.kept)] <= T(STOP_SAYS.after[1])) st[slot(k, SS.kept)]++;
+  const b = w.bodies;
   for (let k = 0; k < STOPS.length; k++) {
+    const p = slot(k, SS.kept);
+    if (st[slot(k, SS.phase)] !== STOP_PHASE.won || !st[slot(k, SS.met)] || STOPS[k].warded || !st[p]) continue;
     GO.length = 0;
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === GOES + k && w.bodies.kind[i] === KIND.enemy && alive(w, i)) GO.push(i);
-    if (GO.length) runFrom(w, GO, midOf(w, k)!);
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === GOES + k && b.kind[i] === KIND.enemy && alive(w, i)) GO.push(i);
+    if (st[p] <= T(STOP_SAYS.after[1]) || GO.length) st[p]++;
+    if (!GO.length) continue;
+    const [i] = GO;
+    runFrom(w, GO, midOf(w, k)!, PACKS.group, w.dir.order[PACKS.group] !== ORDER.flee || w.clock[0] % T(1) === 0 ? goesTo(w, i) : midOf(w, k)!);
+    b.speedMult[i] *= 1 + (GOING.most - 1) * Math.min(1, st[p] / T(GOING.rises));
+    if (st[p] > T(GOING.gone) && !onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
   }
 }
 /** What is said as a stop begins, as the last of them runs, and after that by whoever the party stood by there (stop-words.ts). */

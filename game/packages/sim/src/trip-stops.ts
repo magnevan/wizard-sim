@@ -13,6 +13,8 @@ import type { MomentName } from './moment';
 
 /** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 14;
+/** The slot that is 1 once the stop has been fought. */
+export const STOP_MET = 7;
 /** What wakes a crew: a wizard this near one of them, or one of them hurt. */
 export interface Crew {
   readonly sees: number;

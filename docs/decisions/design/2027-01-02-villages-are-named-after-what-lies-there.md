@@ -14,7 +14,7 @@ topic: World, map and story
 
 **Why.** The user on signs that said "the west village": "sounds a little silly".
 
-**Trade-offs.** The same name can turn up on two lands: there are about seventy, and lands without end. The map no longer writes the word "village"; the houses drawn there say it. A name added to the lists, or a land dealt again, can rename a village people know, so add names seldom.
+**Trade-offs.** The same name can turn up on two lands: there are about eighty, and lands without end. The map no longer writes the word "village"; the houses drawn there say it. A name added to the lists, or a land dealt again, can rename a village people know, so add names seldom.
 
 **Left alone.** The town of shades, and the village on the floor of the lake: stories have them as the town and the village.
 

@@ -26,8 +26,11 @@ class Plain(Body):
     def hang(self, cloth, *_):
         self.chain, self.cloth, self.mixed = {}, cloth > 0, 0; self.W = self.W[:, :len(self.names)]; P = self.P
         hat = P[:, 1] > self.bind['Head'][0][1] + 0.16; self.W[hat] = 0; self.W[hat, self.names.index('Head')] = 1
-        if self.stiff:      # (the captain's lanterns stand on his shoulders, and don't bend with his neck; his brim is between them)
-            lamp = (P[:, 1] > self.stiff) & (np.abs(P[:, 0]) > 0.19) & (np.abs(P[:, 0]) < 0.42) & (P[:, 1] < 1.36) & ~((P[:, 1] > 1.25) & (np.abs(P[:, 0]) < 0.255)); self.W[lamp] = 0; self.W[lamp, self.names.index('Spine')] = 1
+        if self.stiff:      # (the captain's lanterns and the cape right under them go with his chest: not with his neck, nor with an arm)
+            spine = self.names.index('Spine')
+            for side in (-1, 1):
+                off = np.hypot(P[:, 0] - side * 0.268, P[:, 2] - 0.163); k = np.where(P[:, 1] > self.stiff, (off < 0.15) * 1.0, np.clip((0.26 - off) / 0.1, 0, 1)) * (P[:, 1] < np.where(off < 0.08, 1.4, 1.312)) * (P[:, 1] > 0.85)
+                self.W *= (1 - k)[:, None]; self.W[:, spine] += k
 
 
 DOWN, FORE, UP = (0, -90), (0, 0), (0, 90)
@@ -55,17 +58,17 @@ class Man:
         def own(s): k = {**base, 'back': (base['back'][0] - 7 * s, base['back'][1] + lean, 2 * s), 'head': (0, base['head'][1], 0)}; k['r'] = np.array(base['r']) + [0, dip * abs(s), -swing * s + 0.1 * (lean > 8)]; k['l'] = np.array(base['l']) + [0, dip * abs(s), swing * s + 0.1 * (lean > 8)]; return k
         self.d.twist = {}; self.rig.add(name, gait(self.d, of, own)); self.names.append(name)
 
-    def falls(self, base):
-        """Off both feet and flat on the back."""
+    def falls(self, base, up=0.0):
+        """Off both feet and flat on the back. `up`: how much higher he lies for what he wears, m."""
         h = self.hips
         self.keyed('fall', base, [(0.14, dict(hips=(0, 0.03, -0.1), hturn=(0, -18, 0), back=(4, -26, 0), head=(0, -6, 0), **self.both(0.3, -0.05, 0.1))),
                                   (0.34, dict(hips=(0, -h * 0.45, -0.3), hturn=(0, -60, 0), back=(6, -62, 0), head=(0, -38, 0), lf=(0.03, 0.16, 0.02, 8, -50), rf=(-0.03, 0.24, 0.08, -8, -60), **self.both(0.34, 0.0, 0.05))),
-                                  (0.5, dict(hips=(0, 0.17 - h, -0.42), hturn=(0, -86, 0), back=(6, -88, 0), head=(0, -80, 0), lf=(0.08, 0.1, 0.02, 14, -82), rf=(-0.06, 0.2, 0.04, -14, -82), r=(-0.5, 0.14, -0.85), l=(0.5, 0.14, -0.8), blade=(180, 0), cut=(-90, 0), lthumb=(180, 0), lhand=(90, 0), rp=(-1, 0.1, 0), lp=(1, 0.1, 0))),
-                                  (0.62, dict(hips=(0, 0.2 - h, -0.44), lf=(0.08, 0.06, 0.04, 14, -84), rf=(-0.06, 0.1, 0.05, -14, -84))), (0.75, dict(hips=(0, 0.17 - h, -0.44), lf=(0.08, 0.02, 0.05, 14, -84), rf=(-0.06, 0.02, 0.05, -14, -84))), (1.0, {})])
+                                  (0.5, dict(hips=(0, 0.17 + up - h, -0.42), hturn=(0, -86, 0), back=(6, -88, 0), head=(0, -80, 0), lf=(0.08, 0.1, 0.02, 14, -82), rf=(-0.06, 0.2, 0.04, -14, -82), r=(-0.5, 0.14, -0.85), l=(0.5, 0.14, -0.8), blade=(180, 0), cut=(-90, 0), lthumb=(180, 0), lhand=(90, 0), rp=(-1, 0.1, 0), lp=(1, 0.1, 0))),
+                                  (0.62, dict(hips=(0, 0.2 + up - h, -0.44), lf=(0.08, 0.06, 0.04, 14, -84), rf=(-0.06, 0.1, 0.05, -14, -84))), (0.75, dict(hips=(0, 0.17 + up - h, -0.44), lf=(0.08, 0.05, 0.05, 14, -84), rf=(-0.06, 0.05, 0.05, -14, -84))), (1.0, {})])
 
     def rises(self, base, deep=0.42, up=0.0):
         """From there back onto the feet, at the times the game's get-up has (client live-pose.ts RISE): up off the back by 0.45 s, in a crouch at 0.8, standing at 1.35."""
-        h = self.hips; lies = {**base, **dict(hips=(0, 0.17 - h, -0.44), hturn=(0, -86, 0), back=(6, -88, 0), head=(0, -80, 0), lf=(0.08, 0.02, 0.05, 14, -84), rf=(-0.06, 0.02, 0.05, -14, -84), r=(-0.5, 0.14, -0.85), l=(0.5, 0.14, -0.8), blade=(180, 0), cut=(-90, 0), lthumb=(180, 0), lhand=(90, 0), rp=(-1, 0.1, 0), lp=(1, 0.1, 0))}
+        h = self.hips; lies = {**base, **dict(hips=(0, 0.17 + up - h, -0.44), hturn=(0, -86, 0), back=(6, -88, 0), head=(0, -80, 0), lf=(0.08, 0.02, 0.05, 14, -84), rf=(-0.06, 0.02, 0.05, -14, -84), r=(-0.5, 0.14, -0.85), l=(0.5, 0.14, -0.8), blade=(180, 0), cut=(-90, 0), lthumb=(180, 0), lhand=(90, 0), rp=(-1, 0.1, 0), lp=(1, 0.1, 0))}
         self.add('rise', self.d.move([(0, {}), (0.12, {}), (0.45, dict(hips=(0, 0.2 + up - h, -0.4), hturn=(0, -40, 0), back=(10, 6, 0), head=(0, 10, 0), lf=(0.06, 0, 0.0, 14, -10), rf=(-0.05, 0.05, -0.05, -14, -30), r=(-0.42, 0.2, -0.45), l=(0.34, 0.42, 0.1))),
                                       (0.8, dict(hips=(0, -h * deep, -0.1), hturn=(0, 10, 0), back=(8, 40, 0), head=(0, 16, 0), lf=(0.05, 0, 0.1, 10, 0), rf=(-0.05, 0.03, -0.18, -12, 32), knees=(0.1, 0.1), r=(-0.34, 0.5, 0.25), l=(0.3, 0.55, 0.28), blade=base['blade'], cut=base['cut'], lthumb=base['lthumb'], lhand=base['lhand'], rp=base['rp'], lp=base['lp'])), (1.35, base), (1.85, {})], base=lies))
 
@@ -75,10 +78,11 @@ breath = lambda man, arms=0.012: lambda s, c: {'hips': (0.01 * s, -0.006 * c, 0)
 
 
 def points(man, base):
-    """The left hand at the mouth, the right arm thrown out ahead: over there. Held, and back."""
-    shout = dict(**man.right(0.02, 0.1, 0.43, (90, 10), FORE, (0.6, -0.4, 0)), **man.left(-0.14, 0.2, 0.24, (-70, 60), (-90, -20), (1, -0.5, 0)))
-    man.keyed('call', base, [(0.14, dict(back=(-20, -4, 0), **man.right(0.16, 0.12, -0.08, (40, 60), (-40, 30)))), (0.3, dict(shout, back=(14, 9, 0), head=(0, -6, 0), hips=(0, -0.03, 0.05), rf=(-0.02, 0, 0.1, -6, 0), lf=(0.02, 0, -0.1, 14, 0))),
-                             (0.42, dict(back=(9, 6, 0), head=(0, -9, 0))), (0.72, dict(back=(11, 7, 0))), (1.0, None)])
+    """The right arm straight up, for all of them to see, then thrown down ahead: over there. The left hand beside the mouth. Held, and back."""
+    mouth = man.left(0.02, 0.1, 0.27, (-60, 60), (-100, -20), (1, -0.5, 0)); up = man.right(0.2, 0.44, 0.06, (180, 10), UP, (1, 0, 0))
+    man.keyed('call', base, [(0.1, dict(back=(-10, 4, 0), hips=(0, -0.07, 0), **man.right(0.24, 0.0, 0.1, (40, 60), (-40, 30)))), (0.24, dict(back=(-14, -10, 0), head=(0, -12, 0), hips=(0, 0.01, -0.03), **up, **mouth)),
+                             (0.34, dict(back=(-4, -8, 0), **man.right(0.12, 0.45, 0.08, (180, 10), UP, (1, 0, 0)))), (0.44, dict(back=(-16, -10, 0), **up)),
+                             (0.6, dict(back=(18, 9, 0), head=(0, -6, 0), hips=(0, -0.03, 0.06), rf=(-0.02, 0, 0.12, -6, 0), lf=(0.02, 0, -0.1, 14, 0), **man.right(0.16, 0.12, 0.62, FORE, DOWN, (0.8, -0.4, 0)))), (0.72, dict(back=(20, 11, 0))), (1.0, None)])
 
 
 def roper(m):
@@ -130,7 +134,7 @@ def captain(m):
     # a breath, and out: chest up, one hand at the whistle, the other arm straight up for all of them to see
     at = m.left(-0.27, 0.13, 0.33, (-60, 50), (-100, -10), (1, -0.5, 0.1))
     m.keyed('whistle', sure, [(0.3, dict(back=(0, -14, 0), head=(0, -8, 0), hips=(0, 0.01, -0.03), **at, **m.right(0.22, -0.02, 0.1, (0, 60), (-90, 0)))), (0.6, dict(back=(0, -20, 0), head=(0, -14, 0))), (0.8, dict(back=(0, 7, 0), head=(0, 2, 0), hips=(0, -0.05, 0.05), **m.right(0.06, 0.42, 0.06, (180, 10), UP, (1, 0, 0)))), (1.3, dict(back=(0, 5, 0))), (1.6, None)])
-    points(m, sure); m.falls(sure); m.rises(sure, 0.16, 0.16)
+    points(m, sure); m.falls(sure, 0.25); m.rises(sure, 0.16, 0.16)
 
 
 WHO = {'roper': (roper, None), 'doorwoman': (doorwoman, None), 'fencer': (fencer, None), 'captain': (captain, 1.03)}

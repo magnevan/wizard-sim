@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, createWorld, doorOf, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, restore, snapshot, step, type World } from '../src/index';
+import { AI, ARCH, EV, GANG, GANGS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, PLAN, T, challengeNow, createWorld, doorOf, flees, gangLine, gangNow, hashWorld, loadRoom, planOf, restore, snapshot, step, type World } from '../src/index';
+import { damageWall } from '../src/walls';
 import { NOW, SAID } from '../src/plans';
 
 // The highwaymen (src/gang.ts) and how a band keeps to one plan (src/plans.ts).
@@ -58,7 +59,7 @@ describe('the gang\'s plans', () => {
   });
 
   it('can fail, which is said aloud and leaves them at a loss', () => {
-    const w = fight('the-captains-whistle'); let failed = 0, lost = 0;
+    const w = fight('behind-the-coach-door'); let failed = 0, lost = 0;
     for (let k = 1; k < T(40); k++) {
       if (k % T(6) === 0) for (const i of all(w, ARCH.roper)) w.bodies.down[i] = T(0.7);
       step(w, still);
@@ -90,6 +91,7 @@ describe('the gang', () => {
     expect(left.length).toBeGreaterThan(4);
     expect(left.filter((i) => !flees(w, i))).toEqual([]);
     until(w, 17, () => false);
+    expect(challengeNow(w)?.over).toBe('won'); // (the group that was still to come stayed away)
     expect(left.filter((i) => w.bodies.kind[i] === KIND.enemy && flees(w, i))).toEqual([]);
   });
 
@@ -104,14 +106,62 @@ describe('the gang', () => {
     expect(taut()).toEqual([]);
   });
 
-  it('has one door for the woman who carries it, and no other when that is broken', () => {
+  it('floors a runner on its rope and holds a walker, and lets a Blink past', () => {
+    const over = (pace: number): [down: number, root: number, caught: boolean] => { // (the rope is put before him, and he is moved over it)
+      const w = fight('rope-across-the-road'), b = w.bodies, g = w.gang!, [i, j] = all(w, ARCH.roper);
+      until(w, 1, () => false); // (they have found each other)
+      for (const q of all(w, ARCH.crossbow)) b.hp[q] = 0;
+      b.x[i] = b.x[0] - 2; b.x[j] = b.x[0] + 2; b.y[i] = b.y[j] = b.y[0] + 0.05;
+      for (const q of [i, j, 0]) { g.lx[q] = b.x[q]; g.ly[q] = b.y[q]; }
+      g.now[NOW.plan] = PLAN.rope; g.now[NOW.told] = 1; g.now[NOW.t] = 0; g.heard[i] = g.heard[j] = 0; g.does[i] = g.does[j] = GANGS.taut; g.t[i] = g.t[j] = 0;
+      b.y[0] += pace / 60; // (as far as he comes in a tick)
+      step(w, still);
+      return [b.down[0], b.root[0], w.events.some((e) => e.ev === EV.ropeTrips)];
+    };
+    const [runDown, , ran] = over(11), [walkDown, walkRoot, walked] = over(5.5), [, , blinked] = over(240);
+    expect([ran, walked, blinked]).toEqual([true, true, false]);
+    expect(runDown).toBeGreaterThan(T(0.4));
+    expect(walkDown).toBe(0); expect(walkRoot).toBeGreaterThan(T(0.1));
+  });
+
+  it('has one door for the woman who carries it, which blows break, and she has no other', () => {
     const w = fight('behind-the-coach-door');
     step(w, still);
     const [she] = all(w, ARCH.doorwoman), k = doorOf(w, she);
     expect(k).toBeGreaterThanOrEqual(0);
-    w.walls.type[k] = 0;
+    damageWall(w, k, GANG.door.hp / 2);
+    expect(doorOf(w, she)).toBe(k);
+    w.events.length = 0;
+    damageWall(w, k, GANG.door.hp);
+    expect(doorOf(w, she)).toBe(-1);
+    expect(w.events.some((e) => e.ev === EV.coachDoor && e.amount === 2)).toBe(true);
     until(w, 6, () => false);
     expect(doorOf(w, she)).toBe(-1);
+  });
+
+  it('never moves a door that stands by itself', () => {
+    const w = fight('behind-the-coach-door'), moved: string[] = []; let was: number[] = [], stood = 0;
+    until(w, 50, () => false, () => {
+      const at: number[] = [];
+      for (const i of all(w, ARCH.doorwoman)) { const k = doorOf(w, i); if (k >= 0 && gangNow(w, i)?.does === GANGS.down) at.push(i, w.walls.x1[k], w.walls.y1[k]); }
+      for (let q = 0; q < at.length; q += 3) { stood++; const o = was.indexOf(at[q]); if (o >= 0 && o % 3 === 0 && (was[o + 1] !== at[q + 1] || was[o + 2] !== at[q + 2])) moved.push(`${w.clock[0]}`); }
+      // (one that stood goes up by being lifted, or falls: never straight into her hands)
+      for (let q = 0; q < was.length; q += 3) { const i = was[q], d = gangNow(w, i)?.does; if (doorOf(w, i) >= 0 && d !== GANGS.down && d !== GANGS.lifts) moved.push(`${w.clock[0]} at ${d}`); }
+      was = at;
+    });
+    expect(stood).toBeGreaterThan(100);
+    expect(moved).toEqual([]);
+  });
+
+  it('lets its crossbows go together, after the word', () => {
+    const w = fight('behind-the-coach-door'), early: number[] = []; let shared = 0;
+    until(w, 45, () => false, () => {
+      if (now(w, 'plan') !== PLAN.aim || now(w, 'mark')) return;
+      shared++;
+      for (const i of all(w, ARCH.crossbow)) if (w.bodies.ai[i] === AI.windup && w.bodies.aiT[i] <= 1 && (!now(w, 'told') || planOf(w, i) === PLAN.aim)) early.push(w.clock[0]);
+    });
+    expect(shared).toBeGreaterThan(0);
+    expect(early).toEqual([]);
   });
 
   it('goes on the same from a copy taken in the middle of it', () => {

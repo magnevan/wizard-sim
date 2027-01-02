@@ -915,21 +915,21 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     if (w.trip || w.oath || hasTwist(w, 'bones') || this.deadRise) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
     if (this.kit.ready) this.stories.afterStep(w);
-    prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
+    prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); prof.end();
     this.arms?.afterStep(w);
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { if (this.still.standing) return; this.smooth.replayed(w, this.prevX, this.prevY); this.bodies.replayStep(w); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.gang?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
     this.smooth.after(w, performance.now());
     this.spells.rewind(w);
     this.torchbearers?.rewind(w.clock[0]);
-    this.magic?.rewind(w);
+    this.magic?.rewind(w); this.gang?.rewind(w.clock[0]);
     this.sound?.postRewind(w);
   }
 

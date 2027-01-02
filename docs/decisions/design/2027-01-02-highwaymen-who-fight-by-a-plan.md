@@ -21,14 +21,14 @@ Believable here means that you can see it happen. A group whose every member sim
 | Roper | Works in twos, with a rope across your way. At a walk you stumble on it, at a run you fall. Hurt, stun or floor either and it drops; a Blink goes past it |
 | Door woman | Carries a coach's door and covers a crossbowman with it, or walks at you with the others behind her. It breaks, by Fire soonest |
 | Fencer | Steps aside from a shot or beam that comes straight at him, and lunges. After either he is open for a while |
-| Captain | Calls the plans, and whistles. When he falls the others run, and those still on their way stay away |
+| Captain | Calls the plans, and whistles. When he falls the others run, and in a fight with highwaymen only, the groups still to come stay away |
 
 **The plans.**
 
 - **The rope:** the crossbows and fencers come from one side, and drive you to where two ropers wait on the other.
 - **The door:** she walks at you with the crossbows behind her, and once she is near they step out and shoot together.
 - **All together:** the crossbows hold their shots until all are ready. Only the captain calls it, or it comes of the door.
-- **The whistle:** they all come at once for a few seconds. Only the captain has one.
+- **The whistle:** they all come at once for a few seconds, and the crossbows shoot without a wait. Only the captain has one.
 - **Get in there:** you are floored or held, and whoever is near goes for you. Nobody has to stand and point for this one.
 
 **What you can do about it.** Floor, stun or freeze the one who calls before the word is out, and there is no plan. Break what it needs (a roper, the door) and it fails: they stand at a loss for a moment, and the next isn't the same again. Beat the captain and it is over.

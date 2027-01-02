@@ -236,7 +236,7 @@ export class Stage implements Watched {
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
     this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset(); this.near.jumped(w);
-    this.magic?.rewind(w); this.shades?.startOver(); this.lamps?.startOver();
+    this.magic?.rewind(w); this.gang?.rewind(w.clock[0]); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
   }
@@ -269,6 +269,7 @@ export class Stage implements Watched {
     if (hasTwist(w, 'bones') || this.risen) (this.risen ??= new DeadRise(this.spells.stage.scene, () => {})).afterStep(w);
     this.bodies.afterStep(w);
     if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w);
+    if (w.gang) (this.gang ??= new GangView(this.scene)).afterStep(w);
     this.spells.afterStep(w);
     this.core.noteStep(w);
     for (const e of w.events) {

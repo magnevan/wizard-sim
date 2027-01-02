@@ -5,7 +5,7 @@
  *   ROPE     the crossbows and the fencers come from one side, and drive you to where two ropers lie in wait with their rope on the other
  *   DOOR     the woman with the coach's door walks at you, the crossbows behind it, and once she is near they step out and shoot together
  *   AIM      the crossbows hold their shots until all of them are ready, and shoot at once. Only the captain calls it, or it comes of DOOR
- *   WHISTLE  they all come at once for a few seconds. Only the captain has a whistle
+ *   WHISTLE  they all come at once for a few seconds, and the crossbows shoot without a wait. Only the captain has a whistle
  *   RUSH     you are floored or held: whoever is near goes for you, at once
  *
  *   CROSSBOWS  stand all round you, as far from each other as they can be, so no one wall stops them all.
@@ -66,7 +66,7 @@ export const GANG = {
   plans: { calls: 0.7, whistles: 0.8, pace: 1.3, gap: { led: [1, 2.5], not: [2.5, 4] }, first: { any: 1.4, whistle: 8 }, hears: { led: 22, not: 14 }, fists: 5 },
   /** How wide the crossbows stand when they drive you, turns, how near the door comes, u, and at what pace, u/s. */
   drive: { wide: 0.3, near: 5.5, pace: 3.4 },
-  /** They run: × their own run, until so far from every wizard, u, or for so many s; and the share of those who came at which a gang with no captain gives up. */
+  /** They run: × their own run, until so far from every wizard, u, or for so many s; and the share of the most who were up at once at which a gang with no captain gives up. */
   flee: { pace: 1.1, gone: 24, secs: 8, few: 0.2 },
   /** s they look about them when a plan has failed. */
   looks: 0.6,
@@ -81,7 +81,7 @@ export const PLAN = { none: 0, rope: 1, door: 2, aim: 3, whistle: 4, rush: 5 } a
 
 /** Per body. `does`: GANGS; `t`: ticks of it; `with`: a roper's other; `rest`: ticks until it may again; `x`, `y`: the way of a step or a sweep; `lx`, `ly`: where it stood last tick. `st`: see ST. */
 export interface Gang extends Crew { does: Uint8Array; t: Int32Array; with: Int16Array; rest: Int32Array; x: Float64Array; y: Float64Array; lx: Float64Array; ly: Float64Array; /** Where a roper goes. */ toX: Float64Array; toY: Float64Array; st: Int32Array; /** Ticks since a rope caught each seat. */ caught: Int32Array; heard: Int32Array; again: Int32Array; now: Int32Array }
-/** `beat`: their captain has fallen; `led`: a captain has been seen; `most`: how many have come; `all`: nobody else will. */
+/** `beat`: their captain has fallen; `led`: a captain has been seen; `most`: the most who were up at one time; `all`: nobody else will. */
 const ST = { beat: 0, led: 1, most: 2, all: 3 } as const;
 export const newGang = (): Gang => ({
   does: new Uint8Array(MAX_BODIES), t: new Int32Array(MAX_BODIES), with: new Int16Array(MAX_BODIES).fill(-1), rest: new Int32Array(MAX_BODIES),
@@ -321,7 +321,7 @@ function ropes(w: World, strike: Strike): void {
     }
     if (g.does[i] !== GANGS.taut) continue;
     const sweeping = g.x[i] !== 0 || g.y[i] !== 0, along = (b.x[t] - mx) * g.x[i] + (b.y[t] - my) * g.y[i];
-    if (sweeping ? along < -R.past || g.t[i] > T(3) : g.t[i] > T(R.waits) && !comesOver(w, i, j, t, R.waits + 1)) letLie(w, i, 0.3);
+    if (sweeping ? along < -R.past || g.t[i] > T(3) : g.t[i] > T(R.waits) && !(walks(w, t) && comesOver(w, i, j, t, R.waits + 1))) letLie(w, i, 0.3);
   }
 }
 
@@ -331,13 +331,14 @@ function setDoor(w: World, k: number, x: number, y: number, face: number): void 
   const wl = w.walls, dx = cosTurns(face) * GANG.door.half, dy = sinTurns(face) * GANG.door.half;
   wl.x1[k] = x - dy; wl.y1[k] = y + dx; wl.x2[k] = x + dy; wl.y2[k] = y - dx;
 }
-/** The door goes up before her, where there is a wall slot for it. */
-function takeDoor(w: World, i: number): void {
+/** The door goes up before her; false: no wall slot is free for it. */
+function takeDoor(w: World, i: number): boolean {
   const wl = w.walls, b = w.bodies, k = wl.type.findIndex((type, n) => !type && !(wl.charge[n] > 0));
-  if (k < 0) return;
+  if (k < 0) return false;
   wl.type[k] = WALL.barrier; wl.owner[k] = i; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1); wl.hp[k] = wl.maxHp[k] = GANG.door.hp;
   wl.els.fill(0, k * N_EL, (k + 1) * N_EL); wl.els[k * N_EL + EL.shield - 1] = 1;
   setDoor(w, k, b.x[i] + cosTurns(b.face[i]) * GANG.door.ahead, b.y[i] + sinTurns(b.face[i]) * GANG.door.ahead, b.face[i]);
+  return true;
 }
 /** Door k falls flat: nobody holds it up any more, or it is broken. */
 export function dropDoor(w: World, k: number, broken = false): void {
@@ -368,6 +369,7 @@ function behindDoor(w: World, k: number): number {
 function carries(w: World, i: number, turn: Turn, walk: Walk): boolean {
   const g = w.gang!, b = w.bodies, D = GANG.door, k = doorOf(w, i), [t, d] = quarry(w, i), plan = planOf(w, i);
   if (k < 0 || t < 0) { g.does[i] = GANGS.no; return false; }
+  if (plan === PLAN.whistle && (g.does[i] === GANGS.no || g.does[i] === GANGS.down)) return false; // she comes like everybody, and a door that stands is left standing
   const wl = w.walls, x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2, to = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]), a = ARCHETYPES[b.arch[i]];
   if (g.does[i] === GANGS.down) {
     const ward = behindDoor(w, k), hx = b.x[t] - x, hy = b.y[t] - y, face = atan2Turns(wl.x2[k] - wl.x1[k], wl.y1[k] - wl.y2[k]);
@@ -536,7 +538,7 @@ const PLANS: readonly (Plan | null)[] = [null,
   { // DOOR
     calls: P.calls, lasts: 8, again: 9, hears: P.hears.led,
     worth: (w, t) => (shielded(w, t) >= 0 && ready(w, ARCH.crossbow, t) >= 2 ? 2.8 : 0),
-    caller: (w, t) => { const c = captainOf(w); return c >= 0 ? voice(w, t) : shielded(w, t); },
+    caller: (w, t) => { const i = shielded(w, t); return captainOf(w) < 0 && i >= 0 && freeTo(w, i) ? i : voice(w, t); }, // (not she, while the door stands: she has to take it up first)
     goes: (w, t, s) => {
       if (held(w, t)) return PLAN.rush;
       const i = walker(w), b = w.bodies;
@@ -575,8 +577,8 @@ function aims(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isA(w, i, ARCH.crossbow) && planOf(w, i) === PLAN.aim && able(w, i) && b.ai[i] !== AI.approach) return true;
   return false;
 }
-/** Does crossbowman i keep his shot, since they shoot together? */
-export const holdsShot = (w: World, i: number): boolean => { const p = planOf(w, i); return w.bodies.arch[i] === ARCH.crossbow && ((p === PLAN.aim && !w.gang!.now[NOW.mark]) || p === PLAN.door); };
+/** Does crossbowman i keep his shot, since they shoot together? From the call on, so that nobody lets go between the door and the word. */
+export const holdsShot = (w: World, i: number): boolean => { const p = planOf(w, i), n = w.gang!.now; return w.bodies.arch[i] === ARCH.crossbow && (p === PLAN.door || (n[NOW.plan] === PLAN.aim && !n[NOW.mark] && (!n[NOW.told] || w.gang!.heard[i] >= 0))); };
 
 const BAND = (w: World): Band => ({
   crew: w.gang!, plans: PLANS, ours, able,
@@ -628,7 +630,7 @@ export function tickGang(w: World, strike: Strike): void {
   ropes(w, strike);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (isA(w, i, ARCH.doorwoman) && !flees(w, i)) {
-      if (doorOf(w, i) < 0 && g.rest[i] === 0) { takeDoor(w, i); g.rest[i] = -1; } // (she has one, and no other after it)
+      if (doorOf(w, i) < 0 && g.rest[i] === 0 && takeDoor(w, i)) g.rest[i] = -1; // (she has one, and no other after it)
       holdDoor(w, i);
     }
     if (!able(w, i) && g.does[i]) { // floored, stunned or frozen: whatever it was at is over
@@ -679,7 +681,7 @@ export function gangWork(w: World, i: number, turn: Turn, walk: Walk): boolean {
   return arch === ARCH.fencer && (fences(w, i) || drives(w, i, walk));
 }
 
-/** Where crossbowman or captain i stands to fight (tx, ty), wizard t; undefined: as anybody would, null: right at them. */
+/** Where crossbowman or captain i stands to fight (tx, ty), wizard t; undefined: as anybody would. */
 export function gangSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] | undefined {
   const b = w.bodies, arch = b.arch[i];
   if (!w.gang || t >= MAX_SEATS) return undefined;

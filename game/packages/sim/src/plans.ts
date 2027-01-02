@@ -124,17 +124,16 @@ export function tickPlans(w: World, band: Band): void {
     return;
   }
   if (w.clock[0] % LOOKS) return;
-  let best = 0, much = 0, whom = -1;
+  let best = 0, much = 0, whom = -1, who = -1;
   for (let t = 0; t < MAX_SEATS; t++) {
     if (!w.seats.active[t] || b.kind[t] !== KIND.wizard || b.downed[t]) continue;
     for (let k = 1; k < band.plans.length; k++) {
       const p = band.plans[k]!;
       if (c.again[k] > 0 || (n[NOW.gap] > 0 && p.calls)) continue;
       const v = p.worth(w, t) * (k === n[NOW.last] && p.calls ? 0.6 : 1); // (not the same again, where another would do)
-      if (v > much) { much = v; best = k; whom = t; }
+      const by = v > much ? p.caller(w, t) : -1; // (one that nobody can call just now leaves the next best its chance)
+      if (by >= 0) { much = v; best = k; whom = t; who = by; }
     }
   }
-  if (!best) return;
-  const who = band.plans[best]!.caller(w, whom);
-  if (who >= 0) begins(w, band, best, whom, who);
+  if (best) begins(w, band, best, whom, who);
 }

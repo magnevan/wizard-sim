@@ -5841,6 +5841,461 @@
      "sustained": 24
     }
    ]
+  },
+  {
+   "archetype": "Crossbowman",
+   "hp": 75,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 4.1,
+     "sustained": 4.1
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 1.9,
+     "sustained": 2.2
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 5.3,
+     "sustained": 5.3
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 2.3,
+     "sustained": 2.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 1.9,
+     "sustained": 2.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 5.2,
+     "sustained": 5.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 2.4,
+     "sustained": 2.8
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 13.7,
+     "sustained": 13.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 6.3,
+     "sustained": 7.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 24.3,
+     "sustained": 24.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.2,
+     "sustained": 3.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.5,
+     "sustained": 3.6
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.3,
+     "sustained": 3
+    },
+    {
+     "spell": "Rock",
+     "burst": 1,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Water spray",
+     "burst": 2.2,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 1.7,
+     "sustained": 4.1
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 2.2,
+     "sustained": 5.2
+    }
+   ]
+  },
+  {
+   "archetype": "Roper",
+   "hp": 48,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 2.6,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 1.2,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.4,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 1.5,
+     "sustained": 1.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 1.2,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.3,
+     "sustained": 3.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 1.5,
+     "sustained": 1.8
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 8.8,
+     "sustained": 8.8
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 4,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Water spray",
+     "burst": 15.6,
+     "sustained": 15.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.1,
+     "sustained": 2.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 1,
+     "sustained": 2.3
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.8,
+     "sustained": 1.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.6,
+     "sustained": 2.2
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.4,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 1.1,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 1.4,
+     "sustained": 3.3
+    }
+   ]
+  },
+  {
+   "archetype": "Woman with the coach door",
+   "hp": 210,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 11.6,
+     "sustained": 11.6
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 5.4,
+     "sustained": 6.2
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 15,
+     "sustained": 15
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 6.4,
+     "sustained": 7.9
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 5.3,
+     "sustained": 6.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 14.6,
+     "sustained": 14.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 6.7,
+     "sustained": 7.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 38.3,
+     "sustained": 38.3
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 17.6,
+     "sustained": 20.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 68.1,
+     "sustained": 68.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 9.1,
+     "sustained": 10.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 4.2,
+     "sustained": 10
+    },
+    {
+     "spell": "Fireball",
+     "burst": 3.5,
+     "sustained": 8.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.7,
+     "sustained": 9.6
+    },
+    {
+     "spell": "Water spray",
+     "burst": 6.2,
+     "sustained": 7.2
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 4.8,
+     "sustained": 11.5
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 6.1,
+     "sustained": 14.6
+    }
+   ]
+  },
+  {
+   "archetype": "Fencer",
+   "hp": 105,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 5.8,
+     "sustained": 5.8
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.7,
+     "sustained": 3.1
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 7.5,
+     "sustained": 7.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.2,
+     "sustained": 3.9
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.7,
+     "sustained": 3.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 7.3,
+     "sustained": 7.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.3,
+     "sustained": 3.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 19.2,
+     "sustained": 19.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 8.8,
+     "sustained": 10.2
+    },
+    {
+     "spell": "Water spray",
+     "burst": 34.1,
+     "sustained": 34.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 4.5,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.1,
+     "sustained": 5
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.8,
+     "sustained": 4.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.4,
+     "sustained": 4.8
+    },
+    {
+     "spell": "Water spray",
+     "burst": 3.1,
+     "sustained": 3.6
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.4,
+     "sustained": 5.7
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 3.1,
+     "sustained": 7.3
+    }
+   ]
+  },
+  {
+   "archetype": "The captain",
+   "hp": 400,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 22,
+     "sustained": 22
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 10.2,
+     "sustained": 11.8
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 28.5,
+     "sustained": 28.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 12.1,
+     "sustained": 15
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 10.1,
+     "sustained": 11.7
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 27.8,
+     "sustained": 27.8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 12.7,
+     "sustained": 14.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 73,
+     "sustained": 73
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 33.5,
+     "sustained": 38.7
+    },
+    {
+     "spell": "Water spray",
+     "burst": 129.8,
+     "sustained": 129.8
+    },
+    {
+     "spell": "Rock",
+     "burst": 17.3,
+     "sustained": 20.8
+    },
+    {
+     "spell": "Rock",
+     "burst": 8,
+     "sustained": 19
+    },
+    {
+     "spell": "Fireball",
+     "burst": 6.7,
+     "sustained": 15.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.2,
+     "sustained": 18.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 11.8,
+     "sustained": 13.7
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 9.2,
+     "sustained": 21.9
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 11.7,
+     "sustained": 27.8
+    }
+   ]
   }
  ],
  "threat": [
@@ -6323,6 +6778,46 @@
    "dps": 3.4,
    "secondsToKillWizard": 29.2,
    "speed": 3
+  },
+  {
+   "archetype": "Crossbowman",
+   "damage": 15,
+   "cycle": 3.9,
+   "dps": 3.8,
+   "secondsToKillWizard": 26,
+   "speed": 3
+  },
+  {
+   "archetype": "Roper",
+   "damage": 6,
+   "cycle": 1.65,
+   "dps": 3.6,
+   "secondsToKillWizard": 27.5,
+   "speed": 3.4
+  },
+  {
+   "archetype": "Woman with the coach door",
+   "damage": 18,
+   "cycle": 2.15,
+   "dps": 8.4,
+   "secondsToKillWizard": 11.9,
+   "speed": 2.4
+  },
+  {
+   "archetype": "Fencer",
+   "damage": 11,
+   "cycle": 1.7,
+   "dps": 6.5,
+   "secondsToKillWizard": 15.5,
+   "speed": 3.8
+  },
+  {
+   "archetype": "The captain",
+   "damage": 24,
+   "cycle": 2.3,
+   "dps": 10.4,
+   "secondsToKillWizard": 9.6,
+   "speed": 2.5
   }
  ],
  "waves": [

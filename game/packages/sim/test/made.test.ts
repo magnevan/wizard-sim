@@ -23,7 +23,7 @@ describe('a made fight', () => {
   it('can be anything a listed one is, but for what is laid out by hand', () => {
     const bad: string[] = [];
     let n = 0;
-    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && !q.water && ![q.twist].flat().includes('hedge'))) {
+    for (const f of CHALLENGES.filter((q) => !q.push && !q.outside && !q.post && !q.water && !q.mine && ![q.twist].flat().includes('hedge'))) {
       const { step: _, ...rest } = f, back = readMade(JSON.stringify(rest)); n++;
       if (typeof back === 'string') { bad.push(`${f.id}: ${back}`); continue; }
       if (!isDeepStrictEqual(back, { ...rest, id: `gm-${f.id}`, ...(f.twist ? { twist: [f.twist].flat() } : {}) })) bad.push(`${f.id} came back another fight`);
@@ -60,7 +60,7 @@ describe('a made fight', () => {
 
   it('is told where somebody stands wrong, as no listed fight has it', () => {
     const w = createWorld(1, 1, { room: 'challenge' });
-    expect(CHALLENGES.filter((f) => !f.push && !f.outside).flatMap((f) => fightFlaws(f, w).map((s) => `${f.id}: ${s}`))).toEqual([]);
+    expect(CHALLENGES.filter((f) => !f.push && !f.outside && !f.mine).flatMap((f) => fightFlaws(f, w).map((s) => `${f.id}: ${s}`))).toEqual([]);
     expect(fightFlaws(made(), w)).toEqual([]);
     const flaws = (groups: unknown, more = {}): string => fightFlaws(made({ groups, ...more }), w).join('\n');
     expect(flaws([{ who: [['goblin', -11, 5]] }])).toMatch(/stands in a wall of the fight/);

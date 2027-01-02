@@ -42,7 +42,7 @@ const STIRS = 0.18, EVEN = 0.6;
  */
 const WORM = { back: [0, 0.3, 0.8, 1.35, 2, 2.7, 3.4], goes: [1.25, 0.88, 0.4, 0.2, 0.15, 0.12, 0.1], rears: [2.5, 1.9, 1, 0.3, 0.2, 0.16, 0.12], strikes: [0.95, 1.15, 0.85, 0.35, 0.2, 0.16, 0.12], winds: 0.42, turns: 2, holds: 0.8, step: 0.12 } as const;
 /** u a follower's head is ahead of its feet as it goes, drawn back to strike, and at the end of its strike; and the strike: s before the blow lands that it starts, s it stays out, s it takes to draw back. */
-const DART = { goes: 0.35, back: -0.25, out: 1.45, from: 0.07, stays: 0.12, home: 0.35 } as const;
+const DART = { goes: 0.35, back: -0.1, out: 1.2, from: 0.07, stays: 0.12, home: 0.35 } as const;
 /** How far out a follower's strike is, 0..1. */
 function darts(w: World, i: number): number {
   const s = w.bodies.aiT[i] / 60, ai = w.bodies.ai[i], k = ai === AI.windup ? 1 - (ARCHETYPES[w.bodies.arch[i]].windup - s) / DART.from : ai === AI.cooldown ? 1 - (s - DART.stays) / DART.home : 0, q = Math.max(0, Math.min(1, k));
@@ -108,7 +108,7 @@ float fog(vec3 p) {
   vec3 q = mat3(0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6) * vec3(p.x * 1.5, p.y * 1.15 - uClock * 0.75, p.z * 1.5) + vAt.w;
   q.xz += (vec2(vnoise3(q * 0.6 + 3.1), vnoise3(q * 0.6 + 7.7)) - 0.5) * 1.8;
   float n = mix(fbm3(q), 1.05 - abs(2.0 * vnoise3(q * vec3(1.9, 0.9, 1.9) + 11.0) - 1.0), 0.35);
-  return max(0.0, body + (n - 0.5) * 1.6) * vQ1.w * (1.0 - smoothstep(0.35, 1.0, gone)) * (1.0 - 0.5 * vLo.w);
+  return max(0.0, body + (n - 0.5) * 1.6 - 0.25 * vForm.z) * vQ1.w * (1.0 - smoothstep(0.35, 1.0, gone)) * (1.0 - 0.5 * vLo.w);
 }
 
 // a tapering limb from a to b, and two shapes run together
@@ -249,7 +249,9 @@ export class ShadesView {
       if (dt < 0 || dt > 0.5 || at.distanceToSquared(own[0]) > 25) for (const q of own) q.copy(at);   // (a jump: no tail across it)
       else own.forEach((q, k) => q.lerp(k ? own[k - 1] : at, 1 - Math.exp(-dt / (LAG[k] - (LAG[k - 1] ?? 0)))));
       const ai = w.bodies.ai[who], step = Math.max(0, Math.min(0.5, dt));
-      if (dead < 0) tail.stirs = Math.max(0, Math.min(1, tail.stirs + (ai === AI.windup || ai === AI.dash || (ai === AI.cooldown && w.bodies.aiT[who] < 20) ? step : -step) / STIRS));
+      const blow = ai === AI.windup || ai === AI.dash || (ai === AI.cooldown && w.bodies.aiT[who] < 20);
+      // (from the blow's own clock too: one first drawn in the middle of it is as far into it)
+      if (dead < 0) tail.stirs = blow ? Math.min(1, Math.max(tail.stirs + step / STIRS, ai === AI.windup ? w.bodies.aiT[who] / 60 / STIRS : 1)) : Math.max(0, tail.stirs - step / STIRS);
       if (arch === ARCH.follower) { this.goes(tail, at); tail.darts = dead < 0 ? darts(w, who) : 0; }
       this.even(tail, inst, drawn.y, step);
       tail.amount = Math.min(1, tail.amount + Math.max(0, dt) / COMES);

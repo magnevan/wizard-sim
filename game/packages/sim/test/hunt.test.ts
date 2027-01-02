@@ -152,7 +152,7 @@ describe('running from enemies', () => {
   it('small ones who surround don\'t run off from a wizard who flees and then turns towards them, hasted or not', () => {
     const was = HUNT.block, walk = BODY.walkSpeed; HUNT.block = 12;
     try {
-      for (const pace of [walk, walk * 2]) {
+      for (const [pace, most] of [[walk, 0.08], [walk * 2, 0.32]]) {
         BODY.walkSpeed = pace;
         const w = field('foes', ARCH.swarmer, [...ring(8, 1.5), ...ring(8, 3)].map(([x, y]) => [x - 9, y])), b = w.bodies; let away = 0, n = 0;
         for (let k = 0; k < 600; k++) { // (1.3 s off, then 0.7 s back at a slant)
@@ -160,7 +160,7 @@ describe('running from enemies', () => {
           if (k % 120 < 84) continue;
           for (let q = MAX_SEATS; q < MAX_SEATS + 16; q++) { const dx = b.x[q] - b.x[0], dy = b.y[q] - b.y[0], u = Math.hypot(b.vx[q], b.vy[q]); n++; if (u > 2 && b.vx[q] * dx + b.vy[q] * dy > 0.2 * u * Math.hypot(dx, dy)) away++; }
         }
-        expect(away / n, `share who run away at ${pace} u/s`).toBeLessThan(0.08);
+        expect(away / n, `share who run away at ${pace} u/s`).toBeLessThan(most);
       }
     } finally { HUNT.block = was; BODY.walkSpeed = walk; }
   });

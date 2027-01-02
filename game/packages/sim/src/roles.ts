@@ -65,9 +65,9 @@ function send(w: World, i: number, t: number, rx: number, ry: number, n: number,
   if (k) { // who is ahead of the wizard gives no ground: it only steps across their way, and waits
     const hx = b.vx[t] / v, hy = b.vy[t] / v, on = gx * hx + gy * hy;
     if (on > 0 && ox * hx + oy * hy > 0.5 * len(ox, oy)) { gx -= hx * on; gy -= hy * on; }
-    // nobody runs off from a wizard who walks: it comes round them as near as it is, and one of the first rank they outrun goes straight for them
+    // nobody runs off from a wizard who walks: whose place is further out than it stands comes round them as near as it is
     const d = len(ox, oy) || 1, off = (gx * ox + gy * oy) / d;
-    if (off > 0) { if (rank === 1 && run < v * STEP) { gx = -ox; gy = -oy; } else { gx -= (ox / d) * off; gy -= (oy / d) * off; } }
+    if (off > 0) { gx -= (ox / d) * off; gy -= (oy / d) * off; }
   }
   meets[i] = rank; whose[i] = t; meetX[i] = b.x[i] + gx; meetY[i] = b.y[i] + gy;
 }

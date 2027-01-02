@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, CELL, NICHES, TOMB_GOODS, doorShut, goodsTaken, nicheOpen, roomSeen, type BarrowRoom, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { MOOD, moodLitAll } from '../world/mood';
+import { moodLitAll } from '../world/mood';
 import type { FloorLamp, LitPlace } from './floor-light';
 import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 
@@ -14,7 +14,7 @@ import { CUT, GLOW, Quads, SLAB, STONE, flame, layWalls } from './indoor-walls';
 const LIGHTS = 0.6, FALLS = 0.28, SINKS = 1.1, TOPPLES = 0.45;
 const ROOMS = Object.keys(BARROW_ROOMS) as BarrowRoom[];
 /** What a lamp gives to the floor plan. */
-const LAMPLIGHT = { color: 0xffb070, k: 17 };
+const LAMPLIGHT = { color: 0xffa058, k: 16 };
 const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** The room a point is in, or nearest to. */
@@ -36,8 +36,6 @@ export class BarrowView {
   private last = -1;
   private made = false;
   private readonly flames: { of: BarrowRoom; x: number; y: number }[] = [];
-  /** The painted light of its lamps, in place of the floor plan's. */
-  private readonly painted: THREE.Mesh[] = [];
 
   constructor(private readonly parent: THREE.Object3D) { this.group.name = 'barrow'; }
 
@@ -75,7 +73,6 @@ export class BarrowView {
         if (NICHES.some((q) => Math.abs(q.x - x) < 1.6 && Math.abs(q.y - y0) < 2) || !high(Math.floor((x + def.w / 2) / CELL), Math.floor((y0 - 0.8 + def.h / 2) / CELL))) continue;
         this.box(0.35, 0.3, 0.35, slab, x, y0 + 0.2, 1.9);
         this.pool(glow, 1.1, x, 2.45, y0 + 0.42, false); this.flames.push({ of, x, y: y0 + 0.75 });
-        this.painted.push(this.pool(glow, 5, x, 2.3, y0 + 0.08, false), this.pool(glow, 9, x, 0.08, y0 + 2.2, true));
       }
     }
     const lit = (r: BarrowRoom): Lit => this.rooms.find((q) => q.of === r)!;
@@ -124,7 +121,6 @@ export class BarrowView {
       r.stone.color.setHex(STONE).multiplyScalar(r.k); r.slab.color.setHex(SLAB).multiplyScalar(r.k); r.slab.emissive.copy(r.slab.color).multiplyScalar(GLOW); r.stone.emissive.copy(r.stone.color).multiplyScalar(GLOW * 0.4); r.dark.opacity = 1 - r.k; r.cover.visible = r.k < 1;
       r.glow.opacity = r.k * (0.3 + 0.03 * Math.sin(t * 7 + r.of.length) + 0.02 * Math.sin(t * 17.3));
     });
-    for (const m of this.painted) m.visible = MOOD.name !== 'lamplit';
     if (this.day) this.day.opacity = 0.35 * this.rooms[4].k;
     this.slabs.forEach((s, k) => {
       s.k = go(s.k, nicheOpen(w, k), TOPPLES, 0.01);

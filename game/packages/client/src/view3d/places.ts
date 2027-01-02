@@ -1,14 +1,14 @@
 /**
  * A place of a fight's own (a Challenge's `look`), drawn instead of the land the fight is at: its walls, floors and furniture, a light of its own,
- * and lamps whose light the walls and shut doors stop (floor-light.ts). Each place is a file in places/ that comes only when its fight does.
+ * and lamps whose light the walls, shut doors and everybody stop (indoor-light.ts). Each place is a file in places/ that comes only when its fight does.
  * How to add one: PLACES_OF below, its art in places/art.ts, its light in world/mood.ts. why: code/2027-01-02-places-of-their-own
  */
 import * as THREE from 'three';
 import { PLACES, challengeNow, type Challenge, type OwnPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { MOOD, MOOD_U, moodLit } from '../world/mood';
+import { moodLit } from '../world/mood';
 import { kitModel, kitSheet, loadKitArt, useKitArt } from '../world/kit-render';
-import { FloorLight, type FloorLamp, type LitPlace } from './floor-light';
+import type { FloorLamp, LitPlace } from './floor-light';
 import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 import type { FxStage } from './fx/stage';
@@ -23,7 +23,7 @@ export interface PlaceFrame { readonly w: World; readonly now: number; readonly 
 export interface Place {
   /** All that is drawn of it, in the fight's own u: x east, z south, y up from its floor. */
   readonly group: THREE.Object3D;
-  /** What burns now. Which ones there are and where they stand are best left alone from frame to frame: their light is worked out anew when one changes. */
+  /** What burns now. */
   lamps(w: World): readonly PlaceLamp[];
   /** What stops light for good, where that isn't the fight's `rocks`: lines, as those are. */
   readonly walls?: readonly (readonly [number, number, number, number])[];
@@ -54,15 +54,14 @@ export class PlaceView {
   private fight: Challenge | null = null;
   private place: Place | null = null;
   private coming: Promise<void> = Promise.resolve();
-  private floor: FloorLight | null = null;
   /** The corner of what the light lies on, the fight's u. */
   private corner: [number, number] = [0, 0];
-  private key = ''; private last = -1; private on = false;
+  private last = -1; private on = false;
   private asked: { lamps: readonly PlaceLamp[]; shut: readonly (readonly [number, number, number, number])[] } = { lamps: [], shut: [] };
   private readonly home = tag(new THREE.Group(), 'buildings');
 
   /** `came`: a place has been made, and its materials are still to be compiled. */
-  constructor(private readonly scene: THREE.Object3D, private readonly stage: FxStage, private readonly came = (): void => {}) { this.home.name = 'place'; stage.before.add(this.light); }
+  constructor(private readonly scene: THREE.Object3D, private readonly stage: FxStage, private readonly came = (): void => {}) { this.home.name = 'place'; }
 
   /** Is a place still on its way? */
   waits = false;
@@ -100,9 +99,7 @@ export class PlaceView {
 
   /** The floor plan light falls on: the walls, and ROUND u about them. */
   private plan: Pick<LitPlace, 'size' | 'solid'> = { size: [1, 1], solid: () => false };
-  /** Its light is worked out elsewhere now (indoor-light.ts, on trial). */
-  aside = false;
-  /** What that needs; none until the place stands. */
+  /** What its light needs (indoor-light.ts); none until the place stands. */
   lit(): LitPlace | undefined {
     if (!this.on || !this.place) return undefined;
     const [x0, y0] = this.corner, [px, py] = PLACES[this.fight!.place];
@@ -113,32 +110,18 @@ export class PlaceView {
   private layLight(rocks: readonly (readonly [number, number, number, number])[]): void {
     const xs = rocks.flatMap((r) => [r[0], r[2]]), ys = rocks.flatMap((r) => [r[1], r[3]]);
     const x0 = Math.min(-10, ...xs) - ROUND, y0 = Math.min(-10, ...ys) - ROUND, w = Math.max(10, ...xs) + ROUND - x0, h = Math.max(10, ...ys) + ROUND - y0;
-    this.corner = [x0, y0]; this.key = ''; this.floor?.dispose();
+    this.corner = [x0, y0];
     // (its edge is dark: past it the same would go on for ever)
     this.plan = { size: [w, h], solid: (x, y) => x < 0.4 || y < 0.4 || x > w - 0.8 || y > h - 0.8 || rocks.some((r) => nearLine(x + x0, y + y0, r) < HALF) };
-    this.floor = new FloorLight(w, h, this.plan.solid);
   }
-
-  private readonly light = (r: THREE.WebGLRenderer): void => {
-    const f = this.floor, { lamps, shut } = this.asked, [x0, y0] = this.corner;
-    if (!this.on || this.aside || !f || !MOOD.local) return;
-    const key = JSON.stringify([lamps, shut]);
-    if (key !== this.key) {
-      this.key = key;
-      const all = this.burning(), doors = this.closed();
-      // (the light that walls throw back is the last picture's, so it takes a few rounds)
-      for (let k = 0; k < 4; k++) f.render(r, all, doors);
-    }
-    MOOD_U.mdLamp.value = f.map; f.box(this.home.position.x + x0, this.home.position.z + y0, MOOD_U.mdLampBox.value);
-  };
 
   private clear(): void {
     this.on = false; this.last = -1; this.home.removeFromParent(); this.home.clear();
     if (this.place) { this.place.dispose?.(); disposeAll(this.place.group); this.place = null; }
-    this.floor?.dispose(); this.floor = null; this.fight = null; this.waits = false; this.asked = { lamps: [], shut: [] };
+    this.fight = null; this.waits = false; this.asked = { lamps: [], shut: [] };
   }
   hide(): void { if (this.fight) this.clear(); }
-  dispose(): void { this.clear(); this.stage.before.delete(this.light); }
+  dispose(): void { this.clear(); }
 }
 
 /** u from a point to a line. */

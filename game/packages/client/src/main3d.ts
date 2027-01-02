@@ -528,7 +528,7 @@ async function boot(): Promise<void> {
   let lightPanel: import('./light-panel').LightPanel | null = null, lightAsked = false;
   const lightFrame = (): void => {
     if (lightPanel) { lightPanel.frame(); return; }
-    if (headless || lightAsked || !(inLightRoom(world) || (opt('indoorlight') && challengeNow(world)?.fight.look))) return;
+    if (headless || lightAsked || !(inLightRoom(world) || (optOn('lightpanel') && challengeNow(world)?.fight.look))) return;
     lightAsked = true;
     void import('./light-panel').then((m) => { lightPanel = new m.LightPanel({ world, off: () => onlinePlay() || overGame(), edited: () => tools.touched() }); }).catch((err: unknown) => log?.error(err));
   };

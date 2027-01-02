@@ -363,7 +363,7 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
         float rimK = smoothstep(0.35, 0.85, 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(${FLASH_WHITE.toFixed(1)}), flash * (0.08 + 0.62 * rimK));`);
   };
-  moodLit(m);   // the night's baked lamps (world/mood.ts)
+  moodLit(m, false, true);   // the night's baked lamps (world/mood.ts)
   return m;
 };
 

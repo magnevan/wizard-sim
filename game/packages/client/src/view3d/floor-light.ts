@@ -1,5 +1,5 @@
 /**
- * Light on the floor plan of an indoor place by radiance cascades (a trial, ?indoorlight=cascades): walls, shut doors and bodies stop it, lamps and
+ * Light on the floor plan of an indoor place by radiance cascades (indoor-light.ts): walls, shut doors and bodies stop it, lamps and
  * spells give it, and lit walls throw a little of it back. The place seen from above is one small picture; for each of its spots the light that
  * comes in from every side is gathered in LEVELS passes: near by from few sides at many spots, further off from four times the sides at a
  * quarter of the spots, each pass taking over where the one before ends. What comes out is one map (mood.ts mdLamp) that every lit material

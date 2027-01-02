@@ -1,55 +1,45 @@
 /**
- * Two ways to light a place indoors, on trial in the barrow and in the places that fights have of their own (?indoorlight=, and the room the
- * barrow's checkpoint `light` opens: light-panel.ts). In both
- * the lamps' light lies on the floor plan (floor-light.ts), stopped by walls and shut doors. `lamps` works it out when a lamp or a door changes,
- * and spells and whatever moves light with the pool's point lights, through walls as well; `cascades` does all of it again each frame.
+ * The light of every place indoors: the barrow, and the places that fights have of their own (places.ts). Lamps, spells, and the small light each
+ * wizard gives off lie on the floor plan (floor-light.ts), worked out anew each frame: walls, shut doors and everybody stop it. Its strengths can be
+ * tried with sliders in the barrow's room for it, and in the other places with ?lightpanel (light-panel.ts).
  * why: code/2027-01-02-light-on-the-floor-plan
  */
 import * as THREE from 'three';
 import { CELL, KIND, MAX_BODIES, MAX_SEATS, inBarrow, inLightRoom, type World } from '@wizard-sim/sim';
-import { opt } from '../dev-options';
+import { optOn } from '../dev-options';
 import { MOOD, MOOD_U, skyOf, type Mood } from '../world/mood';
 import { lookOf } from './places';
 import { FloorLight, type FloorLamp, type LitPlace, type Seen } from './floor-light';
 import type { FxStage } from './fx/stage';
 import type { SpellLights } from './fx/lights';
 
-export type IndoorWay = 'lamps' | 'cascades';
-/** How this world is lit by the trial, if it is. */
-export function indoorWay(w: World): IndoorWay | undefined {
-  const asked = opt('indoorlight'), way = asked === 'lamps' || asked === 'cascades' ? asked : undefined;
-  if (lookOf(w)) return way && (TRIAL.way ?? way);
-  return !inBarrow(w) ? undefined : inLightRoom(w) ? TRIAL.way ?? way ?? 'lamps' : way;
-}
-/** Are the panel's buttons for this world: in the light room, and in a fight's own place while ?indoorlight= is set? */
-export const onTrial = (w: World): boolean => inLightRoom(w) || (!!lookOf(w) && !!indoorWay(w));
+/** Is this world under a roof, and lit by this? */
+export const underRoof = (w: World): boolean => inBarrow(w) || !!lookOf(w);
+/** Are the panel's sliders for this world: in the light room, and in a fight's own place with ?lightpanel? */
+export const hasPanel = (w: World): boolean => inLightRoom(w) || (!!lookOf(w) && optOn('lightpanel'));
 
-/** The light a mood has over the whole place, as the room's sliders have it: what comes from above with its shadows, and what is everywhere. */
+/** The light a mood has over the whole place, as the sliders have it: what comes from above with its shadows, and what is everywhere. */
 export function lightRoom(w: World, m: Mood, scene: THREE.Scene, sun: THREE.DirectionalLight): void {
-  const mine = onTrial(w), k = mine ? TRIAL.k : ALL_AS_IS, sky = skyOf(scene);
-  sun.intensity = m.sun * MOOD.level * k.above; sun.shadow.intensity = mine && !TRIAL.shadows ? 0 : 1 - (m.shadowLift ?? 0);
+  const mine = hasPanel(w), k = mine ? TUNE.k : AS_IT_IS, sky = skyOf(scene);
+  sun.intensity = m.sun * MOOD.level * k.above; sun.shadow.intensity = mine && !TUNE.shadows ? 0 : 1 - (m.shadowLift ?? 0);
   if (sky) sky.intensity = m.hemi * MOOD.level * k.even;
 }
-/** What each wizard's own light is multiplied by. */
-export const wizardsLight = (w: World): number => (onTrial(w) ? TRIAL.k.wizards : 1);
 
-/** What somebody has put in the light room: lamps (sim u), and whether one goes round the pillars. */
-export const TRIAL = {
-  /** The way chosen there (none yet: ?indoorlight=, or lamps); the barrow's fights don't ask for it. */
-  way: undefined as IndoorWay | undefined,
+/** What somebody has done with the panel: lamps put down (sim u), and whether one goes round the light room's pillars. */
+export const TUNE = {
   lamps: [] as { x: number; y: number; color: number }[], roams: false,
   /** What the light on the floor plan last cost the graphics card, ms (NaN: not known yet), and whether this browser can say. */
   ms: NaN, tells: true,
-  /** Multiples of each light in the room (1: as it is). */
+  /** Multiples of each light (1: as it is). */
   k: { lamps: 1, put: 1, wizards: 1, spells: 1, back: 1, above: 1, even: 1 },
   /** Does the light from above throw shadows? */
   shadows: true,
   /** Is the floor plan worked out in two halves, a new one every other frame? */
   halves: false,
 };
-export type RoomLight = keyof typeof TRIAL.k;
-const ALL_AS_IS: Record<RoomLight, number> = { ...TRIAL.k };
-/** As many as the floor plan has room for beside the barrow's own and the spells. */
+export type RoomLight = keyof typeof TUNE.k;
+const AS_IT_IS: Readonly<Record<RoomLight, number>> = { ...TUNE.k };
+/** As many as the floor plan has room for beside the place's own and the spells. */
 export const MOST_LAMPS = 8;
 /** Does rock stand at (x, y), u? */
 const rockAt = (w: World, x: number, y: number): boolean => (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] ?? '#') === '#';
@@ -60,7 +50,7 @@ export function lampSpot(w: World, x: number, y: number): [number, number] | und
   const rock = (X: number, Y: number): boolean => (own ? own.solid(X - own.from[0], Y - own.from[1]) : rockAt(w, X, Y));
   for (const d of [1, 1.8, 2.6]) for (let k = 0; k < 12; k++) {
     const a = (k / 12) * 2 * Math.PI, X = x + d * Math.cos(a), Y = y + d * Math.sin(a);
-    if ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([dx, dy]) => rock(X + dx, Y + dy)) || TRIAL.lamps.some((l) => Math.hypot(l.x - X, l.y - Y) < 0.95)) continue;
+    if ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([dx, dy]) => rock(X + dx, Y + dy)) || TUNE.lamps.some((l) => Math.hypot(l.x - X, l.y - Y) < 0.95)) continue;
     return [X, Y];
   }
   return undefined;
@@ -70,48 +60,46 @@ const ROAM = { x: 6, y: -8.5, rx: 9.5, ry: 4.5, round: 14, color: 0xffe2b0, up: 
 /** What a lamp somebody puts there gives to the floor plan: more than the barrow's own, which stand against a wall that throws their light back. */
 const PUT = 50;
 /** What is carried and cast gives to the floor plan, and the share of a spell's light that its own point light keeps then. */
-const CARRIED = 6, SPELL = 1.7, KEPT = 0.35;
+const CARRIED = 5, SPELL = 1.7, KEPT = 0.35;
 /** A body stops light with this share of its radius, and at most so much, u: what it's drawn with looks the light up 0.4 u off its middle (mood.ts), which has to lie outside. */
 const TALL = 3, STOPS = 0.8, STOPS_MOST = 0.34;
-/** A moving lamp as a point light, where the floor plan isn't worked out each frame. */
-const AS_POINT = { k: 30, range: 13, decay: 1.3 };
 
 export class IndoorLight {
   private floor: FloorLight | null = null;
   private lamps: FloorLamp[] = []; private doors: [number, number, number, number][] = [];
   private bodies: [number, number, number][] = [];
   private seen: Seen | undefined; private corner: readonly [number, number] = [0, 0];
-  private of: unknown = null;
-  private live = false; private on = false; private key = '';
+  private of: unknown = null; private on = false; private mine = false;
   private readonly shown = new THREE.Group();
   private readonly timer = new PassTimer();
+  /** Does the light stay as it is, none of it worked out (scripts/indoor-light-cost.mjs times a picture so)? */
+  held = false;
 
-  constructor(private readonly scene: THREE.Object3D, stage: FxStage, private readonly lights: SpellLights) {
+  /** `halves`: half of the work in each picture, for cards that may be weak. */
+  constructor(private readonly scene: THREE.Object3D, stage: FxStage, private readonly lights: SpellLights, private readonly halves = false) {
     stage.before.add(this.before);
   }
 
   private readonly before = (r: THREE.WebGLRenderer): void => {
     if (!this.on || !this.floor) return;
-    const inHalves = this.k !== ALL_AS_IS && TRIAL.halves, key = this.live ? '' : JSON.stringify([this.lamps.map((l) => [l.x, l.y, l.color.r, l.color.b]), this.doors, this.k.back]);
-    if (this.live || key !== this.key) {
-      this.key = key;
-      // (the light walls throw back is the last picture's, so one that is worked out once takes a few rounds)
-      if (this.live) { this.timer.begin(r); this.floor.render(r, this.lamps, this.doors, this.bodies, this.seen, this.k.back, inHalves); this.timer.end(); } else for (let k = 0; k < 4; k++) this.floor.render(r, this.lamps, this.doors, [], undefined, this.k.back);
+    if (!this.held) {
+      if (this.mine) this.timer.begin(r);
+      this.floor.render(r, this.lamps, this.doors, this.bodies, this.seen, this.k.back, this.halves || (this.mine && TUNE.halves));
+      if (this.mine) { this.timer.end(); TUNE.ms = this.timer.ms; TUNE.tells = this.timer.tells; }
     }
-    TRIAL.ms = this.live ? this.timer.ms : 0; TRIAL.tells = this.timer.tells;
     MOOD_U.mdLamp.value = this.floor.map; this.floor.box(...this.corner, MOOD_U.mdLampBox.value);
   };
 
-  private k: Readonly<Record<RoomLight, number>> = ALL_AS_IS;
+  private k: Readonly<Record<RoomLight, number>> = AS_IT_IS;
   /** Every frame, once the place stands. `at`: where a body is drawn; `seen`: the floor in view, in the scene. */
   sync(w: World, t: number, place: LitPlace, ground: (x: number, y: number) => THREE.Vector3, at: (i: number) => readonly [number, number], seen: Seen | undefined): void {
-    const way = indoorWay(w), mine = onTrial(w), k = (this.k = mine ? TRIAL.k : ALL_AS_IS);
-    if (!way || !MOOD.local) { this.off(); return; }
-    this.on = true; this.live = way === 'cascades'; this.lights.share = this.live ? KEPT : 1; this.lights.spells = k.spells;
+    const mine = (this.mine = hasPanel(w)), k = (this.k = mine ? TUNE.k : AS_IT_IS);
+    if (!MOOD.local) { this.off(); return; }
+    this.on = true; this.lights.share = KEPT; this.lights.spells = k.spells;
     if (this.of !== place.of) {
       // (what was put down in the last place stands in the walls of this one)
-      if (this.of) TRIAL.lamps.length = 0;
-      this.floor?.dispose(); this.floor = new FloorLight(...place.size, place.solid); this.of = place.of; this.key = '';
+      if (this.of) TUNE.lamps.length = 0;
+      this.floor?.dispose(); this.floor = new FloorLight(...place.size, place.solid); this.of = place.of;
     }
     own = inBarrow(w) ? undefined : place;
     const [ox, oz] = (this.corner = place.corner), [fx, fy] = place.from; this.seen = seen && { ...seen, x: seen.x - ox, top: seen.top - oz, bottom: seen.bottom - oz + TALL };
@@ -119,14 +107,13 @@ export class IndoorLight {
     this.lamps = k.lamps > 0 ? place.lamps() : []; for (const l of this.lamps) l.color.multiplyScalar(k.lamps); this.doors = place.shut();
 
     const stand: { x: number; y: number; up: number; color: number }[] = [];
-    if (mine) for (const l of TRIAL.lamps) { put(l.x, l.y, new THREE.Color(l.color).multiplyScalar(PUT * k.put)); stand.push({ ...l, up: 0 }); }
-    if (inLightRoom(w) && TRIAL.roams) {
+    if (mine) for (const l of TUNE.lamps) { put(l.x, l.y, new THREE.Color(l.color).multiplyScalar(PUT * k.put)); stand.push({ ...l, up: 0 }); }
+    if (inLightRoom(w) && TUNE.roams) {
       const a = (t / ROAM.round) * 2 * Math.PI, x = ROAM.x + ROAM.rx * Math.cos(a), y = ROAM.y + ROAM.ry * Math.sin(a);
       stand.push({ x, y, up: ROAM.up, color: ROAM.color });
-      if (this.live) put(x, y, new THREE.Color(ROAM.color).multiplyScalar(PUT * k.put)); else { const p = ground(x, y); p.y += ROAM.up + 0.3; this.lights.glow(p, ROAM.color, AS_POINT.k * k.put, AS_POINT.range, AS_POINT.decay); }
+      put(x, y, new THREE.Color(ROAM.color).multiplyScalar(PUT * k.put));
     }
     this.show(stand, ground);
-    if (!this.live) return;
     for (let s = 0; s < MAX_SEATS; s++) if (w.bodies.kind[s] === KIND.wizard && w.seats.active[s]) { const [x, y] = at(s); put(x, y, new THREE.Color(0xffc890).multiplyScalar(CARRIED * k.wizards)); }
     // (a wizard's own light stands for them, and stops the others' as well)
     const b = w.bodies; this.bodies = [];
@@ -138,7 +125,7 @@ export class IndoorLight {
   /** The lamps somebody put there: a small post with a bright head. */
   private show(stand: readonly { x: number; y: number; up: number; color: number }[], ground: (x: number, y: number) => THREE.Vector3): void {
     const g = this.shown;
-    if (!g.parent) { g.name = 'trial-lamps'; this.scene.add(g); }
+    if (!g.parent) { g.name = 'panel-lamps'; this.scene.add(g); }
     while (g.children.length < stand.length) {
       const head = new THREE.Mesh(HEAD, new THREE.MeshBasicMaterial()), post = new THREE.Mesh(POST, IRON);
       for (const m of [head, post]) m.raycast = () => {};
@@ -153,7 +140,7 @@ export class IndoorLight {
 
   off(): void {
     if (!this.on) return;
-    this.on = false; this.key = ''; this.lights.share = this.lights.spells = 1; this.shown.removeFromParent();
+    this.on = false; this.lights.share = this.lights.spells = 1; this.shown.removeFromParent();
   }
 }
 const HEAD = new THREE.BoxGeometry(0.34, 0.34, 0.34).translate(0, 1.05, 0), POST = new THREE.CylinderGeometry(0.07, 0.16, 0.9, 6).translate(0, 0.45, 0), IRON = new THREE.MeshBasicMaterial({ color: 0x15131a });

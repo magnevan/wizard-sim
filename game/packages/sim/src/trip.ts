@@ -244,7 +244,7 @@ function sweptFires(w: World, el: number, reaches: (x: number, y: number) => boo
 export const newTrip = (): Trip => ({
   stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), chair: new Float64Array(CHAIR_SLOTS), barn: new Int32Array(BARN_SLOTS), stand: new Float64Array(STAND_SLOTS), rick: new Int32Array(RICK_SLOTS), thorns: new Int32Array(THORN_SLOTS), hold: new Int32Array(GATE_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint16Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
-  here: new Uint8Array(MAX_SEATS),
+  here: new Uint8Array(MAX_SEATS), sells: new Int32Array(MAX_SEATS),
 });
 
 interface Spot { readonly x: number; readonly y: number }
@@ -769,14 +769,24 @@ function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
   }
   return undefined;
 }
-/** What the merchant says to whoever comes up to him: of the nearest place that somebody has to be fought at, or that has gone quiet, if it isn't far; not while a fight is on. u from him that it is heard, and from his wares on; u that a place is near. */
-const SELLS = { d: 16, wares: 5, near: 90 } as const;
+/** What the merchant says once to whoever comes up to him, and again only when they have been away: of the nearest place that somebody has to be fought at, or that has gone quiet, if it isn't far; not while a fight is on. u from him that it is heard, and from his wares on; u that is away, and that a place is near; s he says it. */
+const SELLS = { d: 16, wares: 5, away: 30, near: 90, secs: 6 } as const;
+/** Ticks since each wizard came up to him (w.trip.sells), 0 for one who hasn't, or has been away since. */
+function tickSells(w: World): void {
+  const m = markerOf(w.def, 'merchant'), q = w.trip!.sells;
+  if (m) for (let s = 0; s < MAX_SEATS; s++) {
+    const d = w.seats.active[s] ? len(w.bodies.x[s] - m.x, w.bodies.y[s] - m.y) : Infinity;
+    if (d > SELLS.away) q[s] = 0; else if (q[s] ? q[s] <= T(SELLS.secs) : d < SELLS.d && !w.enc.state[1]) q[s]++;
+  }
+}
+/** Is anybody to be fought at stop k before long? Not by day in the town whose people only come after dark, nor where they wait for something first (the map leaves those out too: client land-map.ts). */
+const hasFoes = (w: World, k: number): boolean => !(w.furrow && furrowStop(w, k)) && !(k === TOWN && inLamps(w) && townByDay(w));
 function merchantLine(w: World, seats: readonly number[]): FolkLine | undefined {
   const m = w.trip && markerOf(w.def, 'merchant'), at = m && markerOf(w.def, 'merchant-at');
-  if (!m || !at || w.enc.state[1] || !seats.some((s) => { const d = len(w.bodies.x[s] - m.x, w.bodies.y[s] - m.y); return d < SELLS.d && d > SELLS.wares; })) return undefined;
+  if (!m || !at || w.enc.state[1] || !seats.some((s) => w.trip!.sells[s] > 0 && w.trip!.sells[s] <= T(SELLS.secs) && len(w.bodies.x[s] - m.x, w.bodies.y[s] - m.y) > SELLS.wares)) return undefined;
   let k = -1, d: number = SELLS.near;
   for (const won of [false, true]) if (k < 0) for (let q = 0; q < STOPS.length; q++) {
-    const mid = STOPS[q].who.length ? midOf(w, q) : undefined, e = mid ? len(mid.x - m.x, mid.y - m.y) : Infinity;
+    const mid = STOPS[q].who.length && hasFoes(w, q) ? midOf(w, q) : undefined, e = mid ? len(mid.x - m.x, mid.y - m.y) : Infinity;
     if (e < d && (w.trip!.stops[slot(q, SS.phase)] === STOP_PHASE.won) === won && (!won || w.trip!.stops[slot(q, SS.met)])) { d = e; k = q; }
   }
   if (k < 0) return undefined;
@@ -1335,6 +1345,7 @@ function director(w: World): void {
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   tickGoing(w);
+  tickSells(w);
   tickChair(w, CHAIR_ROAD);
   hisRun(w);
   if (inLakeTale(w)) lakeRuns(w);

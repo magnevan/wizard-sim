@@ -56,7 +56,11 @@ export class PlaceView {
   private asked: { lamps: readonly PlaceLamp[]; shut: readonly (readonly [number, number, number, number])[] } = { lamps: [], shut: [] };
   private readonly home = tag(new THREE.Group(), 'buildings');
 
-  constructor(private readonly scene: THREE.Object3D, private readonly stage: FxStage) { this.home.name = 'place'; stage.before.add(this.light); }
+  /** `came`: a place has been made, and its materials are still to be compiled. */
+  constructor(private readonly scene: THREE.Object3D, private readonly stage: FxStage, private readonly came = (): void => {}) { this.home.name = 'place'; stage.before.add(this.light); }
+
+  /** Is a place still on its way? */
+  waits = false;
 
   /** Have this world's place made, if it has one; settles when it can be drawn. A place that can't be had leaves its fight on a bare floor. */
   prepare(w: World): Promise<void> {
@@ -64,11 +68,13 @@ export class PlaceView {
     if (fight === this.fight) return this.coming;
     this.clear(); this.fight = fight;
     if (!fight) return (this.coming = Promise.resolve());
+    this.waits = true;
     return (this.coming = Promise.all([PLACES_OF[look!]!.load(), placeArt(look!)]).then(([m]) => {
       if (this.fight !== fight) return;
       const p = (this.place = m.make(fight, this.stage.scene));
       litByLamps(p.group); this.home.add(p.group); this.layLight(p.walls ?? fight.rocks ?? []);
-    }).catch((err) => console.error(`the place ${look} didn't load`, err)));
+      this.came();
+    }).catch((err) => console.error(`the place ${look} didn't load`, err)).finally(() => { if (this.fight === fight) this.waits = false; }));
   }
 
   /** How high the ground is at a spot of the world, u over the place's floor. */
@@ -113,7 +119,7 @@ export class PlaceView {
   private clear(): void {
     this.on = false; this.last = -1; this.home.removeFromParent(); this.home.clear();
     if (this.place) { this.place.dispose?.(); disposeAll(this.place.group); this.place = null; }
-    this.floor?.dispose(); this.floor = null; this.fight = null; this.asked = { lamps: [], shut: [] };
+    this.floor?.dispose(); this.floor = null; this.fight = null; this.waits = false; this.asked = { lamps: [], shut: [] };
   }
   hide(): void { if (this.fight) this.clear(); }
   dispose(): void { this.clear(); this.stage.before.delete(this.light); }
@@ -134,14 +140,14 @@ async function placeArt(look: OwnPlace): Promise<void> {
   await loadKitArt();
 }
 
-/** Fires that burn in a place, drawn with the effects: each where its foot is (the place's u), and `size` times one some 1.7 u high. */
+/** Fires that burn in a place, drawn with the effects: each where its foot is (the place's u), and `size` times one some 1.7 u high. Ten at most: the rest aren't drawn. */
 export class PlaceFires {
   private readonly u = { uP: { value: many() }, uS: { value: many() }, uS2: { value: many() }, uClock: { value: 0 } };
   private readonly burn = new BodyBurn(MAX, this.u);
   constructor(private readonly effects: THREE.Object3D, private readonly at: readonly { readonly x: number; readonly y: number; readonly up: number; readonly size: number }[]) { effects.add(this.burn.mesh); }
   frame({ now, from: [px, py, base] }: PlaceFrame): void {
     this.u.uClock.value = now;
-    this.at.forEach((f, b) => TONGUES.forEach(([dx, dy, high, r], k) => {
+    this.at.slice(0, Math.floor(MAX / TONGUES.length)).forEach((f, b) => TONGUES.forEach(([dx, dy, high, r], k) => {
       const n = b * TONGUES.length + k;
       this.u.uP.value[n].set(px + f.x + dx * f.size, base + f.up, py + f.y + dy * f.size, high * f.size); this.u.uS.value[n].set(1, 0, 0, 0); this.u.uS2.value[n].set(0, r * f.size, n * 2.7, 0);
     }));

@@ -2,7 +2,7 @@
 import { turnToward } from './enemies';
 import { angleDiff, len } from './geom';
 import type { ItemId } from './pack';
-import type { MarkerDef, RoomDef } from './room';
+import { markerOf, type MarkerDef, type RoomDef } from './room';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { TALES, type Tale } from './land-tales';
 import { chairOpen } from './chair';
@@ -27,15 +27,16 @@ export interface Road {
   /** Has crowd `id` gone from its place, though the story isn't over? */
   readonly left?: (w: World, id: string) => boolean;
 }
-/** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
-export let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;
-export function marker(w: World, id: string): MarkerDef | undefined {
-  if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
-  return last.all[id];
-}
+/** A land's marker by its name. */
+export const marker = (w: World, id: string): MarkerDef | undefined => markerOf(w.def, id);
+/** The last land's story, kept: it is asked for many times a tick. */
+let told: { def: RoomDef; tale: Tale | undefined } | undefined;
 const TOLD = Object.keys(TALES).sort((a, b) => (a < b ? -1 : 1));
 /** The story this land tells (land-tales.ts), if any, and has it ended? */
-export const taleOf = (w: World): Tale | undefined => { const id = TOLD.find((q) => marker(w, `tale-${q}`)); return id ? TALES[id] : undefined; };
+export function taleOf(w: World): Tale | undefined {
+  if (told?.def !== w.def) { const id = TOLD.find((q) => marker(w, `tale-${q}`)); told = { def: w.def, tale: id ? TALES[id] : undefined }; }
+  return told.tale;
+}
 export const taleEnded = (w: World): boolean => { const t = taleOf(w); return !!t && !chairOpen(w) && w.trip!.stops[STOPS.findIndex((s) => s.id === t.ends) * STOP_SLOTS] === STOP_PHASE.won; };
 /** How far it has got: 0 as it was, 1 one of those it turns on (Tale.turns) is beaten, 2 over. */
 export function taleStage(w: World): number {

@@ -1,12 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { KIND, PHASE_ENC, NO_INPUT, PU, createWorld, loadRoom, step, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, PHASE_ENC, NO_INPUT, PU, createWorld, goesOff, loadRoom, step, type World } from '@wizard-sim/sim';
 import { PERKS, perkOf } from '../src/art/perks';
-import { edgeMarks, markHealth } from '../src/edge-marks-core';
+import { coming, edgeMarks, markHealth } from '../src/edge-marks-core';
 import { waveLines } from '../src/wave-text';
 
 let w: World;
-beforeAll(async () => { await loadRoom('crossing'); });
+beforeAll(async () => { await loadRoom('crossing'); await loadRoom('trip'); });
 const fresh = () => { w = createWorld(3, 2, { room: 'crossing' }); return w; };
 
 describe("the waves' banner", () => {
@@ -73,6 +73,12 @@ describe('marks at the edge', () => {
     w.bodies.x[10] = 0;
     const tip = { x0: 400, y0: 440, x1: 600, y1: 480 };
     expect(edgeMarks(w, { ...cam, hidden }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [block, tip])[0].y).toBeLessThan(tip.y0);
+  });
+  it("doesn't point at the last of a beaten stop, who only runs", () => {
+    const v = createWorld(3, 1, { room: 'trip' }), b = v.bodies;
+    b.kind[20] = KIND.enemy; b.arch[20] = ARCH.swarmer; b.hp[20] = b.maxHp[20] = 20; b.target[20] = 0; b.x[20] = b.x[0] + 30; b.y[20] = b.y[0];
+    expect(coming(v, 20, () => true)).toBe(true);
+    v.trip!.stop[20] = 3000; expect(goesOff(v, 20)).toBe(true); expect(coming(v, 20, () => true)).toBe(false); // (trip.ts GOES)
   });
   it("carries a friend's health on their mark", () => {
     fresh();

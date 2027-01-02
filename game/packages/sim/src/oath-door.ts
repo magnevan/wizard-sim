@@ -10,7 +10,7 @@
  *
  * why: design/2026-12-29-nobody-comes-out
  */
-import { T } from './config';
+import { BODY, T } from './config';
 import { heaveOver } from './doors';
 import { EL } from './elements';
 import { strike } from './enemies';
@@ -98,13 +98,13 @@ export function tickSlab(w: World, king: number, o: Work): boolean {
   else if (how) {
     const was = at[DA.t], hits = T(how.winds);
     at[DA.t] += quick; b.aiT[king]++;
-    if (move === SLAB_MOVE.swing && at[DA.t] < hits - T(0.2) && stands(w, n[D.who])) turnTo(at, atan2Turns(b.y[n[D.who]] - b.y[king], b.x[n[D.who]] - b.x[king]), (SLAB.swings / 60) * quick);
+    if (move === SLAB_MOVE.swing && at[DA.t] < hits - T(0.2) && stands(w, n[D.who])) turnTo(at, atan2Turns(b.y[n[D.who]] - b.y[king], b.x[n[D.who]] - b.x[king]), ((SLAB.swings * BODY.pace) / 60) * quick);
     if (was < hits && at[DA.t] >= hits) {
       n[D.struck] = 1; b.ai[king] = AI.cooldown;
       if (move === SLAB_MOVE.hammer && !n[D.watch]) landed = hammers(w, king); else {
         blow(w, king, how, at[DA.face]);
         const s = n[D.who];
-        if (move === SLAB_MOVE.swing && stands(w, s) && len(b.x[s] - b.x[king], b.y[s] - b.y[king]) - b.r[s] > SLAB.rush.past) { n[D.rush] = T(SLAB.rush.takes); n[D.met] = 0; }
+        if (move === SLAB_MOVE.swing && stands(w, s) && len(b.x[s] - b.x[king], b.y[s] - b.y[king]) - b.r[s] > SLAB.rush.past) { n[D.rush] = T(SLAB.rush.takes / BODY.pace); n[D.met] = 0; }
       }
     }
     if (at[DA.t] >= T(how.winds + how.after)) { if (move === SLAB_MOVE.swing) n[D.watch] = T(SLAB.watches); begin(w, king, SLAB_MOVE.none); }
@@ -114,17 +114,17 @@ export function tickSlab(w: World, king: number, o: Work): boolean {
     if (--n[D.watch] <= 0 || s < 0) { n[D.watch] = 0; at[DA.calm] = T(SLAB.calm); }
     else {
       const dx = b.x[s] - b.x[king], dy = b.y[s] - b.y[king], d = len(dx, dy) || 1;
-      turnTo(at, atan2Turns(dy, dx), (SLAB.turns / 60) * quick);
+      turnTo(at, atan2Turns(dy, dx), ((SLAB.turns * BODY.pace) / 60) * quick);
       if (d < SLAB.hammer.reach - 0.6 && slabCovers(w, dx, dy)) { if (!n[D.rest]) { begin(w, king, SLAB_MOVE.hammer); n[D.rest] = T(3); } }
       else steps(w, king, dx, dy, Math.max(0, d - 2.6), SLAB.follows * quick, o);
     }
   } else {
     const dx = o.x - b.x[king], dy = o.y - b.y[king], d = len(dx, dy);
     if (d > 0.12) {
-      turnTo(at, atan2Turns(dy, dx), (0.7 / 60) * quick);
+      turnTo(at, atan2Turns(dy, dx), ((0.7 * BODY.pace) / 60) * quick);
       const k = wallBetween(w, b.x[king], b.y[king], b.x[king] + (dx / d) * 2.4, b.y[king] + (dy / d) * 2.4);
       if (k >= 0) begin(w, king, SLAB_MOVE.hammer); else steps(w, king, dx, dy, d, o.pace * quick);
-    } else if (turnTo(at, o.face, (0.7 / 60) * quick) && o.hammers) begin(w, king, SLAB_MOVE.hammer);
+    } else if (turnTo(at, o.face, ((0.7 * BODY.pace) / 60) * quick) && o.hammers) begin(w, king, SLAB_MOVE.hammer);
   }
   b.face[king] = at[DA.face];
   return landed;
@@ -145,7 +145,7 @@ function rushes(w: World, king: number): void {
   }
 }
 function steps(w: World, king: number, dx: number, dy: number, left: number, pace: number, leash?: Work): void {
-  const b = w.bodies, d = len(dx, dy), u = Math.min(left, pace / 60);
+  const b = w.bodies, d = len(dx, dy), u = Math.min(left, (pace * BODY.pace) / 60);
   if (d < 1e-6 || u <= 0) return;
   const x = b.x[king] + (dx / d) * u, y = b.y[king] + (dy / d) * u;
   if (leash && len(x - leash.x, y - leash.y) > Math.max(SLAB.leash, len(b.x[king] - leash.x, b.y[king] - leash.y))) return;

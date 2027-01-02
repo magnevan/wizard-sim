@@ -1,14 +1,16 @@
 /**
- * What a rated fight with a rule of its own shows of it (sim twists.ts): the kegs goblins run with and how near one is to going off, the
+ * What a rated fight with a rule of its own shows of it (sim twists.ts): the kegs goblins run with, whose fuse burns down, the
  * stone and how far it is charged, the ground the next arrows come down on, runes that lie there, bones that are being called up, and the lights of a push, how long one still
  * shines on a wizard and which way the stone is.
  * Read from the world each frame, and nothing is kept between two. The hedge that closes is drawn as any other (fx/hedge.ts).
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
+import { BODY, KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, SPOT, SPOTS, TWIST, callsBones, elementName, fuseOf, hasTwist, inMight, mightNext, stoneCharged, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { FILL_COLOR } from '../hud-style';
+import { shadeNow } from './fx/warnings';
+import { hourK } from './fx/standins-batch';
 import { GroundRings } from './ground-rings';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -17,13 +19,36 @@ type At = (i: number) => readonly [number, number];
 /** Rings and discs on the ground drawn at once. */
 const RINGS = 96;
 /** u from a goblin's feet to the keg over its head; u an arrow falls from, s before its mark's time that it is seen, and how many to a mark. */
-const KEG_UP = 2.0, HIGH = 15, FALLS = 0.28, ARROWS = 5;
+const KEG_UP = 2.0, HIGH = 20, FALLS = 0.5, ARROWS = 5;
 /** s before a rune on the ground is gone that it begins to flicker. */
 const GOING = 3.5;
-const RED = new THREE.Color('#ff4a1c'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
+/** The fuse of a keg: pieces of cord, u it is long and thick, puffs of smoke behind it, and sparks off its burning end. */
+const CORD = 7, FUSE = { long: 0.95, thick: 0.05 }, PUFFS = 5, SPITS = 7;
+const HOT = new THREE.Color('#fff3c4'), FIRE = new THREE.Color('#ff8a2e'), ROPE = new THREE.Color('#cdb78c'), SMOKE = new THREE.Color('#8f877c'), LIT = new THREE.Color('#ffae4a'), GOLD = new THREE.Color('#ffd76a'), BONE = new THREE.Color('#8dffb0'), STONE = new THREE.Color('#9fd0ff'), LIGHT = new THREE.Color('#ffe08a'), MIGHT = new THREE.Color('#ffc64f');
 /** u from a wizard to the mark that shows the way to a push's stone, and how near the stone it is no longer shown. */
 const WAY = 2.1, THERE = 20;
 
+/** Small lights and puffs that face the camera, soft to their edges: an instance's place and size are its matrix's. `add`: light; else it covers. */
+function softMaterial(add: boolean, opacity: number): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uA: { value: opacity } },
+    vertexShader: /* glsl */ `
+varying vec2 vP; varying vec3 vCol;
+void main() {
+  vP = position.xy; vCol = instanceColor;
+  vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * length(instanceMatrix[0].xyz);
+  gl_Position = projectionMatrix * c;
+}`,
+    fragmentShader: /* glsl */ `
+uniform float uA; varying vec2 vP; varying vec3 vCol;
+void main() {
+  float d = length(vP); if (d >= 1.0) discard;
+  float a = ${add ? 'exp(-d * d * 5.0) + 2.0 * exp(-d * d * 40.0)' : 'exp(-d * d * 3.0)'} ;
+  gl_FragColor = vec4(vCol, a * (1.0 - d) * uA);
+  #include <colorspace_fragment>
+}`,
+  });
+}
 /** A barrel lying across, with iron round it. */
 function kegShape(): THREE.BufferGeometry {
   const half: [number, number][] = [[0, 0.34], [0.2, 0.34], [0.225, 0.27], [0.245, 0.18], [0.27, 0.05]], at = [...half, ...half.map(([x, y]): [number, number] => [x, -y]).reverse()];
@@ -66,10 +91,10 @@ function stoneShape(): THREE.BufferGeometry {
 export class TwistView {
   private readonly group = tag(new THREE.Group(), 'effects');
   private readonly rings = new GroundRings(RINGS);
-  private readonly kegs: THREE.InstancedMesh; private readonly sparks: THREE.InstancedMesh; private readonly motes: THREE.InstancedMesh; private readonly arrows: THREE.InstancedMesh; private readonly bones: THREE.InstancedMesh; private readonly skulls: THREE.InstancedMesh; private readonly calls: THREE.InstancedMesh;
+  private readonly kegs: THREE.InstancedMesh; private readonly cords: THREE.InstancedMesh; private readonly smoke: THREE.InstancedMesh; private readonly embers: THREE.InstancedMesh; private readonly sparks: THREE.InstancedMesh; private readonly motes: THREE.InstancedMesh; private readonly arrows: THREE.InstancedMesh; private readonly bones: THREE.InstancedMesh; private readonly skulls: THREE.InstancedMesh; private readonly calls: THREE.InstancedMesh;
   private readonly beams: THREE.InstancedMesh; private readonly ways: THREE.InstancedMesh;
   private readonly stone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly o = new THREE.Object3D(); private readonly c = new THREE.Color();
+  private readonly o = new THREE.Object3D(); private readonly c = new THREE.Color(); private readonly from = new THREE.Vector3(); private readonly end = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'twists';
@@ -82,6 +107,11 @@ export class TwistView {
     this.group.add(this.rings.mesh);
     this.kegs = make(kegShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true }), 16, true);
     this.sparks = make(new THREE.OctahedronGeometry(1), glow(), 64);
+    this.cords = make(new THREE.CylinderGeometry(0.5, 0.5, 1, 5).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 }), 16 * CORD);
+    this.smoke = make(new THREE.PlaneGeometry(2, 2), softMaterial(false, 0.5), 16 * PUFFS);
+    this.embers = make(new THREE.PlaneGeometry(2, 2), softMaterial(true, 1), 16 * (SPITS + 2));
+    // (coloured from the start: their shaders read instanceColor, and a hidden one is compiled too)
+    for (const m of [this.cords, this.smoke, this.embers]) m.setColorAt(0, ROPE);
     this.motes = make(new THREE.OctahedronGeometry(1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, flatShading: true }), SPOTS);
     this.arrows = make(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 5), new THREE.MeshStandardMaterial({ color: '#d9c39a', roughness: 0.9 }), SPOTS * ARROWS, true);
     this.bones = make(boneShape(), new THREE.MeshStandardMaterial({ color: '#dccfb2', roughness: 0.9 }), SPOTS * 5, true);
@@ -104,14 +134,31 @@ export class TwistView {
     const q = w.twist, b = w.bodies, stone = hasTwist(w, 'stone'), might = hasTwist(w, 'might');
     if (!this.group.parent) this.parent.add(this.group);
     this.rings.begin();
-    let kegs = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, skulls = 0, calls = 0, beams = 0, ways = 0;
+    let kegs = 0, cords = 0, smoke = 0, embers = 0, sparks = 0, motes = 0, arrows = 0, bones = 0, skulls = 0, calls = 0, beams = 0, ways = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
       if (q?.has[i]) {
-        const [x, y] = at(i), p = ground(x, y), k = fuseOf(w, i), swell = 1 + 0.3 * k * (0.5 + 0.5 * Math.sin(now * 45)), run = Math.abs(Math.sin(now * 11 + i)), f = b.face[i] * Math.PI * 2;
-        this.put(this.kegs, kegs++, p.x, p.y + KEG_UP + 0.07 * run, p.z, 1.4 * swell, [0, -f, 0.1 * Math.sin(now * 11 + i)], k > 0 ? this.c.setRGB(1 + 2 * k, 1, 1) : this.c.setRGB(1, 1, 1));
-        for (let e = 0; e < 3; e++) { const s = (now * 3 + e / 3 + i * 0.37) % 1; this.put(this.sparks, sparks++, p.x + 0.16 * Math.sin(e * 2.1 + i + now * 9) * s, p.y + KEG_UP + 0.34 + 0.5 * s, p.z + 0.16 * Math.cos(e * 2.1 + now * 9) * s, 0.11 * (1 - s) * (1 + k), [s * 6, s * 5, 0], this.c.copy(s < 0.4 ? GOLD : RED)); }
-        this.rings.add(p, TWIST.keg.reach, RED, k > 0 ? 0.9 : 0.35, k, 0.45);
+        const [x, y] = at(i), p = ground(x, y), k = fuseOf(w, i), run = Math.abs(Math.sin(now * 11 + i)), f = b.face[i] * Math.PI * 2, up = p.y + KEG_UP + 0.07 * run;
+        this.put(this.kegs, kegs++, p.x, up, p.z, 1.4 * (1 + 0.1 * k * k * (0.5 + 0.5 * Math.sin(now * 40))), [0, -f, 0.1 * Math.sin(now * 11 + i)]);
+        // the cord trails behind him and burns from its end; once he is near, it is soon burnt down into the keg
+        const bx = -Math.cos(f), bz = -Math.sin(f), left = Math.max(0.04, 1 - k), sway = (u: number): number => 0.16 * u * Math.sin(now * 9 - u * 3 + i);
+        const cord = (u: number, to: THREE.Vector3): THREE.Vector3 => to.set(p.x + (bx * u - bz * sway(u)) * FUSE.long * 0.85, up + 0.44 + FUSE.long * (0.75 * u - 0.5 * u * u), p.z + (bz * u + bx * sway(u)) * FUSE.long * 0.85);
+        const c0 = cord(0, this.from), end = this.end;
+        for (let e = 0; e < CORD; e++, c0.copy(end)) {
+          const c1 = cord((left * (e + 1)) / CORD, end), o = this.o;
+          if (cords >= this.cords.instanceMatrix.count) continue;
+          o.position.copy(c0).lerp(c1, 0.5); o.lookAt(c1); o.scale.set(FUSE.thick, FUSE.thick, c0.distanceTo(c1) * 1.1); o.updateMatrix(); this.cords.setMatrixAt(cords, o.matrix); this.cords.setColorAt(cords++, ROPE);
+        }
+        const beat = 0.8 + 0.2 * Math.sin(now * 37 + i * 2);
+        this.put(this.embers, embers++, end.x, end.y, end.z, (0.3 + 0.12 * k) * beat, undefined, HOT);
+        this.put(this.embers, embers++, end.x, end.y, end.z, (0.75 + 0.45 * k) * beat, undefined, FIRE);
+        for (let e = 0; e < SPITS; e++) {
+          const u = now * (3.4 + k * 2) + e / SPITS + i * 0.37, s = u % 1, a = Math.floor(u) * 2.4 + e * 1.9, out = (0.25 + 0.3 * ((e * 0.618) % 1)) * (1 + 0.6 * k) * s;
+          this.put(this.embers, embers++, end.x + Math.cos(a) * out, end.y + 0.45 * s - 0.75 * s * s, end.z + Math.sin(a) * out, 0.13 * (1 - s) * (1 + 0.5 * k), undefined, s < 0.5 ? GOLD : FIRE);
+        }
+        for (let e = 0; e < PUFFS; e++) { const s = (now * 1.1 + e / PUFFS) % 1; this.put(this.smoke, smoke++, end.x + bx * s * 1.5, end.y + 0.1 + 0.6 * s, end.z + bz * s * 1.5, (0.12 + 0.3 * s) * Math.min(1, (1 - s) * 2.5), undefined, this.c.copy(SMOKE).multiplyScalar(hourK(0.15))); }
+        // what the spark lights of the ground, out to where the keg will reach once it is short
+        if (k > 0) this.rings.soft(p, TWIST.keg.reach, LIT, (0.1 + 0.2 * k * k) * beat, i);
       }
       const call = callsBones(w, i);
       if (call) {
@@ -142,11 +189,11 @@ export class TwistView {
         o.position.copy(p); o.rotation.set(0, 0, 0); o.scale.set(0.5 * size, great ? 9 : 4, 0.5 * size); o.updateMatrix(); this.beams.setMatrixAt(beams, o.matrix); this.beams.setColorAt(beams++, LIGHT);
       }
       if (q.kind[k] === SPOT.mark) {
-        const v = TWIST.volleys, u = Math.min(1, s / v.falls);
-        if (u < 1) this.rings.add(p, v.wide, RED, 0.9, u, 0.5, 1, 0.07);
-        if (s > v.falls - FALLS) for (let e = 0; e < ARROWS; e++) {
-          const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, v.falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - v.falls - 0.7);
-          this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.26, 0, 0.13 + 0.05 * Math.sin(a)]);
+        const v = TWIST.volleys, falls = v.falls / BODY.pace, u = Math.min(1, s / falls);
+        if (u < 1) this.rings.soft(p, v.wide * 1.1, this.c.setRGB(...shadeNow()), (0.32 + 0.4 * u) * (0.55 + 0.45 * hourK(0)), k * 1.7); // (the arrows' own shade, thicker as they fall)
+        if (s > falls - FALLS) for (let e = 0; e < ARROWS; e++) {
+          const a = e * 2.4 + k, r = e ? v.wide * (0.3 + 0.16 * e) : 0, down = Math.max(0, falls - s - 0.02 * e) / FALLS, sink = Math.max(0, s - falls - 0.7);
+          this.put(this.arrows, arrows++, p.x + Math.cos(a) * r - down * 2, p.y + 0.42 + down * HIGH - sink * 3, p.z + Math.sin(a) * r - down * 4, 1, [0.2, 0, 0.1 + 0.05 * Math.sin(a)]);
         }
       }
     }
@@ -174,7 +221,7 @@ export class TwistView {
       for (let e = 0; e < 24; e++) { const u = (now * 0.5 + e * 0.381966) % 1, a = (e * Math.PI * 2) / 24, out = near * (e % 2 ? 1 : 0.35 + 0.05 * (e % 11)); this.put(this.sparks, sparks++, p.x + Math.cos(a) * out, p.y + 2 * u, p.z + Math.sin(a) * out, 0.15 * (1 - u), [a, a, 0], MIGHT); }
       for (const s of in1) { const [x, y] = at(s), f = ground(x, y); for (let e = 0; e < 5; e++) { const u = (now * 1.3 + e / 5) % 1, a = e * 2.4 + now * 2; this.put(this.sparks, sparks++, f.x + Math.cos(a) * 0.65, f.y + 2.3 * u, f.z + Math.sin(a) * 0.65, 0.14 * (1 - u), [a, a, 0], MIGHT); } }
     }
-    for (const [m, n] of [[this.kegs, kegs], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.skulls, skulls], [this.calls, calls], [this.beams, beams], [this.ways, ways]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    for (const [m, n] of [[this.kegs, kegs], [this.cords, cords], [this.smoke, smoke], [this.embers, embers], [this.sparks, sparks], [this.motes, motes], [this.arrows, arrows], [this.bones, bones], [this.skulls, skulls], [this.calls, calls], [this.beams, beams], [this.ways, ways]] as const) { m.count = Math.min(n, m.instanceMatrix.count); m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.rings.end();
   }
 

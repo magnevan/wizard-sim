@@ -142,7 +142,7 @@ function drawInRows(m: THREE.Mesh): void {
       let a = 0, b = rows; while (a < b && !seen.intersectsBox(box[a])) a++; while (b > a && !seen.intersectsBox(box[b - 1])) b--;
       g.setDrawRange(start[a] * 3, (start[b] - start[a]) * 3);
     };
-    d.frustumCulled = false;   // (till it has been drawn once, behind the loading screen: a big floor sent to the graphics card in play is a hitch)
+    d.frustumCulled = false; d.userData.once = true;   // (till it has been drawn once, behind the loading screen: a big floor sent to the graphics card in play is a hitch)
     d.onAfterRender = () => { g.setDrawRange(0, Infinity); d.frustumCulled = true; };   // (rays read the whole floor)
   }
 }

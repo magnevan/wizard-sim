@@ -136,7 +136,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // A stretch of the armillary's ring where it hangs in the paving (court-ring.ts).
   { id: 'ring', name: 'Loose ring', question: 'What shifts it?', radius: 0.9, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, inStone: true, onlyEarth: true },
   // The shadow town's (trip.ts): a shape that comes out of the dark and won't cross a lit lamp's light, and the lamps, which only Fire touches.
-  { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.55, cooldown: 1.1, damage: 9, knockback: 2 },
+  { id: 'shade', name: 'Shade', question: 'Where is the light?', radius: 0.4, space: 0.6, fans: true, hp: 45, speed: 4.4, attack: ATTACK.melee, reach: 0.4, windup: 0.75, cooldown: 1.1, damage: 9, knockback: 2 },
   { id: 'lamp', name: 'Dark lamp', question: 'Can you light it?', radius: 0.45, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, onlyFire: true },
   // The dead and the sun cult (foes.ts, their test room). They fight as goblins, brutes and shamans do for now: what each of them asks of you is still to be designed.
   { id: 'skeleton', name: 'Skeleton', question: 'Can you hit many at once?', radius: 0.3, space: 0.6, fans: true, hp: 24, speed: 3.2, attack: ATTACK.melee, reach: 0.9, windup: 0.6, cooldown: 0.9, damage: 5, knockback: 3, charge: { from: 2.5, to: 6, windup: 0.4, speed: 14, time: 0.55, damage: 6, rest: 2, leaps: true } },
@@ -211,10 +211,13 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'oath-sword', name: 'Sworn knight', question: 'Can you beat him fairly?', radius: 0.85, space: 1.1, heavy: true, hp: 230, speed: 2.1, attack: ATTACK.melee, reach: 1.3, windup: 0.95, cooldown: 2.1, damage: 24, knockback: 10 },
   { id: 'oath-spear', name: 'Sworn brother with a fork', question: 'Which side is his brother on?', radius: 0.85, space: 1.1, heavy: true, hp: 230, speed: 1.7, attack: ATTACK.melee, reach: 3.4, windup: 1, cooldown: 1.9, damage: 20, knockback: 9 },
   { id: 'oath-shield', name: 'Sworn brother with a shield', question: 'Can you get him out of the way?', radius: 0.85, space: 1.1, heavy: true, hp: 345, speed: 3, attack: ATTACK.melee, reach: 1.1, windup: 0.9, cooldown: 2.6, damage: 12, knockback: 16 },
+  // The shades who aren't the small ones (shades.ts).
+  { id: 'follower', name: 'Follower', question: 'Where have you been?', radius: 0.45, space: 0.7, hp: 110, speed: 5, attack: ATTACK.melee, reach: 0.8, windup: 0.5, cooldown: 1.1, damage: 13, knockback: 4 },
+  { id: 'tall-shade', name: 'Tall shade', question: 'How near do you dare to stand?', radius: 0.7, space: 1, heavy: true, hp: 260, speed: 2.6, attack: ATTACK.none, reach: 9, windup: 0.9, cooldown: 2, damage: 24, knockback: 8 },
 ];
 
 export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, chief: 43, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49, yoke: 50, yokeRoot: 51, fern: 52, stag: 53, herd: 54, wolf: 55, greyWolf: 56, door: 57, king: 58, yrsa: 59, oathKnight: 60, iceWall: 61, warlord: 62, reader: 63, bucketer: 64, pupil: 68, vidar: 69, landlord: 70, highwayman: 71, pike: 72, sunpriest: 65, mirror: 66, runaway: 67, deadDrummer: 73, bellTroll: 74, bellCook: 75, bellGate: 76, bellLeg: 77, bellLink: 78, bellLid: 79,
-  oathSword: 80, oathSpear: 81, oathShield: 82,
+  oathSword: 80, oathSpear: 81, oathShield: 82, follower: 83, tallShade: 84,
 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 /** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum, the yoke with its roots and ferns, the wagon's ice, a door, a mirror. */

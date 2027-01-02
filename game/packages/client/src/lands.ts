@@ -6,7 +6,7 @@
  */
 import { landCopy } from './land-copies';
 import { journeyIn, moveJourneys } from './journeys';
-import { ANY_LAND, ANY_WIDE, LAND_STORIES, SCENARIOS, isLand, isWide, rolls, scenarioNamed, storyId, storyNamed, type Scenario } from './scenario-list';
+import { ANY_LAND, ANY_WIDE, LAND_STORIES, isLand, isWide, rolls, scenarioNamed, storyId, storyNamed, type Scenario } from './scenario-list';
 
 /** One dealt land. `room` is a RoomDef, `kit` a KitData, `stones` its paving laid stone by stone (kit-stones.ts), if it has any. */
 export interface Land { room: unknown; kit: unknown; stones?: unknown }
@@ -104,7 +104,7 @@ export async function rollLand(of: string = ANY_LAND, from?: string, heading?: n
   const dealt = await dealtList().catch((): Dealt => ({ lands: [] })), been = seen(), kept = storyNamed(of)?.kept, there = (l?: string): Promise<unknown> => (l ? fetchLand(l).catch(() => null) : Promise.resolve(null));
   let id = nextLand(landsFor(of, dealt, been, from, Math.random, heading), been);
   if (!await there(id)) id = kept !== id && await there(kept) ? kept : undefined;
-  if (!id) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
+  if (!id) return scenarioNamed(PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
   saw(id);
   return scenarioNamed(id)!;
 }

@@ -153,7 +153,7 @@ export class TripWatch {
     /** u from a place to the nearest player. */
     const off = (p: { x: number; y: number }): number => { let d = Infinity; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) d = Math.min(d, Math.hypot(b.x[s] - p.x, b.y[s] - p.y)); return d; };
     const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s]);
-    out.push(`${clock(w.clock[0])} on the clock. ${wide ? `A wide land: they wander, and have walked ${this.where(w)}` : `${Math.round(me)} of ${Math.round(end)} u along the road (${Math.round((end - me) / BODY.walkSpeed)} s of walking left)`}.${hour === undefined ? '' : ` Light: ${hour < HOUR.sunset - 0.3 ? 'day' : hour < HOUR.dusk - 0.2 ? 'sunset' : 'dusk'}.`}`);
+    out.push(`${clock(w.clock[0])} on the clock. ${wide ? `A wide land: they wander, and have walked ${this.where(w)}` : `${Math.round(me)} of ${Math.round(end)} u along the road (${Math.round((end - me) / (BODY.walkSpeed * BODY.pace))} s of walking left)`}.${hour === undefined ? '' : ` Light: ${hour < HOUR.sunset - 0.3 ? 'day' : hour < HOUR.dusk - 0.2 ? 'sunset' : 'dusk'}.`}`);
     out.push(seats.map((s) => `Player ${s + 1}: ${b.downed[s] ? 'down' : `${pct(b.hp[s] / b.maxHp[s])} health`}`).join('; '));
     out.push(wide ? 'Stops, the nearest first (as the crow flies):' : 'Stops, in the order of the road:');
     const stops = stopsNow(w).map((s) => ({ ...s, u: wide ? off(s) : this.along(w, s.x, s.y) })).sort((p, q) => p.u - q.u);

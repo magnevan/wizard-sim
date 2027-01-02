@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, ARCHETYPES, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, aurasOn, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase, seenAt,
+  findTunable, resetTuning, ARCH, ARCHETYPES, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, aurasOn, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase, seenAt,
   fightsBeside, selfTarget, snapshot, step, wardsOn, wearPlace, type World,
 } from '../src';
 import { hitsDoor } from '../src/doors';
@@ -221,6 +221,18 @@ describe('how he fights', () => {
     run(w, T(DOORS.burns) + 4, () => at(w, 12)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.open); expect(share()).toBe(1);
     expect(OATH.takes.gap).toBeLessThan(OATH.takes.inside); expect(OATH.takes.inside).toBeLessThan(1);
   });
+  it('comes for them half as fast at half the pace (BODY.pace)', () => {
+    const goes = (pace: number): number => {
+      const w = walking(), king = oathNow(w)!.king, by = oathSite(w).mid;
+      for (const d of ring(w).slice(0, 3)) hits(w, d.k, 1);
+      run(w, T(DOORS.burns) + 4, () => at(w, 12)); findTunable('body.pace')!.set(pace);
+      let most = 0, x = w.bodies.x[king], y = w.bodies.y[king];
+      run(w, T(OATH.open) - 10, () => { put(w, by.x + 12, by.y); most = Math.max(most, Math.hypot(w.bodies.x[king] - x, w.bodies.y[king] - y)); x = w.bodies.x[king]; y = w.bodies.y[king]; });
+      resetTuning(); return most;
+    };
+    expect(goes(0.5) / goes(1)).toBeCloseTo(0.5, 2);
+  });
+
   it('comes for them himself once it is broken, and his ring forms round him where he is', () => {
     const w = walking(), king = oathNow(w)!.king; let blows = 0;
     for (const d of ring(w).slice(0, 3)) hits(w, d.k, 1);

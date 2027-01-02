@@ -119,6 +119,9 @@ export const MOODS: Record<string, Mood> = {
   // the guard post at night, snow all round it (view3d/places.ts): a cold moon outside, and the rooms lit by what burns in them
   post: { sun: 1.5, sunCol: 0xbcc4f0, sunAt: [-16, 40, 18], sky: 0x7c84bc, ground: 0x242238, hemi: 0.55, env: 0, bg: 0x05050b, exposure: 1.15,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 2.5, carryRange: 8, shadowLift: 0.12 },
+  // under ground by water (view3d/places/cistern.ts): as lamplit, a little lighter and bluer, so that stone and bones read between the lamps
+  sunken: { sun: 1.9, sunCol: 0xbcc4f0, sunAt: [-14, 40, 20], sky: 0x8a92c8, ground: 0x2a3440, hemi: 0.95, env: 0, bg: 0x07070b, exposure: 1.12,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },
   // a hall people like to be in: the same roof, and far more lamps
   hall: { sun: 2.3, sunCol: 0xfff0dc, sunAt: [-14, 40, 20], sky: 0xb0bcf0, ground: 0x6a6274, hemi: 1.25, env: 0, bg: 0x17121f, exposure: 1.1,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 0, carryRange: 0 },

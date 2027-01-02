@@ -663,6 +663,7 @@ add('guardStops', {
 add('body', {
   wizardHp: { text: 'Wizard HP. More also makes statuses build a little slower.', reach: 'you', works: 'campaign.hardy perks.glassHp', when: 'spawn' },
   wizardRadius: { text: 'Wizard hitbox radius (u).', reach: 'you', when: 'spawn' },
+  pace: { text: 'How fast everybody moves, you and enemies alike: walks, runs, charges, leaps and grabs, and enemies\' arrows, bolts and pots, so that they stay as easy to dodge. Charges and arrows reach as far as before. Blinks, hops, knockback, your spells, wind-ups and regen stay. 0.8 = a fifth slower, 1 = the usual.', reach: 'you enemy', works: 'body.walkSpeed hunt.step runes.regen casting.concRegen' },
   walkSpeed: { text: 'Wizard walk speed (u/s).', reach: 'you', works: 'body.castWalk structures.hasteMult arms.carryWalk status.chillSlow perks.quickstep' },
   castWalk: { text: 'Walk speed multiplier while channelling or charging.', reach: 'you', works: 'body.walkSpeed' },
   dummyHp: { text: 'Dummy HP. More also makes statuses build slower.', reach: 'enemy:dummy', works: 'body.dummyResetAfter', when: 'spawn' },
@@ -735,6 +736,7 @@ add('hunt', {
   'run.skeleton': { text: 'Top speed (u/s) of skeletons when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:skeleton', works: 'hunt.from hunt.full enemy.skeleton.speed body.walkSpeed' },
   'run.cultist': { text: 'Top speed (u/s) of cultists when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:cultist', works: 'hunt.from hunt.full enemy.cultist.speed body.walkSpeed' },
   'run.shade': { text: 'Top speed (u/s) of shades when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:shade', works: 'hunt.from hunt.full enemy.shade.speed body.walkSpeed' },
+  'run.follower': { text: 'Top speed (u/s) of followers while they come straight at you. In your footsteps they have a pace of their own.', reach: 'in:hunts enemy:follower', works: 'hunt.from hunt.full enemy.follower.speed body.walkSpeed' },
   'run.imp': { text: 'Top speed (u/s) of fire imps when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:imp', works: 'hunt.from hunt.full enemy.imp.speed body.walkSpeed' },
   'run.bees': { text: 'Top speed (u/s) of bees when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:bees', works: 'hunt.from hunt.full enemy.bees.speed body.walkSpeed' },
   'run.grabber': { text: 'Top speed (u/s) of grabbers when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:grabber', works: 'hunt.from hunt.full enemy.grabber.speed body.walkSpeed' },

@@ -10,6 +10,7 @@
  * why: code/2026-12-27-rivers-that-run
  */
 import * as THREE from 'three';
+import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { flowOf, type Current } from '@wizard-sim/sim';
 import { lightCards } from './card-light';
 import { GROUND_U, type Scree } from './kit-ground';
@@ -512,28 +513,31 @@ function plantMaterial(): THREE.Material {
   if (plantMat) return plantMat;
   const m = plantMat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.wpMap = { value: art['water-plants'] ?? null }; sh.uniforms.grLand = LAND_U.grLand; sh.uniforms.grTime = GROUND_U.grTime; sh.uniforms.grWind = GROUND_U.grWind;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoot; attribute vec2 aKind; attribute vec2 aCorner; uniform float grTime, grWind; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX;')
+    Object.assign(sh.uniforms, MARKS_U); sh.uniforms.wpMap = { value: art['water-plants'] ?? null }; sh.uniforms.grLand = LAND_U.grLand; sh.uniforms.grTime = GROUND_U.grTime; sh.uniforms.grWind = GROUND_U.grWind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoot; attribute vec2 aKind; attribute vec2 aCorner; uniform float grTime, grWind; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX; varying vec4 vWpM;\n' + MARKS_GLSL)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `
         vec3 wpR = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), wpU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
         float cell = abs(aKind.x) - 1.0, up = aCorner.y, side = aKind.x < 0.0 ? -aCorner.x : aCorner.x;
         float sway = cell > 5.5 ? 0.0 : up * up * aKind.y * (0.02 + 0.05 * grWind) * sin(grTime * 1.3 + aRoot.x * 0.7 + aRoot.z * 0.4);
         vec3 transformed = aRoot + wpR * (aCorner.x * aKind.y + sway) + wpU * (up * aKind.y);
+        // what spells have done on the bank it stands on (marks-glsl.ts); a lily lies on the water
+        vec3 wpW = cell > 5.5 ? vec3(0.0) : blowAt(aRoot.xz); vWpM = cell > 5.5 ? vec4(0.0) : marksAt(aRoot);
+        transformed += vec3(wpW.x, 0.0, wpW.y) * up * up * aKind.y * 0.6 - wpU * (up * aKind.y * max(0.4 * wpW.z, 0.5 * smoothstep(0.35, 0.85, vWpM.r)));
         vWpUp = cell > 5.5 ? 1.0 : up; vWpX = aCorner.x; vWpUv = (vec2(mod(cell, 4.0), 1.0 - floor(cell / 4.0)) + clamp(vec2(side + 0.5, up), 0.01, 0.99)) / vec2(4.0, 2.0);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D wpMap; uniform float grLand; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D wpMap; uniform float grLand; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX; varying vec4 vWpM;\n' + MARKED_GLSL)
       .replace('#include <map_fragment>', `vec4 tx = texture2D(wpMap, vWpUv); diffuseColor.a = clamp((tx.a - 0.45) / max(fwidth(tx.a), 0.0001) + 0.5, 0.0, 1.0);
         // (a clump's foot is round, not cut off straight; its leaves are the land's green, its flowers and heads as painted)
         if (diffuseColor.a < 0.02 || vWpUp < 3.0 * vWpX * vWpX + 0.012) discard;
         float leaf = (1.0 - smoothstep(0.16, 0.26, tx.r - tx.g)) * (1.0 - smoothstep(0.35, 0.55, tx.b));
         diffuseColor.rgb = tx.rgb * mix(vec3(0.95), grLand > 1.5 ? vec3(0.62, 0.56, 0.32) : vec3(0.38, 0.6, 0.24), leaf) * mix(0.5, 1.1, smoothstep(0.0, 0.45, vWpUp));`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vWpL;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(marked(diffuseColor.rgb, vWpM) * vWpL, vWpM);\n#include <opaque_fragment>');
     lightCards(sh, `vWpL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
         vWpL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.12, 0.16, 0.04)');
   };
-  m.customProgramCacheKey = () => 'water-plants-4';
+  m.customProgramCacheKey = () => 'water-plants-5';
   moodLit(m, true);
   return m;
 }

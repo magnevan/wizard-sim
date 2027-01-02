@@ -31,7 +31,7 @@ export const CISTERN_1: Round = {
       ],
       sends: { while: 'necromancer', every: 9, most: 10, groups: [[['skeleton', 0, 0], ['skeleton', 0, 0]]] },
       aim: { feel: 'Stretched', most: 'room', beside: 'escape' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'Which way across: the short one through the knight, the long one by the wall, or one of your own over ice.', why: 'The dead come up round you wherever you stand, and the walkways leave few ways off, so the fight is won by crossing and not by clearing. The script at the player\'s level won 19 of 32 for 1.2 health bars; the player has found such fights easier than it does. Cold, which makes a way of your own, is the part it never plans for.' },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'Which way across: the short one through the knight, the long one by the wall, or one of your own over ice.', why: 'The dead come up round you wherever you stand, and the walkways leave few ways off, so the fight is won by crossing and not by clearing. The script at the player\'s level won 18 of 32 for 1.2 health bars; the player has found such fights easier than it does. Cold, which makes a way of your own, is the part it never plans for.' },
     },
   ],
 };

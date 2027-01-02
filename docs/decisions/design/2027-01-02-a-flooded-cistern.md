@@ -20,7 +20,7 @@ fights-line: A new fight indoors, over walkways and water, against a necromancer
 | Version | The script at the player's level |
 | --- | --- |
 | The first one, with a second dead knight behind the gate | Won 0 of 12 |
-| Two rising every 9 s, and skeletons in that knight's place | Won 19 of 32 for 1.2 health bars, 96 s |
+| Two rising every 9 s, and skeletons in that knight's place | Won 18 of 32 for 1.2 health bars, 97 s |
 
 It never lays ice, so these numbers leave out the way across that the place is built for. Nobody wins by shooting from the start: both callers stand where no spell from there reaches.
 

@@ -4,6 +4,7 @@
  */
 import { spared, sparedBy } from './friendly';
 import { walledOff } from './indoors';
+import { burstOnMine } from './mine';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
@@ -13,7 +14,7 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, payloadDamage, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded, throughFriend } from './guards';
@@ -92,6 +93,7 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     hit(w, i, p, o);
     struck?.push(i);
   }
+  if (w.mine && !p.heal) burstOnMine(w, src, x, y, payloadDamage(p.counts, p.at, scale, p.spell), p.counts[p.at * N_EL + EL.fire - 1], (px, py) => len(px - x, py - y) <= r);
   if (arc > 0 && !p.heal) {
     disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
     disruptPanes(w, src, arc, struck ?? [], (px, py) => len(px - x, py - y) <= r); // and enemies' glass
@@ -176,6 +178,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
+    if (w.mine && !spec.heal) burstOnMine(w, src, x, y, payloadDamage(p.counts, p.at, k * closePower(spec, true, share), p.spell), spec.counts[EL.fire - 1], (px, py) => reaches(px, py, 0));
     if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => reaches(px, py, 0));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => reaches(px, py, 0));
     if (quenches(spec)) quenchRing(w, src, x, y, reach, (px, py) => reaches(px, py, 0));

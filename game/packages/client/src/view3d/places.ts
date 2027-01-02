@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { PLACES, challengeNow, type Challenge, type OwnPlace, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { MOOD, MOOD_U, moodLit } from '../world/mood';
-import { kitModel, loadKitArt, useKitArt } from '../world/kit-render';
+import { kitModel, kitSheet, loadKitArt, useKitArt } from '../world/kit-render';
 import { FloorLight } from './floor-light';
 import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
@@ -37,7 +37,9 @@ export interface Place {
 export interface PlaceModule { make(fight: Challenge, effects: THREE.Object3D): Place }
 
 /** Every place there is: its light (world/mood.ts), and its file. */
-export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {};
+export const PLACES_OF: Readonly<Partial<Record<OwnPlace, { readonly mood: string; readonly load: () => Promise<PlaceModule> }>>> = {
+  post: { mood: 'post', load: () => import('./places/post') },
+};
 /** The place this world's fight has of its own, if it is one that can be drawn. */
 export const lookOf = (w: World): OwnPlace | undefined => { const l = challengeNow(w)?.fight.look; return l && PLACES_OF[l] ? l : undefined; };
 export const moodOf = (l: OwnPlace): string => PLACES_OF[l]!.mood;
@@ -168,17 +170,20 @@ export function placeProp(name: string, x: number, y: number, turn = 0, size = 1
   return g;
 }
 
-/** Let everything in `o` take the lamps' light; for what a place adds after it was made. */
+/** Let everything in `o` take the lamps' light, but materials marked `userData.night`; for what a place adds after it was made. */
 export function litByLamps(o: THREE.Object3D): void {
-  o.traverse((c) => { for (const m of [(c as THREE.Mesh).material ?? []].flat()) if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) moodLit(m); });
+  o.traverse((c) => { for (const m of [(c as THREE.Mesh).material ?? []].flat()) if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !m.userData.night) moodLit(m); });
 }
 
-/** Of what a place draws, all but the kit's own models, which the kit keeps (marked `userData.kit`: placeProp). */
+/** One of the kit's painted sheets named in places/art.ts, for a place's own shapes; null without its file. */
+export function placeSheet(name: string): THREE.Texture | null { const t = kitSheet(name); if (t) t.userData.kit = true; return t; }
+
+/** Of what a place draws, all but the kit's own models and sheets, which the kit keeps (marked `userData.kit`: placeProp, placeSheet). */
 function disposeAll(root: THREE.Object3D): void {
   const go = (o: THREE.Object3D): void => {
     if (o.userData.kit) return;
     const m = o as THREE.Mesh;
-    if (m.isMesh) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); for (const q of [m.material].flat()) { (q as THREE.MeshStandardMaterial).map?.dispose(); q.dispose(); } }
+    if (m.isMesh) { (m as Partial<THREE.InstancedMesh>).dispose?.(); m.geometry.dispose(); for (const q of [m.material].flat()) { const t = (q as THREE.MeshStandardMaterial).map; if (t && !t.userData.kit) t.dispose(); q.dispose(); } }
     o.children.forEach(go);
   };
   go(root);

@@ -105,7 +105,7 @@ export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
-export { SPOT, SPOTS, TWIST, callsBones, type Bones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
+export { SPOT, SPOTS, TWIST, newTwist, callsBones, type Bones, fuseOf, hasTwist, inMight, mightNext, stoneCharged, twistWants, type TwistKind } from './twists';
 export { PIECE, boonsOf, pieceDoor, hasPiece, inRooms, layRooms, pieceSays, pieceWall, pieceWalls, pieceWants, soonOf, stoodBy } from './set-piece';
 export { MINE, mineBlock, mineNow, mineWall } from './mine';
 export { DOOR, GUARD_POST, POST_DOORS, doorHp, fallsBack, postNow, roomAt, type PostDoor } from './post';

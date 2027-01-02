@@ -7,6 +7,7 @@
  */
 import { CATEGORIES, type Category, type DrawCategory, type DrawRow, type Census } from './census';
 import type { CostResult } from './cost-measure';
+import { storage } from './storage';
 
 /** One pinned spot. */
 export interface Spot {
@@ -61,14 +62,14 @@ export function makeSpot(id: number, s: SpotInput, now = new Date()): Spot {
 }
 
 /** The pins kept in the browser (none if there is no storage or it holds nonsense). */
-export function loadSpots(store: Pick<Storage, 'getItem'> | null = globalThis.localStorage ?? null): Spot[] {
+export function loadSpots(store: Pick<Storage, 'getItem'> | null = storage()): Spot[] {
   try {
     const v = JSON.parse(store?.getItem(STORE_KEY) ?? '[]');
     return Array.isArray(v) ? v.filter((s) => s && typeof s.id === 'number' && s.split && s.census) : [];
   } catch { return []; }
 }
 
-export function saveSpots(spots: readonly Spot[], store: Pick<Storage, 'setItem'> | null = globalThis.localStorage ?? null): void {
+export function saveSpots(spots: readonly Spot[], store: Pick<Storage, 'setItem'> | null = storage()): void {
   try { store?.setItem(STORE_KEY, JSON.stringify(spots.slice(-MAX_SPOTS))); } catch { /* full or private: kept for this page only */ }
 }
 

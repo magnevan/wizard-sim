@@ -3743,10 +3743,15 @@ export function groundPlane(data: KitData): THREE.Mesh {
   return g;
 }
 
-/** Dispose a group's own geometries (materials, and the fitted models' geometry that clones share, are kept). */
+/** Dispose a group's own geometries, and the picture of the shade round a building (materials otherwise, and the fitted models' geometry that clones share, are kept). */
 export function disposeKit(g: THREE.Object3D) {
   const shared = new Set<THREE.BufferGeometry>();
   for (const a of Object.values(ART)) a.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) shared.add(m.geometry); });
   for (const geo of [...sharedLightGeometry(), ...sharedWellGeometry()]) shared.add(geo);
-  g.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose(); (o.userData.free as (() => void) | undefined)?.(); });
+  g.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.geometry && !shared.has(m.geometry)) m.geometry.dispose();
+    if (o.userData.contact) { const mat = m.material as THREE.MeshBasicMaterial; mat.alphaMap?.dispose(); mat.dispose(); }   // (building/contact.ts: drawn for this scene alone)
+    (o.userData.free as (() => void) | undefined)?.();
+  });
 }

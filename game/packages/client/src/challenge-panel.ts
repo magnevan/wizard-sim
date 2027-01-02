@@ -111,8 +111,8 @@ export interface FightsHost {
   play(checkpoint: string): void;
   /** In the lobby: the book is turned to this fight, for everybody. */
   turn(f: Challenge): void;
-  /** With friends: the rules for the next room the match goes on to. */
-  rules(t: Trial): void;
+  /** In a match: the rules for the next room it goes on to. False out of one, also where several play on this machine. */
+  rules(t: Trial): boolean;
   /** Everybody goes to the lobby, or it begins anew. */
   toLobby(): void;
   /** The game master's (gm/link.ts), or null without one: the fight it has ready, and whether it may be making another. */
@@ -216,15 +216,14 @@ export class ChallengePanel {
     this.turnedTo = fightBehind(w, 0) ?? null;
   }
 
-  /** The next go is by these rules: alone they are on from now, with friends once the match goes on to another room. */
-  private useRules(t: Trial): void { if (this.host.who().players > 1) this.host.rules(t); else { playBy(t); this.host.tuned(); } }
+  /** The next go is by these rules: they are on from now, in a match once it goes on to another room. True: it has to. */
+  private useRules(t: Trial): boolean { if (this.host.rules(t)) return true; playBy(t); this.host.tuned(); return false; }
 
-  /** In the hall the rules are on at once. Where they put something in your hands, or took it away, and always with friends, the hall begins anew with them. */
+  /** In the hall the rules are on at once. Where they put something in your hands, or took it away, and always in a match, the hall begins anew with them. */
   private ruleHall(t: Trial): void {
-    const gear = (): number => findTunable('front.gear')!.get(), had = gear(), great = fightBehind(this.host.world, 0), friends = this.host.who().players > 1;
-    if (friends && t === rulesOn()) return;
-    this.useRules(t);
-    if (!friends && gear() === had) return;
+    const gear = (): number => findTunable('front.gear')!.get(), had = gear(), great = fightBehind(this.host.world, 0);
+    if (t === rulesOn()) return;
+    if (!this.useRules(t) && gear() === had) return;
     this.turnedTo = great ?? null;
     this.host.toLobby();
   }
@@ -272,7 +271,7 @@ export class ChallengePanel {
     this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
     this.sign.classList.toggle('hall', lobby);
     if (!this.sign.hidden && lobby) {
-      const text = `Rules in the hall: ${rulesOn()?.name ?? 'your own tuning'}`;
+      const text = `Rules in the hall: ${rulesOn()?.name ?? (who.leads ? 'your own tuning' : 'the host\'s own tuning')}`;
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== 'Change') this.signButton.textContent = 'Change';
       this.signRule.textContent = this.signTold.textContent = this.signHas.textContent = ''; this.signButton.hidden = !who.leads; this.replay.hidden = true;

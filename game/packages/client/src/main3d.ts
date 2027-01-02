@@ -515,7 +515,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), rules: (t) => net?.pickRules(t), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), turn: turnDoor, master: () => gm, rated: (r, f) => { gm?.rated(r, f); if (net && isMade(f)) { const { made: _made, setup: _setup, report: _report, seat: _seat, players: _players, ...said } = r; net.sayRated(said); } }, toLobby: () => switchScenario(scenarioById('lobby')!), rules: (t) => { if (net?.state !== 'playing') return false; net.pickRules(t); return true; }, tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

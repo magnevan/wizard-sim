@@ -15,7 +15,7 @@ topic: Netcode
 **What has to hold.**
 - With nothing picked in the match, its tuning is the host's own, as before. A trial the host had on alone doesn't come along: alone the hall turns one on by itself, so that isn't a pick.
 - A page that comes back makes its room under the tuning the match's room began with, and only then goes on by the one in force.
-- What the host turns on the Tune panel meanwhile is theirs: it is in `own` too, and stays after the trial.
+- What the host turns on the Tune panel meanwhile is theirs and stays after the trial: it is found by comparing the tuning with the one that the room began with.
 - A rating is filed under the rules as the go ended, for the host may have gone on with others before a friend saves theirs.
 - Which trial is on is never sent: every page finds it from its knobs. That is asked in every frame, so it must stay cheap.
 - All trials were played by two pages that guess each other's inputs, and stayed in step (`netplay-trial.test.ts` keeps three).

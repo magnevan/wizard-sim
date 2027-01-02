@@ -35,7 +35,7 @@
  * sim's CONTENT_HASH over every room's layout, from game/content).
  * Tuning is the host's: the start (and a rejoin's welcome) carries the host's overrides, and during a
  * match only the host may change it. A change is scheduled a moment ahead,
- *   tune    {n, at, map, own?}               every peer swaps to `map` (the whole tuning) at tick `at`
+ *   tune    {n, at, map}                  every peer swaps to `map` (the whole tuning) at tick `at`
  * and the match keeps the schedule, so every tick, replays included, runs with the tuning it had
  * (beforeTick). A change heard after its tick rewinds to it.
  * A trial's rules (trial-rules.ts) are part of that tuning: whoever leads picks them for the next match to begin in the fights' rooms, and
@@ -520,9 +520,10 @@ export class NetPlay {
   pickRules(t: Trial): void { this.rules = t; }
   /** The tuning of the next match, in `room`: under the rules picked for the fights, and elsewhere without them. */
   private tuningIn(room: string): { tuning: Record<string, number>; own?: Record<string, number> } {
-    const last = this.tunes[this.tunes.length - 1], map = this.tuning, own = last?.own ?? map, t = this.rules;
+    const map = this.tuning, t = this.rules, [first] = this.tunes;
+    const own = !first?.own ? map : this.tunes.length > 1 && !Object.keys(map).length ? {} : ownAfter(first.own, first.map, map);
     if (!FIGHT_ROOMS.includes(roomOf(room))) return { tuning: own };
-    return t ? { tuning: ruledBy(own, t), own } : { tuning: map, own: last?.own };
+    return t ? { tuning: ruledBy(own, t), own } : { tuning: map, own: first?.own && own };
   }
 
   /** The cheats on now, for the next match's seats: they follow their players, who close up over the seats of any who left. */
@@ -757,7 +758,7 @@ export class NetPlay {
       this.heard[m.seat] = this.now + 3000; // the newcomer needs a moment to load
       this.message = `${this.who(m.seat)} rejoined.`;
     } else if (m.t === 'tune') {
-      this.addTune({ n: m.n, at: m.at, map: m.map, own: m.own });
+      this.addTune({ n: m.n, at: m.at, map: m.map });
     } else if (m.t === 'made') {
       if (this.withUs(m)) this.takeMade(m.made);
     } else if (m.t === 'rated') {
@@ -938,6 +939,7 @@ export class NetPlay {
     if (!await loadRoom(roomOf(m.room)).then(() => true, () => false)) { r.answered = false; this.message = 'That room could not be loaded. Trying again.'; this.render(); return; }
     if (this.rejoin !== r || this.state !== 'joining') return;
     // (made under the tuning it was made with for the others)
+    dropTrial();
     this.tunes = m.tunes.slice(); this.tuneOn = -1; this.rules = null; this.applyTuning(0);
     const fresh = createWorld(0, m.players.length, { room: roomOf(m.room), checkpoint: m.checkpoint }); // the snapshot's layout
     if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { this.restoreOwnTuning(); r.answered = false; return; }
@@ -1075,7 +1077,7 @@ export class NetPlay {
     const s = this.session;
     if (!s || this.seat !== 0) return;
     const last = this.tunes[this.tunes.length - 1];
-    const t: TuneAt = { n: (last?.n ?? 0) + 1, at: s.tick + s.delay + 30, map, own: last?.own && ownAfter(last.own, last.map, map) };
+    const t: TuneAt = { n: (last?.n ?? 0) + 1, at: s.tick + s.delay + 30, map };
     this.addTune(t);
     const msg = { t: 'tune', m: this.match, ...t } satisfies Control;
     for (const ms of [0, 250, 700]) setTimeout(() => this.bus.emit('nc', msg), ms);

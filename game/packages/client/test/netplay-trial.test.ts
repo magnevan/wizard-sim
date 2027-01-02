@@ -94,8 +94,15 @@ describe('a trial\'s rules in a match', () => {
     goOn(a, CROWD, NEW); frames([a, b], 40);
     a.net.proposeTuning({ ...a.net.tuning, 'body.walkSpeed': 6, 'hunt.block': 8 }); frames([a, b], 80);
     expect([b.on['body.walkSpeed'], b.on['hunt.block'], b.on['hunt.ring'], rulesIn(b.on)]).toEqual([6, 8, 1, null]);
+    a.net.proposeTuning({ ...a.net.tuning, 'hunt.ring': 3 }); frames([a, b], 80); a.net.proposeTuning({ ...a.net.tuning, 'hunt.ring': 1 }); frames([a, b], 80); // (and back)
     goOn(a, 'practice'); frames([a, b], 40);
     expect(b.on).toEqual({ 'hunt.round': 1, 'casting.concMax': 90, 'body.walkSpeed': 6, 'hunt.block': 8 }); expect(a.on).toEqual(b.on); expect(apart(a, b)).toEqual([]);
+  });
+
+  it('leave nothing behind once the host has reset everything', async () => {
+    const { a, b, frames } = await match('lobby', { 'hunt.round': 1 });
+    goOn(a, CROWD, NEW); frames([a, b], 40); a.net.proposeTuning({}); frames([a, b], 80); goOn(a, 'practice'); frames([a, b], 40);
+    expect([a.on, b.on]).toEqual([{}, {}]);
   });
 
   it('are there for a friend who comes back in the middle of a fight, and for one who leads after the host has gone', async () => {

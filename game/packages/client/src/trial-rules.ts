@@ -93,7 +93,7 @@ export function ruledBy(own: Tuning, t: Trial): Record<string, number> {
   for (const id of [...KNOBS, ...BESIDE]) delete out[id];
   return { ...out, ...t.set };
 }
-/** `own` was under a trial as `was`, and then somebody turned it to `now`: what is their own of that. A knob they haven't touched is as it was. */
+/** `own` was under a trial as `was`, and then the host turned it to `now`: what is their own of that. A knob that stands as the trial had it is as it was before, but for a tuning all emptied (the Tune panel's Reset all). */
 export function ownAfter(own: Tuning, was: Tuning, now: Tuning): Record<string, number> {
   const out: Record<string, number> = {};
   for (const id of new Set([...Object.keys(own), ...Object.keys(was), ...Object.keys(now)])) { const v = now[id] === was[id] ? own[id] : now[id]; if (v !== undefined) out[id] = v; }

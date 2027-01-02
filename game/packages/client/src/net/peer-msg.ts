@@ -22,7 +22,7 @@ export interface JoinMsg { t: 'join'; match: string; version: number; build?: st
  */
 export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; cheats?: CheatState; delay: number; players: string[]; tuning: Record<string, number>; /** What it is without the trial that whoever leads has picked (trial-rules.ts), where one is. */ own?: Record<string, number>; prev?: string; /** What everybody's copy of this party's journey is called (journeys.ts). */ journey?: MatchJourney }
 /** A tuning in force from tick `at` (the whole map of overrides, so applying one never depends on the last). */
-export interface TuneAt { n: number; at: number; map: Record<string, number>; /** As in the start. */ own?: Record<string, number> }
+export interface TuneAt { n: number; at: number; map: Record<string, number>; /** Of the match's first one, as in its start. */ own?: Record<string, number> }
 export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
 
 export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[]; journey?: MatchJourney; /** What the match's room began from, as in its start. */ checkpoint?: string; /** The made fight that the lobby has (World.made). */ made?: MadeSaid }

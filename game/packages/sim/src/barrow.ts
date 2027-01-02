@@ -204,7 +204,12 @@ function director(w: World): void {
   const st = w.enc.state, b = w.bodies;
   st[0] = 1;
   tickSink(w);
-  if (has(w, BIT.calm)) { tickDoors(w); return; }
+  if (has(w, BIT.calm)) {
+    // (somebody can still burn themselves: they get up, whole)
+    st[3] = allDown(w) ? st[3] + 1 : 0;
+    if (st[3] >= T(BARROW.again)) { st[3] = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, 1); forgetFalls(w); }
+    tickDoors(w); return;
+  }
   if (allDown(w)) {
     if (++st[3] < T(BARROW.again)) return;
     // (once the hall is won there is nothing to start over: they get up)

@@ -208,6 +208,7 @@ describe('the room to try the light in', () => {
     const hp = w.bodies.hp[0], i = foes(w)[1];
     put(w, w.bodies.x[i] + 1, w.bodies.y[i]); w.bodies.hp[i] -= 1; run(w, 8);
     expect(w.bodies.hp[0]).toBe(hp);
+    for (let k = 0; k < 3; k++) { w.bodies.hp[0] = -5; run(w, 6); expect(w.bodies.hp[0], `fall ${k}`).toBeGreaterThan(0); }
     put(w, -24, -8); run(w, 4);   // (on the stairs, where the barrow starts over)
     expect(inLightRoom(w)).toBe(true);
     shutLightRoom(w, true); run(w, 0.1);

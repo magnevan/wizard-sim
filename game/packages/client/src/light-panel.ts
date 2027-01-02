@@ -3,11 +3,10 @@
  * you and take away again, one that goes round, and the doors. Alone only: what it changes isn't told to friends.
  */
 import { doorShut, inLightRoom, shutLightRoom, type World } from '@wizard-sim/sim';
-import { setOpt } from './dev-options';
-import { MOST_LAMPS, TRIAL, indoorWay } from './view3d/indoor-light';
+import { MOST_LAMPS, TRIAL, indoorWay, lampSpot } from './view3d/indoor-light';
 
 const CSS = `
-.lp { position: fixed; left: 14px; top: 60px; z-index: 22; width: 236px; padding: 12px 14px; border-radius: 10px;
+.lp { position: fixed; left: 14px; top: 60px; z-index: 19; width: 236px; padding: 12px 14px; border-radius: 10px;
   background: #1a1726e6; border: 1px solid #c98b3c; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
 .lp[hidden] { display: none; }
 .lp b { display: block; color: #ffe2a0; margin: 9px 0 4px; } .lp b:first-child { margin-top: 0; }
@@ -45,10 +44,10 @@ export class LightPanel {
     };
     const w = host.world, here = (): readonly [number, number] => [w.bodies.x[0], w.bodies.y[0]];
     head('How the room is lit');
-    for (const [way, name] of [['lamps', '2. Lamps worked out once'], ['cascades', '3. Radiance cascades']] as const) button(el, () => name, () => setOpt('indoorlight', way), (b) => b.classList.toggle('on', indoorWay(w) === way));
+    for (const [way, name] of [['lamps', '2. Lamps worked out once'], ['cascades', '3. Radiance cascades']] as const) button(el, () => name, () => { TRIAL.way = way; }, (b) => b.classList.toggle('on', indoorWay(w) === way));
     head('Put a lamp beside you');
     const row = document.createElement('div'); row.className = 'row'; el.append(row);
-    for (const [name, color] of COLOURS) button(row, () => name, () => { const [x, y] = here(); if (TRIAL.lamps.length < MOST_LAMPS) TRIAL.lamps.push({ x: x + 1, y: y + 0.3, color }); }, (b) => { b.disabled = TRIAL.lamps.length >= MOST_LAMPS; });
+    for (const [name, color] of COLOURS) button(row, () => name, () => { const at = lampSpot(w, ...here()); if (at && TRIAL.lamps.length < MOST_LAMPS) TRIAL.lamps.push({ x: at[0], y: at[1], color }); }, (b) => { b.disabled = TRIAL.lamps.length >= MOST_LAMPS; });
     button(el, () => 'Take the nearest one away', () => {
       const [x, y] = here(), far = TRIAL.lamps.map((l) => Math.hypot(l.x - x, l.y - y)), k = far.indexOf(Math.min(...far));
       if (k >= 0) TRIAL.lamps.splice(k, 1);
@@ -61,7 +60,7 @@ export class LightPanel {
     this.syncs.push(() => {
       // (twice a second: a number that changes every frame can't be read)
       const now = performance.now(); if (now - said < 500) return; said = now;
-      const t = TRIAL.ms === 0 ? 'The lamps\' light costs nothing while nothing changes.' : Number.isNaN(TRIAL.ms) ? 'This browser doesn\'t say what the light costs.' : `Working out the light takes the graphics card about ${TRIAL.ms.toFixed(1)} ms a frame.`;
+      const t = TRIAL.ms === 0 ? 'The lamps that stand still cost nothing. Spells and the moving lamp shine through walls and pillars.' : !TRIAL.tells ? 'Walls and pillars stop all light. This browser doesn\'t say what that costs.' : Number.isNaN(TRIAL.ms) ? 'Walls and pillars stop all light. Measuring what that costs.' : `Walls and pillars stop all light. Working it out takes the graphics card about ${TRIAL.ms.toFixed(1)} ms a frame.`;
       if (cost.textContent !== t) cost.textContent = t;
     });
     document.body.append(css, el);

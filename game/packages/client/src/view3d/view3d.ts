@@ -690,7 +690,7 @@ export class View3D implements GameView {
   private setLight(scene: string): Mood {
     MOOD.level = optNum('nightlevel', 1); MOOD.lampK = optNum('lamps', 1); MOOD.carryK = optNum('carry', 1); MOOD.shadows = optOn('moonshadow');
     setHours(!opt('mood') && (isLand(scene) || SCENE_HOURS.has(scene)));
-    const m = (this.mood = applyMood(opt('mood') ?? (this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : SCENE_MOOD[scene]) ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
+    const m = (this.mood = applyMood((this.indoors && SCENE_MOOD[scene] === 'indoors' ? 'lamplit' : opt('mood')) ?? SCENE_MOOD[scene] ?? (isLand(scene) ? 'golden' : 'day'), { renderer: this.renderer, scene: this.scene, sun: this.sun }));
     this.hour = undefined; this.under = false;
     this.setGrade();
     for (const l of this.carry) { if (m.carry > 0) this.scene.add(l); else this.scene.remove(l); l.intensity = 0; l.distance = m.carryRange; }

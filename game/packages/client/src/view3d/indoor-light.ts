@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import { CELL, KIND, MAX_SEATS, inBarrow, inLightRoom, type World } from '@wizard-sim/sim';
 import { opt } from '../dev-options';
-import { prof } from '../profiler';
 import { MOOD, MOOD_U } from '../world/mood';
 import type { BarrowView } from './barrow';
 import { FloorLight, type FloorLamp } from './floor-light';
@@ -18,22 +17,35 @@ export type IndoorWay = 'lamps' | 'cascades';
 /** How this world is lit by the trial, if it is. */
 export function indoorWay(w: World): IndoorWay | undefined {
   if (!inBarrow(w)) return undefined;
-  const way = opt('indoorlight');
-  return way === 'lamps' || way === 'cascades' ? way : inLightRoom(w) ? 'lamps' : undefined;
+  const asked = opt('indoorlight'), way = asked === 'lamps' || asked === 'cascades' ? asked : undefined;
+  return inLightRoom(w) ? TRIAL.way ?? way ?? 'lamps' : way;
 }
 
 /** What somebody has put in the light room: lamps (sim u), and whether one goes round the pillars. */
 export const TRIAL = {
+  /** The way chosen there (none yet: ?indoorlight=, or lamps); the barrow's fights don't ask for it. */
+  way: undefined as IndoorWay | undefined,
   lamps: [] as { x: number; y: number; color: number }[], roams: false,
-  /** What the light on the floor plan last cost the graphics card, ms (NaN: this browser won't say). */
-  ms: NaN,
+  /** What the light on the floor plan last cost the graphics card, ms (NaN: not known yet), and whether this browser can say. */
+  ms: NaN, tells: true,
 };
 /** As many as the floor plan has room for beside the barrow's own and the spells. */
-export const MOST_LAMPS = 12;
+export const MOST_LAMPS = 8;
+/** Does rock stand at (x, y), u? */
+const rockAt = (w: World, x: number, y: number): boolean => (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] ?? '#') === '#';
+/** A free spot for a lamp beside (x, y), clear of rock and of the other lamps: a spot of the floor plan takes the light of one alone. */
+export function lampSpot(w: World, x: number, y: number): [number, number] | undefined {
+  for (const d of [1, 1.8, 2.6]) for (let k = 0; k < 12; k++) {
+    const a = (k / 12) * 2 * Math.PI, X = x + d * Math.cos(a), Y = y + d * Math.sin(a);
+    if ([[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].some(([dx, dy]) => rockAt(w, X + dx, Y + dy)) || TRIAL.lamps.some((l) => Math.hypot(l.x - X, l.y - Y) < 0.95)) continue;
+    return [X, Y];
+  }
+  return undefined;
+}
 /** The lamp that goes round: its path's middle and half width, u, s for a round, and its light. */
 const ROAM = { x: 6, y: -8.5, rx: 9.5, ry: 4.5, round: 14, color: 0xffe2b0, up: 1.5 };
 /** What a lamp somebody puts there gives to the floor plan: more than the barrow's own, which stand against a wall that throws their light back. */
-const PUT = 70;
+const PUT = 50;
 /** What is carried and cast gives to the floor plan, and the share of a spell's light that its own point light keeps then. */
 const CARRIED = 6, SPELL = 1.7, KEPT = 0.35;
 /** A moving lamp as a point light, where the floor plan isn't worked out each frame. */
@@ -58,7 +70,7 @@ export class IndoorLight {
       // (the light walls throw back is the last picture's, so one that is worked out once takes a few rounds)
       if (this.live) { this.timer.begin(r); this.floor.render(r, this.lamps, this.doors); this.timer.end(); } else for (let k = 0; k < 4; k++) this.floor.render(r, this.lamps, this.doors);
     }
-    TRIAL.ms = this.live ? this.timer.ms : 0;
+    TRIAL.ms = this.live ? this.timer.ms : 0; TRIAL.tells = this.timer.tells;
     MOOD_U.mdLamp.value = this.floor.map;
   };
 
@@ -67,7 +79,7 @@ export class IndoorLight {
     const way = indoorWay(w), { def } = w;
     if (!way || !MOOD.local) { this.off(); return; }
     this.on = true; this.live = way === 'cascades'; this.lights.share = this.live ? KEPT : 1;
-    this.floor ??= new FloorLight(def.w, def.h, (x, y) => (def.terrain[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] ?? '#') === '#');
+    this.floor ??= new FloorLight(def.w, def.h, (x, y) => rockAt(w, x - def.w / 2, y - def.h / 2));
     const [ox, oz] = barrow.corner(w); this.floor.box(ox, oz, MOOD_U.mdLampBox.value);
     const put = (x: number, y: number, color: THREE.Color, r = 0.3): void => { this.lamps.push({ x: x + def.w / 2, y: y + def.h / 2, r, color }); };
     this.lamps = barrow.lamps(w); this.doors = barrow.shutDoors(w);
@@ -109,13 +121,14 @@ export class IndoorLight {
 }
 const HEAD = new THREE.BoxGeometry(0.34, 0.34, 0.34).translate(0, 1.05, 0), POST = new THREE.CylinderGeometry(0.07, 0.16, 0.9, 6).translate(0, 0.45, 0), IRON = new THREE.MeshBasicMaterial({ color: 0x15131a });
 
-/** The graphics card's time for one pass, ms, smoothed; its answers come some frames late. Nothing else may be timed meanwhile, so it stays out of the way while the profiler is on. */
+/** The graphics card's time for one pass, ms, smoothed; its answers come some frames late. Only one thing can be timed at once, so it stands back while the profiler or the heat map times the frame. */
 class PassTimer {
-  ms = NaN;
+  ms = NaN; tells = true;
   private q: WebGLQuery | null = null; private open = false;
   begin(r: THREE.WebGLRenderer): void {
     const gl = (this.gl ??= r.getContext() as WebGL2RenderingContext), ext = (this.ext ??= gl.getExtension('EXT_disjoint_timer_query_webgl2') as Ext | null);
-    if (!ext || prof.on) return;
+    this.tells = !!ext;
+    if (!ext || gl.getQuery(ext.TIME_ELAPSED_EXT, gl.CURRENT_QUERY)) return;
     if (this.q) {
       if (!gl.getQueryParameter(this.q, gl.QUERY_RESULT_AVAILABLE)) return;
       const ms = (gl.getQueryParameter(this.q, gl.QUERY_RESULT) as number) / 1e6;

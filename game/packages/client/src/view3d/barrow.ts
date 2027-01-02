@@ -120,7 +120,7 @@ export class BarrowView {
       r.stone.color.setHex(STONE).multiplyScalar(r.k); r.slab.color.setHex(SLAB).multiplyScalar(r.k); r.slab.emissive.copy(r.slab.color).multiplyScalar(GLOW); r.stone.emissive.copy(r.stone.color).multiplyScalar(GLOW * 0.4); r.dark.opacity = 1 - r.k; r.cover.visible = r.k < 1;
       r.glow.opacity = r.k * (0.3 + 0.03 * Math.sin(t * 7 + r.of.length) + 0.02 * Math.sin(t * 17.3));
     });
-    for (const m of this.painted) m.visible = !MOOD.local;
+    for (const m of this.painted) m.visible = MOOD.name !== 'lamplit';
     if (this.day) this.day.opacity = 0.35 * this.rooms[4].k;
     this.slabs.forEach((s, k) => {
       s.k = go(s.k, nicheOpen(w, k), TOPPLES, 0.01);

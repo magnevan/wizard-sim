@@ -10,9 +10,9 @@ export type P = { x: number; y: number };
 export const WALK = 5.5, DT = 1 / 30;
 const IX = 12, IY = 5, OX = 27, OY = 14, GAP = 3;
 export const INN: Box = [-IX, -IY, IX * 2, IY * 2];
-/** Where the two of a pair lie in wait at a way out: outside, behind the bank on either side of the gap. */
+/** Where a fencer lies in wait at a way out: outside, behind the bank on either side of the gap. */
 export const lurks = (k: number): [P, P] => { const e = EXITS[k], f = (p: P): P => ({ x: p.x + e.ux * 2.5 + Math.sign(p.x - e.x) * 1.5, y: p.y + e.uy * 2.5 + Math.sign(p.y - e.y) * 1.5 }); return [f(e.a), f(e.b)]; };
-/** The ways out: the middle of each gap, where the two with a rope stand in it, and where out is. */
+/** The ways out: the middle of each gap, where the rope's posts are, and where out is. */
 export const EXITS = [
   { name: 'west', x: -OX, y: 0, a: { x: -OX, y: -GAP + 0.7 }, b: { x: -OX, y: GAP - 0.7 }, ux: -1, uy: 0 },
   { name: 'north', x: 4, y: -OY, a: { x: 4 - GAP + 0.7, y: -OY }, b: { x: 4 + GAP - 0.7, y: -OY }, ux: 0, uy: -1 },
@@ -88,7 +88,7 @@ export interface World {
 }
 const HP: Record<Role, number> = { crossbow: 70, door: 120, fencer: 130, captain: 220 };
 const RUN: Record<Role, number> = { crossbow: 6.6, door: 6.6, fencer: 6.6, captain: 6.2 };
-export const DOORHALF = 1.7, KEGR = 4.5, BURST = 4, BLINK = 16, FIRE = { reach: 10, r: 2.2, lasts: 3, /** s until a rope is burnt through: the two who held it can step into the gap by then */ through: 4, flies: 0.4, every: 6, harm: 30, burns: 14, rope: 11 };
+export const DOORHALF = 1.7, KEGR = 4.5, BURST = 4, BLINK = 16, FIRE = { reach: 10, r: 2.2, lasts: 3, /** s until a rope is burnt through: who saw to it can step into the gap by then */ through: 4, flies: 0.4, every: 6, harm: 30, burns: 14, rope: 11 };
 
 /** Where those with a bow wait and come out: behind a stack, or in one of the inn's doors. `hide`, and the middle of where they stand once out. */
 export const POSTS: { hide: P; out: P }[] = [
@@ -98,7 +98,7 @@ export const POSTS: { hide: P; out: P }[] = [
 
 /** The teams by number: three ropes, one at each way out, and two bands of bows. */
 const ROPES = [0, 1, 2], BANDS = [3, 4];
-/** `luck`: the rope goes to a way out picked by chance, and the bows to a post picked by chance: what the thinking has to beat. */
+/** `luck`: who sees to a rope is picked by chance, and the bows to a post picked by chance: what the thinking has to beat. */
 export function create(seed: number, luck = false): World {
   let s = seed * 7919 + 13; const rand = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const w: World = { t: 0, you: { x: -36, y: 0, vx: 0, vy: 0, hp: 100, held: 0, mind: 100, burst: 0, fire: 0, blink: 0, shoot: 0, lost: 0, out: -1, trips: 0 }, gang: [], teams: [], kegs: [[-24.5, -5], [-24.5, 5], [8.8, -11.4], [-0.8, -11.4], [-8.8, 11.4], [0.8, 11.4], [24.4, -4.8], [24.4, 4.8]].map(([x, y]) => ({ x, y, lit: 0, gone: false })), bolts: [], booms: [], fires: [], coach: 0, order: 0, cornered: 0, holds: false, cry: -9, since: 0, told: 0, next: 0, log: [], cap: 0, guardRest: 0, volley: 0, volleys: 0, reserve: 2, rand, luck, pace: 1, still: 0, was: { x: 0, y: 0 } };
@@ -182,7 +182,7 @@ function shares(w: World): void {
   const men = w.gang.filter((q) => live(q) && q.role === 'fencer'), yours = ROPES.map((k) => yourWay(w, k + 1)), was = men.map((q) => q.team);
   let pick: number[] = [];
   const far = men.map((q) => ROPES.map((k) => reach(q, k) + Math.max(0, q.down)));
-  if (w.luck) pick = ROPES.map(() => Math.floor(w.rand() * men.length));
+  if (w.luck) { const all = men.map((_, m) => m); pick = ROPES.map(() => all.splice(Math.floor(w.rand() * all.length), 1)[0]); }
   else {
     let best = -Infinity;
     const tries = (at: number[]): void => {
@@ -212,8 +212,8 @@ function ropes(w: World): void {
   if (w.order !== ORDER.quiet && w.teams[0].called <= 0) { w.teams[0].called = w.luck ? 8 : 0.3; shares(w); }
   for (const k of ROPES) {
     const T = w.teams[k], e = EXITS[T.exit]; T.rest -= DT;
-    const all = w.gang.some((q) => live(q) && q.role === 'fencer' && q.rope && q.team === k && q.down <= 0 && Math.min(...lurks(T.exit).map((l) => dist(q, l))) < 1.5); // (it is made fast to a post on either side: one of them can pull it tight)
-    if (T.burnt < FIRE.rope - FIRE.through) T.ready = all ? T.ready + DT : 0; // (a rope on fire stays up until it is burnt through)
+    const held = w.gang.some((q) => live(q) && q.role === 'fencer' && q.rope && q.team === k && q.down <= 0 && Math.min(...lurks(T.exit).map((l) => dist(q, l))) < 1.5); // (it is made fast to a post on either side: one of them can pull it tight)
+    if (T.burnt < FIRE.rope - FIRE.through) T.ready = held ? T.ready + DT : 0; // (a rope on fire stays up until it is burnt through)
     T.burnt -= DT; if (T.burnt > 0 && T.burnt < FIRE.rope - FIRE.through) T.ready = 0; // (it holds until it is burnt through)
     const gap = (y.x - e.x) * -e.ux + (y.y - e.y) * -e.uy, off = Math.abs((y.x - e.x) * e.uy) + Math.abs((y.y - e.y) * e.ux), past = { x: e.x + e.ux * 2.6, y: e.y + e.uy * 2.6 };
     // (tight while you are near enough to be through the gap in one Blink, or a step from it)
@@ -345,7 +345,7 @@ function flames(w: World): void {
     for (const q of w.gang) if (live(q) && indoors(q) === indoors(f) && dist(q, f) < FIRE.r) { if (lands) hurt(w, q, FIRE.harm); else q.hp -= FIRE.burns * DT; }
     if (dist(w.you, f) < FIRE.r) strike(w, 8 * DT);
     for (const k of w.kegs) if (!k.gone && !k.lit && dist(k, f) < FIRE.r) k.lit = 1.6;
-    for (const k of ROPES) { const T = w.teams[k], e = EXITS[T.exit]; if (T.ready > 0 && T.burnt <= 0 && Math.abs((f.x - e.x) * e.ux + (f.y - e.y) * e.uy) < FIRE.r && Math.abs((f.x - e.x) * e.uy) + Math.abs((f.y - e.y) * e.ux) < GAP + FIRE.r * 0.7) { T.burnt = FIRE.rope; } }
+    for (const k of ROPES) { const T = w.teams[k], e = EXITS[T.exit]; if (T.burnt <= 0 && Math.abs((f.x - e.x) * e.ux + (f.y - e.y) * e.uy) < FIRE.r && Math.abs((f.x - e.x) * e.uy) + Math.abs((f.y - e.y) * e.ux) < GAP + FIRE.r * 0.7) { T.burnt = FIRE.rope; } }
   }
   w.fires = w.fires.filter((f) => f.t < FIRE.lasts);
 }

@@ -1,9 +1,9 @@
 // usage: node scripts/indoor-light-cost.mjs [--dist packages/client/dist] [--at guard-post] [--rounds 8] [--frames 60] [--size 1920x1200] [--out shots/indoor-light] [--soft]
-// What the two ways of lighting indoors on trial (?indoorlight=, view3d/indoor-light.ts) cost a whole picture in a fight with a place of its own
-// (--at its id): lamps worked out once, radiance cascades, and those at half the work, timed in turn on one page with the card waited on. Three
-// times: before the fight, in it while the wizard sprays fire, and there again with eight lamps put down. Then the time that the panel shows while the game runs at the screen's
-// pace. Until a
-// fight in main has a place (Challenge `look`) it has nothing to time. It needs a real graphics card with nothing else on it; --soft only shows that it runs, and leaves the pictures in --out.
+// What the light indoors (view3d/indoor-light.ts, radiance cascades) costs a whole picture in a fight with a place of its own (--at its id): with the
+// light as it last was and none of it worked out, with all of it, and with half of it in each picture, timed in turn on one page with the card
+// waited on. Three times: before the fight, in it while the wizard sprays fire, and there again with eight lamps put down. Then the time that the
+// panel (?lightpanel) shows while the game runs at the screen's pace. It needs a real graphics card with nothing else on it; --soft only shows that
+// it runs, and leaves the pictures in --out.
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
@@ -26,10 +26,12 @@ function time(n) {
 }
 /** In the page: who stands, and what gives light, so that a fight that is over isn't taken for one. */
 const state = () => { const { world: w, view: v } = window.wizardSim, b = w.bodies; let foes = 0; for (let i = 4; i < b.kind.length; i++) if (b.kind[i] && b.hp[i] > 0) foes++; return `health ${Math.round(b.hp[0])}, ${foes} others, ${v.spells.lights.stats.asked} lights of spells, ${v.indoorLight.shown.children.filter((o) => o.visible).length} lamps put down`; };
-const WAYS = { 'lamps worked out once': ['Lamps worked out once'], 'radiance cascades': ['Radiance cascades', false], 'cascades, half the work': ['Radiance cascades', true] };
+const WAYS = { 'none of it worked out': [true, false], 'all of it': [false, false], 'half of it': [false, true] };
+/** In the page: does the light stay as it is? */
+const hold = (on) => { window.wizardSim.view.indoorLight.held = on; };
 const open = async (args) => {
   const b = await launchChrome({ headless: true, protocolTimeout: 1800000, args }), p = await b.newPage(); p.on('pageerror', (e) => console.log('page error:', e.message)); await p.setViewport({ width, height });
-  await p.goto(`http://127.0.0.1:${server.address().port}/index.html?at=${at}&indoorlight=cascades&sound=0#challenge`, { waitUntil: 'load', timeout: 180000 });
+  await p.goto(`http://127.0.0.1:${server.address().port}/index.html?at=${at}&lightpanel=1&sound=0#challenge`, { waitUntil: 'load', timeout: 180000 });
   await p.waitForFunction('!!document.querySelector(".lp:not([hidden])") && !window.wizardSim.view.busy', { timeout: 600000, polling: 500 }); await sleep(soft ? 15 : 8);
   return [b, p];
 };
@@ -38,7 +40,7 @@ mkdirSync(out, { recursive: true });
 let b, p;
 try {
   [b, p] = await open(soft ? args : [...args, '--disable-gpu-vsync', '--disable-frame-rate-limit']);
-  const way = async (k) => { const [name, half] = WAYS[k]; await p.evaluate(press, name); if (half !== undefined) { await sleep(0.3); await p.evaluate(press, 'half the work', half); } await sleep(0.3); };
+  const way = async (k) => { const [held, half] = WAYS[k]; await p.evaluate(press, 'Half the work', half); await p.evaluate(hold, held); await sleep(0.3); };
   const names = Object.keys(WAYS);
   const one = async (what, pic) => {
     const got = {};

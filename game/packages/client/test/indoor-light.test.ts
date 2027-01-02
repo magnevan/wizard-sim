@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { createWorld } from '@wizard-sim/sim';
+import { CHALLENGES, createWorld } from '@wizard-sim/sim';
 import { setOpt } from '../src/dev-options';
-import { TRIAL, indoorWay, lampSpot } from '../src/view3d/indoor-light';
+import { TUNE, hasPanel, lampSpot, underRoof } from '../src/view3d/indoor-light';
+import { PLACES_OF } from '../src/view3d/places';
+import { MOODS, SCENE_MOOD } from '../src/world/mood';
 
-describe('the light on trial indoors', () => {
-  it('leaves the barrow\'s fights as they were, and is on in the room to try it in', () => {
-    const at = (checkpoint?: string, room: 'barrow' | 'practice' = 'barrow') => indoorWay(createWorld(1, 1, { room, checkpoint }));
-    expect(at()).toBeUndefined(); expect(at('hall')).toBeUndefined(); expect(at('light')).toBe('lamps');
-    setOpt('indoorlight', 'cascades');
-    expect(at('light')).toBe('cascades'); expect(at('hall')).toBe('cascades'); expect(at(undefined, 'practice')).toBeUndefined();
-    setOpt('indoorlight', null);
-    // what is pressed in the room stays there
-    TRIAL.way = 'cascades'; expect(at('light')).toBe('cascades'); expect(at('hall')).toBeUndefined(); TRIAL.way = undefined;
+describe('the light indoors', () => {
+  const barrow = (checkpoint?: string) => createWorld(1, 1, { room: 'barrow', checkpoint }), fights = CHALLENGES.filter((f) => f.look).map((f) => createWorld(1, 1, { room: 'challenge', checkpoint: f.id }));
+  it('is in the barrow and in every fight with a place of its own, and nowhere else', () => {
+    expect(fights.length).toBeGreaterThan(2);
+    for (const w of [barrow(), barrow('hall'), barrow('light'), ...fights]) expect(underRoof(w)).toBe(true);
+    expect(underRoof(createWorld(1, 1, { room: 'practice' }))).toBe(false);
+  });
+  it('has the sun and sky of a mood with lamps, and no point lights beside it for the wizards', () => {
+    for (const m of [SCENE_MOOD.barrow, ...Object.values(PLACES_OF).map((p) => p.mood)]) { expect(MOODS[m].lamps, m).toBeGreaterThan(0); expect(MOODS[m].carry, m).toBe(0); }
+  });
+  it('has its panel in the room to try it in, and in a fight when asked for', () => {
+    expect([barrow(), barrow('hall'), barrow('light'), fights[0]].map(hasPanel)).toEqual([false, false, true, false]);
+    setOpt('lightpanel', '1'); expect([barrow('hall'), ...fights].map(hasPanel)).toEqual([false, ...fights.map(() => true)]); setOpt('lightpanel', null);
   });
   it('puts each lamp on a free spot', () => {
-    const w = createWorld(1, 1, { room: 'barrow', checkpoint: 'light' }), at = (x: number, y: number): void => { for (let k = 0; k < 4; k++) { const s = lampSpot(w, x, y); expect(s).toBeDefined(); TRIAL.lamps.push({ x: s![0], y: s![1], color: 0 }); } };
+    const w = barrow('light'), at = (x: number, y: number): void => { for (let k = 0; k < 4; k++) { const s = lampSpot(w, x, y); expect(s).toBeDefined(); TUNE.lamps.push({ x: s![0], y: s![1], color: 0 }); } };
     at(5, -5); at(18.5, -8);   // (in the open, and against the hall's east wall)
-    for (const [k, l] of TRIAL.lamps.entries()) { expect(l.x).toBeLessThan(19); for (const m of TRIAL.lamps.slice(0, k)) expect(Math.hypot(l.x - m.x, l.y - m.y)).toBeGreaterThan(0.9); }
-    TRIAL.lamps.length = 0;
+    for (const [k, l] of TUNE.lamps.entries()) { expect(l.x).toBeLessThan(19); for (const m of TUNE.lamps.slice(0, k)) expect(Math.hypot(l.x - m.x, l.y - m.y)).toBeGreaterThan(0.9); }
+    TUNE.lamps.length = 0;
   });
 });

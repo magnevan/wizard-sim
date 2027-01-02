@@ -29,6 +29,7 @@ import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
+import { IndoorLight } from '../view3d/indoor-light';
 import { PlaceView, lookOf, moodOf } from '../view3d/places';
 import { PostView } from '../view3d/post';
 import { MOODS, applyMood, nightK, skyOf, sunAt, type Mood } from '../world/mood';
@@ -101,6 +102,7 @@ export class Stage implements Watched {
   private post: PostView | null = null;
   private piece: SetPieceView | null = null;
   private places: PlaceView | null = null;
+  private indoorLight: IndoorLight | null = null;
   /** The light of a fight's own place, while one is drawn, or the night's. */
   private own: Mood | null = null;
   /** Which light it is: a mood's name, `day` or `night`. */
@@ -330,6 +332,8 @@ export class Stage implements Watched {
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
       openHand: (i) => { const p = this.bodies.fists(i)?.[0]; return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
+    const lit = lookOf(w) ? this.places?.lit() : undefined;
+    if (lit) (this.indoorLight ??= new IndoorLight(this.scene, this.spells.stage, this.spells.lights, true)).sync(w, now, lit, ground, at, this.camera.floorSeen()); else this.indoorLight?.off();
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam, at, (x, y) => ground(x, y).y);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);

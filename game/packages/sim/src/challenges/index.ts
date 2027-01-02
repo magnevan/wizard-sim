@@ -26,4 +26,4 @@ export type { Challenge, Feeling, Foe, Foes, Group, Guess, Pressure, Round } fro
 export const ROUNDS: readonly Round[] = [MORE_1, CASTERS_1, POST_1, MIGHT_1, ROOMS_1, RULES_3, RULES_1, RULES_2, SIDES_1, EDGE_1, AFTER_1, GROUNDS_1, HURLS_1, THORNS_1, THORNS_2, PAIRS_1, ROUND_1, PLANS_1, WAVES];
 export const CHALLENGES: readonly Challenge[] = ROUNDS.flatMap((r) => r.fights);
 /** The six fights for the player's next sitting: on top of the fights' list (client fight-session.ts), and behind the lobby's small doors (lobby.ts). */
-export const NEXT_UP: readonly Challenge[] = ['gang-open', 'edge-crowd-3', 'pack-around', 'front-and-sides', 'hold-the-stone', 'light-to-light'].map((id): Challenge => CHALLENGES.find((f) => f.id === id)!);
+export const NEXT_UP: readonly Challenge[] = ['edge-crowd-3', 'bones-for-knights', 'four-kinds-of-trouble', 'kegs-while-they-call', 'bruisers-and-mender', 'front-and-sides'].map((id): Challenge => CHALLENGES.find((f) => f.id === id)!);

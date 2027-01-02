@@ -15,17 +15,19 @@ fights-line: Three new fights in waves; whoever comes in later from beside the s
 
 The rule is a field of a fight, `sends`, so the game master can use it too. Newcomers begin beside the screen of where you are by then. Nobody of theirs stands behind a fence or a wall any more, in this or any other fight that brings them in that way (`roams`).
 
+**The next play session** is now: A goblin crowd, step 3 (to feel the mended surrounding), Two knights and their dead, Between two stones, Kegs while they call, The masked procession, Two knights and their bows. Ratings from before the mending don't count as done for it.
+
 **Why.** The user of "Bones all round" (chat, 2027-01-02): "I think you can probably wipe the skeletons pretty fast, so they won't be that much of an issue, but the death knights could be a little hard. Waves would make it way harder". Of four waves (rating, 2027-01-01): "More interesting than the other fights, the waves provided a more interesting challenge for sure. The fact that all waves were identical made it less interesting, because there was nothing new to absorb". And of Kegs and bones, that waiting until the kegs ran out would have helped. Here waiting only brings more.
 
 **What the scripted wizards did** (New combat, after [nobody turns away any more](2027-01-02-who-surrounds-never-turns-away.md)):
 
-| Fight | At the user's level, won of 14 | Health bars lost | Length when won | The strongest, won of 4 |
+| Fight | At the user's level, won of 24 | Health bars lost | Length when won | The strongest, won of 4 |
 |---|---|---|---|---|
-| Two knights and their dead | 7 | 1.6 | 101 s | 4 |
-| The masked procession | 13 | 1.0 | 79 s | 4 |
-| Between two stones | 11 | 1.0 | 77 s | 4 |
-| Bones all round, to compare | 2 | 1.5 | 60 s | |
-| A goblin crowd, step 3, to compare | 10 | 0.8 | 79 s | |
+| Two knights and their dead | 10 | 1.5 | 79 s | 4 |
+| The masked procession | 22 | 0.9 | 75 s | 4 |
+| Between two stones | 18 | 0.9 | 75 s | 4 |
+| Bones all round, to compare | 2 of 14 | 1.5 | 60 s | |
+| A goblin crowd, step 3, to compare | 10 of 14 | 0.8 | 79 s | |
 
 "Two knights and their dead" begins with 9 skeletons and one archer instead of 12 and 3, so for the script it is easier than its model, where most of the harm comes at once. The user clears small ones in bigger bursts than the script, so for them it may be the other way round.
 

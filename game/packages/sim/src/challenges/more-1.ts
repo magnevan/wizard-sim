@@ -17,7 +17,7 @@ export const MORE_1: Round = {
       groups: [{ who: [...[30, 150, 270].flatMap((a) => bow('skeleton', 3, a, 12, 10)), ['dead knight', 0, 8.5], ...bow('dead knight', 1, 210, 13, 0), ...bow('archer', 1, 330, 13, 0)] }],
       sends: { while: 'dead knight', every: 13, most: 12, groups: [row('skeleton', 2, 24, 0, 1.6, true), row('skeleton', 3, 24, 0, 1.6, true)] },
       aim: { feel: 'Stretched', most: 'react', beside: 'grows' },
-      guess: { looks: 4, hard: 4, fun: 4, choice: 'Put all you have into a knight while his dead come at you, or keep clearing them and wait for a better moment.', why: "Bones all round with an end you have to go and get: clearing the small ones buys 13 seconds at most. The wizard at the player's level won 7 of 14 and lost 1.6 health bars, the strongest one 4 of 4. The player bursts small ones faster than the script, and expected the knights to be the hard part." },
+      guess: { looks: 4, hard: 4, fun: 4, choice: 'Put all you have into a knight while his dead come at you, or keep clearing them and wait for a better moment.', why: "Bones all round with an end you have to go and get: clearing the small ones buys 13 seconds at most. The wizard at the player's level won 10 of 24 and lost 1.5 health bars, the strongest one 4 of 4. The player bursts small ones faster than the script, and expected the knights to be the hard part." },
     },
     {
       id: 'bruisers-and-mender', name: 'The masked procession', place: 'verge', start: [0, 4], sudden: true, roams: true,
@@ -25,7 +25,7 @@ export const MORE_1: Round = {
       groups: [{ who: [...row('cult bruiser', 2, 0, -10.5, 6), ...row('cultist', 4, 0, -12.5, 2.4), ['cult priest', -2.5, -15, 'life'], ['cult priest', 4, -15, 'fire']] }],
       sends: { while: 'cult bruiser', every: 14, most: 14, groups: [row('cultist', 2, 24, 0, 1.6, true)] },
       aim: { feel: 'Clever', most: 'close', beside: 'react' },
-      guess: { looks: 3, hard: 3, fun: 4, choice: 'The healer first, one bruiser faster than he is mended, or the one who burns the ground you run on.', why: "The wizard at the player's level won 13 of 14 and lost a health bar. Fewer come than with the knights, and they are easier to keep off." },
+      guess: { looks: 3, hard: 3, fun: 4, choice: 'The healer first, one bruiser faster than he is mended, or the one who burns the ground you run on.', why: "The wizard at the player's level won 22 of 24 and lost a health bar. Fewer come than with the knights, and they are easier to keep off." },
     },
     {
       id: 'four-kinds-of-trouble', name: 'Between two stones', place: 'verge', start: [0, 5], sudden: true, roams: true,
@@ -37,7 +37,7 @@ export const MORE_1: Round = {
         { left: 2, at: 34, who: [...row('goblin', 8, 24, 2, 1.5, true), ...row('goblin', 8, -24, -2, 1.5, true)] },
       ],
       aim: { feel: 'Stretched', most: 'grows', beside: 'escape' },
-      guess: { looks: 2, hard: 3, fun: 4, choice: 'Spend your best on who is here, or keep a big one back for whoever comes next.', why: 'The player called four waves more interesting than the rest, and less so for being all the same. Here each asks something else, and the last is a crowd from both sides. The wizard at their level won 11 of 14 and lost a health bar; most of the fight is over within 25 s of the last ones coming.' },
+      guess: { looks: 2, hard: 3, fun: 4, choice: 'Spend your best on who is here, or keep a big one back for whoever comes next.', why: 'The player called four waves more interesting than the rest, and less so for being all the same. Here each asks something else, and the last is a crowd from both sides. The wizard at their level won 18 of 24 and lost a health bar; most of the fight is over within 25 s of the last ones coming.' },
     },
   ],
 };

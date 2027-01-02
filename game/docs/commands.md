@@ -10,6 +10,10 @@ npm run dev:lan        # the same, reachable from other machines on the network 
 npm run gm -- look      # the live game master (skill: game-master): the trip being played on the dev server as text; also wait, fight, foes, players, knobs [words] (the Tune panel's numbers), do <move> --why "...", say "..."
 npm run gm -- make f.json --why "..."  # at the fights to rate: the next fight for whoever plays, friends too; try f.json [n] [skills] [--rules <trial>] [--players 2] has scripted wizards fight it first; ratings: what they have said of fights
 npm run check          # typecheck all packages + every test (sim determinism, rules sync, purity)
+node scripts/test-times.mjs <report.json>  # writes test-times.json, by which GitHub's machines share the test files; a report: npx vitest run
+                       # --reporter=json --outputFile=shots/tmp/tests.json. Again when the three `tests` jobs drift minutes apart
+node scripts/carry-over.mjs [room ...]  # does what one match leaves behind in the page change the next, or one beside it? Run it after
+                       # adding anything the sim keeps outside a world's state; a minute and a half for every room
 npm run check:browser  # build, then run the golden replay in headless Chrome; its hash must match node's
 npm run check:net      # build, then two headless pages host, join and play a co-op match, then over a
                        # simulated slow link, then one reloads and rejoins (BroadcastChannel); on the real GPU (--gpu), so it needs one

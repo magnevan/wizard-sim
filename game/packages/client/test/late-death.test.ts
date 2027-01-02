@@ -19,4 +19,8 @@ it('a goblin killed by a friend\'s late input falls, though its death was only p
   expect(falls.map((f) => [f.who, f.arch])).toEqual([[g, ARCH.swarmer]]);
   expect(falls[0].x).toBeCloseTo(6, 0);
   expect(track.simTime(w)).toBe(at); // the drawing's clock doesn't take it for a new match
+  // going back once more, and dying a little later this time: it has had its fall
+  restore(w, was);
+  for (let k = 0; k < 6; k++) { if (k === 3) w.bodies.hp[g] = 0; run(true); }
+  expect(falls.length).toBe(1);
 });

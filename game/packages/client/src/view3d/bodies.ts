@@ -198,7 +198,7 @@ export class Bodies3D {
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
-  /** Call after each step played again by a rollback: a death it brings that wasn't shown gets its fall (onFall leaves out the ones that were). */
+  /** Call after each step played again by a rollback: a death it brings that wasn't shown gets its fall. */
   replayStep(real: World): void { this.track.replayStep(real); }
 
   /**
@@ -603,8 +603,6 @@ export class Bodies3D {
   private onFall(f: Fallen): void {
     const slug = modelOf(f.s);
     if (!slug || !model(slug)) return;
-    // rollback: a tick shown twice (or a corrected one) must not play the same death again
-    if (this.falls.some((d) => d.who === f.who && Math.abs(d.tick - f.tick) < 90)) return;
     const inst = this.copyOf(slug);
     if (!inst) return;
     if (inst.talker) inst.talker.body = -1;

@@ -69,6 +69,8 @@ const BLOW_MOVES = new Set(['strike', 'sweep', 'arrow', 'volley', 'hail', 'dash'
 
 /** A warband body that died this step: its fall plays where it died (bodies.ts), from its last rig state. No plan for one killed in a knockdown: it is falling already. */
 export interface Fallen { who: number; arch: number; tick: number; x: number; y: number; face: number; s: RigState; plan: FallPlan | null }
+/** Ticks a shown death is remembered: longer than any rollback goes back. */
+const REMEMBER = 1200;
 /** How far a killing blow throws each kind of body against a goblin. */
 const LIGHT: Partial<Record<RigKind, number>> = { brute: 0.3, soldier: 0.7 };
 
@@ -235,7 +237,7 @@ export class BodyTrack {
   /** Sim seconds at the world's tick plus alpha of the next. */
   simTime(w: World, alpha = 0): number {
     const tick = w.clock[0];
-    if (tick < this.lastTick) this.epoch += this.lastTick / 60 + 60;
+    if (tick < this.lastTick) { this.epoch += this.lastTick / 60 + 60; this.shownFalls = []; }
     this.lastTick = tick;
     return this.epoch + (tick + alpha) / 60;
   }
@@ -281,7 +283,7 @@ export class BodyTrack {
   replayStep(w: World): void {
     const t = this.epoch + w.clock[0] / 60; // (not simTime, which takes a tick going back for a new match)
     for (const e of w.events) {
-      if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0 && !e.dot) this.struckAt[e.who] = e.tick;
+      if (e.blunted || (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0 && !e.dot)) this.struckAt[e.who] = e.tick;
       if (e.kind === 'fizzle' && e.ev === EV.death && e.who >= 0) this.fall(w, e, t);
     }
     this.sendFalls(w);
@@ -441,6 +443,8 @@ export class BodyTrack {
   private struckAt = new Int32Array(MAX_BODIES).fill(-99);
   /** The bodies that died in the step being read, waiting for sendFalls. */
   private fallen: { f: Fallen; e: SimEvent }[] = [];
+  /** The deaths of the last REMEMBER ticks that had their fall. A rollback can go back past one long after its body has sunk away. */
+  private shownFalls: { who: number; arch: number; tick: number }[] = [];
   /** A warband body died: its last rig state is kept for sendFalls. */
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
@@ -450,6 +454,11 @@ export class BodyTrack {
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
     if (s.kind === 'wizard') return;
+    // a tick played again, or a corrected one, must not show the same death twice
+    if (this.shownFalls.some((d) => d.who === i && d.arch === a && Math.abs(d.tick - e.tick) < 90)) return;
+    this.shownFalls = this.shownFalls.filter((d) => e.tick - d.tick < REMEMBER);
+    this.shownFalls.push({ who: i, arch: a, tick: e.tick });
+    if (s.fell < 0) s.fell = NaN; // knocked down only in the ticks that were taken back
     this.fallen.push({ f: { who: i, arch: a, tick: e.tick, x: w.bodies.x[i], y: w.bodies.y[i], face: s.faceT, s: { ...s }, plan: null }, e });
   }
 

@@ -4,6 +4,7 @@
  */
 import { spared, sparedBy } from './friendly';
 import { walledOff } from './indoors';
+import { burstOnMine, facesMine } from './mine';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
@@ -13,7 +14,7 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, payloadDamage, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded, throughFriend } from './guards';
@@ -93,6 +94,7 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
     hit(w, i, p, o);
     struck?.push(i);
   }
+  if (w.mine && !p.heal) burstOnMine(w, src, x, y, payloadDamage(p.counts, p.at, scale, p.spell), p.counts[p.at * N_EL + EL.fire - 1], (px, py) => len(px - x, py - y) <= r);
   if (arc > 0 && !p.heal) {
     disruptDevices(w, src, x, y, r, arc); // an Arcane burst strips the devices it catches
     disruptPanes(w, src, arc, struck ?? [], (px, py) => len(px - x, py - y) <= r); // and enemies' glass
@@ -177,6 +179,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
+    if (w.mine && !spec.heal) burstOnMine(w, src, x, y, payloadDamage(p.counts, p.at, k * closePower(spec, true, share), p.spell), spec.counts[EL.fire - 1], (px, py) => reaches(px, py, 0));
     if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => reaches(px, py, 0));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => reaches(px, py, 0));
     if (quenches(spec)) quenchRing(w, src, x, y, reach, (px, py) => reaches(px, py, 0));
@@ -552,7 +555,7 @@ export function chain(w: World, src: number, spec: SpellSpec, face: number, scal
     if (d < bd && clearTo(w, x, y, i, b.team[src])) { bd = d; first = i; }
   }
   if (first < 0) { // a short crackle into the air, or against the wall in the way; an enemy's glass it reaches for, and wears
-    const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && isEnemyGlass(w, pane), air = glass ? far : Math.min(far, 2.5);
+    const [far, pane] = clipRay(w, x, y, cosTurns(face), sinTurns(face), SHAPES.arcRange, b.team[src]), glass = !spec.heal && (isEnemyGlass(w, pane) || facesMine(w, pane, x)), air = glass ? far : Math.min(far, 2.5);
     if (glass) batterWall(w, pane, wallDamage(w, pane, spec.counts, 0, scale, true), spec.counts[EL.fire - 1], x + cosTurns(face) * air, y + sinTurns(face) * air, disruptOf(spec.counts, 0, scale, true), src, 0);
     w.events.push({ tick: w.clock[0], kind: 'zap', who: src, x, y, x2: x + cosTurns(face) * air, y2: y + sinTurns(face) * air, look: spec.look });
     return;

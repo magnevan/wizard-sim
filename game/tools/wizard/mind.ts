@@ -16,6 +16,7 @@ import { rules } from '@wizard-sim/rules';
 import { strawNow } from '../../packages/sim/src/straw';
 import { pieceWants } from '../../packages/sim/src/set-piece';
 import { twistWants } from '../../packages/sim/src/twists';
+import { mineFar, mineLeft, mineStep } from './mine-way';
 import { walledOff } from '../../packages/sim/src/indoors';
 import { clearWay } from '../../packages/sim/src/nav';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -216,7 +217,8 @@ export class Mind {
     if (near < 99) v += k.guard && w.seats.ward[me] ? k.guard : 0;
     if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
-    const goal = this.k.deaf ? null : twistWants(w, me) ?? (w.piece ? pieceWants(w, challengeNow(w)!.fight, me) : null); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
+    if (w.mine && !this.k.deaf) v -= 0.05 * mineFar(w, b.x[me], b.y[me]); // (the roof is coming: on is always better)
+    const goal = this.k.deaf || w.mine ? null : twistWants(w, me) ?? (w.piece ? pieceWants(w, challengeNow(w)!.fight, me) : null); if (goal) v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - goal.x, b.y[me] - goal.y) - goal.near); // (a fight with a rule of its own: it was told)
     if (w.straw && !this.k.deaf) { const { left, burning, keep } = strawNow(w)!; v -= 0.12 * (8 - left + burning) + 0.5 * Math.max(0, keep + 1 - left + burning); } // (and that the straw is the harvest)
     if (this.k.pinned && near < 14) { let shut = 0; for (let q = 0; q < 8; q++) if (!clearWay(w, b.x[me], b.y[me], b.x[me] + 6 * Math.cos(q * Math.PI / 4), b.y[me] + 6 * Math.sin(q * Math.PI / 4))) shut++; v -= this.k.pinned * shut / 8; }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
@@ -321,7 +323,11 @@ export class Mind {
     if (k.react) { while (this.past.length > 1 && this.past[1].at <= t - k.react) this.free.push(this.past.shift()!.snap); if (t % 4 === 0) this.past.push({ at: t, snap: snapshotInto(w, this.free.pop() ?? null) }); }
     let input: PlayerInput = NO_INPUT;
     // (a fight with things to do or rooms to find the way through: with nobody near, straight there)
-    const way = w.piece && !k.deaf && !b.downed[me] && !this.s.act && !s.queueLen[me] && s.phase[me] === PHASE.idle && !foes.some((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < 12 && !walledOff(w, b.x[i], b.y[i], b.x[me], b.y[me])) ? pieceWants(w, challengeNow(w)!.fight, me) : null;
+    if (w.mine && !k.deaf && !b.downed[me] && challengeNow(w)!.secs > 0) {
+      const on = this.outward(foes);
+      if (on) { this.done(on); return on; }
+    }
+    const way = w.piece && !w.mine && !k.deaf && !b.downed[me] && !this.s.act && !s.queueLen[me] && s.phase[me] === PHASE.idle && !foes.some((i) => Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me]) < 12 && !walledOff(w, b.x[i], b.y[i], b.x[me], b.y[me])) ? pieceWants(w, challengeNow(w)!.fight, me) : null;
     if (way) {
       const dx = way.x - b.x[me], dy = way.y - b.y[me], d = Math.hypot(dx, dy);
       if (t % 30 === 0) { this.held = d > way.near && Math.hypot(b.x[me] - this.wasAt[0], b.y[me] - this.wasAt[1]) < 0.5 ? (this.rnd() - 0.5) * Math.PI : 0; this.wasAt = [b.x[me], b.y[me]]; }
@@ -366,6 +372,31 @@ export class Mind {
     } else if (!b.downed[me]) this.s = { ...this.s, act: null, keys: [], key: 0, late: 0, hold: 0, rest: 20 };
     if (b.downed[me]) input = { ...NO_INPUT, aimX: 32 };
     this.done(input); return input;
+  }
+  private clears = 0;
+  /** In a mine that falls in: on along the way out, and shooting what shuts it, while nobody near is awake or the roof is about to come down here. Null: it fights. */
+  private outward(foes: number[]): PlayerInput | null {
+    const w = this.w, b = w.bodies, s = w.seats, me = this.me, x = b.x[me], y = b.y[me];
+    const near = foes.some((i) => w.mine!.st.woke[i] && Math.hypot(b.x[i] - x, b.y[i] - y) < 11 && !walledOff(w, b.x[i], b.y[i], x, y)), late = mineLeft(w, x) < 5;
+    if (this.clears) { // (what it has begun to shoot with it shoots)
+      if (!this.s.act) this.clears = 0; else { const at = this.s.way; this.s.way = STAY; const i = this.act(w, this.s, []); this.s.way = at; return i; }
+    }
+    if ((near && !late) || this.s.act || s.queueLen[me] || s.phase[me] !== PHASE.idle) return null;
+    let to = mineStep(w, x, y);
+    if (to && to.breaks >= 0 && walledOff(w, x, y, to.x - 0.6, to.y)) to = mineStep(w, x, y, false);
+    if (!to) return null;
+    const dx = to.x - x, dy = to.y - y, d = Math.hypot(dx, dy);
+    if (to.breaks >= 0 && d < 6) {
+      if (this.s.rest > 0) { this.s.rest--; return quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32 }); }
+      const has = (els: readonly number[]): boolean => els.every((e) => s.runes[me * N_EL + e - 1] >= 1), els = [[fire, lightning, arcane], [cold, arcane, water], [fire, earth], [fire, arcane], [cold, water], [earth], [fire], [arcane], [cold]].find(has);
+      if (!els) return quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32 });
+      this.clears = 1;
+      Object.assign(this.s, { act: { name: 'shoot', els, button: BTN.force, hold: els.includes(earth) ? 40 : this.k.beam, at: -1, ox: dx, oy: dy }, keys: [...els], key: 0, late: 0, hold: els.includes(earth) ? 40 : this.k.beam });
+      return quantize({ ...NO_INPUT, aimX: dx * 32, aimY: dy * 32 });
+    }
+    if (w.clock[0] % 30 === 0) { this.held = Math.hypot(x - this.wasAt[0], y - this.wasAt[1]) < 0.5 ? (this.rnd() - 0.5) * Math.PI : 0; this.wasAt = [x, y]; }
+    const a = Math.atan2(dy, dx) + this.held;
+    return quantize({ ...NO_INPUT, aimX: Math.cos(a) * 128, aimY: Math.sin(a) * 128, moveX: Math.cos(a) * 127, moveY: Math.sin(a) * 127 });
   }
   private copyOf(): World { restore(this.copy, this.base!); return this.copy; }
   private done(i: PlayerInput): void { this.did.push(i); if (this.did.length > 60) this.did.shift(); }

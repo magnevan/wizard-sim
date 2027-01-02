@@ -39,7 +39,7 @@ import { chooseElement, echoChannel, echoLater } from './survive';
 import { callSky, freeSky, makesSky, runesPace } from './weather';
 import { onFixture, possessed, possession } from './possess';
 import { clipRay } from './walls';
-import { blinkedIn, tickGlass } from './gear';
+import { blinkedIn, carries, tickGlass } from './gear';
 import { AIM_AT, BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, alive, anyRunes, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, takesRunes, trialArm, type World } from './world';
 
 /** Do these runes go through a weapon led by `arm`? Its own element has to be left after combinations (FRONT.any: any will do; FRONT.infuse: none, since the blade has its own). Life lends resistance, Shield and Sigil keep their casts. */
@@ -930,7 +930,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     if (c === CAST_ID.area || c === CAST_ID.place) {
       const ch = s.specT[i] > 0; s.specT[i] = 0; chainEnds(w, i);
       // a held Special (Siphon, Mend) ended on release; a Sweep recovers as a Strike does
-      const sweeps = !ch && !channelsSpecial(w, i) && w.seats.weapon[i] !== EL.cold, r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
+      const sweeps = !ch && !channelsSpecial(w, i) && (w.seats.weapon[i] !== EL.cold || carries(w)), r = sweeps ? strikeRecovery(w, i) : RHYTHM.recovery;
       // a timed weapon's Sweep winds up from the press, then spins (sweepTick)
       if (!ch && sweeps && sweepSpin(w, i) > 0) {
         const st = Math.round(T(strikeStartup(w, i)) / hasteOf(w, i));

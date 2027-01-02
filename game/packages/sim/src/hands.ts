@@ -21,7 +21,7 @@
  *   Flame sword       a rolling crescent of flame that ignites, no lingering fire           Sweep
  *   Stone maul        a fissure down one lane, knocking down all in it    Sweep
  */
-import { ARMS, CHAIN, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
+import { ARMS, CHAIN, FRONT, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T, LOADOUT } from './config';
 import { EL, N_EL, blowKey, formOf, queueFromCounts, weaponKey } from './elements';
 import { ARCH } from './archetypes';
 import { compile, type SpellSpec } from './compile';
@@ -400,7 +400,7 @@ export const sweepSpan = (w: World, i: number): number => blowOf(armKey(w, i)).r
 const sweepReach = (w: World, i: number): number => (held(w, i) === EL.sigil ? ARMS.bladeSweepReach : 1);
 
 /** A timed weapon's Sweep spin (s, ARMS.sweepSpin), or 0 for a weapon whose Sweep lands all at once. */
-export const sweepSpin = (w: World, i: number): number => ARMS.sweepSpin[armKey(w, i)] ?? 0;
+export const sweepSpin = (w: World, i: number): number => (carries(w) && held(w, i) === EL.cold ? LOADOUT.spearSpin : ARMS.sweepSpin[armKey(w, i)] ?? 0);
 /**
  * How far round (turns) a timed Sweep's blade has gone at share u of its spin, as the body turns: starting at `fling`
  * turns per spin (ARMS.sweepFling; 0 eases in from rest) and easing out to a stop.

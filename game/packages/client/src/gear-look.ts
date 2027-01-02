@@ -21,7 +21,7 @@ export const ARM_LOOK: Record<number, GearLook> = {
 export const OFF_LOOK: Record<number, GearLook> = {
   [OFF_HAND.none]: { id: '', name: 'Nothing', says: 'Your other hand is empty.' },
   [OFF_HAND.bulwark]: { id: 'bulwark', name: 'Bulwark', says: 'Hold Space to raise it. It stops what comes at your front, and you pay with Concentration. You can swing from behind it, but not cast.' },
-  [OFF_HAND.prism]: { id: 'prism', name: 'Prism', says: 'Hold Space to raise it. It stops spells and beams from the front and gives you Concentration for them. Blows and arrows go through it.' },
+  [OFF_HAND.prism]: { id: 'prism', name: 'Prism', says: 'Hold Space to raise it. It stops spells and beams from the front, and you pay with Concentration. Let go and it sends a beam back. Blows and arrows go through it.' },
   [OFF_HAND.hourglass]: { id: 'hourglass', name: 'Hourglass', says: 'Hold Space to stand still and get your runes back twice as fast. It drains Concentration, and runs only in a fight.' },
 };
 export const OFFS: readonly number[] = [OFF_HAND.bulwark, OFF_HAND.prism, OFF_HAND.hourglass];
@@ -66,7 +66,7 @@ class GearChoice {
   /** Says it to a world that has another choice for this seat. */
   sync(w: World, seat: number, say: (kind: number, n: number, word: number) => void): void {
     if (!carriesGear(w) || seat >= MAX_SEATS || !w.seats.active[seat]) return;
-    const has = w.gear!.pick[seat] || packGear(LOADOUT_FIRST), t = w.clock[0];
+    const has = w.gear!.pick[seat], t = w.clock[0];
     if (has === packGear(this.now)) { this.at = -1; return; }
     if (w === this.told && this.at >= 0 && t >= this.at && t - this.at < AGAIN) return;
     this.told = w; this.at = t; say(...sayGear(this.now));

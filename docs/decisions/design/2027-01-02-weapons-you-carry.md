@@ -9,7 +9,7 @@ fights-line: Trial, off: you carry two of five weapons and an off hand that you 
 
 **A trial, off by default** (`FRONT.gear` 3): "New combat, with weapons you choose" and "Weapons you choose". You begin each go with two weapons and an off hand of your choice, and change them on a screen of their own.
 
-**Carrying.** One weapon is in hand, the other on your back; Tab (D-pad up) swaps in a quarter of a second. None of it holds a Binding or wears out, and no guard can be conjured. Runes cast on the Weapon key go into the one in hand, as before, and are gone when you swap. Every weapon takes any runes, and its third swing in a row ends in a burst of them.
+**Carrying.** One weapon is in hand, the other on your back; Tab (the right stick pressed) swaps in a quarter of a second, once the last swing's rest is over. None of it holds a Binding or wears out, and no guard can be conjured. Runes cast on the Weapon key go into the one in hand, as before, and are gone when you swap. Every weapon takes any runes, and its third swing in a row ends in a burst of them.
 
 | | What it is for | Its own trick | Gives up |
 |---|---|---|---|
@@ -22,7 +22,7 @@ fights-line: Trial, off: you carry two of five weapons and an off hand that you 
 | Off hand | Hold Space |
 |---|---|
 | Bulwark | [the shield paid with Concentration](2027-01-02-a-shield-for-who-stays.md) |
-| Prism | stops spells and beams from the front and gives Concentration for them; blows and arrows go through |
+| Prism | stops spells and beams from the front for Concentration, and letting go sends a beam back; blows and arrows go through |
 | Hourglass | you stand still, and runes come back twice as fast for 12 Concentration a second, only in a fight |
 
 **The screen.** I, a click on the weapons beside your numbers, X at the weapon rack in the hall of doors, or the button under the rules in the book of fights. Three places, and under them what can go there, each with what it is for, what it gives up, and how it stands in harm, speed, reach and width. Beside the numbers stand the weapon in hand, the other and the off hand. The one in hand shows the runes in it, grey while you can't pay for them; pointing at one tells what it does. In a fight a new choice waits for the next go.
@@ -53,6 +53,6 @@ So none is far ahead of the rest, and all of them lose the same two fights (`pac
 
 **Costs.** Two more keys (Tab, and I outside the fight), and a block of three pictures more on the screen.
 
-**Not built.** Finding weapons out in the world, staffs for casters, and a raised shield that covers a friend behind you.
+**Not built.** Choosing with a gamepad beside somebody at the same keyboard (they carry sword, maul and Bulwark). Finding weapons out in the world, staffs for casters, and a raised shield that covers a friend behind you.
 
 **Record.** `LOADOUT` in `game/packages/sim/src/config.ts`, `gear.ts`, `gear-blows.ts`; on the client `gear-look.ts`, `gear-chips.ts`, `gear-panel.ts`. The swings that differ are in `art/live-pose.ts` (`TIMED`), the sounds in `audio/blows.ts`. Tests: `gear.test.ts`. The scripted wizard takes `--gear spear,sword,bulwark`.

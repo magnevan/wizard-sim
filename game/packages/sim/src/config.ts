@@ -1126,13 +1126,13 @@ export const CHAIN = { startup: [1, 1, 1.9], rest: [0.9, 0.9, 1.35], scale: [1, 
  * swing's runes, and how wide (u).
  * Sword: `blinkHit` s after a Blink next to an enemy the next swing is the third one, and if it lands gives `blinkGives` of the Blink's Concentration back.
  * Maul: its third throws down everyone within `slamR` u for `slamDown` s, a big one (or whose wind-up it breaks) at most every `slamAgain` s.
- * Spear: its third pushes at `spearPush` u/s. Whip: its third jumps on to `whipJumps` more within ARMS.lashJump.
+ * Spear: its third pushes at `spearPush` u/s; its Sweep turns in `spearSpin` s (without the trial it throws a javelin). Whip: its third jumps on to `whipJumps` more within ARMS.lashJump.
  * Bow: an arrow flies at `shotSpeed` u/s over everybody, `shotFar` u at most, and lands on the enemy within `shotPick` u of the cursor. Shots in a row at
  * the same one without a step, each within `shotGap` s of the last, land at `shots` of the runes' harm and `shotSteel` of its own; the last goes on.
  * Hourglass: `glassGives` times the regen for `glassCosts` Concentration a second, from `glassNeeds` on, only in a fight.
  */
 export const LOADOUT = {
-  swap: 0.25, burst: 0.4, burstR: 1.5, blinkHit: 1.5, blinkGives: 0.7, slamR: 2.6, slamDown: 1.2, slamAgain: 4, spearPush: 15, whipJumps: 3,
+  swap: 0.25, burst: 0.4, burstR: 1.5, blinkHit: 1.5, blinkGives: 0.7, slamR: 2.6, slamDown: 1.2, slamAgain: 4, spearPush: 15, spearSpin: 0.3, whipJumps: 3,
   shotSpeed: 20, shotFar: 15, shotPick: 1.8, shotGap: 2.5, glassGives: 2, glassCosts: 12, glassNeeds: 10,
   power: { fire: 1, earth: 1, cold: 0.85, lightning: 0.6, ice: 1 } as Partial<Record<string, number>>,
   shots: [0.7, 1.1, 1.8], shotSteel: [3, 5, 8],

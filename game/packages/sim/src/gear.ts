@@ -11,7 +11,7 @@ import { fighting } from './fighting';
 import { len } from './geom';
 import { conjureGuard } from './guards';
 import { AIM_UNIT, BTN, CAMP_PRESS, type PlayerInput } from './input';
-import { GUARD, KIND, MAX_BODIES, MAX_SEATS, PHASE, loseWeapon, type World } from './world';
+import { GUARD, KIND, MAX_BODIES, MAX_SEATS, MISSILE, PHASE, loseWeapon, type World } from './world';
 
 /** The weapons by their elements, in the order a choice counts them: sword, maul, spear, bow, whip. */
 export const ARM_ELS: readonly number[] = [EL.fire, EL.earth, EL.cold, EL.ice, EL.lightning];
@@ -76,9 +76,9 @@ function take(w: World, i: number, arm: number): void {
 
 // ---- its two says ----------------------------------------------------------------------------------
 
-/** What a CAMP_PRESS says in press1 where weapons are carried (1 is the lobby's book): the choice, in aimX's place, or the swap. */
+/** What a CAMP_PRESS says in press1 where weapons are carried (1 is the lobby's book): the choice, in aimX's place, or the swap. The camp key itself (0, a pad's right stick) swaps as well: there is no camp where weapons are carried. */
 const SAY = { pick: 2, swap: 3 } as const;
-const says = (i: PlayerInput): number => (i.press0 === CAMP_PRESS && (i.press1 === SAY.pick || i.press1 === SAY.swap) ? i.press1 : 0);
+const says = (i: PlayerInput): number => (i.press0 === CAMP_PRESS && (i.press1 === SAY.pick || i.press1 === SAY.swap) ? i.press1 : i.press0 === CAMP_PRESS && !i.press1 ? SAY.swap : 0);
 /** The inputs (press0, press1 - 1 and the word in the aim's place) for this choice, and for a swap. */
 export const sayGear = (l: Loadout): [kind: number, say: number, word: number] => [CAMP_PRESS, SAY.pick - 1, packGear(l)];
 export const SAY_SWAP: readonly [kind: number, say: number] = [CAMP_PRESS, SAY.swap - 1];
@@ -108,7 +108,8 @@ function swap(w: World, i: number): void {
   const g = w.gear!, s = w.seats, was = s.weapon[i];
   take(w, i, g.other[i]);
   g.other[i] = was; g.wants[i] = 0;
-  s.phase[i] = PHASE.recover; s.timer[i] = T(LOADOUT.swap); s.cancelAt[i] = 0;
+  // (the rest of the last swing isn't cut short by it)
+  s.timer[i] = Math.max(s.phase[i] === PHASE.recover ? s.timer[i] : 0, T(LOADOUT.swap)); s.cancelAt[i] = 0; s.phase[i] = PHASE.recover;
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[i], y: w.bodies.y[i], text: 'swap', look: s.weapon[i] });
 }
 
@@ -147,5 +148,7 @@ export function forgetGear(w: World, j: number): void {
   const g = w.gear;
   if (!g) return;
   g.slam[j] = 0;
+  const m = w.missiles;   // (an arrow on its way comes down where they were)
+  for (let k = 0; k < m.type.length; k++) if (m.type[k] === MISSILE.shot && m.lastHit[k] === j) m.lastHit[k] = -1;
   for (let i = 0; i < MAX_SEATS; i++) if (g.mark[i] === j) { g.mark[i] = -1; g.shots[i] = 0; }
 }

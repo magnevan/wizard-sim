@@ -53,6 +53,22 @@ describe('what you carry', () => {
     run(w, 1, say(SAY_SWAP)); run(w, 20);
     expect(w.seats.weapon[0]).toBe(EL.cold);
   });
+  it('swaps at the camp key too, and not before the last swing has rested', () => {
+    const w = carrying({ arm: EL.earth, other: EL.fire }), i = foe(w, ARCH.brute, 1.6);
+    hold(w, [i], 2, { buttons: BTN.force });
+    for (let t = 0; t < 200 && w.seats.phase[0] !== PHASE.recover; t++) hold(w, [i], 1);
+    const rest = w.seats.timer[0]; expect(rest).toBeGreaterThan(20);
+    run(w, 1, { press0: CAMP_PRESS, press1: 0 });
+    expect(w.seats.weapon[0]).toBe(EL.fire); expect(w.seats.timer[0]).toBeGreaterThanOrEqual(rest - 2);
+  });
+  it('turns the spear once for a Sweep, no faster than another weapon\'s', () => {
+    const sweeps = (arm: number): number => {
+      const w = carrying({ arm }), i = foe(w, ARCH.brute, 1.6); let n = 0;
+      for (let t = 0; t < 300; t++) n += hold(w, [i], 1, { buttons: t % 2 ? BTN.area : 0 }).filter((e) => e.kind === 'move' && e.text === 'sweep').length;
+      return n;
+    };
+    const spear = sweeps(EL.cold); expect(spear).toBeGreaterThan(1); expect(spear).toBeLessThanOrEqual(sweeps(EL.fire) + 2);
+  });
   it('leaves the aim alone as it is said', () => {
     const w = carrying(); run(w, 3, { aimX: 100, aimY: 50 });
     run(w, 1, say(SAY_SWAP)); const word = sayGear({ arm: EL.ice, other: EL.fire, off: 1 })[2];

@@ -23,7 +23,7 @@ import { fxTexReady } from '../view3d/fx/tex-ready';
 import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
 import { MomentView, momentBodyFx, momentShows } from '../view3d/moment-view';
-import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
+import { sceneX, sceneZ, setSceneOrigin, simX, simY } from '../view3d/scene-map';
 import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
@@ -138,7 +138,7 @@ export class Stage implements Watched {
     setSceneOrigin({ w: 0, h: 0 });
     this.field = this.layField();
     this.bodies = new Bodies3D(this.scene);
-    this.spells = new Spells3D(this.scene, () => 0);
+    this.spells = new Spells3D(this.scene, (x, z) => this.places?.ground(simX(x), simY(z)) ?? 0);
     this.friends = new FriendRunes(host);
     this.self = new SelfMarks(host);
     this.paint = new PaintedHud(host); this.paint.watched = true;
@@ -298,7 +298,7 @@ export class Stage implements Watched {
     this.camera.follow([{ x: mx + (near.x - mx) * near.over, y: my + (near.y - my) * near.over }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);
     cam.far = dist * 4; cam.updateProjectionMatrix();
-    const under = !!(w.piece && challengeNow(w)?.fight.dark);
+    const under = !!(w.piece && challengeNow(w)?.fight.dark && !lookOf(w));
     if (under !== this.under) { this.under = under; const sky = skyOf(this.scene)!; this.was ??= [this.sun.intensity, sky.intensity]; this.sun.intensity = this.was[0] * (under ? 0.6 : 1); sky.intensity = this.was[1] * (under ? 0.7 : 1); }
     this.goPlace(w, now, at);
     sunAt(this.own ?? MOODS.day, target, this.sun.position); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
@@ -309,7 +309,7 @@ export class Stage implements Watched {
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
-      alpha, localSeat: this.seat, cam, groundY: 0, bodyAt: at,
+      alpha, localSeat: this.seat, cam, groundY: ground(w.bodies.x[this.seat] || 0, w.bodies.y[this.seat] || 0).y, bodyAt: at,
       bearersOf: (i) => this.bodies.bearersOf(i), weaponAt: (i) => this.bodies.weaponAt(i), weaponBase: (i) => this.bodies.weaponBase(i),
       guardAt: (i) => this.bodies.guardAt(i), staffTip: (i) => this.bodies.staffTip(i), wardMesh: (i) => this.bodies.wardMesh(i),
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },

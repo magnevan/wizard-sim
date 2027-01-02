@@ -711,7 +711,7 @@ export class View3D implements GameView {
 
   /** Lamplight while the rooms of a made fight are under ground, and the scene's own light after. */
   private goUnder(w: World): void {
-    const on = !!challengeNow(w)?.fight.dark && this.kit.name === sceneOf(w.def.id) && !opt('mood');
+    const on = !!challengeNow(w)?.fight.dark && !lookOf(w) && this.kit.name === sceneOf(w.def.id) && !opt('mood');
     if (on === this.under) return;
     this.under = on;
     if (on) this.mood = setUnder({ renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null); else this.setLight(this.kit.name);
@@ -723,13 +723,16 @@ export class View3D implements GameView {
     if (!this.kit.ready || this.kit.name !== sceneOf(w.def.id)) return;
     const look = lookOf(w), other = look !== this.look;
     this.look = look;
+    // (shown again before its light is set: the land's shade is baked from what stands in it)
+    this.kit.root.visible = !look; if (!look) this.kit.over = null;
     if (other) { this.setMood(); this.spells.stage.rewarm(); }
-    this.kit.root.visible = !look;
-    if (!look) { this.kit.over = null; return; }
+    if (!look) return;
+    void this.placeView().prepare(w);
     const { fight } = challengeNow(w)!, [px, py] = PLACES[fight.place];
     if (!this.kit.over) { const h = this.kit.levelAt(sceneX(px), sceneZ(py)); this.floorAt = Number.isNaN(h) ? 0 : h; }
     this.kit.over = (x, z) => this.floorAt + (this.places?.ground(simX(x), simY(z)) ?? 0);
   }
+  private placeView(): PlaceView { return (this.places ??= new PlaceView(this.scene, this.spells.stage, () => this.spells.stage.rewarm())); }
   /** The height a fight's own place lies at. */
   private floorAt = 0;
 
@@ -814,7 +817,7 @@ export class View3D implements GameView {
         stage.warmFirst(this.renderer, this.camera.cam, this.scene, floors);
       };
       await Promise.all([this.kit.load(scene, this.opts.art !== false, early ? { asked, floorsUp } : undefined), this.bodies.loadWardrobe()]);
-      if (own && this.look) await (this.places ??= new PlaceView(this.scene, this.spells.stage)).prepare(own);   // (after the kit's, which asks for its models the same way)
+      if (own && this.look) await this.placeView().prepare(own);   // (after the kit's, which asks for its models the same way)
       told.enter('bake', 'the mood, the lamps and their shade');
       await pause();
       this.setMood();
@@ -838,7 +841,7 @@ export class View3D implements GameView {
       await pause();
     } catch (err) {
       // the scene before stays up, in its own hour again
-      if (this.loading === scene && this.kit.name) { this.setMood(); this.spells.stage.rewarm(); }
+      if (this.loading === scene && this.kit.name) { this.kit.root.visible = true; this.setMood(); this.spells.stage.rewarm(); }
       throw err;
     } finally { if (this.loading === scene) this.loading = ''; }
   }
@@ -846,8 +849,8 @@ export class View3D implements GameView {
   /** A room switch's scene didn't load (main3d.ts tells the player). */
   onSceneFailed: ((err: unknown) => void) | null = null;
 
-  /** A scene is loading or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
-  get busy(): boolean { return this.loading !== '' || this.spells.busy; }
+  /** A scene or a fight's own place is loading, or its shaders are compiling (with `hold`, nothing new is drawn meanwhile): the loading screen's cue. */
+  get busy(): boolean { return this.loading !== '' || this.spells.busy || !!this.places?.waits; }
 
   /**
    * Behind the loading screen with programs still to compile: a scene is loading (its steps let frames in between them,
@@ -1246,7 +1249,7 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (!w.piece) this.piece?.hide(); // (before another lays its floor there: each puts the same plants away and gives them back)
-      if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.places ??= new PlaceView(this.scene, this.spells.stage)).sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha)); else this.places?.hide();
+      if (this.look && this.kit.ready && this.kit.name === sceneOf(w.def.id)) this.placeView().sync(w, (w.clock[0] + alpha) / 60, this.floorAt, (i) => this.drawnAt(w, i, alpha)); else this.places?.hide();
       if (w.post && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.post ??= new PostView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.kit.loadedAt, (s) => this.isLocal(s), (i) => this.drawnAt(w, i, alpha)); else this.post?.hide();
       if (w.piece && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.piece ??= new SetPieceView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.piece?.hide();
       if (TwistView.shows(w)) (this.twists ??= new TwistView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.twists?.hide();

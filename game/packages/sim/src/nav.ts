@@ -283,11 +283,11 @@ function clearOfWalls(w: World, ax: number, ay: number, bx: number, by: number):
 }
 
 // Steps to a spot from everywhere in a room, round its own rock: kept like the rock marks above (they follow from the
-// terrain and the spot alone), for the few spots a bot is sent to.
+// terrain, the wall thickness and the spot alone), for the few spots a bot is sent to.
 const WAYS_KEPT = 12;
-const ways: { terrain: Terrain; dims: Dims; goal: number; steps: Int32Array }[] = [];
+const ways: { terrain: Terrain; dims: Dims; thick: number; goal: number; steps: Int32Array }[] = [];
 function stepsTo(w: World, goal: number): Int32Array {
-  const d = w.dims, seen = ways.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal);
+  const d = w.dims, thick = STRUCT.wallThickness, seen = ways.find((q) => q.terrain === w.terrain && q.dims === d && q.thick === thick && q.goal === goal);
   if (seen) return seen.steps;
   const rock = terrainRock(w), steps = new Int32Array(d.gw * d.gh).fill(INF), todo = new Int32Array(d.gw * d.gh);
   let end = 1;
@@ -306,7 +306,7 @@ function stepsTo(w: World, goal: number): Int32Array {
   }
   workAdd('ways', end);
   if (ways.length >= WAYS_KEPT) ways.shift();
-  ways.push({ terrain: w.terrain, dims: d, goal, steps });
+  ways.push({ terrain: w.terrain, dims: d, thick, goal, steps });
   return steps;
 }
 
@@ -332,10 +332,10 @@ export function wayTo(w: World, i: number, x: number, y: number): [number, numbe
 const NEAR_WAYS = [45, 80, 130, 190, 260] as const;
 /** u of room round the two of them for the way to go round things. */
 const NEAR_ROOM = 30;
-const nearWays: { terrain: Terrain; dims: Dims; goal: number; r: number; x0: number; y0: number; n: number; steps: Int32Array }[] = [];
-/** Steps to `goal` from every cell of the square of `r` u about it, round the room's own rock and into water only where there is no dry way; like stepsTo it follows from the terrain and the spot alone. */
+const nearWays: { terrain: Terrain; dims: Dims; thick: number; goal: number; r: number; x0: number; y0: number; n: number; steps: Int32Array }[] = [];
+/** Steps to `goal` from every cell of the square of `r` u about it, round the room's own rock and into water only where there is no dry way; like stepsTo it follows from the terrain, the wall thickness and the spot alone. */
 function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
-  const d = w.dims, seen = nearWays.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal && q.r === r);
+  const d = w.dims, thick = STRUCT.wallThickness, seen = nearWays.find((q) => q.terrain === w.terrain && q.dims === d && q.thick === thick && q.goal === goal && q.r === r);
   if (seen) return seen;
   const cells = Math.ceil(r / CELL), gx = goal % d.gw, gy = (goal - gx) / d.gw, n = cells * 2 + 1, x0 = gx - cells, y0 = gy - cells, rock = terrainRock(w), steps = new Int32Array(n * n).fill(INF), todo = new Int32Array(n * n);
   let end = 1;
@@ -354,7 +354,7 @@ function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
     }
   }
   workAdd('ways', end);
-  const made = { terrain: w.terrain, dims: d, goal, r, x0, y0, n, steps };
+  const made = { terrain: w.terrain, dims: d, thick, goal, r, x0, y0, n, steps };
   if (nearWays.length >= WAYS_KEPT) nearWays.shift();
   nearWays.push(made);
   return made;

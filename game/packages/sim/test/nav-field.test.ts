@@ -4,7 +4,8 @@
  * lie outside the window marked so.
  */
 import { describe, expect, it } from 'vitest';
-import { NO_INPUT, STRUCT, WALL, createWorld, step, type World } from '../src';
+import { NO_INPUT, STRUCT, WALL, createTerrain, createWorld, step, type World } from '../src';
+import { wayNear, wayTo } from '../src/nav';
 
 const INF = 0x3fffffff, OUT = INF - 1;
 /** The field by going over every cell again and again until nothing gets shorter. */
@@ -54,5 +55,26 @@ describe('the field enemies walk down', () => {
     }
     expect(wrong).toEqual([]);
     expect([cut > 0, dear]).toEqual([true, 6]);
+  });
+});
+
+describe('the ways kept between matches', () => {
+  it('are not those of a match with walls of another thickness', () => {
+    const s = STRUCT as { wallThickness: number }, was = s.wallThickness;
+    const ways = (w: World): [number, number][] => {
+      const b = w.bodies, out: [number, number][] = [], [x, y] = [b.x[0], b.y[0]];
+      for (let k = 0; k < 120; k++) { b.x[0] = x + ((k % 12) - 6) * 3; b.y[0] = y + (Math.floor(k / 12) - 5) * 3; out.push(wayTo(w, 0, x, y), wayNear(w, 0, x, y)); }
+      return out;
+    };
+    const match = (): World => createWorld(1, 1, { room: 'survive', dummies: false });
+    try {
+      const thin = ways(match());
+      s.wallThickness = 0.5;
+      const again = ways(match()), fresh = match();
+      fresh.terrain = createTerrain(fresh.def);
+      const own = ways(fresh);
+      expect(again).toEqual(own);
+      expect(own).not.toEqual(thin);
+    } finally { s.wallThickness = was; }
   });
 });

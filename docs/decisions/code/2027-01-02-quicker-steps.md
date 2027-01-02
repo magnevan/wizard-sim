@@ -22,4 +22,4 @@ topic: Sim and determinism
 
 **Rejected.** A better solver for the water (multigrid, a looser end): it would change the current a little, and with it every match and drawing on those lands. Keeping every room's terrain: the old marks for walking (`nav.ts` `rocks`) already keep four, and a wide land's is some megabytes.
 
-**Consequences.** Worlds of one room share their terrain, its scratch included: what a query found (`Terrain.out`) is gone after the next query on any of them. Terrain was always read-only; a test that wants other ground gives its world a terrain of its own, as before.
+**Consequences.** Worlds of one room share their terrain, its scratch included: what a query found (`Terrain.out`) is gone after the next query on any of them. What is kept beside a terrain between matches (the marks and ways in `nav.ts`, where the ox fits) must have every tunable number it is worked out with in its key: the wall thickness can be tuned, and a page that kept the ways of its last match would otherwise walk its enemies differently from a friend's. Terrain was always read-only; a test that wants other ground gives its world a terrain of its own, as before.

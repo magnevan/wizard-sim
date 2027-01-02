@@ -113,6 +113,8 @@ node scripts/new-programs.mjs   # after a build: the shader programs still built
 node scripts/new-programs.mjs --bench court-horde   # the same during a fight (a bench in game/bench/, the whole of it, or --ticks N): fails on any program built in it
 node scripts/life-freezes.mjs --dist packages/client/dist   # plays on after the infirmary's Life source is freed and names what each slow frame waited for (--soft without a graphics card)
 npm run heat-map -- landb10beb84 --at 4,-76   # the F8 heat map of a spot, on the real GPU: its four views and its numbers -> shots/heat/
+npm run floor-light-cost  # what the barrow's light by radiance cascades costs the graphics card, in view and for all of the floor, with many lamps and bodies (scripts/floor-light-cost.mjs; --soft: only that it runs, and is the same)
+npm run indoor-light-cost  # what each way of lighting indoors on trial costs a whole picture in a fight with a place of its own (scripts/indoor-light-cost.mjs)
 npm run frame-cost -- district opening   # what a frame costs at fixed spots of a room on the real GPU (scripts/frame-cost.mjs): nodes
                        # walked and updated, draw calls, triangles, script ms, frame ms, fps -> shots/frame-cost/<room>.json;
                        # --shots saves each spot's picture; npm run check:frame-cost holds the counts to

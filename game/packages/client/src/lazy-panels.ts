@@ -127,7 +127,9 @@ export class ToolsSlot extends PanelSlot<ToolsPanel> {
   /** A cheat has changed the world by hand since the page loaded. */
   get edited(): boolean { return this.byHand > 0 || (this.real?.devEdited ?? false); }
   /** A cheat from outside the panel (the game master's, gm/link.ts): in a match with this player's next input, else at once. */
-  cheat(c: Cheat): void { if (this.onlineNow()) this.waiting.push(c); else { applyCheat(this.world, c); this.byHand = LOG_LOOKS; } }
+  cheat(c: Cheat): void { if (this.onlineNow()) this.waiting.push(c); else { applyCheat(this.world, c); this.touched(); } }
+  /** Something else has changed the world by hand: the log takes a look at it whole. */
+  touched(): void { this.byHand = LOG_LOOKS; }
   takeSteps(): number { return this.real?.takeSteps() ?? 0; }
   afterStep(): void {
     if (this.byHand) this.byHand--;

@@ -43,6 +43,9 @@ const PAID = { ...BUILT, 'front.pays': 0.5, 'front.gear': 2 };
 
 /** Weapons and off hands you choose, each with a trick of its own. why: design/2027-01-02-weapons-you-carry */
 const CARRIED = { ...PAID, 'front.gear': 3 };
+
+/** why: design/2027-01-02-stronger-placed-spells */
+const PLACED = { 'shapes.placeWide': 1.35, 'shapes.patchHit': 1, 'structures.glyphWake': 1 };
 type Tuning = Readonly<Record<string, number>>;
 
 export const TODAY: Trial = { id: '', name: "Today's", says: 'The game as it is: a Blink costs 40 at any distance, and only thorns and a roof\'s walls stop it.', set: {} };
@@ -69,6 +72,8 @@ export const TRIALS: readonly Trial[] = [
   { id: 'holds-new-combat', name: 'New combat, with a sword of your runes and a shield you hold up', says: `As ${NEW_COMBAT.name}, casters as before, and as A sword of your runes, and a shield you hold up.`, set: { ...NEW_COMBAT_1, ...PAID } },
   { id: 'carried-new-combat', name: 'New combat, with weapons you choose', says: `As ${NEW_COMBAT.name}, casters as before, and you carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. No weapon or shield takes a Binding, and none is conjured.`, set: { ...NEW_COMBAT_1, ...CARRIED } },
   { id: 'carried', name: 'Weapons you choose', says: 'You carry two of five weapons and a shield or a talisman, and swap weapons with Tab. They begin as plain steel: Sigil and any runes but Life with Shift + right click infuse the one in hand, and it keeps them until you swap. Every third swing ends in a small burst of the spell those runes would make. Otherwise today\'s rules.', set: CARRIED },
+  { id: 'placed', name: 'Stronger placed spells', says: 'Spells you place with Shift + left click land about a third wider, glyphs too, and Fire placed on the ground hits twice as hard as it lands. A glyph of Arcane with another element in it goes off under anybody, not only under who holds magic. Caltrops, steam clouds and healing springs are as they were.', set: PLACED },
+  { id: 'placed-new-combat', name: 'New combat, with stronger placed spells', says: `As ${NEW_COMBAT.name}, and as Stronger placed spells.`, set: { ...NEW_COMBAT.set, ...PLACED } },
 ];
 /** Every knob a trial turns. */
 const KNOBS = [...new Set(TRIALS.flatMap((t) => Object.keys(t.set)))];

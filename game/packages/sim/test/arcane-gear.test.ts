@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARMS, ARCH, ARCHETYPES, GEAR, DEVICE, DISRUPT, EL, GUARD, KIND, N_EL, NO_INPUT, TEAM, WARD, createWorld, spawnBody, step, type World } from '../src';
+import { ARMS, ARCH, ARCHETYPES, GEAR, DEVICE, DISRUPT, EL, GUARD, KIND, N_EL, NO_INPUT, STRUCT, TEAM, WARD, createWorld, spawnBody, step, type World } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 import { holdsMagic } from '../src/held';
 import { RES, resist } from '../src/guards';
@@ -45,6 +45,18 @@ describe('the dormant Arcane glyph', () => {
     spawnBody(w, -1, KIND.enemy, TEAM.enemies, 3, 0, 100, 0.4);
     idle(w, 5);
     expect(w.devices.charges[0]).toBe(1);
+  });
+  // design/2027-01-02-stronger-placed-spells
+  it('with glyphWake on, one with another element in it fires on a plain body, and one of Arcane alone still sleeps', () => {
+    const left = (mixed: boolean, wake: number): number => {
+      const w = setup(true);
+      if (mixed) w.devices.els[EL.fire - 1] = w.devices.els[EL.lightning - 1] = 1;
+      spawnBody(w, -1, KIND.enemy, TEAM.enemies, 3, 0, 100, 0.4);
+      STRUCT.glyphWake = wake;
+      try { idle(w, 5); } finally { STRUCT.glyphWake = 0; }
+      return w.devices.charges[0];
+    };
+    expect([left(true, 0), left(false, 0), left(true, 1), left(false, 1)]).toEqual([2, 2, 1, 2]);
   });
   it('what counts as holding magic', () => {
     const w = world(), s = w.seats;

@@ -7,7 +7,7 @@ topic: Weapons and guards
 
 **A trial, off by default**, part of ["Runes built into the sword"](2027-01-01-runes-through-the-weapon.md) in the fights room, alone or with New combat.
 
-- **Step in** (`FRONT.step`, try 2.5): a blow of the sword or the maul at an enemy out of reach by no more than this carries you up to him while it winds up. He is the one near the cursor, or nearly in line with it. If somebody you mean is already in reach, or nobody is there, you swing where you stand.
+- **Step in** (`FRONT.step`, try 2.5): a blow of the sword or the maul at an enemy out of reach by no more than this carries you up to him while it winds up. He is the one near the cursor, or nearly in line with it. If somebody you mean is already in reach, or nobody is there, you swing where you stand. Never from behind a raised guard ([why](2027-01-02-a-shield-for-who-stays.md)).
 - **The shield hops back** (`FRONT.leapBack`, try 3 u, in place of its 1.5): Shift + RMB, facing them, and it still shoves who stands before you. It is ready again after 12 s (`leapRest`), or at once when a blow of yours lands. Pressed before that it costs nothing and says so.
 - **Heavier hits** (`FRONT.feel`), drawn and heard only. Who swings and who is struck hold for longer (about 0.08 s with the sword), longer still for a kill or three at once. Bright shards fly on along the blow, farther the harder it hit. The body tips farther. The view jolts a little, but not for bare steel that kills nobody. What they sound like: [three blows, three sounds](2027-01-01-three-blows-three-sounds.md). Apart from this knob, a blow that spends the weapon's own runes (`FRONT.infuse`) sounds like the element it carries, no longer always like Fire.
 

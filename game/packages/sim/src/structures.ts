@@ -934,7 +934,7 @@ export function bindingsHeld(w: World, seat: number): Held[] {
   if (s.weapon[seat] && !trialArm(w, seat)) out.push({ kind: BIND.weapon, at: seat });
   else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
   for (const j of wearers(w)) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
-  if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
+  if (s.guard[seat] && !carriedGuard(w, seat)) out.push({ kind: BIND.guard, at: seat });
   for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
   for (let k = 0; k < MAX_SKIES; k++) if (w.weather.owner[k] === seat) out.push({ kind: BIND.weather, at: k });
   return out;

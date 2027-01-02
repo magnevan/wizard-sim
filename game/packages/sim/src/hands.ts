@@ -33,7 +33,7 @@ import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, douse, soakOf } from './hit';
 import { friendShare, spared, sparedBy } from './friendly';
-import { grounded, guardDown, guardRetreat, throughFriend } from './guards';
+import { blocking, grounded, guardDown, guardRetreat, throughFriend } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
@@ -176,12 +176,12 @@ export const steppingIn = (w: World, i: number): boolean => FRONT.step > 0 && i 
 
 /**
  * A blow (`charge` and `spell` as in armBlow) starts with the sword or the maul: if nobody it is meant for is in reach, and the nearest of them is out of it by FRONT.step at most, you
- * are carried up to that one while the blow winds up. Returns the ticks that takes, 0 for no step. It goes to an enemy or not at all, so it is no way out.
+ * are carried up to that one while the blow winds up. Returns the ticks that takes, 0 for no step. It goes to an enemy or not at all, so it is no way out, and never from behind a raised guard, which would pull you out of a doorway you hold.
  * why: design/2027-01-01-step-in-and-heavier-hits
  */
 export function stepIn(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): number {
   const b = w.bodies, s = w.seats;
-  if (b.heldBy[i] >= 0 || b.root[i] > 0) return 0;
+  if (b.heldBy[i] >= 0 || b.root[i] > 0 || blocking(w, i)) return 0; // (a raised shield holds its ground)
   const made = spell ?? (FRONT.infuse ? infused(w, i, charge === null ? CHAIN.scale[chainAt(w, i)] : 1.4 + charge)?.spec : undefined);
   const reach = armReach(w, i, charge, spell, made && anyRunes() ? formOf(made.counts) : 0);
   let at = -1, gap = Infinity;

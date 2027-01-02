@@ -25,7 +25,7 @@ import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, carriedGuard, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialArm, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -436,7 +436,7 @@ export function heldBindings(w: World, seat: number): number {
     for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) n++;
     for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) n++;
   }
-  if (s.guard[seat]) n++;
+  if (s.guard[seat] && !carriedGuard(w, seat)) n++;
   n += stoneCasts(w, seat).length;
   for (const by of w.weather.owner) if (by === seat) n++;
   return n;

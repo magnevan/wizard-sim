@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2027-01-02
 topic: World, map and story
 ---
@@ -11,7 +11,7 @@ topic: World, map and story
 - **The hour decides who is about.** By day songbirds, rabbits and a squirrel, rabbits most at both ends of the day; from dusk hedgehogs, a fox, an owl on a stone, and fireflies. The mountain pass has white hares and finches.
 - **They come and go only out of sight.** None appears or vanishes in the picture.
 
-The looks still wait for the user's pick among the paintings, and the models come after it.
+The looks follow the paintings, which the user picked as a whole: small and round, big heads, clean shapes that read at the game's camera. A rabbit comes to a wizard's knee. They're [made by script from drawings](../code/2027-01-02-small-animals-sculpted-by-script.md).
 
 **Why.** The user asked for cute wildlife that can't be killed, runs from fights and spells, perhaps comes to healing, and follows the time of day. Who is about tells the hour without a clock, and healing gets an effect that shows when nobody is hurt.
 

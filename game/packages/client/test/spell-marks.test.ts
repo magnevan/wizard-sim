@@ -1,4 +1,4 @@
-import { checkpointOf, createWorld, EL, loadRoom, PLACES, readMade, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { checkpointOf, createTerrain, createWorld, EL, loadRoom, PLACES, readMade, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { RepeatWrapping } from 'three';
 import { expect, test } from 'vitest';
 import { cone, MarksFromSim } from '../src/view3d/spell-marks';
@@ -66,7 +66,7 @@ const heard = (w: World, m: MarksFromSim, e: SimEvent, times = 1): void => {
   const t0 = w.clock[0];
   for (let i = 0; i <= 30; i++) for (let k = 0; k < times; k++) { w.clock[0] = t0 + i; w.events.length = 0; if (!i) w.events.push(e); m.afterStep(w); }
 };
-const world = (): { w: World; m: MarksFromSim } => { const w = createWorld(7, 1, { room: 'sanctum', dummies: false }); w.terrain.water.fill(0); return { w, m: new MarksFromSim(marks(sceneX(0), sceneZ(0))) }; };
+const world = (): { w: World; m: MarksFromSim } => { const w = createWorld(7, 1, { room: 'sanctum', dummies: false }); w.terrain = createTerrain(w.def); w.terrain.water.fill(0); return { w, m: new MarksFromSim(marks(sceneX(0), sceneZ(0))) }; };
 
 test('a burst of Fire burns the ground as far as it reaches, and spreads there', () => {
   const { w, m } = world();
@@ -127,7 +127,7 @@ test('the floor of a made fight takes no mark, the land beyond its walls does', 
   await loadRoom('challenge');
   const f = readMade({ id: 'a-test', name: 'A test', place: 'verge', start: [0, 8], sees: 2, rule: 'None.', rooms: [{ from: [-8, -12], to: [8, 10] }], groups: [{ who: [['goblin', 0, -9]] }], guess: { looks: 2, hard: 2, fun: 3, choice: 'None.', why: 'A test.' } });
   if (typeof f === 'string') throw new Error(f);
-  const w = createWorld(7, 1, { room: 'challenge', checkpoint: checkpointOf(f) }), [px, py] = PLACES.verge; w.terrain.water.fill(0);
+  const w = createWorld(7, 1, { room: 'challenge', checkpoint: checkpointOf(f) }), [px, py] = PLACES.verge; w.terrain = createTerrain(w.def); w.terrain.water.fill(0);
   const x = sceneX(px + 8), z = sceneZ(py), m = new MarksFromSim(marks(x, z));
   heard(w, m, { ...burst(EL.fire, 5), x: px + 8, y: py } as SimEvent);
   expect(m.marks.at(x - 2, z, 'burnt')).toBe(0); expect(m.marks.at(x + 2.5, z, 'burnt')).toBeGreaterThan(0.5);

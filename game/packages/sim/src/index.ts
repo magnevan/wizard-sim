@@ -18,7 +18,7 @@ export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type Ba
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';
 export { GATE_HOLD, GP, GS, POST, atGate, comradeAt, comradeOf, comrades, gateShooter, pointsWest, sergeantAtGate, sergeantCame, shieldAgainst } from './battery-guard';
 export { BATTERY_CHECKPOINTS, BSTEP, crystalGivesOut, crystalHolds, crystalState, drained, faltering, shutDown, wellAway, type CrystalState } from './battery-waves';
-export { createTerrain, terrainNear, terrainAlong, type Terrain } from './terrain';
+export { createTerrain, terrainOf, terrainNear, terrainAlong, type Terrain } from './terrain';
 export { firstCliff, inRegion, markerOf, markersTagged, propsTagged, regionOf, roomHash, type HeightDef, type MarkerDef, type RegionDef, type RoomDef, type Pt as RoomPt, type Seg as RoomSeg } from './room';
 export * from './config';
 export * from './elements';

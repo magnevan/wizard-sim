@@ -20,13 +20,21 @@ export interface Flow {
 /** Solves for x: what flows out of each cell to its four neighbours (by `through`, 1 without it) is what comes in from outside. x holds the first guess. */
 function settle(x: Float64Array, source: Float64Array, next: Int32Array, through: Float64Array | null): void {
   const n = x.length, r = new Float64Array(n), d = new Float64Array(n), Ad = new Float64Array(n);
-  const out = (a: Float64Array, to: Float64Array): void => { for (let c = 0; c < n; c++) { let v = 0; for (let s = c * 4; s < c * 4 + 4; s++) { const o = next[s]; if (o >= 0) v += through ? (a[c] - a[o]) * through[s] : a[c] - a[o]; } to[c] = v; } };
+  // (a side with no neighbour counts the cell itself as one: nothing flows between the two, and the loops need not ask. They run some hundred
+  // times over every cell of water, which was most of a wide land's second or two before its picture came. why: code/2027-01-02-quicker-steps)
+  const at = new Int32Array(n * 4); for (let c = 0; c < n; c++) for (let s = c * 4; s < c * 4 + 4; s++) at[s] = next[s] < 0 ? c : next[s];
+  /** What flows out of each cell at the heights `a`, into `to`; returns the sum of both multiplied. */
+  const out = (a: Float64Array, to: Float64Array): number => {
+    let sum = 0;
+    if (through) for (let c = 0, s = 0; c < n; c++, s += 4) { const v = a[c]; sum += (to[c] = (v - a[at[s]]) * through[s] + (v - a[at[s + 1]]) * through[s + 1] + (v - a[at[s + 2]]) * through[s + 2] + (v - a[at[s + 3]]) * through[s + 3]) * v; }
+    else for (let c = 0, s = 0; c < n; c++, s += 4) { const v = a[c]; sum += (to[c] = (v - a[at[s]]) + (v - a[at[s + 1]]) + (v - a[at[s + 2]]) + (v - a[at[s + 3]])) * v; }
+    return sum;
+  };
   out(x, Ad); let rr = 0, all = 0;
   for (let c = 0; c < n; c++) { d[c] = r[c] = source[c] - Ad[c]; rr += r[c] * r[c]; all += source[c] * source[c]; }
   const enough = all * 1e-5;
   for (let it = 0; it < 6000 && rr > enough && rr > 0; it++) {
-    out(d, Ad); let dA = 0; for (let c = 0; c < n; c++) dA += Ad[c] * d[c];
-    const a = rr / dA, was = rr; rr = 0;
+    const a = rr / out(d, Ad), was = rr; rr = 0;
     for (let c = 0; c < n; c++) { x[c] += a * d[c]; r[c] -= a * Ad[c]; rr += r[c] * r[c]; }
     const b = rr / was; for (let c = 0; c < n; c++) d[c] = r[c] + b * d[c];
   }
@@ -134,10 +142,12 @@ export interface Current { nx: number; ny: number; x: Float32Array; y: Float32Ar
 const DECK = 12, RAIL = 2, LONG = 6;
 
 const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-/** The last room's, kept: the sim and the drawn water ask for the same one. */
-let last: { def: object; current: Current } | null = null;
+/** The last few rooms', kept, oldest out first: the sim and the drawn water ask for the same one, and so does every new match there. */
+const known: { def: object; current: Current }[] = [];
+const KNOWN = 12;
 export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef, 'terrain' | 'height' | 'spans'>>): Current {
-  if (last?.def === def) return last.current;
+  const had = known.find((k) => k.def === def);
+  if (had) return had.current;
   const rows = def.terrain!, gw = rows[0].length, gh = rows.length, nx = Math.ceil(gw / 2), ny = Math.ceil(gh / 2), body = new Int16Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     let wet = 0, tier = 0;
@@ -174,5 +184,8 @@ export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef,
   for (let c = 0; c < under.length; c++) if (under[c]) body[c] = -1;
   const f = flowOf(nx, ny, body, (b) => def.height?.metres[b - 1] ?? 0), x = new Float32Array(nx * ny), y = new Float32Array(nx * ny), mid = new Float32Array(nx * ny);
   for (let c = 0; c < f.cells.length; c++) { x[f.cells[c]] = (f.flux(c, 0) - f.flux(c, 2)) / 2; y[f.cells[c]] = (f.flux(c, 1) - f.flux(c, 3)) / 2; mid[f.cells[c]] = Math.min(1, f.far[f.cells[c]] / Math.max(1, f.half[f.cells[c]])); }
-  return (last = { def, current: { nx, ny, x, y, mid, under, ends: f.ends } }).current;
+  const current = { nx, ny, x, y, mid, under, ends: f.ends };
+  if (known.length >= KNOWN) known.shift();
+  known.push({ def, current });
+  return current;
 }

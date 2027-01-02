@@ -1308,10 +1308,12 @@ function squareUp(inst: Inst, w: number): void {
 const GRIP_UP = 0.8;
 /** How far (u) it comes to a hand that doesn't reach it. */
 const GRIP_PULL = 0.5;
+/** The room (u) kept for the weapon hand behind it. */
+const GRIP_ROOM = 0.2;
 /** Puts the left palm on the back of the raised guard, by w (after placeGuard). */
 function gripGuard(inst: Inst, w: number): void {
   const c = inst.carriers.find((x) => !x.held && x.left && x.node.visible && x.face), [, arm, fore, hand] = inst.pin.bones;
-  if (!c || !hand || !inst.arms || !inst.hips) return;
+  if (!c || !hand || !inst.arms || !inst.hands || !inst.hips) return;
   inst.root.updateMatrixWorld(true);
   const placed = c.node.matrixWorld.clone();   // (it hangs on the forearm that is about to turn)
   const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3()), size = inst.body.getWorldScale(new THREE.Vector3()).y;
@@ -1321,7 +1323,10 @@ function gripGuard(inst: Inst, w: number): void {
   const hips = at(inst.hips), goal = mid.clone().add(back).setY(hips.y + GRIP_UP * (s.y - hips.y));
   const line = goal.clone().sub(s), short = Math.min(GRIP_PULL, line.length() - (a + b) * 0.98);
   if (short > 0) {   // out of reach (he leans back as he winds up): he pulls it to him
-    const pull = line.clone().setY(0).normalize().multiplyScalar(-short * w);
+    // but not onto the weapon hand, when that is behind the guard
+    const side = c.node.localToWorld(c.mid.clone().add(c.axes[1])).sub(mid), from = at(inst.hands[1]).sub(mid), half = side.length();
+    const over = THREE.MathUtils.clamp((half + GRIP_ROOM - Math.abs(from.dot(side)) / half) / GRIP_ROOM, 0, 1), room = Math.max(0, from.dot(back) / back.length() - back.length() - GRIP_ROOM);
+    const pull = line.clone().setY(0).normalize().multiplyScalar(-Math.min(short, short + (room - short) * over) * w);
     line.add(pull); placed.premultiply(new THREE.Matrix4().makeTranslation(pull));
   }
   const d = Math.min(line.length(), (a + b) * 0.995);

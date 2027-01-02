@@ -1,0 +1,101 @@
+{
+ "title": "First load: shaders far away made while you play",
+ "state": "done",
+ "why": "",
+ "of": 4,
+ "runs": [
+  {
+   "key": "1.1",
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb1e2b1dc",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "90",
+    "--query",
+    "farshaders=0",
+    "--out",
+    "shots/load-paths/all"
+   ],
+   "began": "2027-01-02T13:00:41.284Z",
+   "seconds": 271,
+   "code": 0,
+   "disturbed": [],
+   "out": "d3d11 first 1: 48.9 s (js 2.4, setup 1.2, fetch 3.8, build 8.0, batch 1.0, bake 1.0, shaders 28.1, start 0.1, ground 0.2, settle 1.1, rehearsal 1.8); 339 programs; frame 16.7 ms, p95 17.1; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 1 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\nd3d11 return 1: 24.7 s (js 2.4, setup 0.3, fetch 1.3, build 5.9, batch 0.9, bake 0.5, shaders 11.4, start 0.0, ground 0.2, settle 0.5, rehearsal 1.3); 337 programs; frame 16.7 ms, p95 17.0; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 1 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\n"
+  },
+  {
+   "key": "1.2",
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb1e2b1dc",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "90",
+    "--out",
+    "shots/load-paths/far"
+   ],
+   "began": "2027-01-02T13:08:03.863Z",
+   "seconds": 266,
+   "code": 0,
+   "disturbed": [],
+   "out": "d3d11 first 1: 38.4 s (js 2.4, setup 1.1, fetch 3.8, build 7.8, batch 0.8, bake 0.6, shaders 15.9, start 0.1, ground 0.1, settle 4.1, rehearsal 1.6); 339 programs; frame 16.7 ms, p95 17.0; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 2 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\nd3d11 return 1: 23.6 s (js 2.4, setup 0.2, fetch 2.5, build 5.5, batch 0.7, bake 0.5, shaders 8.8, start 0.0, ground 0.2, settle 1.5, rehearsal 1.2); 334 programs; frame 16.7 ms, p95 17.0; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 1 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\n"
+  },
+  {
+   "key": "2.1",
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb1e2b1dc",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "90",
+    "--query",
+    "farshaders=0",
+    "--out",
+    "shots/load-paths/all"
+   ],
+   "began": "2027-01-02T13:14:14.435Z",
+   "seconds": 542,
+   "code": 0,
+   "disturbed": [],
+   "out": "d3d11 first 1: FAILED Waiting failed: 400000ms exceeded\nd3d11 return 1: 41.4 s (js 2.4, setup 1.2, fetch 2.7, build 7.9, batch 0.8, bake 0.6, shaders 23.2, start 0.1, ground 0.2, settle 0.8, rehearsal 1.5); 352 programs; frame 16.7 ms, p95 16.9; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 1 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\n"
+  },
+  {
+   "key": "2.2",
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb1e2b1dc",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "90",
+    "--out",
+    "shots/load-paths/far"
+   ],
+   "began": "2027-01-02T13:26:19.669Z",
+   "seconds": 265,
+   "code": 0,
+   "disturbed": [],
+   "out": "d3d11 first 1: 38.2 s (js 2.4, setup 1.2, fetch 3.2, build 7.6, batch 0.9, bake 0.8, shaders 16.2, start 0.1, ground 0.1, settle 4.1, rehearsal 1.5); 341 programs; frame 16.7 ms, p95 17.2; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 2 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\nd3d11 return 1: 24.3 s (js 2.4, setup 0.3, fetch 1.6, build 6.4, batch 0.7, bake 0.5, shaders 9.5, start 0.1, ground 0.1, settle 1.5, rehearsal 1.2); 334 programs; frame 16.7 ms, p95 17.0; ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11); 1 errors: Failed to load resource: the server responded with a status of 404 (Not Found)\n"
+  }
+ ],
+ "at": "2027-01-02T13:31:45.674Z"
+}

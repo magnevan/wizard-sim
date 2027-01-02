@@ -1,0 +1,59 @@
+{
+ "title": "Return loads of a wide land, far shaders later or not",
+ "builds": {
+  "new": "297bf8b6e69d4ea9900f86a41b82fb090560185d"
+ },
+ "steps": [
+  {
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb10beb84",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "50",
+    "--out",
+    "shots/load-paths/far",
+    "--returns",
+    "3"
+   ],
+   "keep": [
+    "shots/load-paths/far"
+   ],
+   "minutes": 15,
+   "about": 7
+  },
+  {
+   "at": "new",
+   "run": [
+    "scripts/load-paths.mjs",
+    "--room",
+    "landb10beb84",
+    "--dist",
+    "{new}",
+    "--paths",
+    "d3d11",
+    "--play",
+    "50",
+    "--query",
+    "farshaders=0",
+    "--out",
+    "shots/load-paths/all",
+    "--returns",
+    "3"
+   ],
+   "keep": [
+    "shots/load-paths/all"
+   ],
+   "minutes": 15,
+   "about": 7
+  }
+ ],
+ "rounds": 2,
+ "alone": true,
+ "at": "2027-01-02T18:49:14.270Z"
+}

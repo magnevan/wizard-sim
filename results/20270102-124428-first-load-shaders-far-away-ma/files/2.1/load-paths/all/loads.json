@@ -1,0 +1,2743 @@
+{
+ "room": "landb1e2b1dc",
+ "rows": [
+  {
+   "path": "d3d11",
+   "visit": "first",
+   "round": 1,
+   "at": "2027-01-02T13:14:16.324Z",
+   "failed": "Waiting failed: 400000ms exceeded"
+  },
+  {
+   "path": "d3d11",
+   "visit": "return",
+   "round": 1,
+   "at": "2027-01-02T13:20:57.292Z",
+   "play": {
+    "slow": [
+     [
+      0.1,
+      149,
+      0
+     ],
+     [
+      0.2,
+      83,
+      0
+     ]
+    ],
+    "frames": 5408,
+    "farAtStart": 0,
+    "farDone": 0.1,
+    "path": [
+     [
+      156,
+      -202
+     ],
+     [
+      156,
+      -202
+     ],
+     [
+      156,
+      -202
+     ],
+     [
+      156,
+      -202
+     ],
+     [
+      156,
+      -180
+     ],
+     [
+      156,
+      -180
+     ],
+     [
+      156,
+      -180
+     ],
+     [
+      145,
+      -170
+     ],
+     [
+      140,
+      -159
+     ],
+     [
+      131,
+      -146
+     ],
+     [
+      139,
+      -159
+     ],
+     [
+      145,
+      -175
+     ],
+     [
+      145,
+      -175
+     ],
+     [
+      152,
+      -175
+     ],
+     [
+      152,
+      -175
+     ],
+     [
+      152,
+      -175
+     ],
+     [
+      150,
+      -170
+     ],
+     [
+      150,
+      -170
+     ],
+     [
+      150,
+      -170
+     ]
+    ],
+    "spikes": []
+   },
+   "card": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+   "asksReady": true,
+   "programs": 352,
+   "total": 41350.90000003576,
+   "stages": {
+    "js": 2431.400000035763,
+    "setup": 1197.199999988079,
+    "fetch": 2686.600000023842,
+    "build": 7855.099999964237,
+    "batch": 841.1999999880791,
+    "bake": 572.9000000357628,
+    "shaders": 23236.30000001192,
+    "start": 55.69999998807907,
+    "ground": 170.5,
+    "settle": 817.1999999880791,
+    "rehearsal": 1486.800000011921
+   },
+   "notes": {
+    "js": "0.2 s of it after the last script arrived",
+    "shaders": "304 programs, 0 waited for",
+    "rehearsal": "1471 ticks, 123 frames"
+   },
+   "freezes": [
+    {
+     "at": 6314.900000035763,
+     "ms": 1919,
+     "stage": "build",
+     "text": "paths and the ground's map"
+    },
+    {
+     "at": 12140.300000011921,
+     "ms": 1207,
+     "stage": "build",
+     "text": "where things stand on the floor"
+    },
+    {
+     "at": 20376.80000001192,
+     "ms": 1109,
+     "stage": "shaders",
+     "text": "handing shaders to the graphics driver"
+    },
+    {
+     "at": 8641.200000047684,
+     "ms": 910,
+     "stage": "build",
+     "text": "setpiece.field-beans"
+    }
+   ],
+   "files": 1528,
+   "bytes": 46451889,
+   "shaders": [
+    {
+     "kb": 123,
+     "link": 89780,
+     "ready": 90310,
+     "hash": "c2ec911b",
+     "type": "MeshStandardMaterial",
+     "name": "lantern"
+    },
+    {
+     "kb": 5,
+     "link": 89745,
+     "ready": 89778,
+     "hash": "bb652a22",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89711,
+     "ready": 89745,
+     "hash": "147cf8a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 6,
+     "link": 89644,
+     "ready": 89711,
+     "hash": "bbf0363a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89610,
+     "ready": 89644,
+     "hash": "158d359f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89562,
+     "ready": 89610,
+     "hash": "471870c2",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89529,
+     "ready": 89562,
+     "hash": "5a33891b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89495,
+     "ready": 89529,
+     "hash": "2b5fd38",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89462,
+     "ready": 89494,
+     "hash": "afe5a40a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 89443,
+     "ready": 89460,
+     "hash": "cbbe4a9e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 89229,
+     "ready": 89442,
+     "hash": "a77f336c",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 89194,
+     "ready": 89228,
+     "hash": "73bc17c8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 89145,
+     "ready": 89194,
+     "hash": "84fdb396",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 6,
+     "link": 89094,
+     "ready": 89144,
+     "hash": "4a63736e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 89044,
+     "ready": 89094,
+     "hash": "9c4c8aa",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 88927,
+     "ready": 89043,
+     "hash": "2ed242ce",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 88844,
+     "ready": 88927,
+     "hash": "7f20ccb5",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 88743,
+     "ready": 88843,
+     "hash": "837e940a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 88677,
+     "ready": 88743,
+     "hash": "b961387",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 88594,
+     "ready": 88677,
+     "hash": "bfd5b6bf",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 20,
+     "link": 48891,
+     "ready": 49458,
+     "hash": "8f69a227",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 21,
+     "link": 48358,
+     "ready": 48891,
+     "hash": "8b8526f6",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 21,
+     "link": 47892,
+     "ready": 48358,
+     "hash": "e0a9fa2d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 21,
+     "link": 47275,
+     "ready": 47891,
+     "hash": "d7280cad",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 21,
+     "link": 46658,
+     "ready": 47275,
+     "hash": "f4bdabed",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 42758,
+     "ready": 42875,
+     "hash": "8b31892c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 42575,
+     "ready": 42758,
+     "hash": "4da6c28f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 39854,
+     "ready": 42575,
+     "hash": "3817233e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 41465,
+     "ready": 41730,
+     "hash": "92294334",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 41652,
+     "ready": 41713,
+     "stopped": 61,
+     "hash": "bc14b4",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 41345,
+     "ready": 41378,
+     "hash": "e42733a8",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 41345,
+     "ready": 41378,
+     "hash": "12ce594c",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 40805,
+     "ready": 40810,
+     "stopped": 5,
+     "hash": "bc14b4",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 40646,
+     "ready": 40650,
+     "stopped": 5,
+     "hash": "55ba29d9",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 40210,
+     "ready": 40491,
+     "stopped": 281,
+     "hash": "d493d97f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 46,
+     "link": 39050,
+     "ready": 39854,
+     "hash": "ca717bd7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 41,
+     "link": 39050,
+     "ready": 39854,
+     "hash": "349ec8c8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 39636,
+     "ready": 39830,
+     "stopped": 194,
+     "hash": "809d8cfd",
+     "type": "MeshStandardMaterial",
+     "name": "Material_0"
+    },
+    {
+     "kb": 27,
+     "link": 39295,
+     "ready": 39301,
+     "stopped": 7,
+     "hash": "1b6bea93",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39286,
+     "ready": 39292,
+     "stopped": 6,
+     "hash": "bc14b4",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39279,
+     "ready": 39285,
+     "stopped": 6,
+     "hash": "d93b510",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39238,
+     "ready": 39276,
+     "stopped": 38,
+     "hash": "e42733a8",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39200,
+     "ready": 39227,
+     "stopped": 27,
+     "hash": "e42733a8",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 28,
+     "link": 39183,
+     "ready": 39196,
+     "stopped": 13,
+     "hash": "b68ef16c",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 28,
+     "link": 39135,
+     "ready": 39150,
+     "stopped": 16,
+     "hash": "a7f30204",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39095,
+     "ready": 39111,
+     "stopped": 16,
+     "hash": "12ce594c",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 27,
+     "link": 39066,
+     "ready": 39090,
+     "stopped": 24,
+     "hash": "12ce594c",
+     "type": "MeshDepthMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 8533,
+     "ready": 38693,
+     "hash": "b5e6abce",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 11121,
+     "ready": 38693,
+     "hash": "ac403c8d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 11948,
+     "ready": 38693,
+     "hash": "5b97336b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 11948,
+     "ready": 38693,
+     "hash": "d36c4464",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 11949,
+     "ready": 38693,
+     "hash": "d286f33d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 14109,
+     "ready": 38693,
+     "hash": "704dc889",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 14109,
+     "ready": 38693,
+     "hash": "f28eb86",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 14169,
+     "ready": 38693,
+     "hash": "5395d394",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 14169,
+     "ready": 38693,
+     "hash": "295a5618",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 14269,
+     "ready": 38693,
+     "hash": "ff977e1f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 14269,
+     "ready": 38693,
+     "hash": "51c49c47",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 20,
+     "link": 14333,
+     "ready": 38693,
+     "hash": "8a1ae718",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 14375,
+     "ready": 38693,
+     "hash": "52d4bfde",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 14375,
+     "ready": 38693,
+     "hash": "3456f70a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 14376,
+     "ready": 38693,
+     "hash": "8a80f625",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 14376,
+     "ready": 38693,
+     "hash": "4ba0a42f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 14419,
+     "ready": 38693,
+     "hash": "927ffd13",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 14463,
+     "ready": 38693,
+     "hash": "a75191f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 14505,
+     "ready": 38693,
+     "hash": "492a38d0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 14548,
+     "ready": 38693,
+     "hash": "1166a5a6",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 14590,
+     "ready": 38693,
+     "hash": "aff09570",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 27584,
+     "ready": 38693,
+     "hash": "1fbe395a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 27584,
+     "ready": 38693,
+     "hash": "eee413a4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 223,
+     "link": 8382,
+     "ready": 38688,
+     "hash": "8109e8b5",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 213,
+     "link": 8372,
+     "ready": 35266,
+     "hash": "29df5430",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 192,
+     "link": 17914,
+     "ready": 33416,
+     "hash": "3abd9acd",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 192,
+     "link": 17924,
+     "ready": 33054,
+     "hash": "3abd9acd",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 183,
+     "link": 27402,
+     "ready": 32694,
+     "hash": "58aa620",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 130,
+     "link": 24791,
+     "ready": 29636,
+     "hash": "6d476b73",
+     "type": "MeshStandardMaterial",
+     "name": "BakedMaterial"
+    },
+    {
+     "kb": 138,
+     "link": 19848,
+     "ready": 29481,
+     "hash": "aaef1763",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 138,
+     "link": 17634,
+     "ready": 29430,
+     "hash": "2278d810",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 105,
+     "link": 28271,
+     "ready": 28909,
+     "hash": "f6389429",
+     "type": "MeshStandardMaterial",
+     "name": "pitchfork"
+    },
+    {
+     "kb": 103,
+     "link": 28269,
+     "ready": 28752,
+     "hash": "14765146",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 23790,
+     "ready": 28597,
+     "hash": "fe7dd32b",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 105,
+     "link": 27580,
+     "ready": 28543,
+     "hash": "6038d621",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 105,
+     "link": 27406,
+     "ready": 28485,
+     "hash": "a6156889",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 105,
+     "link": 27583,
+     "ready": 28485,
+     "hash": "d61becb1",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 27755,
+     "ready": 28431,
+     "hash": "33b318d2",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 24787,
+     "ready": 28378,
+     "hash": "b125b1db",
+     "type": "MeshStandardMaterial",
+     "name": "hooked-blade"
+    },
+    {
+     "kb": 105,
+     "link": 25714,
+     "ready": 28378,
+     "hash": "39941e91",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 26631,
+     "ready": 28378,
+     "hash": "e77dd7d3",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 27404,
+     "ready": 28378,
+     "hash": "18d0a3de",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 213,
+     "link": 8377,
+     "ready": 28373,
+     "hash": "5db1737f",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 211,
+     "link": 8369,
+     "ready": 28366,
+     "hash": "40716cb8",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 132,
+     "link": 8367,
+     "ready": 28364,
+     "hash": "9e572bcf",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 24785,
+     "ready": 28280,
+     "hash": "4f4274a4",
+     "type": "MeshStandardMaterial",
+     "name": "BakedMaterial"
+    },
+    {
+     "kb": 72,
+     "link": 26248,
+     "ready": 28280,
+     "hash": "cef6c043",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 27115,
+     "ready": 28280,
+     "hash": "6caff60a",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 27115,
+     "ready": 28280,
+     "hash": "18d0a3de",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 27404,
+     "ready": 28280,
+     "hash": "17c10612",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 65,
+     "link": 26632,
+     "ready": 27853,
+     "hash": "efa543ab",
+     "type": "MeshToonMaterial"
+    },
+    {
+     "kb": 70,
+     "link": 26634,
+     "ready": 27853,
+     "hash": "a4e4d241",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 22683,
+     "ready": 27727,
+     "hash": "ca3bc5",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 123,
+     "link": 24327,
+     "ready": 27727,
+     "hash": "6490e3e6",
+     "type": "MeshStandardMaterial",
+     "name": "prop"
+    },
+    {
+     "kb": 65,
+     "link": 25717,
+     "ready": 27727,
+     "hash": "efa543ab",
+     "type": "MeshToonMaterial"
+    },
+    {
+     "kb": 65,
+     "link": 26247,
+     "ready": 27672,
+     "hash": "efa543ab",
+     "type": "MeshToonMaterial"
+    },
+    {
+     "kb": 70,
+     "link": 25715,
+     "ready": 27551,
+     "hash": "36796690",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 22342,
+     "ready": 27525,
+     "hash": "740eb53b",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 6,
+     "link": 25323,
+     "ready": 27443,
+     "hash": "c5e2bebd",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 89,
+     "link": 24634,
+     "ready": 27413,
+     "hash": "c9d8d795",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 123,
+     "link": 23581,
+     "ready": 27371,
+     "hash": "c66b184b",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 123,
+     "link": 22170,
+     "ready": 27321,
+     "hash": "58f02c04",
+     "type": "MeshStandardMaterial",
+     "name": "bow"
+    },
+    {
+     "kb": 123,
+     "link": 23211,
+     "ready": 27088,
+     "hash": "6761ca84",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 123,
+     "link": 23209,
+     "ready": 26896,
+     "hash": "d1a72e3d",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 123,
+     "link": 22345,
+     "ready": 26760,
+     "hash": "c639caa9",
+     "type": "MeshStandardMaterial",
+     "name": "arm"
+    },
+    {
+     "kb": 10,
+     "link": 23582,
+     "ready": 26599,
+     "hash": "90790ba8",
+     "type": "ShaderMaterial",
+     "name": "guard"
+    },
+    {
+     "kb": 133,
+     "link": 21676,
+     "ready": 26485,
+     "hash": "864d1a35",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 133,
+     "link": 21678,
+     "ready": 26306,
+     "hash": "492ce40d",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 208,
+     "link": 17085,
+     "ready": 26169,
+     "hash": "4acce91a",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 17826,
+     "ready": 26116,
+     "hash": "ac01d310",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 114,
+     "link": 20015,
+     "ready": 25685,
+     "hash": "d79fe5e4",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 24,
+     "link": 22680,
+     "ready": 25685,
+     "hash": "83f364f4",
+     "type": "ShaderMaterial",
+     "name": "guard"
+    },
+    {
+     "kb": 21,
+     "link": 22346,
+     "ready": 25203,
+     "hash": "f89d9ffb",
+     "type": "ShaderMaterial",
+     "name": "guard"
+    },
+    {
+     "kb": 123,
+     "link": 22168,
+     "ready": 25096,
+     "hash": "f3af7da7",
+     "type": "MeshStandardMaterial",
+     "name": "bow"
+    },
+    {
+     "kb": 123,
+     "link": 22165,
+     "ready": 24754,
+     "hash": "aba66b06",
+     "type": "MeshStandardMaterial",
+     "name": "Material_0"
+    },
+    {
+     "kb": 131,
+     "link": 18513,
+     "ready": 24597,
+     "hash": "99aabc1a",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 19326,
+     "ready": 24426,
+     "hash": "f7251bf2",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 71,
+     "link": 22151,
+     "ready": 23761,
+     "hash": "f068f108",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 32,
+     "link": 22149,
+     "ready": 23601,
+     "hash": "514bd058",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 16810,
+     "ready": 23546,
+     "hash": "96d94ddc",
+     "type": "MeshStandardMaterial",
+     "name": "Material_0"
+    },
+    {
+     "kb": 32,
+     "link": 22065,
+     "ready": 23546,
+     "hash": "f8c511f5",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 17526,
+     "ready": 23519,
+     "hash": "a81146e7",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 17046,
+     "ready": 23126,
+     "hash": "c72b0b4f",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 32,
+     "link": 21494,
+     "ready": 22646,
+     "hash": "9ced2d4f",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 32,
+     "link": 21495,
+     "ready": 22646,
+     "hash": "889f30ae",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 32,
+     "link": 21493,
+     "ready": 22536,
+     "hash": "24fe10d",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 16898,
+     "ready": 22311,
+     "hash": "7e603627",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 32,
+     "link": 19846,
+     "ready": 22179,
+     "hash": "ca065268",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 136,
+     "link": 15815,
+     "ready": 22115,
+     "hash": "1375ade6",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 133,
+     "link": 15891,
+     "ready": 22115,
+     "hash": "3296849d",
+     "type": "MeshStandardMaterial",
+     "name": "rocks"
+    },
+    {
+     "kb": 131,
+     "link": 15893,
+     "ready": 22115,
+     "hash": "b17f3a58",
+     "type": "MeshStandardMaterial",
+     "name": "Material_0"
+    },
+    {
+     "kb": 22,
+     "link": 18514,
+     "ready": 22115,
+     "hash": "13bde6f9",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 23,
+     "link": 17925,
+     "ready": 21968,
+     "hash": "2f829921",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 132,
+     "link": 15877,
+     "ready": 21729,
+     "hash": "c1e10e90",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 17830,
+     "ready": 21643,
+     "hash": "b0e5eb6",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 17831,
+     "ready": 21643,
+     "hash": "97d5af9f",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 17637,
+     "ready": 21642,
+     "hash": "8921a184",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 17090,
+     "ready": 21593,
+     "hash": "7408f764",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 131,
+     "link": 17285,
+     "ready": 21593,
+     "hash": "1c08068c",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 133,
+     "link": 15811,
+     "ready": 21552,
+     "hash": "4afe67de",
+     "type": "MeshStandardMaterial",
+     "name": "rocks"
+    },
+    {
+     "kb": 31,
+     "link": 17586,
+     "ready": 20115,
+     "hash": "da7060be",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 113,
+     "link": 15889,
+     "ready": 20053,
+     "hash": "1ecc5617",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 16985,
+     "ready": 18576,
+     "hash": "e15ded24",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 16991,
+     "ready": 18576,
+     "hash": "d7d0ee65",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 15809,
+     "ready": 17975,
+     "hash": "3d8bc54c",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 24,
+     "link": 8536,
+     "ready": 14419,
+     "hash": "6a3fecf4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 11121,
+     "ready": 14419,
+     "hash": "e2da7936",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 11121,
+     "ready": 14419,
+     "hash": "9df3ba49",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 11122,
+     "ready": 14419,
+     "hash": "7efac1e3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 11831,
+     "ready": 14419,
+     "hash": "a10337ed",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 11947,
+     "ready": 14419,
+     "hash": "e183514e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 11948,
+     "ready": 14419,
+     "hash": "7982b38f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 11948,
+     "ready": 14419,
+     "hash": "aa464791",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 11120,
+     "ready": 14170,
+     "hash": "80590fb3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 11120,
+     "ready": 14170,
+     "hash": "1b9b8494",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 6,
+     "link": 11120,
+     "ready": 14170,
+     "hash": "30a7f450",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 11120,
+     "ready": 14170,
+     "hash": "13029133",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 11120,
+     "ready": 14170,
+     "hash": "701cd408",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 11121,
+     "ready": 14170,
+     "hash": "22c6ca6",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 11121,
+     "ready": 14170,
+     "hash": "eef8e0eb",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 9814,
+     "ready": 12139,
+     "hash": "f10c8c69",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 10445,
+     "ready": 12139,
+     "hash": "bdc4d342",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 10446,
+     "ready": 12139,
+     "hash": "2d6e8bd3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 10858,
+     "ready": 12139,
+     "hash": "e1e87921",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 11119,
+     "ready": 12139,
+     "hash": "19616e60",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 11120,
+     "ready": 12139,
+     "hash": "dde3d043",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 11120,
+     "ready": 12139,
+     "hash": "43559607",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 10271,
+     "ready": 11830,
+     "hash": "3fb82ca0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 10272,
+     "ready": 11830,
+     "hash": "b674c1cd",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 10314,
+     "ready": 11830,
+     "hash": "47679066",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 10357,
+     "ready": 11830,
+     "hash": "57fd0fa0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 10357,
+     "ready": 11830,
+     "hash": "c88fab8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 10401,
+     "ready": 11830,
+     "hash": "b2d57abf",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 10401,
+     "ready": 11830,
+     "hash": "c618ab79",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 10445,
+     "ready": 11830,
+     "hash": "80f93b6a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 8534,
+     "ready": 11584,
+     "hash": "94cf4f2b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 18,
+     "link": 8534,
+     "ready": 11584,
+     "hash": "1377fe51",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8535,
+     "ready": 11584,
+     "hash": "95ae6b8a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 8535,
+     "ready": 11584,
+     "hash": "87ed98b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8536,
+     "ready": 11584,
+     "hash": "315e31bd",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 9551,
+     "ready": 11584,
+     "hash": "ba90077e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9611,
+     "ready": 11584,
+     "hash": "bffb5771",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 6,
+     "link": 9812,
+     "ready": 10491,
+     "hash": "53d5fbc5",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9812,
+     "ready": 10491,
+     "hash": "b094c924",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9813,
+     "ready": 10491,
+     "hash": "ae9a8e39",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9814,
+     "ready": 10491,
+     "hash": "1af828de",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9814,
+     "ready": 10491,
+     "hash": "8b297c69",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9814,
+     "ready": 10491,
+     "hash": "40a9a40f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 8533,
+     "ready": 10270,
+     "hash": "2621ae2d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9612,
+     "ready": 10270,
+     "hash": "80abd86a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9612,
+     "ready": 10270,
+     "hash": "542f834",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9612,
+     "ready": 10270,
+     "hash": "9c3435e4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9613,
+     "ready": 10270,
+     "hash": "cdacbec8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9614,
+     "ready": 10270,
+     "hash": "95c6e8f3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 9614,
+     "ready": 10270,
+     "hash": "dce6313e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 9812,
+     "ready": 10270,
+     "hash": "44d830e7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 8535,
+     "ready": 9939,
+     "hash": "7579cf1a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8536,
+     "ready": 9939,
+     "hash": "78d1bcfc",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 8536,
+     "ready": 9939,
+     "hash": "c515bb63",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8534,
+     "ready": 9857,
+     "hash": "d02d80c7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 8534,
+     "ready": 9857,
+     "hash": "bc237e65",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 8534,
+     "ready": 9857,
+     "hash": "487c7b94",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 8535,
+     "ready": 9857,
+     "hash": "f27629e2",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8531,
+     "ready": 9723,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8532,
+     "ready": 9723,
+     "hash": "cc347b9f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8532,
+     "ready": 9723,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 8532,
+     "ready": 9723,
+     "hash": "7b677cc7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8533,
+     "ready": 9723,
+     "hash": "3d46a86b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 8533,
+     "ready": 9723,
+     "hash": "c74bdc38",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 8533,
+     "ready": 9723,
+     "hash": "53b429dc",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 4115,
+     "ready": 9610,
+     "hash": "e074cc4c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5043,
+     "ready": 9610,
+     "hash": "f61d44a6",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 6010,
+     "ready": 9610,
+     "hash": "d8b73c01",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 6010,
+     "ready": 9610,
+     "hash": "f344b7e2",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 10,
+     "link": 6144,
+     "ready": 9610,
+     "hash": "6800d205",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 6144,
+     "ready": 9610,
+     "hash": "110f13ad",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 6245,
+     "ready": 9610,
+     "hash": "d3b801f7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8387,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8530,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8530,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8530,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 8531,
+     "ready": 9610,
+     "hash": "50a7cf48",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8531,
+     "ready": 9610,
+     "hash": "287ba30f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 8531,
+     "ready": 9610,
+     "hash": "9a1249b8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8531,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 8531,
+     "ready": 9610,
+     "hash": "1563d1f4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4021,
+     "ready": 9550,
+     "hash": "8ecca82c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 25,
+     "link": 5219,
+     "ready": 9550,
+     "hash": "9c371aef",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 5220,
+     "ready": 9550,
+     "hash": "a8cbad86",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 4116,
+     "ready": 8641,
+     "hash": "3c38f255",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 18,
+     "link": 5047,
+     "ready": 8641,
+     "hash": "6a02fee9",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 20,
+     "link": 5276,
+     "ready": 8641,
+     "hash": "b722b578",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 6176,
+     "ready": 8641,
+     "hash": "857ad4ba",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 6176,
+     "ready": 8641,
+     "hash": "21a4dfee",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5045,
+     "ready": 8529,
+     "hash": "25e101c4",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5507,
+     "ready": 8529,
+     "hash": "a3db5f8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5507,
+     "ready": 8529,
+     "hash": "ed6608ab",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5507,
+     "ready": 8529,
+     "hash": "6d5d7e31",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 6011,
+     "ready": 8529,
+     "hash": "df3c8cf",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 18,
+     "link": 6011,
+     "ready": 8529,
+     "hash": "d01c1010",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 6145,
+     "ready": 8529,
+     "hash": "bae8434c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 6175,
+     "ready": 8529,
+     "hash": "a7efb666",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5506,
+     "ready": 6217,
+     "hash": "9361f2f5",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 6010,
+     "ready": 6217,
+     "hash": "be707ed7",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 22,
+     "link": 4869,
+     "ready": 6191,
+     "hash": "67930d55",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5470,
+     "ready": 6191,
+     "hash": "de346fba",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5507,
+     "ready": 6147,
+     "hash": "de48767d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 5507,
+     "ready": 6147,
+     "hash": "1eac833c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5506,
+     "ready": 6113,
+     "hash": "d08a4065",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5506,
+     "ready": 6113,
+     "hash": "e2cae18",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 5506,
+     "ready": 6113,
+     "hash": "cd0dcc49",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 5470,
+     "ready": 6080,
+     "hash": "6884aa68",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5506,
+     "ready": 5977,
+     "hash": "27646de3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5505,
+     "ready": 5976,
+     "hash": "4f200b80",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5505,
+     "ready": 5976,
+     "hash": "2e332fa",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 5505,
+     "ready": 5893,
+     "hash": "a91d5be3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5470,
+     "ready": 5868,
+     "hash": "dee2ed5b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 5276,
+     "ready": 5842,
+     "hash": "c59d0d25",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5469,
+     "ready": 5842,
+     "hash": "47a3f6b2",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 5470,
+     "ready": 5762,
+     "hash": "59426b8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 5294,
+     "ready": 5646,
+     "hash": "3c5bf525",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 5294,
+     "ready": 5646,
+     "hash": "bf42088b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 5294,
+     "ready": 5617,
+     "hash": "9305a7e4",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 4839,
+     "ready": 5538,
+     "hash": "a1644b07",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 5045,
+     "ready": 5508,
+     "hash": "15497aec",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 5275,
+     "ready": 5508,
+     "hash": "51689b55",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5275,
+     "ready": 5508,
+     "hash": "163292ae",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5220,
+     "ready": 5476,
+     "hash": "dc8d8a52",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 5220,
+     "ready": 5476,
+     "hash": "498b673f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 5220,
+     "ready": 5476,
+     "hash": "8c0fcd09",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4839,
+     "ready": 5442,
+     "hash": "6ba52129",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 5046,
+     "ready": 5442,
+     "hash": "3d1776e3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 5046,
+     "ready": 5442,
+     "hash": "da2ee7b0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 5219,
+     "ready": 5442,
+     "hash": "19fd1677",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5044,
+     "ready": 5249,
+     "hash": "e646202a",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5044,
+     "ready": 5249,
+     "hash": "ca1759da",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5044,
+     "ready": 5249,
+     "hash": "cbc6a6c2",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5045,
+     "ready": 5249,
+     "hash": "71902fcc",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 9,
+     "link": 5045,
+     "ready": 5249,
+     "hash": "d493d97f",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 5046,
+     "ready": 5249,
+     "hash": "d3cf1404",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4869,
+     "ready": 5224,
+     "hash": "aa4eec43",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4887,
+     "ready": 5224,
+     "hash": "614d31d2",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4888,
+     "ready": 5224,
+     "hash": "63a0abc9",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 5043,
+     "ready": 5224,
+     "hash": "103fd44a",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 5043,
+     "ready": 5224,
+     "hash": "d07fb9a0",
+     "type": "RawShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 4839,
+     "ready": 5193,
+     "hash": "5406adc3",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 4839,
+     "ready": 5193,
+     "hash": "6c3b4902",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4840,
+     "ready": 5193,
+     "hash": "c2a1d916",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4840,
+     "ready": 5193,
+     "hash": "6f0bb5f1",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4840,
+     "ready": 5193,
+     "hash": "9d00bfb6",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 4868,
+     "ready": 5193,
+     "hash": "b4736983",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4869,
+     "ready": 5193,
+     "hash": "ad9b61e9",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 4113,
+     "ready": 5137,
+     "hash": "52ac4cae",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 4116,
+     "ready": 5137,
+     "hash": "943dc211",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4116,
+     "ready": 5137,
+     "hash": "638ed95d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4116,
+     "ready": 5137,
+     "hash": "31f1cbbb",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 4839,
+     "ready": 5137,
+     "hash": "b8f898cd",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4114,
+     "ready": 4968,
+     "hash": "3ee22e0e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "d501307e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "d501307e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "3ee22e0e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "d501307e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "3ee22e0e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4115,
+     "ready": 4968,
+     "hash": "4bfeef47",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4113,
+     "ready": 4868,
+     "hash": "fcfb890",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "1ebcf8ec",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "b42db8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "b42db8",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "a659db7b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "ed387eaa",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "f3ec2d9b",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 4114,
+     "ready": 4868,
+     "hash": "8e58a6dd",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4021,
+     "ready": 4688,
+     "hash": "964c6573",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 6,
+     "link": 4022,
+     "ready": 4688,
+     "hash": "3410fa6e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "75882b90",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "8360b19c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "c751b54e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "c751b54e",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 17,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "8c2d4d56",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 11,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "5f0f3eb5",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 19,
+     "link": 4112,
+     "ready": 4688,
+     "hash": "22056114",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "7a54c885",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "6378468d",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 13,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "fdbaf19a",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 14,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "73c30547",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 15,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "fcfb890",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 16,
+     "link": 4113,
+     "ready": 4688,
+     "hash": "fcfb890",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3997,
+     "ready": 4552,
+     "hash": "13676919",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 4020,
+     "ready": 4552,
+     "hash": "f400eb02",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 33,
+     "link": 4020,
+     "ready": 4552,
+     "hash": "f077819f",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 4020,
+     "ready": 4552,
+     "hash": "926931b",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 31,
+     "link": 4021,
+     "ready": 4552,
+     "hash": "b90619de",
+     "type": "MeshBasicMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 4021,
+     "ready": 4552,
+     "hash": "73ec6105",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 4021,
+     "ready": 4552,
+     "hash": "deb923e0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 12,
+     "link": 3928,
+     "ready": 3993,
+     "stopped": 65,
+     "hash": "8a5147f6",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 3917,
+     "ready": 3926,
+     "stopped": 9,
+     "hash": "f3a532ef",
+     "type": "RawShaderMaterial",
+     "name": "OutputShader"
+    },
+    {
+     "kb": 4,
+     "link": 3912,
+     "ready": 3915,
+     "stopped": 3,
+     "hash": "e10899a1",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 5,
+     "link": 3873,
+     "ready": 3908,
+     "stopped": 36,
+     "hash": "75740a24",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3801,
+     "ready": 3867,
+     "stopped": 66,
+     "hash": "cebb64a5",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 4,
+     "link": 3794,
+     "ready": 3800,
+     "stopped": 6,
+     "hash": "d47970c0",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 7,
+     "link": 3712,
+     "ready": 3790,
+     "stopped": 77,
+     "hash": "6eaa72aa",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3701,
+     "ready": 3709,
+     "stopped": 8,
+     "hash": "6894f5bc",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3694,
+     "ready": 3700,
+     "stopped": 5,
+     "hash": "6894f5bc",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3679,
+     "ready": 3692,
+     "stopped": 14,
+     "hash": "6894f5bc",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 8,
+     "link": 3506,
+     "ready": 3527,
+     "stopped": 21,
+     "hash": "88612030",
+     "type": "ShaderMaterial",
+     "name": "PMREMGGXIntegration"
+    },
+    {
+     "kb": 11,
+     "link": 3371,
+     "ready": 3502,
+     "stopped": 131,
+     "hash": "f4382822",
+     "type": "ShaderMaterial",
+     "name": "PMREMGGXConvolution"
+    },
+    {
+     "kb": 10,
+     "link": 3353,
+     "ready": 3369,
+     "stopped": 16,
+     "hash": "a503c06f",
+     "type": "ShaderMaterial",
+     "name": "PMREMSphericalGaussianBlur"
+    },
+    {
+     "kb": 63,
+     "link": 3337,
+     "ready": 3348,
+     "stopped": 11,
+     "hash": "f1cb9b03",
+     "type": "MeshLambertMaterial"
+    },
+    {
+     "kb": 96,
+     "link": 3306,
+     "ready": 3334,
+     "stopped": 28,
+     "hash": "7bf738ef",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 96,
+     "link": 3268,
+     "ready": 3301,
+     "stopped": 33,
+     "hash": "efc2f470",
+     "type": "MeshStandardMaterial"
+    },
+    {
+     "kb": 36,
+     "link": 39854,
+     "ready": null,
+     "hash": "ffd6328c",
+     "type": "ShaderMaterial"
+    },
+    {
+     "kb": 103,
+     "link": 82573,
+     "ready": null,
+     "hash": "33b318d2",
+     "type": "MeshStandardMaterial"
+    }
+   ],
+   "frameMs": {
+    "median": 16.699999999982538,
+    "p95": 16.900000000023283
+   },
+   "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+   ]
+  }
+ ]
+}

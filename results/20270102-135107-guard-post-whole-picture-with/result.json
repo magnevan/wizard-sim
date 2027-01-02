@@ -1,0 +1,47 @@
+{
+ "title": "Guard post: whole picture with each way of lighting",
+ "state": "done",
+ "why": "",
+ "of": 2,
+ "runs": [
+  {
+   "key": "1.1",
+   "at": "new",
+   "run": [
+    "scripts/indoor-light-cost.mjs",
+    "--dist",
+    "{new}"
+   ],
+   "began": "2027-01-02T17:58:36.692Z",
+   "seconds": 295,
+   "code": 0,
+   "disturbed": [],
+   "out": "before the fight, ms a picture (health 100, 7 others, 0 lights of spells, 0 lamps put down)\n  lamps worked out once    5.68\n  radiance cascades        7.26   1.59 ± 0.29 more\n  cascades, half the work  6.45   0.77 ± 0.30 more\nin it, spraying fire, ms a picture (health 100, 11 others, 2 lights of spells, 0 lamps put down)\n  lamps worked out once    8.29\n  radiance cascades        10.15   1.86 ± 0.29 more\n  cascades, half the work  8.87   0.58 ± 0.39 more\nand with eight lamps more, ms a picture (health 100, 11 others, 7 lights of spells, 8 lamps put down)\n  lamps worked out once    8.60\n  radiance cascades        10.99   2.40 ± 1.05 more\n  cascades, half the work  9.69   1.09 ± 0.47 more\nat the screen's pace, after 8 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.2 ms a frame.\nat the screen's pace, after 16 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.2 ms a frame.\nat the screen's pace, after 24 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.1 ms a frame.\n"
+  },
+  {
+   "key": "2.1",
+   "at": "new",
+   "run": [
+    "scripts/indoor-light-cost.mjs",
+    "--dist",
+    "{new}"
+   ],
+   "began": "2027-01-02T18:06:37.685Z",
+   "seconds": 288,
+   "code": 0,
+   "disturbed": [],
+   "out": "before the fight, ms a picture (health 100, 7 others, 0 lights of spells, 0 lamps put down)\n  lamps worked out once    5.96\n  radiance cascades        7.73   1.77 ± 0.11 more\n  cascades, half the work  6.89   0.93 ± 0.07 more\nin it, spraying fire, ms a picture (health 100, 12 others, 9 lights of spells, 0 lamps put down)\n  lamps worked out once    8.30\n  radiance cascades        9.84   1.54 ± 0.31 more\n  cascades, half the work  8.79   0.50 ± 0.37 more\nand with eight lamps more, ms a picture (health 100, 6 others, 4 lights of spells, 8 lamps put down)\n  lamps worked out once    7.84\n  radiance cascades        10.25   2.41 ± 0.42 more\n  cascades, half the work  8.88   1.04 ± 0.27 more\nat the screen's pace, after 8 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.3 ms a frame.\nat the screen's pace, after 16 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.2 ms a frame.\nat the screen's pace, after 24 s: Walls, pillars and everybody stop the light. Working it out takes the graphics card about 3.2 ms a frame.\n"
+  }
+ ],
+ "at": "2027-01-02T18:12:54.078Z",
+ "left": [
+  "indoor-light/fight-1.png",
+  "indoor-light/fight-2.png",
+  "indoor-light/lamps-0.png",
+  "indoor-light/lamps-1.png",
+  "indoor-light/lamps-2.png",
+  "indoor-light/still-0.png",
+  "indoor-light/still-1.png",
+  "indoor-light/still-2.png"
+ ]
+}

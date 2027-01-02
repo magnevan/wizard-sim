@@ -2,10 +2,12 @@
 import { BODY, MAX_SEATS, PLACES, challengeNow, mineLeft, mineNow, type World } from '@wizard-sim/sim';
 
 /** s left at which it turns amber, and red. */
-const WARNS = 20, SCREAMS = 10;
+const WARNS = 12, SCREAMS = 6;
 
 /** u of walking within which something to take is told of. */
 const TELLS = 90;
+/** And none further behind you than this, u: the roof is there first. */
+const BEHIND = 9;
 
 /** `x`: where the wizard is drawn, the world's u; `wide`, `high`: of the picture that is free, px. */
 export function paintRoof(c: CanvasRenderingContext2D, w: World, seat: number, x: number, wide: number, high: number, now: number, project: (x: number, y: number) => { x: number; y: number }): void {
@@ -24,18 +26,18 @@ export function paintRoof(c: CanvasRenderingContext2D, w: World, seat: number, x
   c.textBaseline = 'middle'; c.textAlign = 'left'; c.lineWidth = 7 * k;
   const say = (text: string, s: number, tx: number, ty: number): void => { c.font = `700 ${Math.round(s)}px 'Palatino Linotype', Palatino, Georgia, serif`; c.strokeText(text, tx, ty); c.fillText(text, tx, ty); };
   say(`${Math.ceil(left)}`, size * (1 + 0.08 * beat), at + 46 * k, mid);
-  say('until the roof is here', 15 * k, at, mid + size * 0.72);
+  say('until the roof is here', 18 * k, at, mid + size * 0.72);
   // what there is to take, where it isn't in view: as far as it is along galleries, which run straight up and across
   const p = w.piece, f = w.mine!.fight, b = w.bodies, me = project(x, b.y[seat]);
   for (let q = 0; p && q < p.what.length; q++) {
-    if (!p.what[q] || p.st[q] <= 0 || p.x[q] < px + roof.edge) continue;
-    const t = f.things![p.what[q] - 1], walk = Math.abs(p.x[q] - x) + Math.abs(p.y[q] - b.y[seat]), spot = project(p.x[q], p.y[q]), pad = 70 * k;
+    if (!p.what[q] || p.st[q] <= 0 || p.x[q] < Math.max(px + roof.edge, x - BEHIND)) continue;
+    const t = f.things![p.what[q] - 1], ends = f.mine!.deadEnds?.includes(t.id), walk = Math.abs(p.x[q] - x) + Math.abs(p.y[q] - b.y[seat]), spot = project(p.x[q], p.y[q]), pad = 70 * k;
     if (walk > TELLS || (spot.x > 0 && spot.x < wide && spot.y > 30 * k && spot.y < high)) continue;
     // (on the line to it, at the edge of the free picture)
     const dx = spot.x - me.x, dy = spot.y - me.y, u = Math.min(1, dx > 0 ? (wide - pad - me.x) / dx : dx < 0 ? (pad - me.x) / dx : 1, dy > 0 ? (high - pad - me.y) / dy : dy < 0 ? (pad - me.y) / dy : 1), ex = me.x + dx * u, ey = me.y + dy * u, a = Math.atan2(dy, dx);
     c.fillStyle = t.parts?.[0]?.color ?? '#fff'; c.beginPath(); c.moveTo(ex + Math.cos(a) * 20 * k, ey + Math.sin(a) * 20 * k); c.lineTo(ex + Math.cos(a + 2.3) * 13 * k, ey + Math.sin(a + 2.3) * 13 * k); c.lineTo(ex + Math.cos(a - 2.3) * 13 * k, ey + Math.sin(a - 2.3) * 13 * k); c.closePath(); c.lineWidth = 5 * k; c.stroke(); c.fill();
     c.lineWidth = 5 * k; c.textAlign = ex > wide * 0.75 ? 'right' : ex < wide * 0.25 ? 'left' : 'center';
-    say(`${t.label ?? ''}: ${Math.max(1, Math.round(walk / BODY.walkSpeed))} s${f.mine!.deadEnds?.includes(t.id) ? ' each way' : ''}`, 18 * k, ex, ey + 32 * k);
+    say(`${t.label ?? ''}: ${Math.max(1, Math.round((walk * (ends ? 2 : 1)) / BODY.walkSpeed))} s${ends ? ' there and back' : ''}`, 23 * k, ex, ey + 36 * k);
   }
   c.restore();
 }

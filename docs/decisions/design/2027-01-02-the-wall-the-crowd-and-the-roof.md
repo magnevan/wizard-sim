@@ -21,7 +21,7 @@ supersedes: [design/2027-01-02-a-mine-that-falls-in-behind-you]
 | Stope, a gallery with a step in it, and the first hall | 21, then the first rock, about 8 of casting |
 | The breath; half-way a dead-end pocket where blows hurt you half as much for 45 s | 6; the pocket 4.5 each way |
 | The fork, straight on through a second rock | 10, and about 5 of casting under attack |
-| The fork, round by the top past a light that makes spells strike twice as hard for 40 s | 26, open, three goblins |
+| The fork, round by the top past a light that makes spells strike twice as hard for 40 s | 26, open, three goblins, and the only health between here and the way out |
 | The last hall and the last rock | 8, then about 10 of casting |
 | Out | 4, at a run |
 
@@ -30,7 +30,7 @@ Who gets out takes 80 to 100 s. The countdown stands at 10 to 19 most of the way
 **What you choose.**
 - *At a wall:* runes on the rock, or on the crowd. They climb out of holes beside it, so they stand between you and it however you turn. A keg that goes off by the rock, or a brute's slam, breaks a quarter of it: bringing them there is a plan. Each quarter that goes throws down whoever of the crowd is by it, so the rock also answers the crowd, and you get a second or so to cast in peace.
 - *At the pocket and the fork:* an arrow at the edge of the screen names what lies there and how many seconds away it is, to hold against the countdown.
-- *The number at the left edge* is how many seconds until the roof is where you stand, always in sight, amber under 20 and red under 10. Off the screen it lies on the edge; on it, it rides on the roof.
+- *The number at the left edge* is how many seconds until the roof is where you stand, always in sight, amber under 12 and red under 6 (at 20 and 10 it was amber all the way, and so warned of nothing). Off the screen it lies on the edge; on it, it rides on the roof.
 
 **How the roof works.** It comes on all the time, 2.5 u at once, and faster while the last of you is far ahead, so a lead can't be saved up. Once the last rock gives, the whole mine goes at 15 u/s until it is 9 u behind you, and then nearly as fast as you walk: the end is a run. It kills whoever it falls on, goblins too. Only what is marked and lit hurts: the single stones ahead of it have a ring, while frames that give way behind you, dust and grit never harm.
 
@@ -40,22 +40,24 @@ Who gets out takes 80 to 100 s. The countdown stands at 10 to 19 most of the way
 
 | How it plays | Out |
 | --- | --- |
-| Weighs the crowd against the rock, straight on | 7 of 24 |
-| The same, by the long way round | 5 of 24 |
-| The same, into the pocket first | 4 of 24 |
-| Shoots only the rock, under a ward | 0 of 24 |
-| Beats everybody in sight before it goes on | 3 of 24 |
-| Never aims at the rock: lets kegs, brutes and its own stray spells break it | 2 of 24 |
+| Weighs the crowd against the rock, straight on | 5 of 32 |
+| The same, by the long way round | 8 of 32 |
+| The same, into the pocket first | 3 of 32 |
+| Shoots only the rock, under a ward | 0 of 32 |
+| Beats everybody in sight before it goes on | 4 of 32 |
+| Never aims at the rock: lets kegs, brutes and its own stray spells break it | 2 of 32 |
 
-The script only goes round when the countdown allows it, about one time in three.
+The script only goes round when the countdown allows it. Most goes end at the first rock or the last one.
 
 **What two critics broke before it was built.** With burrows only behind you, a ward and your back to the wall won. Goblins came four at a time, which never looked like a crowd; they come in surges of four to nine now, with a few seconds between two to hit the rock. A marker that only shows what is off the screen vanishes when it matters most. A middle hall with no wall in it was crossed with Haste and fell out.
+
+**What the pictures showed, held against this page.** Somebody who knew nothing of the plan read the place, the countdown, the side trips and the peak at the last wall out of five filmed plays, and couldn't tell dark goblins from a dark floor: the floor is darker now and the light on it stronger. A critic with this page beside the same pictures found that the fork didn't matter, since health lay on the way both share: it lies on the long way now, so who is hurt has a reason to go round and who isn't goes straight. The three goblins of the start walked past; now the roof comes down on them, and the first threat is the crowd out of the holes. A rock no longer stands on its last crumbs.
 
 **What a third critic broke in the table of seconds.** Side trips were earned back by the last hall, so the roof is faster past the fork. The light lay so early on the long way that little of it was left at the last rock. Four wizards would have melted the rock. Nobody stood in your way at the start, so one hole opens ahead of you.
 
 **What a critic broke once it stood.** It was given only pictures of four plays, one a second, and no word of the design. It named the place, the goal and both choices, and sent it back for three things. The last rock was one long squeeze in a heap of goblins: now each quarter throws them down. The wizard was lost in the crowd: now their shape shows in gold through whoever stands before them. And the land outside looked unfinished: now it is a blaze of light that you can't see into until you are there.
 
-**The cost.** Three things at once is a lot to read in the dark. Bright floors under dark goblins, lit eyes, and no words on the ground but on the two things to pick up are there for that.
+**The cost.** Three things at once is a lot to read in the dark. A dark floor under lit goblins, their eyes, and no words on the ground but on the two things to pick up are there for that.
 
 **Rejected.**
 - A roof that takes a third of your health and throws you out ahead, as the first had: then the best plan is to let it.

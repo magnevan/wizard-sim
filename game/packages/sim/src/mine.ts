@@ -30,8 +30,8 @@ export const MINE = {
   chases: { pace: 15, lead: 9 },
   /** Single stones: one every so many s, up to so many u ahead of the edge, marked for so long; u from the middle that they strike, and what they take of a wizard's and of anybody else's health. */
   stones: { every: 0.3, ahead: 7, warns: 0.9, wide: 1, harm: 9, kills: 45 },
-  /** The parts a block breaks in, and how many of them a keg or a slam by it takes. */
-  parts: 4, blown: 1,
+  /** The parts a block breaks in, how many of them a keg or a slam by it takes, and the share of it that no longer holds by itself. */
+  parts: 4, blown: 1, crumbs: 0.05,
   /** Every part of a block that goes throws down the crowd within so many u, for so long, and the last one for `last`: that is when to breathe, or to strike. */
   bursts: { reach: 5, secs: 1, last: 3 },
   /** For each wizard past the first: by how much more rock takes, and by how many more come, as a share. */
@@ -110,6 +110,8 @@ export function hitMine(w: World, block: number, dmg: number, by: number): void 
   if (by >= MAX_SEATS || m.hp[block] <= 0) return;
   const was = part(m.hp[block]);
   m.hit[block] = 0; m.hp[block] -= dmg * (by >= 0 ? boon(w, by, 'harm') : 1);
+  // (a few last stones don't hold)
+  if (m.hp[block] < MINE.crumbs * holdsOf(w, block)) m.hp[block] = 0;
   const gone = m.hp[block] <= 0;
   if (!gone && part(m.hp[block]) === was) return;
   if (gone) clearBlock(w, block);

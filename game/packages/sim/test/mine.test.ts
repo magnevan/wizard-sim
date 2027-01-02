@@ -36,7 +36,7 @@ describe('a mine that comes down', () => {
   it('tells how long it will be', () => {
     const w = empty(), x = BACK + 14; roof(w, BACK); put(w, 0, x, mid); w.bodies.hp[0] = w.bodies.maxHp[0] = 1e6;
     const secs = mineLeft(w, x); let t = 0; while (mineNow(w)!.to < x && t < T(30)) { step(w, still); t++; }
-    expect(t / T(1)).toBeCloseTo(secs, 0);
+    expect(Math.abs(t / T(1) - secs)).toBeLessThan(MINE.lump / 2);
   });
   it('hurries while everybody is far ahead, and not for one who is, with another behind', () => {
     const far = empty(); roof(far, BACK - 50); put(far, 0, BACK, mid); run(far, 2);

@@ -544,7 +544,7 @@
      "name": "A way you can open",
      "does": "Fallen rock to shoot through, a bar to lift or a tunnel to dig free. Seconds and runes now, for a shorter way, an exit or a flank.",
      "with": "Enemies who keep coming while you work at it.",
-     "tradeoff": "Only worth it if the seconds hurt and a crowd comes up right beside it, so every spell on the rock is one not on them. A script that shot only the rock never got out, in 24 tries.",
+     "tradeoff": "Only worth it if the seconds hurt and a crowd comes up right beside it, so every spell on the rock is one not on them. A script that shot only the rock never got out, in 32 tries.",
      "sure": "measured",
      "fights": "Out of the mine. A door that opens when you stand by a thing can be built today"
     },

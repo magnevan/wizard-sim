@@ -22,7 +22,8 @@ const ROCKS = 1.9, ABOVE = 10, FALLS = 0.45;
 const NEARER = 1, CROWDS = 3;
 /** Where the daylight begins, x past the last rock, and its colour. */
 const DAY = 0xffe6b8, LANTERN = 0xffa855;
-const ROCK = new THREE.Color('#717a92'), DEEP = new THREE.Color('#07080d'), FLOOR = new THREE.Color('#8a8d98'), DIRT = new THREE.Color('#6b6c76'), TURF = new THREE.Color('#7f9a48'), PATH = new THREE.Color('#b59a6c'), GLARE = new THREE.Color('#fff3d0');
+/** (the floor is dark and the light on it strong, so that goblins stand out from it) */
+const ROCK = new THREE.Color('#434b60'), DEEP = new THREE.Color('#07080d'), FLOOR = new THREE.Color('#44464f'), DIRT = new THREE.Color('#34353c'), TURF = new THREE.Color('#647a38'), PATH = new THREE.Color('#8f7954'), GLARE = new THREE.Color('#fff3d0');
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Even noise over u, 0 to 1. */
@@ -72,7 +73,7 @@ class MinePlace implements Place {
     // single stones: where each will strike, lit, and its shadow as it comes
     const flat = (color: number, opacity: number, add: boolean): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.shades = many(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), flat(0x000000, 0.5, false), 24); this.rings = many(new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2), flat(0xff8a3c, 0.85, true), 24);
-    this.single = many(stone, rock('#8a8fa0'), 24); this.single.castShadow = true; this.shades.renderOrder = 2; this.rings.renderOrder = 3;
+    this.single = many(stone, rock('#666a78'), 24); this.single.castShadow = true; this.shades.renderOrder = 2; this.rings.renderOrder = 3;
     this.eyes = many(new THREE.SphereGeometry(0.055, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffd84a }), MAX_BODIES * 2);
     this.burrows();
     // the day behind the last rock, and what of it comes in as that sinks
@@ -157,7 +158,7 @@ class MinePlace implements Place {
   /** Timber frames along the galleries, and the lanterns. */
   private brace(): void {
     const mats = stuffs(), rnd = dice('mine frames'), { from, blocks } = this.way;
-    const hang = (x: number, y: number, up: number, strength: number, to: THREE.Object3D): number => { const g = new THREE.Group(); ironLantern(g, 0); g.position.y = up - 0.45; to.add(g); this.lanterns.push({ lamp: { x, y, up, color: LANTERN, strength, r: 0.25 }, hangs: g, on: true }); return this.lanterns.length - 1; };
+    const hang = (x: number, y: number, up: number, strength: number, to: THREE.Object3D): number => { const g = new THREE.Group(); ironLantern(g, 0); g.position.y = up - 0.45; to.add(g); this.lanterns.push({ lamp: { x, y, up, color: LANTERN, strength: strength * 2, r: 0.25 }, hangs: g, on: true }); return this.lanterns.length - 1; };
     let n = 0;
     for (let x = from + 2; x < blocks[blocks.length - 1].at[2] + 3; x += EACH) for (const [a, b] of spans(this.fight, x)) {
       if (b - a > 7.5 || ![-1, 1].every((d) => spans(this.fight, x + d).some((s) => s[0] === a && s[1] === b)) || blocks.some(({ at }) => x > at[0] - 0.7 && x < at[2] + 0.7 && at[1] < b && at[3] > a)) continue;
@@ -202,7 +203,7 @@ class MinePlace implements Place {
         e.set(h(2) * 6, h(3) * 6, h(4) * 6); o.position.set(x + 0.3 * (h(5) - 0.5), 0.3 + row * 0.78, y + 0.3 * (h(6) - 0.5)); o.quaternion.setFromEuler(e); o.scale.set(s, s * 0.85, s); o.updateMatrix();
         at.push(o.matrix.clone()); goes.push(row ? 0.15 * row + 0.42 * (1 - Math.min(1, Math.abs(y - (y1 + y2) / 2) / ((y2 - y1) / 2))) + 0.13 * h(7) : 0.3 * h(7)); shade.push(0.8 + 0.4 * h(8));
       }
-      const mesh = new THREE.InstancedMesh(stone, rock('#ffffff'), at.length); at.forEach((m, k) => { mesh.setMatrixAt(k, m); mesh.setColorAt(k, c.set('#b6b3ad').multiplyScalar(shade[k])); });
+      const mesh = new THREE.InstancedMesh(stone, rock('#ffffff'), at.length); at.forEach((m, k) => { mesh.setMatrixAt(k, m); mesh.setColorAt(k, c.set('#7f7d79').multiplyScalar(shade[k])); });
       mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.raycast = () => {}; this.group.add(mesh); this.piles.push({ mesh, at, goes }); this.parts.push(MINE.parts);
     }
   }

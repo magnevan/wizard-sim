@@ -117,8 +117,8 @@ export const MOODS: Record<string, Mood> = {
   lamplit: { sun: 1.7, sunCol: 0xa9b8ff, sunAt: [-14, 40, 20], sky: 0x7d8fd0, ground: 0x2c2838, hemi: 0.6, env: 0, bg: 0x0d0c14, exposure: 1.15,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 4, carryRange: 9 },
   // a mine: hardly any light but the lamps' and your own, and that little cold, so that the rock is still told from the dark and goblins from the floor
-  mine: { sun: 1.1, sunCol: 0xb4bedc, sunAt: [-14, 40, 20], sky: 0x8f97ac, ground: 0x24252e, hemi: 0.42, env: 0, bg: 0x04050a, exposure: 1.06,
-    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 5, carryRange: 9 },
+  mine: { sun: 2.9, sunCol: 0xb4bedc, sunAt: [-14, 40, 20], sky: 0x8f97ac, ground: 0x24252e, hemi: 1.7, env: 0, bg: 0x04050a, exposure: 1.06,
+    clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 8, carryRange: 10 },
   // under ground by water (view3d/places/cistern.ts): as lamplit, a little lighter and bluer, so that stone and bones read between the lamps
   sunken: { sun: 1.9, sunCol: 0xbcc4f0, sunAt: [-14, 40, 20], sky: 0x8a92c8, ground: 0x2a3440, hemi: 0.95, env: 0, bg: 0x07070b, exposure: 1.12,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 1, carry: 0, carryRange: 0 },

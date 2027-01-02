@@ -394,7 +394,7 @@ export class Mind {
     }
     if ((near && !late) || this.s.act || s.queueLen[me] || s.phase[me] !== PHASE.idle) return null;
     if (style === 'wall' && !s.ward[me] && !this.s.rest) { this.ward(); return this.act(w, this.s, []); }
-    if (mineBlock(w, 0).whole <= 0 && left < (this.via.length === this.vias && Math.hypot(this.via[0]?.[0] - x, this.via[0]?.[1] - y) < 4 ? 11 : 5)) this.via.length = 0; // (no time for it, or none left)
+    if (mineBlock(w, 0).whole <= 0 && !(this.via.length > 2 && y < this.via[this.via.length - 1][1] - 12) && left < (this.via.length === this.vias && Math.hypot(this.via[0]?.[0] - x, this.via[0]?.[1] - y) < 4 ? 11 : 5)) this.via.length = 0; // (no time for it, or none left; well into a way round there is no turning back)
     const on = mineBlock(w, 0).whole > 0 ? undefined : this.via[0]; // (somewhere it was told to go first)
     if (on && Math.hypot(on[0] - x, on[1] - y) < 1.5) this.via.shift();
     let to = on ? { x: on[0], y: on[1], breaks: -1 } : mineStep(w, x, y);

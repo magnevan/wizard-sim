@@ -34,17 +34,17 @@ fights-line: Trial, off: you carry two of five weapons and an off hand that you 
 - The slot beside the weapon is for shields and talismans alike, and free of Bindings.
 - Runes are infused in the fight and not picked on the screen ("I though that was still infused").
 
-**What the scripted wizard says.** Level `player`, New combat, kept close, Fire and Lightning in the weapon, five fights of four goes each:
+**What the scripted wizard says.** Level `player` made to play by the weapon alone (`player+arms`: infused with Fire and Lightning, beside plain wards, heals and Blinks), New combat, five fights of four goes each. The sword, the spear and the whip with a Bulwark held up, the maul and the bow without:
 
 | | Won of 20 | Health bars lost |
 |---|---|---|
-| Sword | 14 | 1.24 |
-| Maul | 13 | 0.79 |
-| Spear | 14 | 1.05 |
-| Bow | 13 | 1.25 |
-| Whip | 12 | 1.02 |
+| Sword | 13 | 1.19 |
+| Maul | 12 | 2.20 |
+| Spear | 13 | 1.33 |
+| Bow | 11 | 2.49 |
+| Whip | 12 | 1.24 |
 
-So none is far ahead of the rest, and all of them lose the same two fights (`pack-around`, `front-and-sides`). With so few goes two or three wins more mean nothing. Measured just before enemies who surround [stopped turning away](2027-01-02-who-surrounds-never-turns-away.md). The bow came out far ahead at first, 35 to 40 harm a second on one enemy against the sword's 25 to 29, and its shots were cut.
+They win about as often, with so few goes that two or three wins more mean nothing, and the two fought without a shield lose about twice the health. In `gang-open` alone, of eight goes: 8, 5, 8, 5, 8. A first table (12 to 14 wins each) came from a wizard who mostly cast spells and landed its first blow after 17 to 65 seconds, so it said little about the weapons. The bow came out far ahead at first, 35 to 40 harm a second on one enemy against the sword's 25 to 29, and its shots were cut.
 
 **Rejected.**
 - Runes picked with the weapon on the screen: the user took it out.

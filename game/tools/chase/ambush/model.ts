@@ -74,12 +74,12 @@ export function route(p: P, q: P, gang: boolean): { far: number; to: P } {
 
 export type Role = 'crossbow' | 'roper' | 'door' | 'fencer' | 'captain';
 export interface Body extends P { id: number; role: Role; hp: number; max: number; vx: number; vy: number; down: number; team: number; t: number; rest: number; /** Fencer: 1 winds up, 2 lunges. Crossbow: 1 aims. */ does: number; /** No stagger until then. */ firm: number; /** Captain: s into his aim. */ aims: number; aim: P; out: boolean; waits: boolean; gone: boolean }
-export interface Team { kind: 'rope' | 'bows'; exit: number; post: number; ready: number; taut: number; rest: number; called: number; /** s until a new rope lies there, after fire. */ burnt: number; /** You are right at it. */ near: boolean; /** Called in from a far way out to fight, which leaves it open. */ comes: boolean; /** Bows: where the band stands or has walked to, once out. */ at: P }
+export interface Team { kind: 'rope' | 'bows'; exit: number; post: number; ready: number; taut: number; rest: number; called: number; /** s until a new rope lies there, after fire. */ burnt: number; /** You are right at it. */ near: boolean; /** Bows: where the band stands or has walked to, once out. */ at: P }
 export interface Keg extends P { lit: number; gone: boolean; /** Rolling to there. */ to?: P }
 export interface Bolt extends P { vx: number; vy: number; left: number; yours: boolean }
 export const ORDER = { quiet: 0, shut: 1, bows: 2, clear: 3, guard: 4, all: 5, run: 6 } as const;
 /** What is shouted: the order, or that a rope burns. */
-export const says = (w: World): string => (w.t - w.cry < 1.6 ? 'He is down! Now!' : w.holds && w.order === ORDER.bows ? 'He burns it! Hold the gap!' : SHOUT[w.order]);
+export const says = (w: World): string => (w.t - w.cry < 1.6 ? 'He is down! Now!' : w.holds && w.order === ORDER.bows ? (w.teams.some((T) => T.burnt > 0) ? 'He burns it! Hold the gap!' : 'Hold the gap!') : SHOUT[w.order]);
 export const SHOUT = ['', 'Shut the road!', 'Bows!', 'Get clear!', 'To me!', 'All of you, now!', 'Run!'];
 export interface World {
   t: number; you: P & { vx: number; vy: number; hp: number; held: number; mind: number; burst: number; fire: number; /** s until you may Blink again: as long as they need to pull a rope tight, or two in a row would go over it. */ blink: number; shoot: number; lost: number; out: number; trips: number };
@@ -88,7 +88,7 @@ export interface World {
 }
 const HP: Record<Role, number> = { crossbow: 70, roper: 75, door: 120, fencer: 110, captain: 220 };
 const RUN: Record<Role, number> = { crossbow: 6.6, roper: 7, door: 6.6, fencer: 6, captain: 6.2 };
-export const DOORHALF = 1.7, KEGR = 4.5, BURST = 4, BLINK = 16, FIRE = { reach: 10, r: 2.2, lasts: 3, /** s until a rope is burnt through: the two who held it can step into the gap by then */ through: 4, flies: 0.4, every: 6, costs: 0, harm: 30, burns: 14, rope: 11 };
+export const DOORHALF = 1.7, KEGR = 4.5, BURST = 4, BLINK = 16, FIRE = { reach: 10, r: 2.2, lasts: 3, /** s until a rope is burnt through: the two who held it can step into the gap by then */ through: 4, flies: 0.4, every: 6, harm: 30, burns: 14, rope: 11 };
 
 /** Where those with a bow wait and come out: behind a stack, or in one of the inn's doors. `hide`, and the middle of where they stand once out. */
 export const POSTS: { hide: P; out: P }[] = [
@@ -103,7 +103,7 @@ export function create(seed: number, luck = false): World {
   let s = seed * 7919 + 13; const rand = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   const w: World = { t: 0, you: { x: -36, y: 0, vx: 0, vy: 0, hp: 100, held: 0, mind: 100, burst: 0, fire: 0, blink: 0, shoot: 0, lost: 0, out: -1, trips: 0 }, gang: [], teams: [], kegs: [[-24.5, -5], [-24.5, 5], [8.8, -11.4], [-0.8, -11.4], [-8.8, 11.4], [0.8, 11.4], [24.4, -4.8], [24.4, 4.8]].map(([x, y]) => ({ x, y, lit: 0, gone: false })), bolts: [], booms: [], fires: [], coach: 0, order: 0, cornered: 0, holds: false, cry: -9, since: 0, told: 0, next: 0, log: [], cap: 0, guardRest: 0, volley: 0, volleys: 0, reserve: 2, rand, luck, pace: 1, still: 0, was: { x: 0, y: 0 } };
   const add = (role: Role, x: number, y: number, team = -1): void => { w.gang.push({ id: w.gang.length, role, x, y, hp: HP[role], max: HP[role], vx: 0, vy: 0, down: 0, team, t: 0, rest: 1 + rand() * 2, does: 0, firm: 0, aims: 0, aim: { x, y }, out: false, waits: false, gone: false }); };
-  w.teams.push(...[1, 2, 3].map((exit): Team => ({ kind: 'rope', exit, post: -1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, comes: false, at: { x: 0, y: 0 } })), { kind: 'bows', exit: -1, post: 4, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, comes: false, at: { x: 0, y: 0 } }, { kind: 'bows', exit: -1, post: 1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, comes: false, at: { x: 0, y: 0 } });
+  w.teams.push(...[1, 2, 3].map((exit): Team => ({ kind: 'rope', exit, post: -1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } })), { kind: 'bows', exit: -1, post: 4, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } }, { kind: 'bows', exit: -1, post: 1, ready: 0, taut: 0, rest: 0, called: 0, burnt: 0, near: false, at: { x: 0, y: 0 } });
   const upper = rand() < 0.5; w.teams[3].post = upper ? 4 : STACKS.findIndex((b) => b[0] < 0 && b[1] > 0) + 4; w.teams[4].post = upper ? 1 : 3; for (const k of BANDS) w.teams[k].at = POSTS[w.teams[k].post].out; w.pace = 0.8 + rand() * 0.4;
   add('captain', 0, 0); add('door', -1.5, 0);
   for (const k of PAIRS) for (const p of lurks(w.teams[k].exit)) add('roper', p.x, p.y, k);
@@ -155,7 +155,7 @@ function commands(w: World): void {
   if (!live(cap)) { if (w.order !== O.run) call(w, O.run); return; }
   if (w.order === O.quiet) { if (y.x > -19 || (y.x > -25 && (w.gang.some((q) => q.hp < q.max) || [...w.fires, ...w.booms, ...w.bolts].some((f) => w.gang.some((q) => dist(q, f) < 7))))) call(w, O.shut); return; }
   if (w.order !== O.guard && w.order !== O.clear && y.held <= 0 && w.guardRest <= 0 && dist(cap, y) < 8 && !indoors(cap) && clear(cap, y) && w.since > 3) return call(w, O.guard);
-  if (w.order !== O.run && !w.holds && w.since > 2 && bows && PAIRS.some((k) => { const T = w.teams[k]; return !T.comes && dist(EXITS[T.exit], y) < 16 && (T.burnt > FIRE.rope - FIRE.through || T.ready === 0); })) { call(w, O.bows); w.holds = true; return; } // (a rope burns: the bows hold that way out until a new one lies)
+  if (w.order !== O.run && !w.holds && w.since > 2 && bows && PAIRS.some((k) => { const T = w.teams[k]; return dist(EXITS[T.exit], y) < 16 && (T.burnt > FIRE.rope - FIRE.through || T.ready === 0); })) { call(w, O.bows); w.holds = true; return; } // (a rope burns: the bows hold that way out until a new one lies)
   w.cornered = PAIRS.some((k) => w.teams[k].near) ? w.cornered + DT : Math.max(0, w.cornered - DT);
   if (dist(w.was, y) > 7) { w.was = { x: y.x, y: y.y }; w.still = 0; } else w.still += DT;
   if (w.order === O.shut || w.order === O.all) {
@@ -171,7 +171,7 @@ function commands(w: World): void {
 
 /** Which way out each pair lies in wait at: they share the ways out so that you find one without a rope as late as can be. */
 function shares(w: World, men: Body[][]): void {
-  const open = [1, 2, 3], yours = open.map((k) => yourWay(w, k)), able = PAIRS.filter((k) => men[k].length && !w.teams[k].comes), now = w.teams;
+  const open = [1, 2, 3], yours = open.map((k) => yourWay(w, k)), able = PAIRS.filter((k) => men[k].length), now = w.teams;
   if (w.luck) { for (const k of able) if (now[k].taut <= 0) now[k].exit = open[Math.floor(w.rand() * 3)]; return; }
   if (PAIRS.every((k) => men[k].length === 2)) return; // (each keeps its own while all of them stand)
   const far = PAIRS.map((k) => open.map((e) => (men[k].length ? Math.min(99, Math.max(...men[k].map((q) => route(q, EXITS[e], true).far))) / RUN.roper : 99)));
@@ -195,9 +195,9 @@ function ropes(w: World): void {
   const lone = PAIRS.filter((k) => men[k].length === 1); if (lone.length > 1) { men[lone[1]][0].team = lone[0]; men[lone[0]].push(...men[lone[1]].splice(0)); } // (two who are left make a pair)
   if (w.order !== ORDER.quiet && w.teams[0].called <= 0) { w.teams[0].called = w.luck ? 8 : 0.3; shares(w, men); }
   for (const k of PAIRS) {
-    const T = w.teams[k], e = EXITS[T.exit]; T.rest -= DT; if (T.comes) { T.ready = T.taut = 0; T.near = false; continue; }
+    const T = w.teams[k], e = EXITS[T.exit]; T.rest -= DT;
     const all = men[k].length > 0 && men[k].some((q) => q.down <= 0 && Math.min(...lurks(T.exit).map((l) => dist(q, l))) < 1.5); // (it is made fast to a post on either side: one of them can pull it tight)
-    T.ready = all ? T.ready + DT : 0;
+    if (T.burnt < FIRE.rope - FIRE.through) T.ready = all ? T.ready + DT : 0; // (a rope on fire stays up until it is burnt through)
     T.burnt -= DT; if (T.burnt > 0 && T.burnt < FIRE.rope - FIRE.through) T.ready = 0; // (it holds until it is burnt through)
     const gap = (y.x - e.x) * -e.ux + (y.y - e.y) * -e.uy, off = Math.abs((y.x - e.x) * e.uy) + Math.abs((y.y - e.y) * e.ux), past = { x: e.x + e.ux * 2.6, y: e.y + e.uy * 2.6 };
     // (tight while you are near enough to be through the gap in one Blink, or a step from it)
@@ -253,7 +253,7 @@ function acts(w: World, q: Body): void {
   const toYou = unit(y.x - q.x, y.y - q.y), d = dist(q, y);
   if (q.role === 'captain') {
     const v = (p: P): number => { const e = dist(p, y); return (clear(p, y) ? (w.order === O.guard ? -6 : 5) : 0) - (indoors(p) ? 6 : 0) + Math.min(e, 13) * 0.5 - Math.max(0, 11 - e) * 1.2 - route(q, p, true).far * 0.15 - Math.min(8, ...w.gang.filter((o) => live(o) && o.role === 'door' && o.team >= 0).map((o) => dist(o, p))) * 0.6; }; // (and not far from a shield)
-    if (d < 5 && q.rest <= 0 && !indoors(q) && clear(q, y)) { q.rest = 9; w.bolts.push({ x: q.x, y: q.y, vx: toYou[0] * 22, vy: toYou[1] * 22, left: 6, yours: false }); y.x += toYou[0] * 2.5; y.y += toYou[1] * 2.5; }
+    if (d < 5 && q.rest <= 0 && !indoors(q) && clear(q, y)) { q.rest = 9; w.bolts.push({ x: q.x, y: q.y, vx: toYou[0] * 22, vy: toYou[1] * 22, left: 6, yours: false }); for (let k = 0; k < 5; k++) { y.x += toYou[0] * 0.5; y.y += toYou[1] * 0.5; solid(y, 0.45, false, w); } }
     if (w.since < 1.1 && d > 5 && !indoors(q)) { q.vx = q.vy = 0; return; } // (stands still and points)
     if (q.does === 1) { q.vx = q.vy = 0; q.aims += DT; if (q.aims > 0.9) { q.does = 0; q.rest = 4.5; const lead = d / 24 * 0.7, [sx, sy] = unit(y.x + y.vx * lead - q.x, y.y + y.vy * lead - q.y); w.bolts.push({ x: q.x, y: q.y, vx: sx * 24, vy: sy * 24, left: 22, yours: false }); } return; } // (a pistol shot from afar, aimed for a second)
     if (d > 7 && d < 18 && q.rest <= 0 && !indoors(q) && clear(q, y) && dist(q, q.aim) < 1 && w.order !== O.guard) { q.does = 1; q.aims = 0; }
@@ -263,10 +263,9 @@ function acts(w: World, q: Body): void {
   }
   if (q.role === 'roper' && q.rest > 90) { if (goes(q, lurks(T.exit)[dist(q, lurks(T.exit)[0]) < dist(q, lurks(T.exit)[1]) ? 0 : 1]) || q.rest < 98.5) q.rest = 0; return; } // (struck: back behind the bank)
   if (q.role === 'roper') {
-    const gone = T.burnt > 0, e = EXITS[T.exit];
-    if (d < 1.5 && q.rest <= 0 && (gone || T.comes || y.held > 0) && clear(q, y)) { q.rest = 1.3; strike(w, 6); y.x += toYou[0]; y.y += toYou[1]; }
+    const gone = T.burnt > 0 && T.burnt < FIRE.rope - FIRE.lasts, e = EXITS[T.exit];
+    if (d < 1.5 && q.rest <= 0 && (gone || y.held > 0) && clear(q, y)) { q.rest = 1.3; strike(w, 6); y.x += toYou[0]; y.y += toYou[1]; }
     if (y.held > 0 && T.burnt <= 0 && d < 9 && w.gang.some((o) => o !== q && live(o) && o.team === q.team && o.down <= 0 && dist(o, y) + o.id * 1e-3 > d + q.id * 1e-3)) { if (d > 1.2) goes(q, y); else q.vx = q.vy = 0; return; } // (you lie there: the nearer one comes in over the rope, the other keeps hold of it)
-    if (T.comes) { if (d > 1.2) goes(q, y, 6); else q.vx = q.vy = 0; return; }
     if (gone && dist(e, y) < 12 && !w.fires.some((f) => f.t >= 0 && dist(f, e) < FIRE.r + 1)) { const s = Math.sign((q.x - e.x) * Math.abs(e.uy) + (q.y - e.y) * Math.abs(e.ux)) || 1; goes(q, { x: e.x + Math.abs(e.uy) * s * 2, y: e.y + Math.abs(e.ux) * s * 2 }); return; } // (no rope: they stand in the gap with their staves)
   }
   if (q.role === 'roper') { const e = { a: lurks(T.exit)[0], b: lurks(T.exit)[1] }, men = w.gang.filter((o) => live(o) && o.team === q.team), m = men.indexOf(q), swap = men.length > 1 && dist(men[0], e.b) + dist(men[1], e.a) < dist(men[0], e.a) + dist(men[1], e.b); goes(q, men.length > 1 ? ((m === 0) !== swap ? e.a : e.b) : dist(q, e.a) < dist(q, e.b) ? e.a : e.b); return; }
@@ -277,7 +276,7 @@ function acts(w: World, q: Body): void {
     const shot = w.bolts.find((s) => s.yours && dist(s, q) < 5 && (q.x - s.x) * s.vx + (q.y - s.y) * s.vy > 0 && Math.abs((q.x - s.x) * s.vy - (q.y - s.y) * s.vx) / Math.hypot(s.vx, s.vy) < 0.8);
     if (shot && q.waits) { q.waits = false; q.does = 2; q.t = 0.05; q.out = false; const [sx, sy] = unit(shot.vx, shot.vy); q.aim = { x: -sy * 0.8, y: sx * 0.8 }; return; }
     if (w.since > 6 && !q.waits) q.waits = true;
-    const lost = w.teams.find((o) => o.kind === 'rope' && !o.comes && (o.burnt > 0 || o.ready < 0.5) && dist(EXITS[o.exit], y) < 15); // (a rope burns: they stand in that gap)
+    const lost = w.teams.find((o) => o.kind === 'rope' && (o.burnt > 0 || o.ready < 0.5) && dist(EXITS[o.exit], y) < 15); // (a rope burns: they stand in that gap)
     if (lost && w.order !== O.clear && d > 2.5) { const e = EXITS[lost.exit], mate = w.gang.filter((o) => live(o) && o.role === 'fencer').indexOf(q) % 2 - 0.5; goes(q, { x: e.x - e.ux * 0.6 + e.uy * mate * 1.4, y: e.y - e.uy * 0.6 + e.ux * mate * 1.4 }, 7.5); return; }
     if (w.order === O.clear) { goes(q, innerDoor(q), 7); return; }
     if (w.order === O.bows && y.held <= 0) { // out of the line of fire, on the side away from the bows
@@ -342,9 +341,9 @@ export function step(w: World, inp: Input): void {
     // (nor does it go past somebody who stands in a gap: you come out in front of them)
     for (const e of EXITS) { const [a, b] = [{ x: e.x - e.uy * GAP, y: e.y - e.ux * GAP }, { x: e.x + e.uy * GAP, y: e.y + e.ux * GAP }]; if (!crosses(from, y, a, b)) continue; const [vx, vy] = unit(y.x - from.x, y.y - from.y), by = w.gang.find((q) => live(q) && q.down <= 0 && dist(q, e) < GAP + 0.5 && Math.abs((q.x - from.x) * vy - (q.y - from.y) * vx) < 0.9 && (q.x - from.x) * vx + (q.y - from.y) * vy > 0); if (by) { const l = Math.max(0, dist(from, by) - 1.2); y.x = from.x + vx * l; y.y = from.y + vy * l; } }
   }
-  if (inp.fire && y.fire <= 0 && y.mind >= FIRE.costs && y.held <= 0) { y.fire = FIRE.every; y.mind -= FIRE.costs; const [ux, uy] = unit(inp.fire.x - y.x, inp.fire.y - y.y), far = Math.min(FIRE.reach, dist(inp.fire, y)); w.fires.push({ x: y.x + ux * far, y: y.y + uy * far, t: -FIRE.flies }); }
+  if (inp.fire && y.fire <= 0 && y.held <= 0) { y.fire = FIRE.every; const [ux, uy] = unit(inp.fire.x - y.x, inp.fire.y - y.y), far = Math.min(FIRE.reach, dist(inp.fire, y)); w.fires.push({ x: y.x + ux * far, y: y.y + uy * far, t: -FIRE.flies }); }
   flames(w);
-  y.x += y.vx * DT; y.y += y.vy * DT; solid(y, 0.45, false, w);
+  y.x += y.vx * DT; y.y += y.vy * DT; solid(y, 0.45, false, w); if (w.order === ORDER.quiet && y.x < -OX) y.y = Math.max(-GAP, Math.min(GAP, y.y)); // (up to the yard there is only the road)
   if (inp.shoot && y.shoot <= 0 && y.held <= 0) { y.shoot = 0.75; const [ux, uy] = unit(inp.shoot.x - y.x, inp.shoot.y - y.y); w.bolts.push({ x: y.x, y: y.y, vx: ux * 24, vy: uy * 24, left: 18, yours: true }); }
   if (inp.burst && y.burst <= 0 && y.held <= 0) { y.burst = 5; w.booms.push({ x: y.x, y: y.y, r: BURST, t: -1 }); for (const q of w.gang) if (live(q) && dist(q, y) < BURST + 0.5 && clear(q, y)) hurt(w, q, 60); }
   if (y.held <= 0) for (const q of w.gang) if (live(q) && q.down <= 0 && !indoors(q)) { const d = dist(q, y); if (d < 0.95 && d > 1e-6) { const [ux, uy] = unit(y.x - q.x, y.y - q.y); y.x += ux * (0.95 - d); y.y += uy * (0.95 - d); } } // (one doesn't walk through them)
@@ -371,7 +370,7 @@ export function step(w: World, inp: Input): void {
     return true;
   });
   w.booms = w.booms.filter((o) => (o.t += DT) < (o.r === BURST ? -0.4 : 0.5));
-  for (let k = 0; k < 4; k++) { const e = EXITS[k]; if ((y.x - e.x) * e.ux + (y.y - e.y) * e.uy > 2.5 && (k || w.order !== ORDER.quiet)) y.out = k; }
+  for (let k = 0; k < 4; k++) { const e = EXITS[k]; if ((y.x - e.x) * e.ux + (y.y - e.y) * e.uy > 2.5 && w.order !== ORDER.quiet) y.out = k; }
 }
 
 /** Somebody with a head on their shoulders: makes for the way out that looks open, shoots who stands in it, and bursts when they close in. `soft`: never strikes. */
@@ -397,7 +396,7 @@ export function fighter(w: World): Input {
   const y = w.you; if (w.order === ORDER.quiet) return { mx: 1, my: 0 };
   const foes = w.gang.filter((q) => live(q) && !indoors(q) && clear(q, y)).sort((a, b) => dist(a, y) - dist(b, y)), at = foes.find((f) => f.role === 'captain' && dist(f, y) < 15) ?? foes[0];
   let mx: number, my: number;
-  if (at) { const [ux, uy] = unit(at.x - y.x, at.y - y.y), d = dist(at, y), in_ = d > 9 ? 0.9 : d < 5 ? -0.9 : 0, s = Math.sin(w.t * 0.9) > 0 ? 1 : -1; mx = ux * in_ - uy * s * 0.8; my = uy * in_ + ux * s * 0.8; }
+  if (at) { const [ux, uy] = unit(at.x - y.x, at.y - y.y), d = dist(at, y), in_ = d > 9 ? 0.9 : d < 5 ? -0.9 : 0, s = Math.sin(w.t * 0.9 + w.pace * 20) > 0 ? 1 : -1; mx = ux * in_ - uy * s * 0.8; my = uy * in_ + ux * s * 0.8; }
   else { const a = Math.atan2(y.y / 9, y.x / 18) + 0.5, r = route(y, { x: Math.cos(a) * 18, y: Math.sin(a) * 9 }, false); [mx, my] = unit(r.to.x - y.x, r.to.y - y.y); }
   for (const k of w.kegs) if (k.lit && !k.gone && dist(k, y) < KEGR + 1.5) { const [ux, uy] = unit(y.x - k.x, y.y - k.y); mx = ux; my = uy; }
   const near = at && w.kegs.some((k) => !k.gone && dist(k, y) < KEGR + 0.5 && dist(k, y) + dist(k, at) < dist(y, at) + 1);

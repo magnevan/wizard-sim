@@ -22,9 +22,9 @@ topic: Enemies
 
 **Made more dangerous.** The user played the first version (chat, 2027-01-02): "directionally much better" ... "it looks kind of easy to just stand there and fight. The captain doesn't really get any help before he goes down, and I don't know, it just seems kind of like low pressure". The scripted wizard who stands and fights had won 12 of 12, at full health. Changed since: the second band no longer waits for its turn, the captain's shield and "To me!" work, a trip is punished, kegs are used against who stands still, and one blow staggers somebody only once in two seconds.
 
-**Measured** (the model, twelve fights each). A wizard who only flees, on foot or with Blink, never gets away; from the same gang placed by chance 10 of 12 do. One who stands and fights dies in 5 of 12, at about 26 s, and wins the other 7 with 18 of 100 health left. One who shoots their way out dies in 8 of 12.
+**Measured** (the model, twelve fights each). A wizard who only flees, on foot or with Blink, never gets away; from the same gang placed by chance 10 of 12 do. One who stands and fights dies in 6 of 12, after 17 to 34 s, beats them in 5, with 7 to 61 of 100 health left, and gets out once. One who shoots their way out dies in 8 of 12.
 
-**Second looks.** Before the user saw it again, agents without this project's notes watched films of it and played it, half a second a step, in four rounds with fixes after each. Film readers were 6 to 7 of 10 sure of a shared plan, and 8 to 9 of the shutting in and the crossfire. The players gave it 5 to 6 of 10 in the first two rounds and 6 in the next two. In the third, two of six games ended in death. In the fourth, falling over the rope turned out to open the gate, since it lay slack for a while after; now it is tight again when you get up.
+**Second looks.** Before the user saw it again, agents without this project's notes watched films of it and played it, half a second a step, in four rounds with fixes after each. Film readers were 6 to 7 of 10 sure of a shared plan, and 8 to 9 of the shutting in and the crossfire. The players gave it 5 to 6 of 10 in the first two rounds and 6 in the next two. In the third, two of six games ended in death. In the fourth, falling over the rope turned out to open the gate, since it lay slack for a while after; now it is tight again when you get up. Two more played the version after that and gave it 6 as well: one got out of one game, after 23 s with 30 health, and the other three games were unfinished when their steps ran out.
 
 **The trade-off.** It needs its own place, so highwaymen can't be dropped on any field as goblins can. And a wizard who camps in a corner never meets a rope.
 
@@ -34,7 +34,7 @@ topic: Enemies
 - When a rope burns the captain calls "Hold the gap!": the two with staves, the fencers and the nearer band stand in it, and Blink stops in front of somebody who stands in a gap. Some 11 s after it caught fire there is a new rope.
 - Blink also stops at the bank and at the coach, and takes half a second before the next: two in a row went over a rope not yet pulled tight.
 
-With fire, Blink and shooting back the script still gets out 12 times of 12 in 11 to 12 s, keeping 64 to 83 health.
+With fire, Blink and shooting back the script still gets out 12 times of 12 in 12 to 13 s, keeping 65 to 95 health.
 
 **Still weak**, by the last players: fencers follow in a bunch instead of cutting you off, crossbows are beaten by changing direction, the hiding place is always behind the same two stacks, and the captain stands still between shouts.
 

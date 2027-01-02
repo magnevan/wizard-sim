@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ambush at the coaching inn</title>
-<meta name="claude:search" content="A playable model, drawn as dots, of an ambush by highwaymen at a coaching inn. You are the blue dot. They shut the road behind you, hold a rope at every way out, go through the inn while you go round it, and shoot together on the captain's order.">
+<meta name="claude:search" content="A playable model, drawn as dots, of an ambush by highwaymen at a coaching inn. You are the blue dot. They shut the road behind you, hold a rope at every other way out, go through the inn while you go round it, and shoot together on the captain's order.">
 <style>
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:#dfe8c8;color:#20301a;color-scheme:light;font:16px/1.35 "Nunito Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -32,9 +32,9 @@ const TELLS = {
   [O.quiet]: ['An inn by the road', 'The road goes through the yard. Walk in.'],
   [O.shut]: ['“Shut the road!”', 'A coach rolls across behind you.'],
   [O.bows]: ['“Bows!”', 'The crossbows come out of the nearest doors, behind their shields.'],
-  [O.clear]: ['“Get clear!”', 'A fuse burns on a keg near you.'],
+  [O.clear]: ['“Get clear!”', 'They take cover. A fuse burns on a keg.'],
   [O.guard]: ['“To me!”', 'The captain calls them round him.'],
-  [O.all]: ['“All of you, now!”', 'More of them come out.'],
+  [O.all]: ['“All of you, now!”', 'Nobody stays hidden.'],
   [O.run]: ['“Run!”', 'They have had enough.'],
 };
 $('key').innerHTML = Object.keys(COL).map((k) => `<span><b style="background:${COL[k]}"></b>${NAME[k]}</span>`).join('');
@@ -99,9 +99,9 @@ function draw() {
 }
 function tells() {
   const y = w.you, n = w.gang.filter((q) => q.hp > 0 && !q.gone).length, done = y.out >= 0 || y.hp <= 0 || (w.order !== O.quiet && !n);
-  const [a, b] = y.hp <= 0 ? ['They have your purse', `After ${Math.round(w.t)} s, with ${n} of them still standing.`] : y.out >= 0 && w.order !== O.run ? ['You got away', `By the ${M.EXITS[y.out].name} way after ${Math.round(w.t)} s, with ${n} of them still standing.`] : done ? ['The road is yours', `After ${Math.round(w.t)} s.`] : w.holds && w.order === O.bows ? ['“Hold the gap!”', 'A rope is lost, and everybody near makes for that way out.'] : TELLS[w.order];
+  const [a, b] = y.hp <= 0 ? ['They have your purse', `After ${Math.round(w.t)} s, with ${n} of them still standing.`] : y.out >= 0 && w.order !== O.run ? ['You got away', `By the ${M.EXITS[y.out].name} way after ${Math.round(w.t)} s, with ${n} of them still standing.`] : done ? ['The road is yours', `After ${Math.round(w.t)} s.`] : w.t - w.cry < 3 && w.order !== O.run ? ['“He is down! Now!”', 'A tight rope catches you, in a Blink too. Fire burns it through.'] : w.holds && w.order === O.bows ? ['“Hold the gap!”', 'Everybody near makes for the way out whose rope is failing.'] : TELLS[w.order];
   if ($('plan').textContent !== a) $('plan').textContent = a; if ($('what').textContent !== b) $('what').textContent = b;
-  $('time').textContent = `${Math.max(0, Math.ceil(y.hp))} health, ${y.trips}× tripped, ${Math.floor(w.t)} s`; for (const i of ['burst', 'blink', 'fire']) $(i).disabled = y.held > 0 || (i === 'blink' && y.blink > 0); $('burst').textContent = y.burst > 0 ? 'Burst in ' + Math.ceil(y.burst) : 'Burst'; $('fire').textContent = y.fire > 0 || y.mind < M.FIRE.costs ? 'Fire in ' + Math.ceil(Math.max(y.fire, (M.FIRE.costs - y.mind) / 5)) : 'Fire'; $('blink').textContent = y.mind < 40 ? 'Blink in ' + Math.ceil((40 - y.mind) / 5) : 'Blink';
+  $('time').textContent = `${Math.max(0, Math.ceil(y.hp))} health, ${y.trips}× tripped, ${Math.floor(w.t)} s`; for (const i of ['burst', 'blink', 'fire']) $(i).disabled = y.held > 0 || (i === 'blink' && y.blink > 0); $('burst').textContent = y.burst > 0 ? 'Burst in ' + Math.ceil(y.burst) : 'Burst'; $('fire').textContent = y.fire > 0 ? 'Fire in ' + Math.ceil(y.fire) : 'Fire'; $('blink').textContent = y.mind < 40 ? 'Blink in ' + Math.ceil((40 - y.mind) / 5) : 'Blink';
   if (done && !over) over = w.t; return done;
 }
 let last = 0, due = 0;

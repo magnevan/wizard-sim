@@ -346,15 +346,16 @@ function findRocks(w: World): number { let nr = 0; for (let k = 0; k < MAX_WALLS
 const noWall = (w: World, i: number): boolean => { const b = w.bodies, foe = b.kind[i] === KIND.enemy; return b.kind[i] === KIND.dummy || (foe && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane)) || carriedOff(w, i); };
 /** Does body i cross walls? (the Landlord and the pike cross the edges of the lake: landlord.ts and pike.ts say where they go) */
 const climbsWalls = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && (w.bodies.arch[i] === ARCH.landlord || w.bodies.arch[i] === ARCH.pike || !!w.mode.overWalls?.(w, i));
-/** u in one tick from which a body's own speed could carry its middle past a wall it leans on: a wall pushes out on the side the middle is on. */
-const LEAPS = 0.6;
-/** Where each body stood before it moved this tick (holdAtWall), for collideWalls; whoever is further off than this, u, was set down elsewhere since. */
+/** u less than a body stands from a wall it leans on: moving further than that in one tick could carry its middle past the wall, which then pushes it out on the far side. */
+const SLACK = 0.1;
+/** Where each body stood before anything moved this tick, for collideWalls (set anew every tick, for every slot: it is no state); whoever is further off than this, u, was set down elsewhere since. */
 const beganX = new Float64Array(MAX_BODIES), beganY = new Float64Array(MAX_BODIES), SAME = 2;
+/** Notes where everybody stands, before they move. */
+export function noteBegan(w: World): void { beganX.set(w.bodies.x); beganY.set(w.bodies.y); }
 /** Body i has just moved from (ox, oy) by its own speed, with the blows it took in it: no wall is passed that way. why: code/2027-01-02-no-blow-through-a-wall */
 export function holdAtWall(w: World, i: number, ox: number, oy: number): void {
   const b = w.bodies;
-  beganX[i] = ox; beganY[i] = oy;
-  if (len(b.x[i] - ox, b.y[i] - oy) < LEAPS || noWall(w, i) || climbsWalls(w, i) || !shovedThrough(w, i, ox, oy, findRocks(w))) return;
+  if (len(b.x[i] - ox, b.y[i] - oy) < b.r[i] + STRUCT.wallThickness - SLACK || noWall(w, i) || climbsWalls(w, i) || !shovedThrough(w, i, ox, oy, findRocks(w))) return;
   b.x[i] = ox; b.y[i] = oy;
 }
 
@@ -382,6 +383,23 @@ function shovedThrough(w: World, i: number, x: number, y: number, nr: number): b
   for (let q = 0, n = terrainAlong(tr, x, y, b.x[i], b.y[i], 0); q < n; q++) { const k = tr.out[q]; if (across(tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k])) return true; }
   for (let q = 0; q < nr; q++) { const k = rocks[q]; if ((solidWall(wl.type[k]) || b.team[i] !== fieldTeam(w, k)) && across(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) return true; }
   return false;
+}
+
+/** Puts body i, which walls push to and fro, back where it began this tick, but for what it moved along one of them without coming nearer to any. (ox, oy): where it had moved to. */
+function backAlong(w: World, i: number, ox: number, oy: number, min: number, nr: number): void {
+  const b = w.bodies, wl = w.walls, x = beganX[i], y = beganY[i], off = (k: number, px: number, py: number): number => segLen(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  b.x[i] = x; b.y[i] = y;
+  for (let q = 0; q < nr; q++) {
+    const k = rocks[q], ax = wl.x2[k] - wl.x1[k], ay = wl.y2[k] - wl.y1[k], l = len(ax, ay);
+    if (l < 1e-9 || off(k, ox, oy) >= min) continue;
+    const by = ((ox - x) * ax + (oy - y) * ay) / (l * l), nx = x + ax * by, ny = y + ay * by;
+    let nearer = false;
+    for (let p = 0; p < nr && !nearer; p++) { const d = off(rocks[p], nx, ny); nearer = d < min && d < off(rocks[p], x, y) - 1e-6; }
+    if (nearer) continue;
+    b.x[i] = nx; b.y[i] = ny;
+    if (!shovedThrough(w, i, x, y, nr)) return;
+    b.x[i] = x; b.y[i] = y;
+  }
 }
 
 /**
@@ -417,7 +435,9 @@ export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Arra
       if (pushOut(b, i, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) pushes++;
     }
     // (in a corner one wall can push somebody over the other, which then puts them out on its far side)
-    if (pushes > 1 && fromX && shovedThrough(w, i, ox, oy, nr)) { const near = len(beganX[i] - ox, beganY[i] - oy) < SAME; b.x[i] = near ? beganX[i] : ox; b.y[i] = near ? beganY[i] : oy; }
+    if (pushes > 1 && fromX && shovedThrough(w, i, ox, oy, nr)) {
+      if (len(beganX[i] - ox, beganY[i] - oy) < SAME) backAlong(w, i, ox, oy, min, nr); else { b.x[i] = ox; b.y[i] = oy; }
+    }
   }
 }
 

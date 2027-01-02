@@ -1,6 +1,6 @@
 /** The flooded cistern (cistern.ts): a fight on walkways over water, whose callers are won one after the other. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, CHALLENGES, EL, KIND, MAX_SEATS, NO_INPUT, PLACES, SURF, T, cellAt, createWorld, gateSlot, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, touchWater, wadeAt, type World } from '../src/index';
+import { ARCH, CHALLENGES, EL, KIND, MAX_SEATS, NO_INPUT, PLACES, SURF, T, WALL, cellAt, createWorld, gateSlot, hashWorld, indoorsClip, loadRoom, restore, snapshot, step, touchWater, wadeAt, type World } from '../src/index';
 import { CISTERN, risesAt } from '../src/cistern';
 
 const f = CHALLENGES.find((c) => c.id === 'flooded-cistern')!, [px, py] = PLACES[f.place], still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -63,6 +63,30 @@ describe('the flooded cistern', () => {
       if (Math.abs(b.x[0] - px) > 15 || Math.abs(b.y[0] - py) > 9) out.push(`${v} u/s from ${x}, ${y}, way ${a}`);
     }
     expect(out).toEqual([]);
+  });
+
+  it('has walls that no blow throws a skeleton through either, small as they are', () => {
+    const w = on(), b = w.bodies, n = foes(w, ARCH.skeleton)[0], out: string[] = []; stay(w, 0.1, 0, -5);
+    for (const v of [27, 34.5, 45]) for (const [x, y] of [[-14.45, 8.45], [14.45, 8.45], [0, 8.45], [14.45, 0]]) for (let a = 0; a < 16; a++) {
+      b.hp[n] = b.maxHp[n]; b.x[n] = px + x; b.y[n] = py + y; b.vx[n] = b.vy[n] = 0; b.kx[n] = v * Math.cos((a * Math.PI) / 8); b.ky[n] = v * Math.sin((a * Math.PI) / 8);
+      for (let t = 0; t < 12; t++) { b.hp[0] = b.maxHp[0]; b.hp[n] = b.maxHp[n]; b.down[n] = 0; b.stun[n] = 9; step(w, still); }
+      if (Math.abs(b.x[n] - px) > 15 || Math.abs(b.y[n] - py) > 9) out.push(`${v} u/s from ${x}, ${y}, way ${a}`);
+    }
+    expect(out).toEqual([]);
+  });
+
+  it('lets a wizard walk on between two walls that leave too little room, and ends the same whatever was stepped before', () => {
+    // two walls on the near walkway, `gap` u apart, and a wizard between them
+    const between = (gap: number): World => {
+      const w = on(), wl = w.walls; stay(w, 0.1);
+      for (const [k, y] of [[0, 7.2 - gap / 2], [1, 7.2 + gap / 2]]) { wl.type[k] = WALL.rock; wl.owner[k] = 0; wl.hp[k] = wl.maxHp[k] = 1e9; wl.born[k] = w.clock[0]; wl.x1[k] = px - 8; wl.x2[k] = px + 8; wl.y1[k] = wl.y2[k] = py + y; }
+      w.bodies.x[0] = px - 6; w.bodies.y[0] = py + 7.2; return w;
+    };
+    const east = still.map((s, i) => (i ? s : { ...s, moveX: 127 })), went: string[] = [];
+    for (const gap of [0.3, 0.5, 0.65]) { const w = between(gap); for (let t = 0; t < 60; t++) step(w, east); const far = w.bodies.x[0] - px + 6; if (far < 2) went.push(`${gap}: ${far}`); }
+    expect(went).toEqual([]);
+    const w = between(0.5), b = w.bodies; b.frozen[0] = 200; const s = snapshot(w), ends = [[0.3, 0.1], [-0.4, 0.2], [0, 0]].map(([dx, dy]) => { restore(w, s); b.frozen[0] = 0; b.x[0] += dx; b.y[0] += dy; step(w, still); restore(w, s); step(w, still); return hashWorld(w); });
+    expect(new Set(ends).size).toBe(1);
   });
 
   it('goes on the same from a snapshot', () => {

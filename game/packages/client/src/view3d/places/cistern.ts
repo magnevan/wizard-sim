@@ -9,7 +9,7 @@ import { flame } from '../indoor-walls';
 import { waterNoise } from '../lake-water';
 import { Masonry } from '../masonry';
 import type { Place, PlaceFrame, PlaceLamp } from '../places';
-import { PIPE, PIPES, THICK, WATER, cisternStuffs, layCistern, solids, walkways } from './cistern-hall';
+import { BOAT, PIPE, PIPES, THICK, WATER, cisternStuffs, layCistern, solids, walkways } from './cistern-hall';
 
 /** Its lamps (the fight's u), and what each hangs on or stands on. */
 const LIGHT = { color: 0xffac66, strength: 8 } as const;
@@ -38,7 +38,8 @@ const WATER_COLOR = /* glsl */ `
   vec2 p = vAt.xz; wEdge = texture2D(wShore, (p - wBox.xy) * wBox.zw).r * 4.0;   // u from stone
   float broad = wz(p * 0.23 + wT * 0.01).r, far = smoothstep(0.1, 2.6, wEdge + (broad - 0.5) * 1.2), n = net(p);
   wNet = vec3(0.10, 0.95, 0.70) * n * mix(0.55, 1.0, broad) * (0.55 + 0.45 * far);
-  diffuseColor.rgb = mix(vec3(0.024, 0.205, 0.175), vec3(0.006, 0.088, 0.100), far) * (0.75 + 0.5 * broad);
+  diffuseColor.rgb = mix(vec3(0.024, 0.205, 0.175), vec3(0.006, 0.088, 0.100), far) * (0.62 + 0.45 * broad);
+  diffuseColor.rgb *= 0.6 + 0.4 * smoothstep(0.0, 2.6, p.x - wBox.x + 0.8 * (broad - 0.5));   // the tall wall beside it takes the light
   // the dark under the walkways' lip, and lime and froth where it laps at the stone
   float lap = wz(p * 1.9 + wT * vec2(0.05, -0.04)).g, rim = 1.0 - smoothstep(0.03, 0.16 + 0.14 * lap, wEdge);
   diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.45 * exp(-wEdge * 2.5)), vec3(0.34, 0.62, 0.55), rim * 0.28);
@@ -50,7 +51,7 @@ const WATER_GLOW = /* glsl */ `
   vec3 V = normalize(vAt + wFrom - cameraPosition), R = reflect(V, wN); float lit = 0.0; vec3 glint = vec3(0.0);
   // each lamp in the water: a long broken streak toward the eye, and the net brighter round it
   for (int i = 0; i < ${GLINTS}; i++) { vec3 d = wLamp[i].xyz - vAt; float r = length(d); lit += wLamp[i].w * exp(-r * 0.22); float s = max(0.0, dot(R, d / r)); glint += wLamp[i].w * vec3(1.0, 0.50, 0.15) * (0.55 * pow(s, 110.0) + 0.13 * pow(s, 14.0)) * (1.0 - smoothstep(6.0, 15.0, r)); }
-  totalEmissiveRadiance += wNet * (0.07 + 0.2 * min(lit, 1.4)) + glint + vec3(0.0, 0.014, 0.015);
+  totalEmissiveRadiance += wNet * (0.05 + 0.15 * min(lit, 1.4)) + glint + vec3(0.0, 0.014, 0.015);
 }`;
 /** Water that runs out of a pipe: streaks that fall, torn into drops lower down. */
 const FALL = { vertex: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragment: `uniform float uT; uniform sampler2D uNoise; varying vec2 vUv;
@@ -127,6 +128,7 @@ class Cistern implements Place {
       if (l.on === 'wall') {
         const p = still(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.6), pool)); p.position.set(l.x, l.up + 0.2, y0 + 0.02); p.renderOrder = 2;
         const arm = still(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.5), mats.iron)); arm.position.set(l.x, l.up - 0.08, l.y - 0.16);
+        const plate = still(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.72, 0.06), mats.iron)), strut = still(new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.62), mats.iron)), back = l.y - 0.38; plate.position.set(l.x, l.up - 0.25, back); strut.position.set(l.x, l.up - 0.3, l.y - 0.16); strut.rotation.x = -0.75;
       } else if (l.y > y1) { const p = still(new THREE.Mesh(new THREE.PlaneGeometry(5.4, 3.4), pool)); p.rotation.x = -Math.PI / 2; p.position.set(l.x, 0.05, y1 - 0.6); p.renderOrder = 2; }
     }
 
@@ -141,11 +143,11 @@ class Cistern implements Place {
 
   /** The water's face: one sheet under all of it, which knows how far each spot is from stone. */
   private water(f: Challenge): THREE.Mesh {
-    const [x0, y0, x1, y1] = f.water!.in, W = Math.round((x1 - x0) * SPOTS), H = Math.round((y1 - y0) * SPOTS), px = new Uint8Array(W * H), all = solids(f), round = all.filter((b) => b[2] - b[0] < 1.6);
+    const [x0, y0, x1, y1] = f.water!.in, W = Math.round((x1 - x0) * SPOTS), H = Math.round((y1 - y0) * SPOTS), px = new Uint8Array(W * H), all = solids(f), boat = all.find((b) => BOAT.x > b[0] && BOAT.x < b[2] && BOAT.y > b[1] && BOAT.y < b[3]), round = all.filter((b) => b !== boat && b[2] - b[0] < 1.6);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       const x = x0 + (i + 0.5) / SPOTS, y = y0 + (j + 0.5) / SPOTS; let d = Math.min(x - x0, x1 - x, y - y0, y1 - y);
       for (const [a, b, c, e] of f.water!.dry) d = Math.min(d, Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)));
-      for (const b of all) d = Math.min(d, round.includes(b) ? Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2) - 0.86 : Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])));
+      for (const b of all) d = Math.min(d, b === boat ? (Math.hypot((x - BOAT.x) / (BOAT.wide * 0.8), (y - BOAT.y) / BOAT.long) - 1) * BOAT.wide : round.includes(b) ? Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2) - 0.86 : Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3])));
       px[j * W + i] = Math.max(0, Math.min(255, (d / 4) * 255));
     }
     const shore = new THREE.DataTexture(px, W, H, THREE.RedFormat); shore.magFilter = shore.minFilter = THREE.LinearFilter; shore.needsUpdate = true;
@@ -157,8 +159,8 @@ class Cistern implements Place {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 wFrom;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.0)).xyz - wFrom;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${WATER_PARS}`).replace('#include <map_fragment>', WATER_COLOR).replace('#include <normal_fragment_maps>', WATER_NORMAL).replace('#include <emissivemap_fragment>', WATER_GLOW);
     };
-    m.customProgramCacheKey = () => 'cistern-water-2'; m.addEventListener('dispose', () => shore.dispose());
-    const o = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), m); o.position.set((x0 + x1) / 2, WATER, (y0 + y1) / 2); o.receiveShadow = true;
+    m.customProgramCacheKey = () => 'cistern-water-3'; m.addEventListener('dispose', () => shore.dispose());
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, y1 - y0).rotateX(-Math.PI / 2), m); o.position.set((x0 + x1) / 2, WATER, (y0 + y1) / 2); // (no sun's shadow on it: the tall wall's would cut it along a straight line)
     return o;
   }
 

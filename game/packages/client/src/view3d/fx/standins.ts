@@ -35,7 +35,7 @@ import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, burstLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
-  challengeNow, surfAt, thornsGone, wading, workAdd,
+  surfAt, thornsGone, wading, workAdd,
   isVidar,
   pieceWall,
 } from '@wizard-sim/sim';
@@ -49,6 +49,7 @@ import { solidSegment, wallDebris } from './solid-walls';
 import { Batch, hourK, type RGB } from './standins-batch';
 import { Blink } from './blink';
 import { Hedges, isHedge } from './hedge';
+import { hasPlace } from '../lost-places';
 import { Sigil, glyphProgress } from './sigil';
 import { BodySigils } from './sigil-body';
 import { SigilOrbit } from './sigil-orbit';
@@ -314,7 +315,7 @@ export class Standins {
 
   // ---- walls, waves, devices ----------------------------------------------------------------------------------------
   private walls(w: World, t: number, lights?: SpellLights | null): void {
-    const wl = w.walls, B = this.batch, ownPlace = !w.piece && (!!w.post || !!challengeNow(w)?.fight.look);
+    const wl = w.walls, B = this.batch, ownPlace = !w.piece && (!!w.post || hasPlace(w));
     for (let k = 0; k < MAX_WALLS; k++) {
       const ty = wl.type[k];
       if (!ty) continue;

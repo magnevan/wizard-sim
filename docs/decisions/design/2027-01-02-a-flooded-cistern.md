@@ -9,7 +9,7 @@ fights-line: A new fight indoors, over walkways and water, against a necromancer
 
 **Decision.** The second place made for fighting indoors is a flooded cistern: one hall of 30 by 18 u, walkways over chest-deep water, and a necromancer on the far side who calls the dead up out of it. It is a fight to rate (`flooded-cistern`, from the hall of doors), with a look of its own after the painting the user liked. Rules: `packages/sim/src/cistern.ts`; the fight: `challenges/cistern-1.ts`; the look: `packages/client/src/view3d/places/cistern.ts`.
 
-- **Two rise every 9 seconds, near you, for as long as he stands.** Clearing them settles nothing. He keeps to his place, behind a pier that no spell reaches him past, until a wizard is within 9 u.
+- **Two rise every 9 seconds, near you, for as long as he stands.** Clearing them settles nothing. He keeps to his place, behind a pier that no spell reaches him past, until a wizard is within 9 u or has hurt him.
 - **Three ways to him.** The short one runs through a dead knight. The long one goes round by the walls. The water is open everywhere: it slows and soaks you, and Cold lays ice on it that anybody walks on, by the rules of the generated lands (`wade.ts`).
 - **The gate behind you.** When he falls it opens, where you came in, and a second necromancer walks in with three skeletons. You have to go back the way you fought for. With him the dead fall too.
 

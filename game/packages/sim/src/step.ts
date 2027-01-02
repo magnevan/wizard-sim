@@ -26,7 +26,7 @@ import { hasteOf, tickStructures } from './structures';
 import { tiredWalk } from './tired';
 import { carried, tickRafts } from './rafts';
 import { holdInWater, wadePace } from './wade';
-import { holdAtWall } from './walls';
+import { holdAtWall, noteBegan } from './walls';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
@@ -76,6 +76,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
 
   tickRafts(w);
   workAdd('move bodies', b.kind.length);
+  noteBegan(w);
   // Everyone moves: own velocity plus knockback (which decays). Frozen bodies are held in place.
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;

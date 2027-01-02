@@ -15,9 +15,9 @@ import { Masonry, type Stuff } from '../masonry';
 type P = readonly [number, number, number];
 /** u: the water's face, and how far down stone goes under it. */
 export const WATER = -0.62, BED = -1.7;
-/** u: how high the walls stand, and the near one, which would hide the floor; their thickness; a pier's height before whoever stands behind it, and a column's. */
+/** u: how high the walls stand, and the near one, which would hide the floor; their thickness; a pier's height before whoever stands behind it, and a column's (a wizard's head shows over both). */
 export const THICK = 1.15;
-const HIGH = 4.1, NEAR = 0.42, PIER = 1.75, COLUMN = 2.7;
+const HIGH = 4.1, NEAR = 0.42, PIER = 1.75, COLUMN = 1.95;
 /** u: how wide the long stones at a walkway's edge are, how far they stand out over the water, and how thick they are. */
 const EDGE = 0.46, OUT = 0.07, SLAB = 0.24;
 /** The pipes' middles on the far wall (x), and how high; their opening's radius. */
@@ -25,7 +25,7 @@ export const PIPES = [-8.9, -5] as const, PIPE = { up: 0.95, r: 0.82 } as const;
 /** The sluice wheel on the far wall. */
 const WHEEL = { x: 6.6, up: 2.1, r: 1.12 } as const;
 /** Where the boat lies, its middle; half its length and width, u. The sim has it as a box. */
-const BOAT = { x: -14.05, y: -6.9, long: 1.55, wide: 0.78 } as const;
+export const BOAT = { x: -14.05, y: -6.9, long: 1.55, wide: 0.78 } as const;
 
 export type Cut = { x1: number; y1: number; x2: number; y2: number };
 /** The walkways as the cells of a grid of their own corners: which are dry, and the lines where a dry one meets the water (the water on the side `to`). */
@@ -69,7 +69,7 @@ function shaft(q: Masonry, x: number, y: number, r: number, z0: number, z1: numb
     ring(of, rr - b, rr, z, z + b, t); ring(of, rr, rr, z + b, z + h - b, t); ring(of, rr, rr - b, z + h - b, z + h, t); z += h;
   }
   // (the head: a ring of stones round a core, cut off where the vault was)
-  flat('cope', r * 0.99, 0.001, z1 - 0.005, 0.2); for (let k = 0; k < 3; k++) { const a = rnd() * 6, d = r * 0.4; q.box(k ? 'cope' : 'trim', x + Math.cos(a + k * 2) * d - 0.26, x + Math.cos(a + k * 2) * d + 0.26, y + Math.sin(a + k * 2) * d - 0.2, y + Math.sin(a + k * 2) * d + 0.2, z1 - 0.02, z1 + 0.1 + 0.12 * rnd()); }
+  flat('cope', r * 0.99, 0.001, z1 - 0.005, 0.2); for (let k = 0, n = Math.floor(rnd() * 3); k < n; k++) { const a = rnd() * 6, d = r * 0.4; q.box(k ? 'cope' : 'trim', x + Math.cos(a + k * 2) * d - 0.26, x + Math.cos(a + k * 2) * d + 0.26, y + Math.sin(a + k * 2) * d - 0.2, y + Math.sin(a + k * 2) * d + 0.2, z1 - 0.02, z1 + 0.1 + 0.12 * rnd()); }
 }
 
 /** A ring of stones round a hole in a wall that faces down the screen. */
@@ -147,6 +147,8 @@ for (const y of [-5.2, 0.2, 5.6]) { q.box('shade', x1 - 0.3, x1, y - 0.42, y + 0
   // (its near parapet rises with the steps, and ends the picture of them)
   const pa = stair + 0.4, pb = stair - 4.6, rise = 2.7, o = y1 + THICK;
   q.face('cope', [0.4, 0, 1], [pa, gy1, NEAR + 0.3], [pa, o, NEAR + 0.3], [pb, o, NEAR + 0.3 + rise], [pb, gy1, NEAR + 0.3 + rise]); q.face('wall', [0, 1, 0], [pa, o, NEAR], [pb, o, -2.6], [pb, o, NEAR + 0.3 + rise], [pa, o, NEAR + 0.3]); q.face('wall', [0, -1, 0], [pa, gy1, 0], [pb, gy1, 0], [pb, gy1, NEAR + 0.3 + rise], [pa, gy1, NEAR + 0.3]);
+  // (a post at the foot of that parapet and one at its end, which the stones run into)
+  for (const [x, h] of [[pa, NEAR + 0.62], [pb, NEAR + rise + 0.62]] as const) { q.box('wall', x - 0.36, x + 0.36, gy1 - 0.1, o + 0.04, -2.6, h); q.box('cope', x - 0.46, x + 0.46, gy1 - 0.2, o + 0.2, h, h + 0.24); }
   // the gate's own piers, and the stone over it on the far side only
   for (const [y, h] of [[gy0 - 0.3, HIGH - 0.6], [gy1 + 0.28, 1.15]] as const) { q.box('trim', gx - 0.5, gx + 0.36, y - 0.3, y + 0.28, 0, h); q.box('cope', gx - 0.6, gx + 0.46, y - 0.38, y + 0.36, h, h + 0.24); }
 
@@ -182,16 +184,16 @@ function wheel(q: Masonry, far: number, rnd: () => number): void {
 function boat(q: Masonry, rnd: () => number): void {
   const { x, y, long, wide } = BOAT, S = 9, tints = ['#7d6450', '#8b705a', '#6f5846'];
   // (half its width at a height, s along it from -1 to 1; the bow is at the near end)
-  const half = (s: number, h: number): number => wide * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (s + 0.55) / 1.55), 2.6))) * (s < -0.55 ? 0.82 + 0.18 * ((s + 1) / 0.45) : 1) * (0.7 + 0.3 * h), up = (s: number, h: number): number => WATER - 0.12 + h * (0.62 + 0.16 * s * s + 0.1 * Math.max(0, s));
+  const half = (s: number, h: number): number => wide * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (s + 0.55) / 1.55), 2.6))) * (s < -0.55 ? 0.82 + 0.18 * ((s + 1) / 0.45) : 1) * (0.7 + 0.3 * h), up = (s: number, h: number): number => WATER - 0.3 + h * (0.66 + 0.16 * s * s + 0.1 * Math.max(0, s));
   const pt = (s: number, h: number, e: number, thin: number): [number, number, number] => [x + e * Math.max(0, half(s, h) - thin), y + s * long, up(s, h)];
   for (let k = 0; k < S; k++) for (let h = 0; h < 3; h++) for (const e of [-1, 1]) for (const thin of [0, 0.09]) {
     const a = -1 + (k / S) * 2, b = -1 + ((k + 1) / S) * 2, p = [pt(a, h / 3, e, thin), pt(b, h / 3, e, thin), pt(b, (h + 0.94) / 3, e, thin), pt(a, (h + 0.94) / 3, e, thin)] as const;
     q.add('wood', { pts: p.map(([u, v, z]): V3 => [u / M, v / M, z / M]), out: [thin ? -e : e, 0, 0.2], uv: [[a * 2, h * 0.4], [b * 2, h * 0.4], [b * 2, h * 0.4 + 0.34], [a * 2, h * 0.4 + 0.34]], tint: colour(tints[(h + k) % 3], 'wood', thin ? 0.6 : 0.9) });
   }
   for (let k = 0; k < S; k++) for (const e of [-1, 1]) { const a = -1 + (k / S) * 2, b = -1 + ((k + 1) / S) * 2; q.add('wood', ...beam(pt(a, 1, e, 0.05).map((v) => v / M) as unknown as V3, pt(b, 1, e, 0.05).map((v) => v / M) as unknown as V3, 0.16 / M, 0.09 / M, [0, 0, 1], colour('#94785f', 'wood', 0.9 + 0.2 * rnd()), rnd)); }
-  const w0 = half(-1, 1); q.timber([x - w0, y - long, WATER + 0.3], [x + w0, y - long, WATER + 0.3], 0.1, 0.72, [0, 0, 1], '#7d6450', rnd);
+  const w0 = half(-1, 1); q.timber([x - w0, y - long, WATER + 0.17], [x + w0, y - long, WATER + 0.17], 0.1, 0.66, [0, 0, 1], '#7d6450', rnd);
   for (let k = -3; k <= 3; k++) q.timber([x + k * 0.2, y - long + 0.05, WATER + 0.03], [x + k * 0.2, y + long * (0.72 - 0.05 * k * k), WATER + 0.03], 0.19, 0.06, [0, 0, 1], tints[(k + 9) % 3], rnd);
-  for (const s of [-0.45, 0.25]) q.timber([x - half(s, 0.9), y + s * long, WATER + 0.33], [x + half(s, 0.9), y + s * long, WATER + 0.33], 0.34, 0.08, [0, 0, 1], '#94785f', rnd);
+  for (const s of [-0.45, 0.25]) q.timber([x - half(s, 0.9), y + s * long, WATER + 0.27], [x + half(s, 0.9), y + s * long, WATER + 0.27], 0.34, 0.08, [0, 0, 1], '#94785f', rnd);
   bucket(q, x + 0.1, y - 0.25, WATER + 0.06);
   rope(q, [x - 0.1, y - long, WATER + 0.55], [x - 0.9, y - long - 0.3, 1.5], rnd);
 }

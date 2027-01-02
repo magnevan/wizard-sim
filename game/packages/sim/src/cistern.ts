@@ -39,7 +39,9 @@ export function floodedGround(def: RoomDef, base: Terrain, f: Challenge): Terrai
     for (const [a, b, c, e] of dry) d = Math.min(d, len(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e)));
     if (d > 0) { water[j * gw + i] = 1; depth[j * gw + i] = Math.max(1, Math.round(255 * Math.min(1, d / CISTERN.deep))); }
   }
-  last = { base, f, wet: { ...base, water, depth, churn: new Uint8Array(gw * gh), current: null } };
+  last = { base, f, wet: { ...base, water, depth, churn: new Uint8Array(gw * gh), current: null,
+    // (its own scratch for queries: two that counted their marks apart over the same stamps would skip walls)
+    out: new Int32Array(base.out.length), stamp: new Uint32Array(base.stamp.length), mark: 0 } };
   return last.wet;
 }
 
